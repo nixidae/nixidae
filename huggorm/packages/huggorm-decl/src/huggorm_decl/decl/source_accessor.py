@@ -112,6 +112,16 @@ class SourceAccessor:
         """The contents of the regular file at `path`. Not a symlink's
         target: Nix follows a symlink itself."""
 
+    def fingerprint(self) -> Opt[Str]:
+        """What names the whole tree in Nix's fetcher cache, or None for
+        a tree nothing names: Nix hashes such a tree each time it needs
+        its store path.
+
+        A git commit's accessor has one. A wrapper over an accessor Nix
+        made answers as that accessor does. A subclass has none, even
+        over an accessor that has one: it may hide or change a file."""
+        Cxx("return self.getFingerprint(nix::CanonPath::root).second;")
+
     def lstat(self, path: Str) -> Stat:
         """What is at `path`. Raises Nix's error when nothing is:
         `path '«unknown»/x' does not exist`."""

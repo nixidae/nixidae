@@ -13,6 +13,8 @@
  * gives, so the trampoline needs no `CanonPath` type.
  */
 
+#include <ctime>
+#include <filesystem>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -63,25 +65,94 @@ private:
     void anchor() override {}
 };
 
-using AccessorBase = std::conditional_t<
+using AnchorBase = std::conditional_t<
     std::is_abstract_v<AccessorProbe>,
     AnchoredAccessor<nix::SourceAccessor>,
     nix::SourceAccessor>;
+
+/**
+ * Where a wrapper that adds nothing forwards a virtual only some lanes
+ * have. `forward_` is the accessor it wraps, or null for a subclass.
+ */
+template<typename Base>
+struct Forwarder : Base
+{
+protected:
+    std::shared_ptr<nix::SourceAccessor> forward_;
+};
+
+/**
+ * Determinate Nix gives `SourceAccessor` a virtual `getProvenance`. Every
+ * name here depends on `Accessor`, so a lane without it never compiles
+ * the body: the layer is only named there, not instantiated.
+ */
+template<typename Accessor, typename Base>
+struct ProvenanceForwarder : Forwarder<Base>
+{
+    auto getProvenance(const nix::CanonPath & path)
+        -> decltype(std::declval<Accessor &>().getProvenance(path)) override
+    {
+        Accessor * below = this->forward_.get();
+        return below ? below->getProvenance(path) : Base::getProvenance(path);
+    }
+};
+
+template<typename Accessor>
+concept HasProvenance = requires(Accessor & a, const nix::CanonPath & p) { a.getProvenance(p); };
+
+using AccessorBase = std::conditional_t<
+    HasProvenance<nix::SourceAccessor>,
+    ProvenanceForwarder<nix::SourceAccessor, AnchorBase>,
+    Forwarder<AnchorBase>>;
 
 class SourceAccessor : public AccessorBase
 {
 public:
     SourceAccessor() = default;
 
+    /**
+     * A wrapper over an accessor Nix made, for Python to read it with. It
+     * adds nothing, so it answers for the tree as `below` does: the same
+     * fingerprint, the same display of a path, the same physical path.
+     * Without the fingerprint, `fetchToStore` hashes a git commit again on
+     * every mount, where Nix's own mount hits its fetcher cache.
+     */
     explicit SourceAccessor(std::shared_ptr<nix::SourceAccessor> below)
         : below_(std::move(below))
     {
+        forward_ = below_;
     }
 
-    /** A subclass over `below`, or over nothing. */
+    /**
+     * A subclass over `below`, or over nothing. Never transparent: a
+     * subclass may hide or change a file, and a fingerprint it inherited
+     * would name a tree it does not show. `fetchToStore` writes the hash
+     * of what it read under that fingerprint, into the fetcher cache that
+     * every later Nix process trusts.
+     */
     explicit SourceAccessor(const std::optional<std::shared_ptr<SourceAccessor>> & below)
         : below_(below.value_or(nullptr))
     {
+    }
+
+    std::pair<nix::CanonPath, std::optional<std::string>> getFingerprint(const nix::CanonPath & path) override
+    {
+        return forward_ ? forward_->getFingerprint(path) : AccessorBase::getFingerprint(path);
+    }
+
+    std::string showPath(const nix::CanonPath & path) override
+    {
+        return forward_ ? forward_->showPath(path) : AccessorBase::showPath(path);
+    }
+
+    std::optional<std::filesystem::path> getPhysicalPath(const nix::CanonPath & path) override
+    {
+        return forward_ ? forward_->getPhysicalPath(path) : AccessorBase::getPhysicalPath(path);
+    }
+
+    std::optional<time_t> getLastModified() override
+    {
+        return forward_ ? forward_->getLastModified() : AccessorBase::getLastModified();
     }
 
     virtual ~SourceAccessor() = default;
