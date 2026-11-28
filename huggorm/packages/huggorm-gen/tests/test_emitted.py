@@ -272,6 +272,33 @@ def test_a_free_function_adopts_one_pool_object() -> None:
         assert len(complaints) == 1 and why in complaints[0], complaints
 
 
+def test_a_served_method_returns_no_in_process_class() -> None:
+    """An in-process class has no async or remote form, so a served
+    class returning one is refused before anything is emitted. The
+    async runtime raised `KeyError` at the first call instead
+    (nixidae/nixidae#1668). A `@calls_back` class crosses as the
+    client's own object, and an in-process class may return either."""
+    import dataclasses
+
+    from huggorm_gen import contracts, ir
+
+    local = ir.TypeRef.named("Local", ir.Kind.PROXY)
+    client = ir.TypeRef.named("Client", ir.Kind.CLIENT)
+    model = _model(
+        _cls("Local", wire=Crossing.LOCAL),
+        dataclasses.replace(_cls("Client", wire=Crossing.LOCAL), calls_back=True),
+        _cls("Served", returns=(("local", local), ("maybe", ir.TypeRef.optional_of(local)), ("client", client))),
+        _cls("Inner", wire=Crossing.LOCAL, returns=(("local", local),)),
+    )
+    complaints = contracts.local_returns(model)
+    assert [c.split(" returns ")[0] for c in complaints] == ["Served.local", "Served.maybe"], complaints
+    assert all("@in_process" in c for c in complaints), complaints
+    # The corpus obeys it.
+    from huggorm_gen.cppgen.generate import declared_model
+
+    assert contracts.local_returns(declared_model()) == []
+
+
 def test_each_wrapper_constructor_is_the_declared_one(out: pathlib.Path) -> None:
     """Every emitted wrapper __init__ states its declared constructor
     parameters and passes each one through unwrap_arg.

@@ -104,6 +104,33 @@ def free_functions(model: ir.Model) -> list[str]:
     return bad
 
 
+def local_returns(model: ir.Model) -> list[str]:
+    """Nothing with an async or remote surface returns an in-process class.
+
+    `@in_process` says a class has no async or remote surface, so no
+    async form can adopt one, and the async runtime raised `KeyError`
+    at the first call instead (nixidae/nixidae#1668). A `@calls_back`
+    class is the exception: it crosses as the client's own object.
+    Only an in-process class may return one."""
+    bad = []
+    for c in model.classes.values():
+        if c.wire is Crossing.LOCAL:
+            continue
+        for m in c.methods:
+            r = m.returns
+            if r is None:
+                continue
+            local = model.classes.get(r.leaf.name)
+            if local is not None and local.wire is Crossing.LOCAL and not local.calls_back:
+                bad.append(
+                    f"{c.name}.{m.name} returns {m.return_spelling}, and "
+                    f"{local.name} is @in_process: it has no async or "
+                    f"remote form to hand back. Return its parts, or "
+                    f"declare the method on an in-process class."
+                )
+    return bad
+
+
 def wire(model: ir.Model) -> list[str]:
     """The wire policy and the serialization contract must agree.
 
@@ -159,6 +186,7 @@ def complaints(model: ir.Model) -> list[tuple[str, str]]:
             ("collection contract", collection),
             ("policy", affine_from_pool),
             ("free function contract", free_functions),
+            ("local return contract", local_returns),
             ("wire contract", wire),
         )
         for why in check(model)
