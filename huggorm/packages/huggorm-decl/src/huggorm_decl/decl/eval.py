@@ -26,12 +26,14 @@ in this binding a declaration could not have written, and
 `cpp/eval.hpp` says why line by line.
 """
 
+from huggorm_decl.decl.fetchers import Input
 from huggorm_decl.decl.flakeref import FlakeRef
 from huggorm_decl.decl.log import (  # noqa: F401 -- named by `@spells` on LogRecord
     ActivityType,
     ResultType,
     Verbosity,
 )
+from huggorm_decl.decl.mount_input import MountedInput
 from huggorm_decl.decl.path import ErrorInfo, NativeError, Position, SourcePos, StorePath
 from huggorm_decl.decl.source_accessor import Mount, SourceAccessor
 from huggorm_decl.decl.store import Store
@@ -1899,6 +1901,72 @@ class EvalState:
                 state.storeFS->mount(point, nix::ref<nix::SourceAccessor>{shown});
             return shown;
         """)
+
+    @blocks
+    @needs(Local("huggorm_decl/cpp/mount_input.hpp"), Local("huggorm_decl/cpp/source_accessor.hpp"))
+    def input_accessor(self, source: Input) -> SourceAccessor:
+        """Fetch `source` anew, as one `nix` command does, and answer its
+        tree unmounted. A git commit is read in place, a work tree shows
+        its tracked files as they are now, a tarball downloads. A git
+        commit's tree carries the fingerprint Nix's fetcher cache keys
+        on, so `mount` hashes it once.
+
+        Refused as `mount_input` refuses before it fetches. A `narHash`
+        is not compared: the tree is not hashed until it is mounted.
+
+        The fetch replaces whatever this state held (`lock_flake` and
+        `mount_input` clear the same cache), and `lock_input` answers its
+        lock.
+
+        The tree to show a server: `mount` it on a remote state, and the
+        server reads this process's repository through callbacks. In
+        process only: a server's tree cannot cross to a client.
+
+        BLOCKS: a remote input downloads."""
+        Cxx("""
+            return std::make_shared<huggorm::SourceAccessor>(
+                huggorm::fresh_input_tree(self.state(), source).accessor.get_ptr());
+        """)
+
+    @blocks
+    @needs(Local("huggorm_decl/cpp/mount_input.hpp"))
+    def lock_input(self, source: Input) -> Input:
+        """`source` locked, as this state's last fetch of it found it:
+        the `rev` a branch points at, the `lastModified` of a commit. So
+        after `input_accessor` it describes that same tree, even when the
+        branch has moved since. A state that has not fetched `source`, or
+        whose cache a later fetch cleared, fetches it now.
+
+        BLOCKS: a remote input downloads."""
+        Cxx("return huggorm::input_tree(self.state(), source).lockedInput;")
+
+    @blocks
+    @needs(Local("huggorm_decl/cpp/mount_input.hpp"))
+    def mount_input(self, source: Input) -> MountedInput:
+        """Fetch `source` and show its tree to the evaluator, as
+        `builtins.fetchTree` does: the same checks, the same mount, the
+        same store path. `./.` under the answer's path reads the tree.
+
+        What each lane's `fetchTree` does, it does: Nix 2.34 copies the
+        tree to the store, 2.35 hashes it without a copy, and
+        Determinate with lazy trees mounts it at a random path. A git
+        commit is hashed once; the fetcher cache answers after that.
+
+        Refused as `fetchTree` refuses: without the experimental feature
+        the lane's `fetchTree` needs, for an unlocked input in pure
+        evaluation, for a URI `allowed-uris` does not allow, and for a
+        `narHash` the tree does not have. No registry takes part.
+
+        Each call fetches anew, as one `nix` command does, so an edited
+        work tree or a moved branch shows at a new path. It clears this
+        state's input cache, as `lock_flake` does.
+
+        On a server, the server fetches: a client names a commit the
+        server can reach, and the evaluator reads nothing back from the
+        client.
+
+        BLOCKS: a remote input downloads."""
+        Cxx("return huggorm::mount_input(self.state(), source);")
 
     @needs(Local("nix/util/mounted-source-accessor.hh"))
     def mount_at(self, path: StorePath) -> Mount:

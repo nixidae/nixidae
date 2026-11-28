@@ -1,0 +1,362 @@
+"""An input's tree, fetched and mounted as `fetchTree` mounts it
+(nixidae/nixidae#1668).
+
+Every input is a git repository in a temporary directory, and the store
+is a chroot store beside it, so nothing reaches the network. Each test
+makes its own repository: a new commit has a fingerprint no earlier run
+wrote into Nix's fetcher cache.
+"""
+
+import io
+import json
+import pathlib
+import re
+import subprocess
+import tarfile
+from collections.abc import Awaitable, Callable
+
+import pytest
+from conftest import Server
+
+from huggorm import remote
+from huggorm.session import AsyncSession
+from huggorm_bindings import (
+    EvalState,
+    FileType,
+    Input,
+    SourceAccessor,
+    Stat,
+    Store,
+    StorePath,
+    Verbosity,
+    filesystem_accessor,
+    get_setting,
+    input_from_attrs,
+    set_setting,
+)
+from huggorm_bindings.errors import NixError
+from huggorm_dsl.declare import DETERMINATE
+from huggorm_generated import AsyncEvalState, AsyncStore
+
+pytestmark = pytest.mark.usefixtures("flakes")
+
+NO_GLOBAL = {"flake-registry": ""}
+# Hashing needs no store, and a read-only one refuses the add.
+DUMMY = "dummy://?read-only=false"
+NIX = '{ answer = import ./answer.nix; files = builtins.attrNames (builtins.readDir ./.); }'
+
+
+class _Repo:
+    def __init__(self, root: pathlib.Path) -> None:
+        self.root = root
+        root.mkdir(parents=True)
+        self.git("init", "--quiet")
+
+    def git(self, *args: str) -> str:
+        return subprocess.run(
+            ["git", "-c", "user.name=huggorm", "-c", "user.email=huggorm@invalid", *args],
+            cwd=self.root,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+
+    def commit(self, files: dict[str, str]) -> str:
+        for name, text in files.items():
+            (self.root / name).write_text(text)
+        self.git("add", *files)
+        # The repository's own path: two tests committing the same files
+        # in one second would make one commit, and a git fingerprint is
+        # its revision, so the second test would read the first's cache.
+        self.git("commit", "--quiet", "--message", str(self.root))
+        return self.git("rev-parse", "HEAD")
+
+    def export(self, rev: str, into: pathlib.Path) -> pathlib.Path:
+        """The commit's files on disk, as no git command but `archive`
+        writes them: the tree Nix must hash to, from outside Nix."""
+        tar = subprocess.run(["git", "archive", rev], cwd=self.root, check=True, capture_output=True).stdout
+        with tarfile.open(fileobj=io.BytesIO(tar)) as archive:
+            archive.extractall(into, filter="data")
+        return into
+
+
+@pytest.fixture
+def repo(tmp_path: pathlib.Path) -> _Repo:
+    return _Repo(tmp_path / "repo")
+
+
+@pytest.fixture
+def store(tmp_path: pathlib.Path) -> Store:
+    return Store(str(tmp_path / "root"))
+
+
+def _at(repo: _Repo, rev: str | None = None, **attrs: str) -> Input:
+    pinned = {} if rev is None else {"rev": rev}
+    return input_from_attrs({"type": "git", "url": f"file://{repo.root}", **attrs, **pinned})
+
+
+def _hashed(repo: _Repo, rev: str, into: pathlib.Path) -> StorePath:
+    """The store path of the commit's files, hashed from disk."""
+    return Store(DUMMY).add_accessor_to_store("source", filesystem_accessor(repo.export(rev, into)))
+
+
+def _value(state: EvalState, path: str) -> dict[str, object]:
+    """The tree's `default.nix`, evaluated: an attribute set."""
+    value: dict[str, object] = json.loads(state.eval_expr(f"import {path}").to_json())
+    return value
+
+
+def test_a_commit_evaluates_from_its_tree(repo: _Repo, store: Store) -> None:
+    """The commit's files, and nothing the work tree has beside them:
+    not a later change to a tracked file, not an untracked file."""
+    rev = repo.commit({"default.nix": NIX, "answer.nix": "42"})
+    (repo.root / "answer.nix").write_text("43")
+    (repo.root / "untracked.nix").write_text("1")
+    state = EvalState(store, NO_GLOBAL)
+    mounted = state.mount_input(_at(repo, rev))
+    path = store.print_store_path(mounted.path())
+    assert _value(state, path) == {"answer": 42, "files": ["answer.nix", "default.nix"]}
+    assert mounted.locked_input().to_attrs()["rev"] == rev
+
+
+def test_a_work_tree_shows_its_tracked_files_as_they_are(repo: _Repo, store: Store) -> None:
+    """Without a `rev`, the work tree: a tracked file with its
+    uncommitted change, and no untracked file."""
+    repo.commit({"default.nix": NIX, "answer.nix": "42"})
+    (repo.root / "answer.nix").write_text("43")
+    (repo.root / "untracked.nix").write_text("1")
+    state = EvalState(store, NO_GLOBAL)
+    path = store.print_store_path(state.mount_input(_at(repo)).path())
+    assert _value(state, path) == {"answer": 43, "files": ["answer.nix", "default.nix"]}
+
+
+def test_the_path_is_the_one_the_commit_hashes_to(repo: _Repo, store: Store, tmp_path: pathlib.Path) -> None:
+    """Held against the commit's files hashed outside Nix's git code."""
+    rev = repo.commit({"default.nix": NIX, "answer.nix": "42"})
+    state = EvalState(store, NO_GLOBAL)
+    assert state.mount_input(_at(repo, rev)).path() == _hashed(repo, rev, tmp_path / "x")
+
+
+def _mismatch(error: BaseException) -> tuple[str, str]:
+    found = re.search(r"NAR hash mismatch in input '[^']*', expected '([^']*)' but got '([^']*)'", str(error))
+    assert found is not None, str(error)
+    return found.group(1), found.group(2)
+
+
+def test_a_wrong_nar_hash_is_refused_as_fetch_tree_refuses_it(repo: _Repo, store: Store) -> None:
+    """The oracle is `builtins.fetchTree` on the same input, in a state
+    of its own: the same refusal with the same two hashes. Only the
+    input's name differs: `fetchTree` adds `shallow=1` to a git input it
+    builds from attributes."""
+    rev = repo.commit({"default.nix": NIX, "answer.nix": "42"})
+    wrong = "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+    with pytest.raises(NixError) as ours:
+        EvalState(store, NO_GLOBAL).mount_input(_at(repo, rev, narHash=wrong))
+    with pytest.raises(NixError) as nix:
+        EvalState(store, NO_GLOBAL).eval_expr(
+            f'builtins.fetchTree {{ type = "git"; url = "file://{repo.root}"; rev = "{rev}"; narHash = "{wrong}"; }}'
+        ).to_json()
+    assert _mismatch(ours.value) == _mismatch(nix.value)
+
+
+@pytest.mark.skipif(not DETERMINATE, reason="lazy trees are Determinate's")
+def test_a_lazy_tree_mounts_where_no_hash_names_it(repo: _Repo, store: Store, tmp_path: pathlib.Path) -> None:
+    """With lazy trees Determinate mounts an input at a random path, so
+    the path is not the tree's content address and has to travel beside
+    the lock: the reason `mount_input` answers both."""
+    rev = repo.commit({"default.nix": NIX, "answer.nix": "42"})
+    state = EvalState(store, {**NO_GLOBAL, "lazy-trees": "true"})
+    mounted = state.mount_input(_at(repo, rev))
+    assert mounted.path() != _hashed(repo, rev, tmp_path / "x")
+    assert _value(state, store.print_store_path(mounted.path()))["answer"] == 42
+
+
+def test_pure_evaluation_refuses_an_unlocked_input(repo: _Repo, store: Store) -> None:
+    rev = repo.commit({"default.nix": NIX, "answer.nix": "42"})
+    pure = EvalState(store, {**NO_GLOBAL, "pure-eval": "true"})
+    with pytest.raises(NixError, match="in pure evaluation mode, 'mount_input' doesn't fetch unlocked input"):
+        pure.mount_input(_at(repo))
+    path = store.print_store_path(pure.mount_input(_at(repo, rev)).path())
+    assert _value(pure, path)["answer"] == 42
+
+
+def test_an_input_marked_final_by_its_caller_is_refused(repo: _Repo, store: Store) -> None:
+    rev = repo.commit({"default.nix": NIX, "answer.nix": "42"})
+    final = input_from_attrs({"type": "git", "url": f"file://{repo.root}", "rev": rev, "__final": True})
+    with pytest.raises(NixError, match="is not allowed to use the '__final' attribute"):
+        EvalState(store, NO_GLOBAL).mount_input(final)
+
+
+def test_the_feature_fetch_tree_needs_is_needed_here(repo: _Repo, store: Store) -> None:
+    """Without `flakes`, the lane decides: where `builtins.fetchTree`
+    is missing, its feature is off, and `mount_input` refuses too."""
+    rev = repo.commit({"default.nix": NIX, "answer.nix": "42"})
+    source = _at(repo, rev)
+    before = get_setting("experimental-features") or ""
+    set_setting("experimental-features", "")
+    try:
+        state = EvalState(store, NO_GLOBAL)
+        has_fetch_tree = json.loads(state.eval_expr("builtins ? fetchTree").to_json())
+        if has_fetch_tree:
+            state.mount_input(source)
+        else:
+            with pytest.raises(NixError, match="experimental Nix feature 'fetch-tree' is disabled"):
+                state.mount_input(source)
+    finally:
+        set_setting("experimental-features", before)
+
+
+# -- the tree, without mounting it --------------------------------------
+
+
+class _Hiding(SourceAccessor):
+    """The tree below, less one file."""
+
+    def __init__(self, below: SourceAccessor, hidden: str) -> None:
+        super().__init__(below)
+        self.hidden = hidden
+
+    def maybe_lstat(self, path: str) -> Stat | None:
+        return None if path == self.hidden else super().maybe_lstat(path)
+
+    def read_directory(self, path: str) -> dict[str, FileType | None]:
+        entries = super().read_directory(path)
+        if path != "/":
+            return entries
+        return {name: kind for name, kind in entries.items() if f"/{name}" != self.hidden}
+
+
+def test_a_commit_tree_carries_the_inputs_fingerprint(repo: _Repo, store: Store) -> None:
+    rev = repo.commit({"default.nix": NIX, "answer.nix": "42"})
+    state = EvalState(store, NO_GLOBAL)
+    accessor = state.input_accessor(_at(repo, rev))
+    locked = state.lock_input(_at(repo, rev))
+    assert accessor.fingerprint() is not None
+    assert accessor.fingerprint() == locked.fingerprint(store)
+    assert locked.to_attrs()["rev"] == rev
+
+
+@pytest.mark.parametrize("same_state", [False, True], ids=["new-state", "same-state"])
+def test_an_edited_work_tree_mounts_again_with_the_edit(repo: _Repo, store: Store, same_state: bool) -> None:
+    """A state lives for days, and Nix keeps each fetched input for the
+    life of a state and each work tree's file list for the process. Each
+    `mount_input` fetches anew, so the edit shows, at a path that names
+    the new content."""
+    repo.commit({"default.nix": NIX, "answer.nix": "42"})
+    first = EvalState(store, NO_GLOBAL)
+    before = first.mount_input(_at(repo)).path()
+    (repo.root / "answer.nix").write_text("43")
+    second = first if same_state else EvalState(store, NO_GLOBAL)
+    after = second.mount_input(_at(repo)).path()
+    assert after != before
+    assert _value(second, store.print_store_path(after))["answer"] == 43
+
+
+def test_a_branch_locks_to_the_commit_it_points_at(repo: _Repo, store: Store) -> None:
+    """`lock_input` answers for the fetch the accessor came from: a
+    branch moved since does not move it. The next `input_accessor`
+    fetches anew and sees the move."""
+    first = repo.commit({"default.nix": NIX, "answer.nix": "42"})
+    branch = _at(repo, ref=repo.git("branch", "--show-current"))
+    state = EvalState(store, NO_GLOBAL)
+    accessor = state.input_accessor(branch)
+    second = repo.commit({"answer.nix": "43"})
+    assert state.lock_input(branch).to_attrs()["rev"] == first
+    assert accessor.read_file("/answer.nix") == b"42"
+    assert state.input_accessor(branch).read_file("/answer.nix") == b"43"
+    assert state.lock_input(branch).to_attrs()["rev"] == second
+
+
+def test_the_tree_alone_compares_no_nar_hash(repo: _Repo, store: Store) -> None:
+    """The tree is not hashed until it is mounted, so a wrong `narHash`
+    passes `input_accessor` and fails `mount_input`."""
+    rev = repo.commit({"default.nix": NIX, "answer.nix": "42"})
+    wrong = _at(repo, rev, narHash="sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")
+    state = EvalState(store, NO_GLOBAL)
+    assert state.input_accessor(wrong).read_file("/answer.nix") == b"42"
+    with pytest.raises(NixError, match="NAR hash mismatch"):
+        state.mount_input(wrong)
+
+
+def test_a_subclass_over_a_commit_tree_has_no_fingerprint(repo: _Repo, store: Store, tmp_path: pathlib.Path) -> None:
+    """A subclass may hide a file, so it must not name the commit. If it
+    did, hashing it would write its own hash under the commit's
+    fingerprint into the fetcher cache, and the commit's next mount
+    would land at the subclass's path. Hashed first, then the commit."""
+    rev = repo.commit({"default.nix": NIX, "answer.nix": "42"})
+    hiding = _Hiding(EvalState(store, NO_GLOBAL).input_accessor(_at(repo, rev)), "/answer.nix")
+    state = EvalState(store, NO_GLOBAL)
+    hidden_at = state.mount(hiding).path()
+    commit_at = EvalState(store, NO_GLOBAL).mount_input(_at(repo, rev)).path()
+    expected = _hashed(repo, rev, tmp_path / "x")
+    assert hidden_at != expected
+    assert commit_at == expected, "the subclass's hash was cached under the commit's fingerprint"
+    assert hiding.fingerprint() is None
+
+
+async def test_a_server_fetches_and_mounts_an_input_for_a_client(
+    repo: _Repo, tmp_path: pathlib.Path, server: Server
+) -> None:
+    """The server fetches: the client names the input and reads nothing
+    back, so it runs without the callbacks flag. The input crosses as
+    its attributes and the answer as its parts."""
+    rev = repo.commit({"default.nix": NIX, "answer.nix": "42"})
+    async with remote.connect(server.path) as client:
+        store = await client.acquire(AsyncStore, str(tmp_path / "root"))
+        state = await client.acquire(AsyncEvalState, store, NO_GLOBAL)
+        mounted = await state.mount_input(_at(repo, rev))
+        assert mounted.locked_input().to_attrs()["rev"] == rev
+        assert (await state.lock_input(_at(repo, rev))).to_attrs()["rev"] == rev
+        entry = f"{await store.print_store_path(mounted.path())}/default.nix"
+        got = json.loads(await (await state.eval_file(entry)).to_json())
+    assert got == {"answer": 42, "files": ["answer.nix", "default.nix"]}
+
+
+async def test_a_servers_tree_does_not_cross_to_a_client(repo: _Repo, tmp_path: pathlib.Path, server: Server) -> None:
+    """A tree is the process's own object; a client gets the refusal the
+    build wrote, not a handle that fails later."""
+    rev = repo.commit({"default.nix": NIX, "answer.nix": "42"})
+    async with remote.connect(server.path) as client:
+        store = await client.acquire(AsyncStore, str(tmp_path / "root"))
+        state = await client.acquire(AsyncEvalState, store, NO_GLOBAL)
+        with pytest.raises(Exception, match="SourceAccessor crosses only from a client"):
+            await state.input_accessor(_at(repo, rev))
+
+
+Mounter = Callable[[AsyncEvalState, Input], Awaitable[StorePath]]
+
+
+async def _by_mount_input(state: AsyncEvalState, source: Input) -> StorePath:
+    return (await state.mount_input(source)).path()
+
+
+async def _by_mount(state: AsyncEvalState, source: Input) -> StorePath:
+    return await (await state.mount(await state.input_accessor(source))).path()
+
+
+@pytest.mark.parametrize(
+    "mounter",
+    [
+        # Nix's own accessor, mounted by Nix.
+        pytest.param(_by_mount_input, id="mount_input"),
+        # huggorm's wrapper over it: the case that needs the fingerprint
+        # forwarded, which `mount_input` alone cannot show.
+        pytest.param(_by_mount, id="mount"),
+    ],
+)
+async def test_a_commit_is_hashed_once(repo: _Repo, tmp_path: pathlib.Path, mounter: Mounter) -> None:
+    """The second mount of a commit, on a new state, hits Nix's fetcher
+    cache: no `hashing` or `copying` activity names the tree."""
+    rev = repo.commit({"default.nix": NIX, "answer.nix": "42"})
+    async with AsyncSession(str(tmp_path / "root")) as session:
+        store = session.store()
+        paths: list[StorePath] = []
+        work: list[list[str]] = []
+        for _ in range(2):
+            state = session.eval(store, NO_GLOBAL)
+            async with session.capture(state, level=Verbosity.CHATTY) as caught:
+                paths.append(await mounter(state, _at(repo, rev)))
+            work.append([r.text() for r in caught.records if re.match(r"(hashing|copying) '«git\+file", r.text())])
+    assert paths[0] == paths[1]
+    assert len(work[0]) == 1, f"the first mount hashes the commit once: {work[0]}"
+    assert work[1] == []

@@ -69,6 +69,7 @@ from huggorm_bindings import (
     LogField,
     LogRecord,
     MissingPaths,
+    MountedInput,
     OutputsSpec,
     PathInfo,
     Position,
@@ -1862,6 +1863,11 @@ def wire_samples(chroot: Store) -> dict[str, tuple[Any, list[tuple[Any, ...]]]]:
         "Input": (
             _rebuild(Input, {"type": "github", "owner": "o", "repo": "r"}),
             [({"type": "path", "path": "/x", "lastModified": 5},)],
+        ),
+        # A path and an input, each different in the second case.
+        "MountedInput": (
+            _rebuild(MountedInput, held, _rebuild(Input, {"type": "github", "owner": "o", "repo": "r"})),
+            [(other, _rebuild(Input, {"type": "path", "path": "/x", "lastModified": 5}))],
         ),
         # Two references and a flag, each different in the second case.
         "LockedInput": (
