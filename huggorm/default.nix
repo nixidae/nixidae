@@ -478,6 +478,11 @@ let
               export HUGGORM_NIX_GC="${if self.huggorm-bindings.hasCollector then "1" else "0"}"
               export PYTEST_DEBUG_TEMPROOT="''${PYTEST_DEBUG_TEMPROOT:-/tmp/huggorm}"
               mkdir -p "$PYTEST_DEBUG_TEMPROOT"
+              # Nix's fetcher cache under the suite's own root, as the
+              # sandbox's HOME puts it: a git input the suite fetches
+              # writes there, and every Nix process of the user's reads
+              # the user's own cache.
+              export XDG_CACHE_HOME="$PYTEST_DEBUG_TEMPROOT/cache"
               # SAID OUT LOUD, because no gate can hold this. The suite runs
               # inside a build sandbox too, where the variable is unset and
               # the default root is right - so a test asserting the root
