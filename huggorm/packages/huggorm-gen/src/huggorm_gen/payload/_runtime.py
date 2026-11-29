@@ -830,10 +830,10 @@ class _Call:
 
     def withdraw(self) -> bool:
         """On the loop, once cancelled: whether no thread has started
-        this call. Then none will: the thread that dequeues it skips it.
-        A call queued behind a busy executor has no `checkInterrupt` to
-        reach, so waiting for it to finish waited for the whole queue
-        (nixidae/nixidae#1672)."""
+        this call. Then none will: the thread that dequeues it skips it."""
+        # A call queued behind a busy executor reaches no
+        # `checkInterrupt`, so a wait for it to finish waits for the
+        # whole queue (nixidae/nixidae#1672).
         with self._lock:
             if self._started:
                 return False
