@@ -148,6 +148,8 @@ vivarium.mkTest {
         venv
         pkgs.git
       ];
+      # The git phase serves the repository for the server to fetch.
+      networking.firewall.allowedTCPPorts = [ 9418 ];
       # The client fetches its own work tree, as `fetchTree` does.
       nix.settings.experimental-features = [
         "nix-command"

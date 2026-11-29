@@ -27,6 +27,7 @@ from huggorm import ServerOptions, remote, show, ssh
 from huggorm.session import AsyncSession
 from huggorm_bindings import (
     FileType,
+    Input,
     SourceAccessor,
     Stat,
     Store,
@@ -129,6 +130,8 @@ class Options:
     files: pathlib.Path | None
     git: bool
     edit: pathlib.Path | None
+    fetch_from: str | None
+    rev: str | None
     store: str
     expr: str
     escape: str | None
@@ -146,6 +149,8 @@ class Pass:
 @dataclass(slots=True)
 class Report:
     mounted_at: str = ""
+    # With `--fetch-from`: the form `show` picked for the input.
+    form: str = ""
     shown_files: int | None = None
     value: Any = None  # Any: the project's own JSON, passed through.
     escape_error: str = ""
@@ -164,11 +169,13 @@ def shown_by(files: pathlib.Path | None) -> frozenset[str] | None:
     return visible(line for line in files.read_text().splitlines() if line)
 
 
-async def evaluate(state: AsyncEvalState, tree: Tracked | Counted, expr: str, base: str) -> tuple[Pass, Any]:
-    tree.calls.clear()
+async def evaluate(state: AsyncEvalState, tree: Tracked | Counted | None, expr: str, base: str) -> tuple[Pass, Any]:
+    """`tree` is None for a tree the server fetched: nothing to call back."""
+    if tree is not None:
+        tree.calls.clear()
     started = time.monotonic()
     value = json.loads(await (await state.eval_expr(expr, base)).to_json())
-    return Pass(time.monotonic() - started, dict(tree.calls)), value
+    return Pass(time.monotonic() - started, {} if tree is None else dict(tree.calls)), value
 
 
 async def described(here: AsyncEvalState, root: pathlib.Path, report: Report, step: str) -> show.Tree:
@@ -186,10 +193,14 @@ async def run(options: Options) -> Report:
     server = ServerOptions(callbacks=True, load_config=options.load_config)
     async with AsyncSession(DUMMY) as local:
         here = local.eval(local.store())
-        tree: Tracked | Counted
+        tree: Tracked | Counted | None = None
         work_tree: show.Tree | None = None
         local_path: StorePath | None = None
-        if options.git:
+        remote_input: Input | None = None
+        if options.fetch_from is not None:
+            pinned = {} if options.rev is None else {"rev": options.rev}
+            remote_input = input_from_attrs({"type": "git", "url": options.fetch_from, **pinned})
+        elif options.git:
             # The client's own nix.conf turns on the feature `fetchTree` needs.
             load_config()
             fetched = await described(here, options.root, report, "describe")
@@ -217,12 +228,16 @@ async def run(options: Options) -> Report:
             report.seconds["connect"] = time.monotonic() - started
 
             started = time.monotonic()
-            if work_tree is not None:
+            if remote_input is not None:
+                fetched_there = await show.mounted(state, remote_input)
+                report.form = show.form_for(state, remote_input)
+                at = fetched_there.path
+            elif work_tree is not None:
                 at = (await show.show(state, work_tree)).path
             else:
                 at = await (await state.mount(tree, "source", local_path)).path()
             report.seconds["mount"] = time.monotonic() - started
-            report.calls_mount = dict(tree.calls)
+            report.calls_mount = {} if tree is None else dict(tree.calls)
             report.mounted_at = await store.print_store_path(at)
 
             # Each pass a fresh EvalState over the same mount would be cold
@@ -245,7 +260,7 @@ async def run(options: Options) -> Report:
                     await state.eval_expr(options.escape)
                 except Exception as error:  # noqa: BLE001 -- the error text is the result
                     report.escape_error = str(error)
-            report.hidden_asked = sorted(tree.hidden_asked)
+            report.hidden_asked = [] if tree is None else sorted(tree.hidden_asked)
     return report
 
 
@@ -259,6 +274,8 @@ def main() -> None:
     parser.add_argument("--files", type=pathlib.Path, help="the files to show, one relative path a line")
     parser.add_argument("--git", action="store_true", help="ROOT is a git work tree, shown as Nix fetches it")
     parser.add_argument("--edit", type=pathlib.Path, help="with --git: edit this file, show the tree again")
+    parser.add_argument("--fetch-from", help="a git URL the server fetches itself, in place of ROOT")
+    parser.add_argument("--rev", help="with --fetch-from: the commit")
     parser.add_argument("--store", default="daemon", help="the store URI the server opens")
     parser.add_argument("--expr", default="import ./default.nix", help="evaluated in the mounted tree")
     parser.add_argument("--escape", help="an expression that must fail on the server")
@@ -279,6 +296,8 @@ def main() -> None:
         files=args.files,
         git=args.git,
         edit=args.edit,
+        fetch_from=args.fetch_from,
+        rev=args.rev,
         store=args.store,
         expr=args.expr,
         escape=args.escape,
