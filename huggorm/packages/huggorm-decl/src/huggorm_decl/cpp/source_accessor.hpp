@@ -299,26 +299,35 @@ public:
 
     /**
      * Learn each file's SHA-256 (hex) by its path in the tree, so a file
-     * whose bytes the state already holds is not read. TRUSTED, as the
-     * listing is; a wrong hash shows the evaluator the bytes it names.
+     * whose bytes the state already holds is not read. A file read
+     * whose bytes hash otherwise is refused: the tree behind the
+     * accessor is not the one the store path names any more.
      */
     template<typename Map>
     void learnHashes(const Map & hashes)
     {
         std::lock_guard lock(mutex_);
         for (auto & [path, hash] : hashes)
-            hashes_.insert_or_assign(nix::CanonPath(path).abs(), hash);
+            shown_.insert_or_assign(nix::CanonPath(path).abs(), hash);
     }
 
     void readFile(const nix::CanonPath & path, nix::Sink & sink, nix::fun<void(uint64_t)> sizeCallback) override
     {
         std::optional<std::string> data;
-        if (auto hash = find(hashes_, path))
-            data = contents_->find(*hash);
+        auto shown = find(shown_, path);
+        if (auto known = shown ? shown : find(hashes_, path))
+            data = contents_->find(*known);
         if (!data) {
             nix::StringSink collected;
             target()->readFile(path, collected, [](uint64_t) {});
             auto hash = contents_->keep(collected.s);
+            if (shown && hash != *shown)
+                throw nix::Error(
+                    "'%s' in '%s' changed after its tree was shown: its hash was %s, its bytes hash to %s",
+                    path.abs(),
+                    path_.to_string(),
+                    *shown,
+                    hash);
             std::lock_guard lock(mutex_);
             hashes_.insert_or_assign(path.abs(), hash);
             data = std::move(collected.s);
@@ -405,7 +414,11 @@ private:
     std::map<std::string, std::optional<Stat>> stats_;
     std::map<std::string, DirEntries> directories_;
     std::map<std::string, std::string> links_;
-    // Path -> SHA-256 of its bytes, which live in `contents_`.
+    // Path -> SHA-256 of its bytes, which live in `contents_`: the hashes
+    // a caller showed, which a read must match, and the ones this mount
+    // computed of bytes it read, which a later read of a live tree such
+    // as havsorm's need not match.
+    std::map<std::string, std::string> shown_;
     std::map<std::string, std::string> hashes_;
     std::shared_ptr<FileContents> contents_;
     bool complete_ = false;

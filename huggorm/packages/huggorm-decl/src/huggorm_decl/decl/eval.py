@@ -1867,8 +1867,11 @@ class EvalState:
         `hashes` maps a file's path in the tree to the SHA-256 of its
         bytes, in hex. Every mount on this state shares the bytes it
         read, keyed by the hash this state computed of them, so after an
-        edit only the files that changed are read. TRUSTED, as `path`
-        is; a state only ever answers bytes it read itself."""
+        edit only the files that changed are read. A state only ever
+        answers bytes it read itself, and refuses a read whose bytes are
+        not the ones `hashes` names: the tree changed after its hashes
+        were taken (a work tree edited after `tree_shape`), and the
+        store path names the tree as it was."""
         Cxx("""
             auto & state = self.state();
             nix::ref<nix::SourceAccessor> tree{accessor};

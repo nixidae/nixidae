@@ -14,7 +14,8 @@ from typing import Any
 
 import pytest
 
-from huggorm_bindings import FileType, SourceAccessor, Stat, Store
+from huggorm_bindings import FileType, Hash, HashAlgorithm, SourceAccessor, Stat, Store
+from huggorm_bindings.errors import NixError
 
 TREE: dict[str, Any] = {
     "/hello.txt": b"hello\n",
@@ -508,21 +509,28 @@ def test_after_an_edit_only_the_changed_file_is_read() -> None:
     assert after.calls == ["read /hello.txt"]
 
 
-def test_a_claimed_hash_does_not_key_the_bytes() -> None:
-    """The state keys bytes by the hash it computes. A file mounted with
-    a wrong hash is read through its accessor and kept under its real
-    hash, so a later mount that names the real hash reads nothing."""
+def test_bytes_that_are_not_the_shown_hashs_are_refused() -> None:
+    """A file whose bytes are not the ones its hash names is refused: the
+    tree changed after it was shown, as a work tree does when it is
+    edited. The state keeps the bytes under the hash it computed, so a
+    later mount that names that hash reads nothing."""
     from huggorm_bindings import EvalState
 
     store = dummy()
     state = EvalState(store)
-    wrong = {"/hello.txt": hashlib.sha256(b"something else\n").hexdigest()}
+    shown = hashlib.sha256(b"something else\n").hexdigest()
     salted = {**SOURCE, "/salt": b"1\n"}
     first, second = Calls(SOURCE), Calls(salted)
-    for tree, content, hashes in ((first, SOURCE, wrong), (second, salted, hashes_of(salted))):
-        path = dummy().add_accessor_to_store("source", Memory(content))
-        state.mount(tree, path=path, listing=Memory(content).list_nar("/", True), hashes=hashes)
-        entry = f"{store.print_store_path(path)}/hello.txt"
-        assert state.eval_expr(f"builtins.readFile {entry}").string_value() == "hello\n"
+
+    path = dummy().add_accessor_to_store("source", Memory(SOURCE))
+    state.mount(first, path=path, listing=Memory(SOURCE).list_nar("/", True), hashes={"/hello.txt": shown})
+    entry = f"{store.print_store_path(path)}/hello.txt"
+    with pytest.raises(NixError, match=f"'/hello.txt' in '.*' changed after its tree was shown: its hash was {shown}"):
+        state.eval_expr(f"builtins.readFile {entry}").string_value()
     assert first.calls == ["read /hello.txt"]
+
+    path = dummy().add_accessor_to_store("source", Memory(salted))
+    state.mount(second, path=path, listing=Memory(salted).list_nar("/", True), hashes=hashes_of(salted))
+    entry = f"{store.print_store_path(path)}/hello.txt"
+    assert state.eval_expr(f"builtins.readFile {entry}").string_value() == "hello\n"
     assert second.calls == []
