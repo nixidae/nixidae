@@ -487,6 +487,70 @@ async def test_a_tree_that_is_not_the_narhash_its_input_names_is_refused(repo: _
     assert _mismatch(refused.value) == (wrong, right)
 
 
+@pytest.mark.parametrize(
+    ("attrs", "here"),
+    [
+        pytest.param({"type": "path", "path": "/x"}, True, id="path"),
+        pytest.param({"type": "git", "url": "file:///x"}, True, id="git-file"),
+        pytest.param({"type": "tarball", "url": "file:///x.tar.gz"}, True, id="tarball-file"),
+        pytest.param({"type": "github", "owner": "o", "repo": "r"}, False, id="github"),
+        pytest.param({"type": "git", "url": "https://example.invalid/r"}, False, id="git-https"),
+        pytest.param({"type": "tarball", "url": "https://example.invalid/x.tar.gz"}, False, id="tarball-https"),
+    ],
+)
+def test_an_input_on_this_machines_disk_is_one_with_a_file_url(attrs: dict[str, str], here: bool) -> None:
+    assert show.on_this_machine(input_from_attrs({**attrs})) is here
+
+
+async def test_a_server_fetches_what_it_can_reach_and_a_local_state_fetches_everything(
+    repo: _Repo, server: Server
+) -> None:
+    rev = repo.commit({"default.nix": NIX, "answer.nix": "42"})
+    forge = input_from_attrs({"type": "github", "owner": "o", "repo": "r"})
+    async with AsyncSession(DUMMY) as local, remote.connect(server.path) as client:
+        here = local.eval(local.store(), NO_GLOBAL)
+        far = await client.acquire(AsyncEvalState, await client.acquire(AsyncStore, DUMMY), NO_GLOBAL)
+        assert show.form_for(here, _at(repo, rev)) is show.Form.FETCH
+        assert show.form_for(here, forge) is show.Form.FETCH
+        assert show.form_for(far, _at(repo, rev)) is show.Form.CALLBACKS
+        assert show.form_for(far, forge) is show.Form.FETCH
+
+
+async def test_each_form_mounts_the_same_tree(repo: _Repo, tmp_path: pathlib.Path, callback_server: Server) -> None:
+    """In process Nix mounts the work tree itself; on a server the
+    client shows it through callbacks, or, told to, the server fetches
+    it from the disk the two share here. One path, one value."""
+    _dirty(repo)
+    oracle = EvalState(Store(str(tmp_path / "oracle")), NO_GLOBAL).mount_input(_at(repo)).path()
+    # Chroot stores: Nix 2.34's `mount_input` copies the tree into one.
+    async with (
+        AsyncSession(str(tmp_path / "here")) as local,
+        remote.connect(callback_server.path, experimental_callbacks=True) as client,
+    ):
+        here = local.eval(local.store(), NO_GLOBAL)
+        in_process = await show.mounted(here, _at(repo))
+        values = []
+        shown = []
+        for form in (None, show.Form.FETCH):
+            store = await client.acquire(AsyncStore, str(tmp_path / f"far-{form}"))
+            far = await client.acquire(AsyncEvalState, store, NO_GLOBAL)
+            shown.append(await show.mounted(far, _at(repo), here=here, form=form))
+            values.append(await _evaluated(far, store, shown[-1].path))
+        through_callbacks, fetched_there = shown
+    assert in_process.path == through_callbacks.path == fetched_there.path == oracle
+    assert in_process.mount is None and fetched_there.mount is None
+    assert through_callbacks.mount is not None
+    assert values == [{"answer": 43, "files": ["answer.nix", "default.nix", "salt.nix"]}] * 2
+
+
+async def test_callbacks_need_a_state_in_this_process(repo: _Repo, callback_server: Server) -> None:
+    repo.commit({"default.nix": NIX, "answer.nix": "42"})
+    async with remote.connect(callback_server.path, experimental_callbacks=True) as client:
+        far = await client.acquire(AsyncEvalState, await client.acquire(AsyncStore, DUMMY), NO_GLOBAL)
+        with pytest.raises(ValueError, match="through callbacks needs a state in this process"):
+            await show.mounted(far, _at(repo))
+
+
 Mounter = Callable[[AsyncEvalState, Input], Awaitable[StorePath]]
 
 
