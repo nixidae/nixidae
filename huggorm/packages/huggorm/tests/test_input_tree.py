@@ -7,6 +7,7 @@ makes its own repository: a new commit has a fingerprint no earlier run
 wrote into Nix's fetcher cache.
 """
 
+import dataclasses
 import io
 import json
 import pathlib
@@ -18,7 +19,7 @@ from collections.abc import Awaitable, Callable
 import pytest
 from conftest import Server
 
-from huggorm import remote
+from huggorm import remote, show
 from huggorm.session import AsyncSession
 from huggorm_bindings import (
     EvalState,
@@ -43,7 +44,7 @@ pytestmark = pytest.mark.usefixtures("flakes")
 NO_GLOBAL = {"flake-registry": ""}
 # Hashing needs no store, and a read-only one refuses the add.
 DUMMY = "dummy://?read-only=false"
-NIX = '{ answer = import ./answer.nix; files = builtins.attrNames (builtins.readDir ./.); }'
+NIX = "{ answer = import ./answer.nix; files = builtins.attrNames (builtins.readDir ./.); }"
 
 
 class _Repo:
@@ -321,6 +322,169 @@ async def test_a_servers_tree_does_not_cross_to_a_client(repo: _Repo, tmp_path: 
         state = await client.acquire(AsyncEvalState, store, NO_GLOBAL)
         with pytest.raises(Exception, match="SourceAccessor crosses only from a client"):
             await state.input_accessor(_at(repo, rev))
+
+
+class _Counted(SourceAccessor):
+    """Nix's accessor, with each call it answers written down."""
+
+    def __init__(self, below: SourceAccessor) -> None:
+        super().__init__(below)
+        self.calls: list[str] = []
+
+    def maybe_lstat(self, path: str) -> Stat | None:
+        self.calls.append(f"lstat {path}")
+        return super().maybe_lstat(path)
+
+    def read_directory(self, path: str) -> dict[str, FileType | None]:
+        self.calls.append(f"list {path}")
+        return super().read_directory(path)
+
+    def read_link(self, path: str) -> str:
+        self.calls.append(f"link {path}")
+        return super().read_link(path)
+
+    def read_file(self, path: str) -> bytes:
+        self.calls.append(f"read {path}")
+        return super().read_file(path)
+
+
+def _counted(tree: show.Tree) -> tuple[show.Tree, _Counted]:
+    counted = _Counted(tree.accessor)
+    return dataclasses.replace(tree, accessor=counted), counted
+
+
+async def _evaluated(state: AsyncEvalState, store: AsyncStore, path: StorePath) -> object:
+    entry = f"{await store.print_store_path(path)}/default.nix"
+    return json.loads(await (await state.eval_file(entry)).to_json())
+
+
+def _dirty(repo: _Repo) -> None:
+    """A commit, then an edit to one tracked file and an untracked file.
+    Each file holds the repository's path, so no other test's tree has
+    the same store path."""
+    repo.commit({"default.nix": NIX, "answer.nix": "42", "salt.nix": f'"{repo.root}"'})
+    (repo.root / "answer.nix").write_text("43")
+    (repo.root / "untracked.nix").write_text("1")
+
+
+async def test_a_work_tree_shows_on_a_server_as_the_server_would_mount_it(
+    repo: _Repo, tmp_path: pathlib.Path, callback_server: Server
+) -> None:
+    """The client fetches and describes its work tree, and the server
+    mounts it at the path its own `mount_input` would: the edit is in,
+    the untracked file is not. The mount reads nothing back; evaluating
+    reads only the contents of the files evaluated."""
+    _dirty(repo)
+    oracle = EvalState(Store(str(tmp_path / "oracle")), NO_GLOBAL).mount_input(_at(repo))
+    async with (
+        AsyncSession(DUMMY) as local,
+        remote.connect(callback_server.path, experimental_callbacks=True) as client,
+    ):
+        tree, counted = _counted(await show.fetched(local.eval(local.store(), NO_GLOBAL), _at(repo)))
+        store = await client.acquire(AsyncStore, DUMMY)
+        state = await client.acquire(AsyncEvalState, store, NO_GLOBAL)
+        shown = await show.show(state, tree)
+        assert counted.calls == []
+        got = await _evaluated(state, store, shown.path)
+    assert got == {"answer": 43, "files": ["answer.nix", "default.nix", "salt.nix"]}
+    assert sorted(counted.calls) == ["read /answer.nix", "read /default.nix"]
+    assert shown.path == oracle.path()
+    assert shown.locked.to_attrs()["narHash"] == tree.shape.nar_hash().sri()
+
+
+async def test_a_server_with_another_store_directory_names_its_own_path(
+    repo: _Repo, tmp_path: pathlib.Path, callback_server: Server
+) -> None:
+    """A store path holds its store directory in its hash, so the client
+    sends the NAR hash and the server's store makes the path: the one
+    the server's own `mount_input` gives, not the client's."""
+    _dirty(repo)
+    elsewhere = "dummy://?read-only=false&store=/elsewhere/store"
+    here = EvalState(Store(str(tmp_path / "oracle")), NO_GLOBAL).mount_input(_at(repo)).path()
+    async with (
+        AsyncSession(DUMMY) as local,
+        remote.connect(callback_server.path, experimental_callbacks=True) as client,
+    ):
+        tree = await show.fetched(local.eval(local.store(), NO_GLOBAL), _at(repo))
+        store = await client.acquire(AsyncStore, elsewhere)
+        state = await client.acquire(AsyncEvalState, store, NO_GLOBAL)
+        shown = await show.show(state, tree)
+        printed = await store.print_store_path(shown.path)
+        got = await _evaluated(state, store, shown.path)
+        theirs = (await (await client.acquire(AsyncEvalState, store, NO_GLOBAL)).mount_input(_at(repo))).path()
+    assert printed.startswith("/elsewhere/store/")
+    assert shown.path == theirs
+    assert shown.path != here
+    assert got == {"answer": 43, "files": ["answer.nix", "default.nix", "salt.nix"]}
+
+
+async def test_without_its_shape_a_tree_is_read_through_to_hash_it(repo: _Repo, callback_server: Server) -> None:
+    """The control for the test above: the same tree mounted with no
+    shape is read over the link, every file, to hash it."""
+    _dirty(repo)
+    async with (
+        AsyncSession(DUMMY) as local,
+        remote.connect(callback_server.path, experimental_callbacks=True) as client,
+    ):
+        tree, counted = _counted(await show.fetched(local.eval(local.store(), NO_GLOBAL), _at(repo)))
+        store = await client.acquire(AsyncStore, DUMMY)
+        state = await client.acquire(AsyncEvalState, store, NO_GLOBAL)
+        await state.mount(tree.accessor)
+    assert {"read /answer.nix", "read /default.nix", "read /salt.nix"} <= set(counted.calls)
+
+
+async def test_after_an_edit_the_server_reads_only_the_edited_file(repo: _Repo, callback_server: Server) -> None:
+    """The headline of nixidae/nixidae#1668 step 2. An edit moves the tree
+    to a new path, and the server answers every unchanged file with the
+    bytes it read for the last one."""
+    _dirty(repo)
+    async with (
+        AsyncSession(DUMMY) as local,
+        remote.connect(callback_server.path, experimental_callbacks=True) as client,
+    ):
+        client_state = local.eval(local.store(), NO_GLOBAL)
+        store = await client.acquire(AsyncStore, DUMMY)
+        state = await client.acquire(AsyncEvalState, store, NO_GLOBAL)
+        first = await show.show(state, (await show.fetched(client_state, _at(repo))))
+        assert (await _evaluated(state, store, first.path)) == {
+            "answer": 43,
+            "files": ["answer.nix", "default.nix", "salt.nix"],
+        }
+        (repo.root / "answer.nix").write_text("44")
+        tree, counted = _counted(await show.fetched(client_state, _at(repo)))
+        second = await show.show(state, tree)
+        got = await _evaluated(state, store, second.path)
+    assert second.path != first.path
+    assert got == {"answer": 44, "files": ["answer.nix", "default.nix", "salt.nix"]}
+    assert counted.calls == ["read /answer.nix"]
+
+
+async def test_a_file_edited_after_its_tree_was_shown_is_refused(repo: _Repo, callback_server: Server) -> None:
+    """The path names the tree as it was described. A work tree is live,
+    so a file edited after that is not the tree's any more."""
+    _dirty(repo)
+    async with (
+        AsyncSession(DUMMY) as local,
+        remote.connect(callback_server.path, experimental_callbacks=True) as client,
+    ):
+        tree = await show.fetched(local.eval(local.store(), NO_GLOBAL), _at(repo))
+        store = await client.acquire(AsyncStore, DUMMY)
+        state = await client.acquire(AsyncEvalState, store, NO_GLOBAL)
+        shown = await show.show(state, tree)
+        (repo.root / "answer.nix").write_text("44")
+        with pytest.raises(NixError, match=r"'/answer\.nix' in '.*' changed after its tree was shown"):
+            await _evaluated(state, store, shown.path)
+
+
+async def test_a_tree_that_is_not_the_narhash_its_input_names_is_refused(repo: _Repo) -> None:
+    rev = repo.commit({"default.nix": NIX, "answer.nix": "42"})
+    wrong = "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+    async with AsyncSession(DUMMY) as local:
+        state = local.eval(local.store(), NO_GLOBAL)
+        with pytest.raises(NixError) as refused:
+            await show.fetched(state, _at(repo, rev, narHash=wrong))
+        right = (await show.fetched(state, _at(repo, rev))).shape.nar_hash().sri()
+    assert _mismatch(refused.value) == (wrong, right)
 
 
 Mounter = Callable[[AsyncEvalState, Input], Awaitable[StorePath]]

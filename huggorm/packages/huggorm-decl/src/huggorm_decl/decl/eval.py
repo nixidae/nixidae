@@ -1952,15 +1952,33 @@ class EvalState:
 
     @blocks
     @needs(Local("huggorm_decl/cpp/mount_input.hpp"))
-    def lock_input(self, source: Input) -> Input:
+    def lock_input(self, source: Input, nar_hash: Opt[Hash] = None) -> Input:
         """`source` locked, as this state's last fetch of it found it:
         the `rev` a branch points at, the `lastModified` of a commit. So
         after `input_accessor` it describes that same tree, even when the
         branch has moved since. A state that has not fetched `source`, or
         whose cache a later fetch cleared, fetches it now.
 
+        `nar_hash` is the tree's, from `tree_shape`: the lock then holds
+        it as `narHash`, as `mount_input`'s does, and a `narHash` in
+        `source` that differs is refused, as `mount_input` refuses it.
+
         BLOCKS: a remote input downloads."""
-        Cxx("return huggorm::input_tree(self.state(), source).lockedInput;")
+        Cxx("""
+            auto locked = huggorm::input_tree(self.state(), source).lockedInput;
+            if (nar_hash) {
+                auto got = nar_hash->to_string(nix::HashFormat::SRI, true);
+                // Nix's `mountInput` prints the two the other way round.
+                if (auto expected = source.getNarHash(); expected && *expected != *nar_hash)
+                    throw nix::Error(
+                        "NAR hash mismatch in input '%s', expected '%s' but got '%s'",
+                        source.to_string(),
+                        expected->to_string(nix::HashFormat::SRI, true),
+                        got);
+                locked.attrs.insert_or_assign("narHash", got);
+            }
+            return locked;
+        """)
 
     @blocks
     @needs(Local("huggorm_decl/cpp/mount_input.hpp"))
