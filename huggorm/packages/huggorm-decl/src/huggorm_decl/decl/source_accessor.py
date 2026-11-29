@@ -38,6 +38,7 @@ from huggorm_dsl.declare import (
     Opt,
     Path,
     Str,
+    Vec,
     binding,
     calls_back,
     header,
@@ -141,7 +142,8 @@ class SourceAccessor:
 
 
 @header(Local("huggorm_decl/cpp/source_accessor.hpp"))
-@binding(cxx="huggorm::Mount", holder="shared_ptr", threading="pool", blocking=False)
+# Blocking: `supply` hashes every file it is given.
+@binding(cxx="huggorm::Mount", holder="shared_ptr", threading="pool", blocking=True)
 class Mount:
     """A tree an `EvalState` shows at a store path: what `EvalState.mount`
     answers.
@@ -167,6 +169,26 @@ class Mount:
         the same files: the path names their content, and the evaluator
         keeps what it read through the old tree."""
         Cxx("self.rebind(accessor);")
+
+    def lacking(self) -> Vec[Str]:
+        """The hashes the tree was shown with whose file bytes the state
+        does not hold: what a read would ask the client for."""
+        Cxx("return self.lacking();")
+
+    def supply(self, contents: Vec[Bytes]) -> U64:
+        """Keep `contents`, the bytes of files the tree was shown with,
+        in the state, so no read asks the client for them. Answers how
+        many the state holds now: past its budget it keeps no more, and
+        those files are read through the tree. Bytes whose hash is no
+        file shown are refused.
+
+        BLOCKS: it hashes every file."""
+        Cxx("""
+            uint64_t held = 0;
+            for (auto & data : contents)
+                held += self.supply(std::string(data.c_str(), data.size()));
+            return held;
+        """)
 
 
 @needs(Local("huggorm_decl/cpp/source_accessor.hpp"))

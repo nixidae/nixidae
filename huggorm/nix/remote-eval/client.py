@@ -130,6 +130,7 @@ class Options:
     files: pathlib.Path | None
     git: bool
     edit: pathlib.Path | None
+    send: bool
     fetch_from: str | None
     rev: str | None
     store: str
@@ -160,6 +161,9 @@ class Report:
     # With `--edit`: the evaluation after the edit, on a new mount.
     edited: Pass | None = None
     edited_value: Any = None  # Any: the project's own JSON, passed through.
+    # With `--send`: what the client sent at each mount.
+    sent: show.Sent | None = None
+    edited_sent: show.Sent | None = None
     seconds: dict[str, float] = field(default_factory=dict)
 
 
@@ -194,6 +198,7 @@ async def run(options: Options) -> Report:
     async with AsyncSession(DUMMY) as local:
         here = local.eval(local.store())
         tree: Tracked | Counted | None = None
+        fetched: show.Tree | None = None
         work_tree: show.Tree | None = None
         local_path: StorePath | None = None
         remote_input: Input | None = None
@@ -232,8 +237,13 @@ async def run(options: Options) -> Report:
                 fetched_there = await show.mounted(state, remote_input)
                 report.form = show.form_for(state, remote_input)
                 at = fetched_there.path
-            elif work_tree is not None:
-                at = (await show.show(state, work_tree)).path
+            elif work_tree is not None and fetched is not None:
+                shown_tree = await show.show(state, work_tree)
+                at = shown_tree.path
+                if options.send and shown_tree.mount is not None:
+                    # Through the accessor that counts nothing: these reads
+                    # are this process's own, not the server's.
+                    report.sent = await show.send_lacking(shown_tree.mount, fetched)
             else:
                 at = await (await state.mount(tree, "source", local_path)).path()
             report.seconds["mount"] = time.monotonic() - started
@@ -250,7 +260,11 @@ async def run(options: Options) -> Report:
                 await anyio.Path(options.root / options.edit).write_text(f"edited {time.time_ns()}\n")
                 fetched = await described(here, options.root, report, "describe_edited")
                 edited = Counted(fetched.accessor)
+                started = time.monotonic()
                 again = await show.show(state, dataclasses.replace(fetched, accessor=edited))
+                if options.send and again.mount is not None:
+                    report.edited_sent = await show.send_lacking(again.mount, fetched)
+                report.seconds["mount_edited"] = time.monotonic() - started
                 report.edited, report.edited_value = await evaluate(
                     state, edited, options.expr, await store.print_store_path(again.path)
                 )
@@ -274,6 +288,7 @@ def main() -> None:
     parser.add_argument("--files", type=pathlib.Path, help="the files to show, one relative path a line")
     parser.add_argument("--git", action="store_true", help="ROOT is a git work tree, shown as Nix fetches it")
     parser.add_argument("--edit", type=pathlib.Path, help="with --git: edit this file, show the tree again")
+    parser.add_argument("--send", action="store_true", help="with --git: send the files the server lacks")
     parser.add_argument("--fetch-from", help="a git URL the server fetches itself, in place of ROOT")
     parser.add_argument("--rev", help="with --fetch-from: the commit")
     parser.add_argument("--store", default="daemon", help="the store URI the server opens")
@@ -296,6 +311,7 @@ def main() -> None:
         files=args.files,
         git=args.git,
         edit=args.edit,
+        send=args.send,
         fetch_from=args.fetch_from,
         rev=args.rev,
         store=args.store,

@@ -46,6 +46,12 @@ public:
         return i->second;
     }
 
+    bool holds(const std::string & hash) const
+    {
+        std::lock_guard lock(mutex_);
+        return contents_.contains(hash);
+    }
+
     /** Keep `data`, and answer the hash it is kept under. */
     std::string keep(std::string data)
     {

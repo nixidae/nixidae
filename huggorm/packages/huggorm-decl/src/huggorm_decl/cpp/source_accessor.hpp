@@ -19,9 +19,11 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <set>
 #include <string>
 #include <type_traits>
 #include <utility>
+#include <vector>
 
 #include "nix/util/error.hh"
 #include "nix/util/serialise.hh"
@@ -307,8 +309,39 @@ public:
     void learnHashes(const Map & hashes)
     {
         std::lock_guard lock(mutex_);
-        for (auto & [path, hash] : hashes)
+        for (auto & [path, hash] : hashes) {
             shown_.insert_or_assign(nix::CanonPath(path).abs(), hash);
+            shownHashes_.insert(hash);
+        }
+    }
+
+    /** The shown hashes whose bytes the state does not hold. */
+    std::vector<std::string> lacking() const
+    {
+        std::lock_guard lock(mutex_);
+        std::vector<std::string> missing;
+        for (auto & hash : shownHashes_)
+            if (!contents_->holds(hash))
+                missing.push_back(hash);
+        return missing;
+    }
+
+    /**
+     * Keep `data` in the state, as a read through the tree would, and
+     * answer whether the state holds it now: past its budget it does
+     * not. Bytes that are no shown file are refused, so a client can
+     * add only what the tree it showed holds.
+     */
+    bool supply(std::string data)
+    {
+        auto hash = FileContents::hashOf(data);
+        {
+            std::lock_guard lock(mutex_);
+            if (!shownHashes_.contains(hash))
+                throw nix::Error("bytes that hash to %s are no file shown at '%s'", hash, path_.to_string());
+        }
+        contents_->keep(std::move(data));
+        return contents_->holds(hash);
     }
 
     void readFile(const nix::CanonPath & path, nix::Sink & sink, nix::fun<void(uint64_t)> sizeCallback) override
@@ -419,6 +452,7 @@ private:
     // computed of bytes it read, which a later read of a live tree such
     // as havsorm's need not match.
     std::map<std::string, std::string> shown_;
+    std::set<std::string> shownHashes_;
     std::map<std::string, std::string> hashes_;
     std::shared_ptr<FileContents> contents_;
     bool complete_ = false;

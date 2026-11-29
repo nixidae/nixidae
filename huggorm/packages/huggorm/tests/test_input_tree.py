@@ -531,24 +531,97 @@ async def test_each_form_mounts_the_same_tree(repo: _Repo, tmp_path: pathlib.Pat
         in_process = await show.mounted(here, _at(repo))
         values = []
         shown = []
-        for form in (None, show.Form.FETCH):
+        for form in (None, show.Form.FETCH, show.Form.CONTENTS):
             store = await client.acquire(AsyncStore, str(tmp_path / f"far-{form}"))
             far = await client.acquire(AsyncEvalState, store, NO_GLOBAL)
             shown.append(await show.mounted(far, _at(repo), here=here, form=form))
             values.append(await _evaluated(far, store, shown[-1].path))
-        through_callbacks, fetched_there = shown
-    assert in_process.path == through_callbacks.path == fetched_there.path == oracle
+        through_callbacks, fetched_there, sent = shown
+    assert in_process.path == through_callbacks.path == fetched_there.path == sent.path == oracle
+    assert in_process.locked.to_attrs() == through_callbacks.locked.to_attrs() == sent.locked.to_attrs()
     assert in_process.mount is None and fetched_there.mount is None
-    assert through_callbacks.mount is not None
-    assert values == [{"answer": 43, "files": ["answer.nix", "default.nix", "salt.nix"]}] * 2
+    assert through_callbacks.mount is not None and through_callbacks.sent is None
+    assert sent.sent is not None
+    assert (sent.sent.files, sent.sent.kept) == (3, 3)
+    assert values == [{"answer": 43, "files": ["answer.nix", "default.nix", "salt.nix"]}] * 3
+
+
+async def test_a_sent_tree_evaluates_with_no_read_back(repo: _Repo, callback_server: Server) -> None:
+    """The headline of nixidae/nixidae#1668 step 4: the client sends the
+    bytes the state lacks in one transfer, and evaluating calls back for
+    none of them. After an edit only the edited file is sent."""
+    _dirty(repo)
+    async with (
+        AsyncSession(DUMMY) as local,
+        remote.connect(callback_server.path, experimental_callbacks=True) as client,
+    ):
+        client_state = local.eval(local.store(), NO_GLOBAL)
+        store = await client.acquire(AsyncStore, DUMMY)
+        state = await client.acquire(AsyncEvalState, store, NO_GLOBAL)
+        tree, counted = _counted(await show.fetched(client_state, _at(repo)))
+        first = await show.show(state, tree, send=True)
+        assert sorted(counted.calls) == ["read /answer.nix", "read /default.nix", "read /salt.nix"]
+        counted.calls.clear()
+        assert (await _evaluated(state, store, first.path)) == {
+            "answer": 43,
+            "files": ["answer.nix", "default.nix", "salt.nix"],
+        }
+        assert counted.calls == []
+        (repo.root / "answer.nix").write_text("44")
+        tree, counted = _counted(await show.fetched(client_state, _at(repo)))
+        second = await show.show(state, tree, send=True)
+        assert counted.calls == ["read /answer.nix"]
+        counted.calls.clear()
+        got = await _evaluated(state, store, second.path)
+    assert got == {"answer": 44, "files": ["answer.nix", "default.nix", "salt.nix"]}
+    assert counted.calls == []
+    assert first.sent is not None
+    assert (first.sent.files, first.sent.kept) == (3, 3)
+    assert second.sent == show.Sent(files=1, size=2, kept=1)
+
+
+async def test_a_file_not_sent_is_read_through_the_tree(repo: _Repo, callback_server: Server) -> None:
+    """The control for the test above: a file the state lacks and was
+    not sent is read back, and only that one."""
+    _dirty(repo)
+    async with (
+        AsyncSession(DUMMY) as local,
+        remote.connect(callback_server.path, experimental_callbacks=True) as client,
+    ):
+        tree, counted = _counted(await show.fetched(local.eval(local.store(), NO_GLOBAL), _at(repo)))
+        store = await client.acquire(AsyncStore, DUMMY)
+        state = await client.acquire(AsyncEvalState, store, NO_GLOBAL)
+        shown = await show.show(state, tree)
+        assert shown.mount is not None
+        assert await shown.mount.supply([NIX.encode()]) == 1
+        got = await _evaluated(state, store, shown.path)
+    assert got == {"answer": 43, "files": ["answer.nix", "default.nix", "salt.nix"]}
+    assert counted.calls == ["read /answer.nix"]
+
+
+async def test_bytes_that_are_no_shown_file_are_refused(repo: _Repo, callback_server: Server) -> None:
+    _dirty(repo)
+    async with (
+        AsyncSession(DUMMY) as local,
+        remote.connect(callback_server.path, experimental_callbacks=True) as client,
+    ):
+        tree = await show.fetched(local.eval(local.store(), NO_GLOBAL), _at(repo))
+        state = await client.acquire(AsyncEvalState, await client.acquire(AsyncStore, DUMMY), NO_GLOBAL)
+        shown = await show.show(state, tree)
+        assert shown.mount is not None
+        lacking = await shown.mount.lacking()
+        with pytest.raises(NixError, match=r"bytes that hash to [0-9a-f]{64} are no file shown at"):
+            await shown.mount.supply([b"not a file of the tree"])
+        assert await shown.mount.lacking() == lacking
 
 
 async def test_callbacks_need_a_state_in_this_process(repo: _Repo, callback_server: Server) -> None:
     repo.commit({"default.nix": NIX, "answer.nix": "42"})
     async with remote.connect(callback_server.path, experimental_callbacks=True) as client:
         far = await client.acquire(AsyncEvalState, await client.acquire(AsyncStore, DUMMY), NO_GLOBAL)
-        with pytest.raises(ValueError, match="through callbacks needs a state in this process"):
-            await show.mounted(far, _at(repo))
+        for form in (None, show.Form.CONTENTS):
+            with pytest.raises(ValueError, match=f"in form {form or 'callbacks'} needs a state in this process"):
+                await show.mounted(far, _at(repo), form=form)
 
 
 Mounter = Callable[[AsyncEvalState, Input], Awaitable[StorePath]]
