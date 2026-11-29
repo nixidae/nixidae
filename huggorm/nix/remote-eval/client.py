@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import collections
+import dataclasses
 import json
 import pathlib
 import posixpath
@@ -22,8 +23,18 @@ from typing import Any
 import anyio
 import asyncssh
 
-from huggorm import ServerOptions, remote, ssh
-from huggorm_bindings import FileType, SourceAccessor, Stat, Store, filesystem_accessor
+from huggorm import ServerOptions, remote, show, ssh
+from huggorm.session import AsyncSession
+from huggorm_bindings import (
+    FileType,
+    SourceAccessor,
+    Stat,
+    Store,
+    StorePath,
+    filesystem_accessor,
+    input_from_attrs,
+    load_config,
+)
 from huggorm_generated import AsyncEvalState, AsyncStore
 
 # Hashing needs no store: the client computes the mount's store path itself.
@@ -39,6 +50,31 @@ def visible(files: Iterable[str]) -> frozenset[str]:
             shown.add(path)
             path = posixpath.dirname(path)
     return frozenset(shown)
+
+
+class Counted(SourceAccessor):
+    """`below`, with the calls to each hook counted."""
+
+    def __init__(self, below: SourceAccessor) -> None:
+        super().__init__(below)
+        self.calls: collections.Counter[str] = collections.Counter()
+        self.hidden_asked: set[str] = set()
+
+    def maybe_lstat(self, path: str) -> Stat | None:
+        self.calls["maybe_lstat"] += 1
+        return super().maybe_lstat(path)
+
+    def read_directory(self, path: str) -> dict[str, FileType | None]:
+        self.calls["read_directory"] += 1
+        return super().read_directory(path)
+
+    def read_link(self, path: str) -> str:
+        self.calls["read_link"] += 1
+        return super().read_link(path)
+
+    def read_file(self, path: str) -> bytes:
+        self.calls["read_file"] += 1
+        return super().read_file(path)
 
 
 class Tracked(SourceAccessor):
@@ -91,6 +127,8 @@ class Options:
     python: str
     root: pathlib.Path
     files: pathlib.Path | None
+    git: bool
+    edit: pathlib.Path | None
     store: str
     expr: str
     escape: str | None
@@ -114,6 +152,9 @@ class Report:
     hidden_asked: list[str] = field(default_factory=list)
     calls_mount: dict[str, int] = field(default_factory=dict)
     passes: list[Pass] = field(default_factory=list)
+    # With `--edit`: the evaluation after the edit, on a new mount.
+    edited: Pass | None = None
+    edited_value: Any = None  # Any: the project's own JSON, passed through.
     seconds: dict[str, float] = field(default_factory=dict)
 
 
@@ -123,56 +164,88 @@ def shown_by(files: pathlib.Path | None) -> frozenset[str] | None:
     return visible(line for line in files.read_text().splitlines() if line)
 
 
-async def evaluate(state: AsyncEvalState, tree: Tracked, expr: str, base: str) -> tuple[Pass, Any]:
+async def evaluate(state: AsyncEvalState, tree: Tracked | Counted, expr: str, base: str) -> tuple[Pass, Any]:
     tree.calls.clear()
     started = time.monotonic()
     value = json.loads(await (await state.eval_expr(expr, base)).to_json())
     return Pass(time.monotonic() - started, dict(tree.calls)), value
 
 
+async def described(here: AsyncEvalState, root: pathlib.Path, report: Report, step: str) -> show.Tree:
+    """The work tree at `root`, fetched and described in this process."""
+    started = time.monotonic()
+    tree = await show.fetched(here, input_from_attrs({"type": "git", "url": f"file://{root}"}))
+    report.seconds[step] = time.monotonic() - started
+    return tree
+
+
 async def run(options: Options) -> Report:
     report = Report()
     shown = shown_by(options.files)
     report.shown_files = None if shown is None else len(shown)
-    started = time.monotonic()
-    local = Store(DUMMY).add_accessor_to_store("source", Tracked(options.root, shown))
-    report.seconds["hash_locally"] = time.monotonic() - started
     server = ServerOptions(callbacks=True, load_config=options.load_config)
-    started = time.monotonic()
-    async with (
-        asyncssh.connect(
-            options.server, options.port, username=options.user, client_keys=[str(options.key)], known_hosts=None
-        ) as connection,
-        (
-            ssh.provisioned(connection, server, python=options.python)
-            if options.provision
-            else ssh.spawned(connection, ssh.server_command(server, python=options.python))
-        ) as dial,
-        remote.connect(dial, experimental_callbacks=True) as client,
-    ):
-        store = await client.acquire(AsyncStore, options.store)
-        state = await client.acquire(AsyncEvalState, store, options.settings)
-        report.seconds["connect"] = time.monotonic() - started
-
-        tree = Tracked(options.root, shown)
+    async with AsyncSession(DUMMY) as local:
+        here = local.eval(local.store())
+        tree: Tracked | Counted
+        work_tree: show.Tree | None = None
+        local_path: StorePath | None = None
+        if options.git:
+            # The client's own nix.conf turns on the feature `fetchTree` needs.
+            load_config()
+            fetched = await described(here, options.root, report, "describe")
+            tree = Counted(fetched.accessor)
+            work_tree = dataclasses.replace(fetched, accessor=tree)
+        else:
+            started = time.monotonic()
+            local_path = Store(DUMMY).add_accessor_to_store("source", Tracked(options.root, shown))
+            report.seconds["hash_locally"] = time.monotonic() - started
+            tree = Tracked(options.root, shown)
         started = time.monotonic()
-        at = await (await state.mount(tree, "source", local)).path()
-        report.seconds["mount"] = time.monotonic() - started
-        report.calls_mount = dict(tree.calls)
-        report.mounted_at = await store.print_store_path(at)
+        async with (
+            asyncssh.connect(
+                options.server, options.port, username=options.user, client_keys=[str(options.key)], known_hosts=None
+            ) as connection,
+            (
+                ssh.provisioned(connection, server, python=options.python)
+                if options.provision
+                else ssh.spawned(connection, ssh.server_command(server, python=options.python))
+            ) as dial,
+            remote.connect(dial, experimental_callbacks=True) as client,
+        ):
+            store = await client.acquire(AsyncStore, options.store)
+            state = await client.acquire(AsyncEvalState, store, options.settings)
+            report.seconds["connect"] = time.monotonic() - started
 
-        # Each pass a fresh EvalState over the same mount would be cold
-        # again; the same state shows what its caches save.
-        for _ in range(options.repeat):
-            done, report.value = await evaluate(state, tree, options.expr, report.mounted_at)
-            report.passes.append(done)
+            started = time.monotonic()
+            if work_tree is not None:
+                at = (await show.show(state, work_tree)).path
+            else:
+                at = await (await state.mount(tree, "source", local_path)).path()
+            report.seconds["mount"] = time.monotonic() - started
+            report.calls_mount = dict(tree.calls)
+            report.mounted_at = await store.print_store_path(at)
 
-        if options.escape is not None:
-            try:
-                await state.eval_expr(options.escape)
-            except Exception as error:  # noqa: BLE001 -- the error text is the result
-                report.escape_error = str(error)
-        report.hidden_asked = sorted(tree.hidden_asked)
+            # Each pass a fresh EvalState over the same mount would be cold
+            # again; the same state shows what its caches save.
+            for _ in range(options.repeat):
+                done, report.value = await evaluate(state, tree, options.expr, report.mounted_at)
+                report.passes.append(done)
+
+            if work_tree is not None and options.edit is not None:
+                await anyio.Path(options.root / options.edit).write_text(f"edited {time.time_ns()}\n")
+                fetched = await described(here, options.root, report, "describe_edited")
+                edited = Counted(fetched.accessor)
+                again = await show.show(state, dataclasses.replace(fetched, accessor=edited))
+                report.edited, report.edited_value = await evaluate(
+                    state, edited, options.expr, await store.print_store_path(again.path)
+                )
+
+            if options.escape is not None:
+                try:
+                    await state.eval_expr(options.escape)
+                except Exception as error:  # noqa: BLE001 -- the error text is the result
+                    report.escape_error = str(error)
+            report.hidden_asked = sorted(tree.hidden_asked)
     return report
 
 
@@ -184,6 +257,8 @@ def main() -> None:
     parser.add_argument("--python", required=True, help="the interpreter on the server")
     parser.add_argument("--root", type=pathlib.Path, required=True)
     parser.add_argument("--files", type=pathlib.Path, help="the files to show, one relative path a line")
+    parser.add_argument("--git", action="store_true", help="ROOT is a git work tree, shown as Nix fetches it")
+    parser.add_argument("--edit", type=pathlib.Path, help="with --git: edit this file, show the tree again")
     parser.add_argument("--store", default="daemon", help="the store URI the server opens")
     parser.add_argument("--expr", default="import ./default.nix", help="evaluated in the mounted tree")
     parser.add_argument("--escape", help="an expression that must fail on the server")
@@ -202,6 +277,8 @@ def main() -> None:
         python=args.python,
         root=args.root,
         files=args.files,
+        git=args.git,
+        edit=args.edit,
         store=args.store,
         expr=args.expr,
         escape=args.escape,

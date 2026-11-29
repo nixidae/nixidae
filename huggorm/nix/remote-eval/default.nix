@@ -65,6 +65,10 @@ vivarium.mkTest {
       script = ./latency-test.py;
       after = [ "warm" ];
     };
+    git = {
+      script = ./git-test.py;
+      after = [ "test" ];
+    };
     ship = {
       script = ./ship-test.py;
       after = [ "boot" ];
@@ -140,7 +144,15 @@ vivarium.mkTest {
     };
     client = {
       imports = [ (lan "192.168.98.3/24") ];
-      environment.systemPackages = [ venv ];
+      environment.systemPackages = [
+        venv
+        pkgs.git
+      ];
+      # The client fetches its own work tree, as `fetchTree` does.
+      nix.settings.experimental-features = [
+        "nix-command"
+        "flakes"
+      ];
       vivarium.lateClosure = [
         "${./client.py}"
         "${./warm.py}"
