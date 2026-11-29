@@ -28,6 +28,7 @@ in this binding a declaration could not have written, and
 
 from huggorm_decl.decl.fetchers import Input
 from huggorm_decl.decl.flakeref import FlakeRef
+from huggorm_decl.decl.hash import Hash
 from huggorm_decl.decl.log import (  # noqa: F401 -- named by `@spells` on LogRecord
     ActivityType,
     ResultType,
@@ -37,6 +38,7 @@ from huggorm_decl.decl.mount_input import MountedInput
 from huggorm_decl.decl.path import ErrorInfo, NativeError, Position, SourcePos, StorePath
 from huggorm_decl.decl.source_accessor import Mount, SourceAccessor
 from huggorm_decl.decl.store import Store
+from huggorm_decl.decl.tree_shape import TreeShape
 from huggorm_dsl.declare import (
     DETERMINATE,
     F64,
@@ -1818,6 +1820,7 @@ class EvalState:
 
     @needs(
         Local("nix/fetchers/fetch-to-store.hh"),
+        Local("nix/store/content-address.hh"),
         Local("nix/util/mounted-source-accessor.hh"),
         Local("nlohmann/json.hpp"),
     )
@@ -1828,6 +1831,7 @@ class EvalState:
         path: Opt[StorePath] = None,
         listing: Opt[Str] = None,
         hashes: Opt[Map[Str]] = None,
+        nar_hash: Opt[Hash] = None,
     ) -> Mount:
         """Show `accessor`'s tree to the evaluator at its store path.
 
@@ -1842,10 +1846,14 @@ class EvalState:
         the evaluator's root filesystem, which holds the mount. Pure
         evaluation may read it.
 
-        `path` is the store path the caller already computed, so the
-        tree is not read to hash it: what a remote client sends, since
-        hashing its own files is cheap and reading them over the
-        connection is not. It is TRUSTED: a wrong one shows the tree
+        `nar_hash` is the tree's NAR hash (SHA-256) the caller already
+        computed, so the tree is not read to hash it: what a remote
+        client sends, since hashing its own files is cheap and reading
+        them over the connection is not (`tree_shape`). The store makes
+        the path from it, so a client need not know the server's store
+        directory. `path` names the mount instead: a name the caller
+        chose for a tree it cannot hash, such as one it lists as it
+        goes. Not both. Each is TRUSTED: a wrong one shows the tree
         under the wrong name. A path the store already holds is not
         mounted, so a caller cannot replace a real store object, and
         the evaluator reads the store's own copy.
@@ -1862,7 +1870,7 @@ class EvalState:
         lists directories and reads links without asking `accessor`,
         and a path the listing lacks does not exist; only file contents
         are read. Over a remote link that removes most round trips. It
-        is TRUSTED, as `path` is.
+        is TRUSTED, as `nar_hash` and `path` are.
 
         `hashes` maps a file's path in the tree to the SHA-256 of its
         bytes, in hex. Every mount on this state shares the bytes it
@@ -1878,8 +1886,19 @@ class EvalState:
             std::optional<nix::NarListing> shape;
             if (listing)
                 shape = nlohmann::json::parse(*listing).get<nix::NarListing>();
-            auto at = path ? *path : nix::fetchToStore2(
-                state.fetchSettings, *state.store, nix::SourcePath{tree}, nix::FetchMode::DryRun, name).first;
+            if (path && nar_hash)
+                throw std::invalid_argument("a mount takes a path or a NAR hash, not both");
+            if (nar_hash && nar_hash->algo != nix::HashAlgorithm::SHA256)
+                throw std::invalid_argument(
+                    "a tree's NAR hash is SHA-256, not " + std::string(nix::printHashAlgo(nar_hash->algo)));
+            auto at = path ? *path
+                : nar_hash
+                ? state.store->makeFixedOutputPathFromCA(
+                      name,
+                      nix::ContentAddressWithReferences::fromParts(
+                          nix::ContentAddressMethod::Raw::NixArchive, *nar_hash, {}))
+                : nix::fetchToStore2(
+                      state.fetchSettings, *state.store, nix::SourcePath{tree}, nix::FetchMode::DryRun, name).first;
             nix::CanonPath point{state.store->printStorePath(at)};
             // Nix's mount table keeps the first accessor at a point
             // (`emplace`), so mounting over one would change nothing.
@@ -1895,7 +1914,7 @@ class EvalState:
                 return shown;
             }
             state.allowPath(at);
-            bool mounted = !path || !state.store->isValidPath(at);
+            bool mounted = !(path || nar_hash) || !state.store->isValidPath(at);
             auto shown = std::make_shared<huggorm::Mount>(at, accessor, mounted, self.file_contents());
             if (shape)
                 shown->learn(*shape);
@@ -1970,6 +1989,22 @@ class EvalState:
 
         BLOCKS: a remote input downloads."""
         Cxx("return huggorm::mount_input(self.state(), source);")
+
+    @blocks
+    @needs(Local("huggorm_decl/cpp/tree_shape.hpp"))
+    def tree_shape(self, accessor: SourceAccessor) -> TreeShape:
+        """What `mount` takes beside `accessor`, so the evaluator that
+        mounts it reads only file contents: the tree's NAR hash, its
+        listing and each file's hash. A client computes it in its own
+        process, where reading its files is cheap.
+
+        The NAR hash is the one `mount` computes, through Nix's fetcher
+        cache: a tree with a fingerprint (`input_accessor`'s commit, or a
+        work tree's commit and edits) is hashed once. The file hashes
+        read every file each call.
+
+        BLOCKS: it reads the whole tree."""
+        Cxx("return huggorm::treeShape(self.state(), nix::ref<nix::SourceAccessor>{accessor});")
 
     @needs(Local("nix/util/mounted-source-accessor.hh"))
     def mount_at(self, path: StorePath) -> Mount:

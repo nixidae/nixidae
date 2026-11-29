@@ -534,3 +534,31 @@ def test_bytes_that_are_not_the_shown_hashs_are_refused() -> None:
     entry = f"{store.print_store_path(path)}/hello.txt"
     assert state.eval_expr(f"builtins.readFile {entry}").string_value() == "hello\n"
     assert second.calls == []
+
+
+def test_the_shape_of_a_tree_is_what_a_mount_takes() -> None:
+    """`tree_shape` answers what a client computed by hand: the NAR hash
+    that names the store path, the listing, and each file's hash."""
+    from huggorm_bindings import EvalState
+
+    store = dummy()
+    state = EvalState(store)
+    shape = state.tree_shape(Memory(SOURCE))
+    assert shape.listing() == Memory(SOURCE).list_nar("/", True)
+    assert shape.hashes() == hashes_of(SOURCE)
+    tree = Calls(SOURCE)
+    mounted = state.mount(tree, nar_hash=shape.nar_hash(), listing=shape.listing(), hashes=shape.hashes())
+    assert mounted.path() == dummy().add_accessor_to_store("source", Memory(SOURCE))
+    assert tree.calls == []
+
+
+def test_a_mount_takes_a_path_or_a_nar_hash() -> None:
+    from huggorm_bindings import EvalState
+
+    state = EvalState(dummy())
+    shape = state.tree_shape(Memory(SOURCE))
+    path = dummy().add_accessor_to_store("source", Memory(SOURCE))
+    with pytest.raises(ValueError, match="a path or a NAR hash, not both"):
+        state.mount(Memory(SOURCE), path=path, nar_hash=shape.nar_hash())
+    with pytest.raises(ValueError, match="NAR hash is SHA-256, not sha1"):
+        state.mount(Memory(SOURCE), nar_hash=Hash(HashAlgorithm.SHA1, bytes(20)))

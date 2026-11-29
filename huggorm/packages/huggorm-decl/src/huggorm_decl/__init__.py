@@ -64,6 +64,7 @@ NANOBIND = (
     "profiles.py",
     "fetchers.py",
     "mount_input.py",
+    "tree_shape.py",
     "flakeref.py",
     "terminal.py",
     "filetransfer.py",
