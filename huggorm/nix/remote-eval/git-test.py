@@ -47,7 +47,10 @@ def check(report: dict[str, Any], *, send: bool) -> None:
     value = report["value"]
     if value["live"] not in {"dirty\n", "sent\n"} or value["imported"] != 42 or value["untracked"]:
         raise AssertionError(f"the work tree is not the commit plus its edit: {value}")
-    if report["calls_mount"]:
+    # With `send`, the client reads each file it sends through the same
+    # accessor; a read the server asked for would be one more.
+    expected = {"read_file": report["sent"]["files"]} if send else {}
+    if report["calls_mount"] != expected:
         raise AssertionError(f"a mount with the tree's shape read the client: {report['calls_mount']}")
     cold, warm = report["passes"]
     if set(cold["calls"]) != (set() if send else {"read_file"}):

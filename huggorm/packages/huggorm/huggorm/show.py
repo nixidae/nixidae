@@ -112,8 +112,23 @@ async def show(state: AsyncEvalState, tree: Tree, *, send: bool = False) -> Show
     mounted = await state.mount(
         tree.accessor, nar_hash=shape.nar_hash(), listing=shape.listing(), hashes=shape.hashes()
     )
-    sent = await send_lacking(mounted, tree) if send else None
-    return Shown(await mounted.path(), tree.locked, mounted, sent)
+    if not send:
+        return Shown(await mounted.path(), tree.locked, mounted)
+    # At once: the path and the send need nothing of each other, and on a
+    # server each is a round trip.
+    path: list[StorePath] = []
+    sent: list[Sent] = []
+
+    async def ask_path() -> None:
+        path.append(await mounted.path())
+
+    async def ask_sent() -> None:
+        sent.append(await send_lacking(mounted, tree))
+
+    async with anyio.create_task_group() as tg:
+        tg.start_soon(ask_path)
+        tg.start_soon(ask_sent)
+    return Shown(path[0], tree.locked, mounted, sent[0])
 
 
 def batches(contents: Iterable[bytes]) -> Iterator[list[bytes]]:

@@ -198,7 +198,6 @@ async def run(options: Options) -> Report:
     async with AsyncSession(DUMMY) as local:
         here = local.eval(local.store())
         tree: Tracked | Counted | None = None
-        fetched: show.Tree | None = None
         work_tree: show.Tree | None = None
         local_path: StorePath | None = None
         remote_input: Input | None = None
@@ -237,13 +236,10 @@ async def run(options: Options) -> Report:
                 fetched_there = await show.mounted(state, remote_input)
                 report.form = show.form_for(state, remote_input)
                 at = fetched_there.path
-            elif work_tree is not None and fetched is not None:
-                shown_tree = await show.show(state, work_tree)
+            elif work_tree is not None:
+                shown_tree = await show.show(state, work_tree, send=options.send)
                 at = shown_tree.path
-                if options.send and shown_tree.mount is not None:
-                    # Through the accessor that counts nothing: these reads
-                    # are this process's own, not the server's.
-                    report.sent = await show.send_lacking(shown_tree.mount, fetched)
+                report.sent = shown_tree.sent
             else:
                 at = await (await state.mount(tree, "source", local_path)).path()
             report.seconds["mount"] = time.monotonic() - started
@@ -261,9 +257,8 @@ async def run(options: Options) -> Report:
                 fetched = await described(here, options.root, report, "describe_edited")
                 edited = Counted(fetched.accessor)
                 started = time.monotonic()
-                again = await show.show(state, dataclasses.replace(fetched, accessor=edited))
-                if options.send and again.mount is not None:
-                    report.edited_sent = await show.send_lacking(again.mount, fetched)
+                again = await show.show(state, dataclasses.replace(fetched, accessor=edited), send=options.send)
+                report.edited_sent = again.sent
                 report.seconds["mount_edited"] = time.monotonic() - started
                 report.edited, report.edited_value = await evaluate(
                     state, edited, options.expr, await store.print_store_path(again.path)
