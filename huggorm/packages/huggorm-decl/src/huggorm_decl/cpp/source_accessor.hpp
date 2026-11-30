@@ -315,15 +315,27 @@ public:
         }
     }
 
-    /** The shown hashes whose bytes the state does not hold. */
+    /** The shown files whose bytes the state does not hold, one path for each content. */
     std::vector<std::string> lacking() const
     {
         std::lock_guard lock(mutex_);
-        std::vector<std::string> missing;
-        for (auto & hash : shownHashes_)
-            if (!contents_->holds(hash))
-                missing.push_back(hash);
-        return missing;
+        Lacking missing{*contents_};
+        for (auto & [path, hash] : shown_)
+            missing.add(path, hash);
+        return std::move(missing.paths);
+    }
+
+    /** As `lacking`, of `among` only. A path the tree does not show is not lacking. */
+    std::vector<std::string> lackingAmong(const std::vector<std::string> & among) const
+    {
+        std::lock_guard lock(mutex_);
+        Lacking missing{*contents_};
+        for (auto & path : among) {
+            auto abs = nix::CanonPath(path).abs();
+            if (auto i = shown_.find(abs); i != shown_.end())
+                missing.add(abs, i->second);
+        }
+        return std::move(missing.paths);
     }
 
     /**
@@ -385,6 +397,19 @@ public:
     }
 
 private:
+    struct Lacking
+    {
+        const FileContents & contents;
+        std::set<std::string> seen;
+        std::vector<std::string> paths;
+
+        void add(const std::string & path, const std::string & hash)
+        {
+            if (!contents.holds(hash) && seen.insert(hash).second)
+                paths.push_back(path);
+        }
+    };
+
     std::shared_ptr<nix::SourceAccessor> target() const
     {
         std::lock_guard lock(mutex_);

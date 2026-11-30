@@ -11,7 +11,8 @@ Three ways the tree reaches the evaluator, and `mounted` picks one:
   reads the tree through callbacks, one round trip for each file it
   reads whose bytes its state lacks. The way for an input on this
   machine's disk, such as a work tree with uncommitted edits, which a
-  server cannot reach.
+  server cannot reach. With `Reads`, the record of what earlier
+  evaluations read, the show first sends those files in one step.
 - `Form.CONTENTS`: as `Form.CALLBACKS`, and this process then sends
   the bytes of every file the state lacks in one transfer, so no read
   calls back. It sends files the evaluation may never read.
@@ -23,8 +24,12 @@ contents, and the input locked. `show` mounts it.
 
 from __future__ import annotations
 
+import hashlib
+import json
+import os
+import pathlib
 import urllib.parse
-from collections.abc import Iterable, Iterator
+from collections.abc import Collection, Iterable, Iterator
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Final
@@ -104,16 +109,21 @@ async def fetched(state: AsyncEvalState, source: Input) -> Tree:
     return Tree(accessor, shape, await state.lock_input(source, shape.nar_hash()))
 
 
-async def show(state: AsyncEvalState, tree: Tree, *, send: bool = False) -> Shown:
+async def show(state: AsyncEvalState, tree: Tree, *, send: bool = False, reads: Collection[str] | None = None) -> Shown:
     """Mount `tree` on `state`. The evaluator reads only the files it
     evaluates, and only those whose bytes it has not read before. With
-    `send`, this process first sends the bytes the state lacks."""
+    `send`, this process first sends the bytes of every file the state
+    lacks. With `reads`, the paths an earlier evaluation read
+    (`Reads`), it sends only those of them the state lacks."""
+    if send and reads is not None:
+        raise ValueError("a show sends every file the state lacks, or those of `reads`, not both")
     shape = tree.shape
     mounted = await state.mount(
         tree.accessor, nar_hash=shape.nar_hash(), listing=shape.listing(), hashes=shape.hashes()
     )
-    if not send:
+    if not send and reads is None:
         return Shown(await mounted.path(), tree.locked, mounted)
+    among = None if send else sorted(reads or ())
     # At once: the path and the send need nothing of each other, and on a
     # server each is a round trip.
     path: list[StorePath] = []
@@ -123,7 +133,7 @@ async def show(state: AsyncEvalState, tree: Tree, *, send: bool = False) -> Show
         path.append(await mounted.path())
 
     async def ask_sent() -> None:
-        sent.append(await send_lacking(mounted, tree))
+        sent.append(await send_lacking(mounted, tree, among))
 
     async with anyio.create_task_group() as tg:
         tg.start_soon(ask_path)
@@ -145,15 +155,12 @@ def batches(contents: Iterable[bytes]) -> Iterator[list[bytes]]:
         yield batch
 
 
-async def send_lacking(mount: AsyncMount, tree: Tree) -> Sent:
+async def send_lacking(mount: AsyncMount, tree: Tree, among: list[str] | None = None) -> Sent:
     """Send the state behind `mount` the bytes of each file of `tree`
-    it lacks, so the evaluator reads none of them back. Each file is
-    read through `tree.accessor` on the shared pool, off the loop."""
-    lacking = set(await mount.lacking())
-    paths: dict[str, str] = {}
-    for path, digest in tree.shape.hashes().items():
-        if digest in lacking:
-            paths.setdefault(digest, path)
+    it lacks, or of each file of `among` it lacks, so the evaluator
+    reads none of them back. Each file is read through `tree.accessor`
+    on the shared pool, off the loop."""
+    paths = await (mount.lacking() if among is None else mount.lacking_among(among))
     reader = pooled(SourceAccessor, tree.accessor)
     limiter = anyio.CapacityLimiter(IN_FLIGHT)
     read: dict[str, bytes] = {}
@@ -163,11 +170,11 @@ async def send_lacking(mount: AsyncMount, tree: Tree) -> Sent:
             read[path] = await reader.read_file(path)
 
     async with anyio.create_task_group() as tg:
-        for path in paths.values():
+        for path in paths:
             tg.start_soon(read_one, path)
-    # In the order of the shape, so the batches do not depend on which
-    # read finished first.
-    contents = [read[path] for path in paths.values()]
+    # In the order `lacking` answered, so the batches do not depend on
+    # which read finished first.
+    contents = [read[path] for path in paths]
     kept = 0
 
     async def supply(batch: list[bytes]) -> None:
@@ -182,19 +189,92 @@ async def send_lacking(mount: AsyncMount, tree: Tree) -> Sent:
 
 
 async def mounted(
-    state: AsyncEvalState, source: Input, *, here: AsyncEvalState | None = None, form: Form | None = None
+    state: AsyncEvalState,
+    source: Input,
+    *,
+    here: AsyncEvalState | None = None,
+    form: Form | None = None,
+    reads: Reads | None = None,
 ) -> Shown:
     """Show `source`'s tree to `state`, in `form`, or the one `form_for`
     picks. `here` is a state in this process, which fetches the input
-    for `Form.CALLBACKS`.
+    for `Form.CALLBACKS`. In that form, `reads` is the record of what
+    evaluations of `source` read: the show sends those files at once,
+    and `remember` adds what the next evaluation reads.
 
     A server that cannot reach an input it was asked to fetch fails as
     `mount_input` fails; nothing falls back to callbacks, so a caller
     that wants them passes `form`."""
     chosen = form or form_for(state, source)
     if chosen is Form.FETCH:
-        tree = await state.mount_input(source)
-        return Shown(tree.path(), tree.locked_input(), None)
+        there = await state.mount_input(source)
+        return Shown(there.path(), there.locked_input(), None)
     if here is None:
         raise ValueError(f"showing {source.to_string()} in form {chosen} needs a state in this process")
-    return await show(state, await fetched(here, source), send=chosen is Form.CONTENTS)
+    tree = await fetched(here, source)
+    if chosen is Form.CONTENTS:
+        return await show(state, tree, send=True)
+    return await show(state, tree, reads=await reads.load() if reads is not None else None)
+
+
+def cache_home() -> pathlib.Path:
+    """Where huggorm keeps what it learns on this machine:
+    `$XDG_CACHE_HOME/huggorm`, or `~/.cache/huggorm`."""
+    base = os.environ.get("XDG_CACHE_HOME") or pathlib.Path.home() / ".cache"
+    return pathlib.Path(base) / "huggorm"
+
+
+def record_name(source: Input) -> str:
+    """The file a record of `source`'s reads lives in: its URL without
+    the query, which names a revision. A new commit of the same
+    repository reads mostly the same files."""
+    url = urllib.parse.urlsplit(source.to_url_string())._replace(query="", fragment="").geturl()
+    return hashlib.sha256(url.encode()).hexdigest() + ".json"
+
+
+@dataclass(frozen=True, slots=True)
+class Reads:
+    """What evaluations of one input read, on this machine's disk
+    (nixidae/nixidae#1710).
+
+    A client keeps it, not the server: the next show sends these files
+    in one step, to a new state or a server that started since, where
+    each read would otherwise be a round trip. It names paths only, so
+    a file edited since is sent as it is now."""
+
+    file: anyio.Path
+
+    @classmethod
+    def of(cls, source: Input, directory: pathlib.Path | None = None) -> Reads:
+        """The record of `source` in `directory`, by default
+        `cache_home() / "reads"`."""
+        return cls(anyio.Path(directory or cache_home() / "reads") / record_name(source))
+
+    async def load(self) -> frozenset[str]:
+        """The recorded paths; none before the first `remember`."""
+        try:
+            text = await self.file.read_text()
+        except FileNotFoundError:
+            return frozenset()
+        paths: list[str] = json.loads(text)
+        return frozenset(paths)
+
+    async def save(self, paths: Collection[str]) -> None:
+        """Replace the record with `paths`. A reader sees the old record
+        or the new one, never part of either."""
+        await self.file.parent.mkdir(parents=True, exist_ok=True)
+        partial = self.file.with_name(f"{self.file.name}.{os.getpid()}")
+        await partial.write_text(json.dumps(sorted(paths)))
+        await partial.rename(self.file)
+
+
+async def remember(reads: Reads, tree: Tree, shown: Shown) -> frozenset[str]:
+    """Add to `reads` what the evaluator read of `tree` through
+    `shown`'s mount, and answer the record. A recorded path the tree
+    no longer has drops out."""
+    if shown.mount is None:
+        raise ValueError("a tree the server fetched itself was read through no mount of this process")
+    kept = (await reads.load()).intersection(tree.shape.hashes())
+    record = kept.union(await shown.mount.read_paths())
+    await reads.save(record)
+    return record

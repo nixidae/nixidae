@@ -582,6 +582,62 @@ async def test_a_sent_tree_evaluates_with_no_read_back(repo: _Repo, callback_ser
     assert second.sent == show.Sent(files=1, size=2, kept=1)
 
 
+async def test_a_recorded_read_set_reaches_a_new_state_in_one_step(
+    repo: _Repo, callback_server: Server, tmp_path: pathlib.Path
+) -> None:
+    """nixidae/nixidae#1710: the client records what an evaluation read,
+    and its next show to a new state sends those files before the
+    evaluator asks, so it reads none back. A file no evaluation read
+    stays unsent, and a file edited since is sent as it is now. Shown
+    without the record, the same state reads each file back."""
+    _dirty(repo)
+    reads = show.Reads.of(_at(repo), tmp_path / "reads")
+    async with (
+        AsyncSession(DUMMY) as local,
+        remote.connect(callback_server.path, experimental_callbacks=True) as client,
+    ):
+        here = local.eval(local.store(), NO_GLOBAL)
+        store = await client.acquire(AsyncStore, DUMMY)
+        state = await client.acquire(AsyncEvalState, store, NO_GLOBAL)
+        tree, counted = _counted(await show.fetched(here, _at(repo)))
+        first = await show.show(state, tree, reads=await reads.load())
+        await _evaluated(state, store, first.path)
+        assert sorted(counted.calls) == ["read /answer.nix", "read /default.nix"]
+        assert await show.remember(reads, tree, first) == {"/answer.nix", "/default.nix"}
+
+        (repo.root / "answer.nix").write_text("44")
+        tree, counted = _counted(await show.fetched(here, _at(repo)))
+        state = await client.acquire(AsyncEvalState, store, NO_GLOBAL)
+        second = await show.show(state, tree, reads=await reads.load())
+        assert sorted(counted.calls) == ["read /answer.nix", "read /default.nix"]
+        counted.calls.clear()
+        got = await _evaluated(state, store, second.path)
+        assert counted.calls == []
+
+        state = await client.acquire(AsyncEvalState, store, NO_GLOBAL)
+        unrecorded = await show.show(state, tree)
+        await _evaluated(state, store, unrecorded.path)
+    assert got == {"answer": 44, "files": ["answer.nix", "default.nix", "salt.nix"]}
+    assert second.sent == show.Sent(files=2, size=len(NIX) + 2, kept=2)
+    assert sorted(counted.calls) == ["read /answer.nix", "read /default.nix"]
+
+
+async def test_a_record_adds_what_was_read_and_drops_what_is_gone(repo: _Repo, tmp_path: pathlib.Path) -> None:
+    """Another expression's reads stay recorded; a file the tree no
+    longer has drops out."""
+    repo.commit({"default.nix": "import ./answer.nix", "answer.nix": "42", "unread.nix": "1"})
+    reads = show.Reads.of(_at(repo), tmp_path / "reads")
+    await reads.save(["/gone.nix", "/unread.nix"])
+    async with AsyncSession(DUMMY) as local:
+        store = local.store()
+        state = local.eval(store, NO_GLOBAL)
+        tree = await show.fetched(state, _at(repo))
+        shown = await show.show(state, tree)
+        assert await _evaluated(state, store, shown.path) == 42
+        record = await show.remember(reads, tree, shown)
+    assert record == await reads.load() == {"/answer.nix", "/default.nix", "/unread.nix"}
+
+
 async def test_a_file_not_sent_is_read_through_the_tree(repo: _Repo, callback_server: Server) -> None:
     """The control for the test above: a file the state lacks and was
     not sent is read back, and only that one."""

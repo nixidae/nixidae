@@ -171,9 +171,16 @@ class Mount:
         Cxx("self.rebind(accessor);")
 
     def lacking(self) -> Vec[Str]:
-        """The hashes the tree was shown with whose file bytes the state
-        does not hold: what a read would ask the client for."""
+        """The paths of shown files whose bytes the state does not hold,
+        one for each distinct content: what a read would ask the client
+        for."""
         Cxx("return self.lacking();")
+
+    def lacking_among(self, among: Vec[Str]) -> Vec[Str]:
+        """As `lacking`, of the paths `among` only, such as the files an
+        earlier evaluation read. A path the tree does not show is not
+        lacking."""
+        Cxx("return self.lackingAmong(among);")
 
     def read_paths(self) -> Vec[Str]:
         """Every path in the tree whose bytes the evaluator read through

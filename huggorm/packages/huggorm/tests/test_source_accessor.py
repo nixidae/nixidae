@@ -532,6 +532,21 @@ def test_a_mount_names_every_file_it_read_held_or_not() -> None:
     assert "/hello.txt" in read and "/default.nix" in read
 
 
+def test_lacking_names_one_path_for_each_content_of_those_asked() -> None:
+    """Two files with the same bytes are one content to send. A path the
+    tree does not show is not lacking, and a held content is not."""
+    from huggorm_bindings import EvalState
+
+    tree = {"/a.txt": b"same\n", "/b.txt": b"same\n", "/c.txt": b"other\n", "/d.txt": b"third\n"}
+    state = EvalState(dummy())
+    path = dummy().add_accessor_to_store("source", Memory(tree))
+    mounted = state.mount(Memory(tree), path=path, listing=Memory(tree).list_nar("/", True), hashes=hashes_of(tree))
+    assert mounted.supply([b"third\n"]) == 1
+    assert sorted(mounted.lacking()) in (["/a.txt", "/c.txt"], ["/b.txt", "/c.txt"])
+    assert mounted.lacking_among(["/b.txt", "/a.txt", "/d.txt", "/gone.txt"]) == ["/b.txt"]
+    assert mounted.lacking_among([]) == []
+
+
 def test_bytes_that_are_not_the_shown_hashs_are_refused() -> None:
     """A file whose bytes are not the ones its hash names is refused: the
     tree changed after it was shown, as a work tree does when it is

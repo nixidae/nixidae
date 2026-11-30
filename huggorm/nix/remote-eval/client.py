@@ -147,6 +147,7 @@ class Options:
     repeat: int
     load_config: bool
     trace: bool
+    reads: pathlib.Path | None
 
 
 @dataclass(slots=True)
@@ -175,6 +176,8 @@ class Report:
     seconds: dict[str, float] = field(default_factory=dict)
     # With `--trace`: each call of the first pass, in order.
     trace: list[tuple[str, str, int]] = field(default_factory=list)
+    # With `--reads`: the paths the record holds after this run.
+    recorded: int | None = None
 
 
 def shown_by(files: pathlib.Path | None) -> frozenset[str] | None:
@@ -187,15 +190,22 @@ async def evaluate(state: AsyncEvalState, tree: Tracked | Counted | None, expr: 
     """`tree` is None for a tree the server fetched: nothing to call back."""
     if tree is not None:
         tree.calls.clear()
+    # The files a show sent were read through the tree too.
+    if isinstance(tree, Counted):
+        tree.trace.clear()
     started = time.monotonic()
     value = json.loads(await (await state.eval_expr(expr, base)).to_json())
     return Pass(time.monotonic() - started, {} if tree is None else dict(tree.calls)), value
 
 
+def work_tree_at(root: pathlib.Path) -> Input:
+    return input_from_attrs({"type": "git", "url": f"file://{root}"})
+
+
 async def described(here: AsyncEvalState, root: pathlib.Path, report: Report, step: str) -> show.Tree:
     """The work tree at `root`, fetched and described in this process."""
     started = time.monotonic()
-    tree = await show.fetched(here, input_from_attrs({"type": "git", "url": f"file://{root}"}))
+    tree = await show.fetched(here, work_tree_at(root))
     report.seconds[step] = time.monotonic() - started
     return tree
 
@@ -211,6 +221,7 @@ async def run(options: Options) -> Report:
         work_tree: show.Tree | None = None
         local_path: StorePath | None = None
         remote_input: Input | None = None
+        reads = None if options.reads is None else show.Reads.of(work_tree_at(options.root), options.reads)
         if options.fetch_from is not None:
             pinned = {} if options.rev is None else {"rev": options.rev}
             remote_input = input_from_attrs({"type": "git", "url": options.fetch_from, **pinned})
@@ -247,7 +258,8 @@ async def run(options: Options) -> Report:
                 report.form = show.form_for(state, remote_input)
                 at = fetched_there.path
             elif work_tree is not None:
-                shown_tree = await show.show(state, work_tree, send=options.send)
+                recorded = None if reads is None else await reads.load()
+                shown_tree = await show.show(state, work_tree, send=options.send, reads=recorded)
                 at = shown_tree.path
                 report.sent = shown_tree.sent
             else:
@@ -263,6 +275,8 @@ async def run(options: Options) -> Report:
                 report.passes.append(done)
                 if options.trace and isinstance(tree, Counted) and not report.trace:
                     report.trace = list(tree.trace)
+            if reads is not None and work_tree is not None:
+                report.recorded = len(await show.remember(reads, work_tree, shown_tree))
 
             if work_tree is not None and options.edit is not None:
                 await anyio.Path(options.root / options.edit).write_text(f"edited {time.time_ns()}\n")
@@ -307,6 +321,9 @@ def main() -> None:
     parser.add_argument("--user", default="root")
     parser.add_argument("--provision", action="store_true", help="copy the closure to a server that lacks it")
     parser.add_argument("--trace", action="store_true", help="with --git: report each call of the first pass")
+    parser.add_argument(
+        "--reads", type=pathlib.Path, help="with --git: send the files this record names, then add this run's reads"
+    )
     args = parser.parse_args()
     options = Options(
         server=args.server,
@@ -329,6 +346,7 @@ def main() -> None:
         repeat=args.repeat,
         load_config=args.load_config,
         trace=args.trace,
+        reads=args.reads,
     )
     json.dump(asdict(anyio.run(run, options)), sys.stdout)
 
