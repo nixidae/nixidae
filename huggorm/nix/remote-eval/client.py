@@ -148,6 +148,7 @@ class Options:
     load_config: bool
     trace: bool
     reads: pathlib.Path | None
+    contents: pathlib.Path | None
 
 
 @dataclass(slots=True)
@@ -214,7 +215,7 @@ async def run(options: Options) -> Report:
     report = Report()
     shown = shown_by(options.files)
     report.shown_files = None if shown is None else len(shown)
-    server = ServerOptions(callbacks=True, load_config=options.load_config)
+    server = ServerOptions(callbacks=True, load_config=options.load_config, contents=options.contents)
     async with AsyncSession(DUMMY) as local:
         here = local.eval(local.store())
         tree: Tracked | Counted | None = None
@@ -324,6 +325,9 @@ def main() -> None:
     parser.add_argument(
         "--reads", type=pathlib.Path, help="with --git: send the files this record names, then add this run's reads"
     )
+    parser.add_argument(
+        "--contents", type=pathlib.Path, help="the server keeps the file contents its states read in this directory"
+    )
     args = parser.parse_args()
     options = Options(
         server=args.server,
@@ -347,6 +351,7 @@ def main() -> None:
         load_config=args.load_config,
         trace=args.trace,
         reads=args.reads,
+        contents=args.contents,
     )
     json.dump(asdict(anyio.run(run, options)), sys.stdout)
 

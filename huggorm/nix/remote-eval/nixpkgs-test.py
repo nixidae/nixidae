@@ -6,7 +6,8 @@ NixOS system from it through callbacks, and reads each file once: a
 second pass on the same state reads none. The client records what each
 evaluation read, and a run on a new server process with that record
 sends those files at the mount and reads none back
-(nixidae/nixidae#1710). The rows say what a mount and each pass cost at
+(nixidae/nixidae#1710). A server that keeps the file contents on its
+disk is sent nothing at all the next time. The rows say what a mount and each pass cost at
 the link the test declares, and how many files and bytes were sent and
 read.
 """
@@ -21,6 +22,8 @@ from vivarium_runner import Machine, Machines
 ROOT = "/root/nixpkgs"
 # The client's record of what each evaluation read (nixidae/nixidae#1710).
 READS = "/root/reads"
+# Where the server keeps the file contents its states read, on the server.
+CONTENTS = "/var/tmp/huggorm-contents"
 KEY = "/root/.ssh/id_ed25519"
 GIT = "git -c user.name=client -c user.email=client@invalid"
 EXPRS = {
@@ -33,12 +36,13 @@ EXPRS = {
 }
 
 
-async def evaluated(client: Machine, settings: dict[str, Any], expr: str) -> dict[str, Any]:
+async def evaluated(client: Machine, settings: dict[str, Any], expr: str, *, stored: bool) -> dict[str, Any]:
     # Any: vivarium's settings, and the client's JSON report read by key.
+    contents = f" --contents {CONTENTS}" if stored else ""
     result = await client.succeed(
         f"{settings['python']} {settings['client']}"
         f" --server {settings['server']} --key {KEY} --python {settings['python']}"
-        f" --root {ROOT} --git --trace --repeat 2 --reads {READS} --expr '{expr}'",
+        f" --root {ROOT} --git --trace --repeat 2 --reads {READS}{contents} --expr '{expr}'",
         timeout=3600,
     )
     report: dict[str, Any] = json.loads(result.stdout)
@@ -57,10 +61,12 @@ async def test(vms: Machines) -> None:
 
     rows = []
     for name, expr in EXPRS.items():
-        # Each run starts its own server process: cold. The second shows
-        # the tree with the record the first left.
-        for run in ("first", "recorded"):
-            report = await evaluated(client, settings, expr)
+        # Each run starts its own server process. The second shows the
+        # tree with the record the first left. The last two keep file
+        # contents on the server's disk: the first of them fills it, and
+        # the second is sent nothing.
+        for run in ("first", "recorded", "stored", "stored again"):
+            report = await evaluated(client, settings, expr, stored=run.startswith("stored"))
             if not str(report["value"]).endswith(".drv"):
                 raise AssertionError(f"{name}: not a derivation: {report['value']}")
             cold, warm = report["passes"]
@@ -70,8 +76,10 @@ async def test(vms: Machines) -> None:
             if len(reads) != sum(cold["calls"].values()):
                 raise AssertionError(f"{name}: the trace holds other than the first pass's reads")
             sent = report["sent"]
-            if run == "recorded" and reads:
-                raise AssertionError(f"{name}: with the record the server still read {len(reads)} files back")
+            if run != "first" and reads:
+                raise AssertionError(f"{name} {run}: the server still read {len(reads)} files back")
+            if run == "stored again" and sent["files"]:
+                raise AssertionError(f"{name}: a server that keeps file contents was sent {sent['files']} files")
             seconds = report["seconds"]
             rows.append(
                 f"{settings['linkName']}  {name} {run}:  describe {seconds['describe']:.2f}s"
