@@ -10,12 +10,14 @@ import itertools
 import json
 import os
 import pathlib
+import threading
 from typing import Any
 
 import pytest
 
 from huggorm_bindings import FileType, Hash, HashAlgorithm, SourceAccessor, Stat, Store
 from huggorm_bindings.errors import NixError
+from huggorm_dsl.declare import DETERMINATE
 
 TREE: dict[str, Any] = {
     "/hello.txt": b"hello\n",
@@ -797,6 +799,40 @@ def test_an_evicted_chunk_is_asked_for_again(tmp_path: pathlib.Path) -> None:
     root = store.print_store_path(path)
     assert state.eval_expr(f"builtins.readFile {root}/d5/f5.nix").string_value() == "5\n"
     assert all(c.startswith("read ") for c in tree.calls), tree.calls
+
+
+class Overlapping(Calls):
+    """`Calls`, whose read of `/hello.txt` waits for a second one to
+    start, for up to two seconds: two reads at once both get here."""
+
+    def __init__(self, tree: dict[str, Any]) -> None:
+        super().__init__(tree)
+        self.entered = 0
+        self.second = threading.Event()
+
+    def read_file(self, path: str) -> bytes:
+        if path == "/hello.txt":
+            self.entered += 1
+            if self.entered == 2:
+                self.second.set()
+            self.second.wait(timeout=2)
+        return super().read_file(path)
+
+
+@pytest.mark.skipif(not DETERMINATE, reason="parallel evaluation is Determinate Nix's")
+def test_threads_that_miss_one_file_at_once_read_it_once(parallel_state: Any) -> None:
+    """nixidae/nixidae#1721: evaluator threads that miss the same file
+    while one reads it wait for that read; the tree is asked once."""
+    tree = Overlapping(SOURCE)
+    path = dummy().add_accessor_to_store("source", Memory(SOURCE))
+    shaped(parallel_state, tree, SOURCE, path)
+    root = dummy().print_store_path(path)
+    got = parallel_state.eval_expr(
+        f"let l = builtins.genList (i: builtins.readFile {root}/hello.txt) 4;"
+        " in builtins.deepSeq (builtins.parallel l l) l"
+    ).to_json()
+    assert json.loads(got) == ["hello\n"] * 4
+    assert tree.calls.count("read /hello.txt") == 1, tree.calls
 
 
 def test_bytes_that_are_no_chunk_of_the_shape_are_refused() -> None:

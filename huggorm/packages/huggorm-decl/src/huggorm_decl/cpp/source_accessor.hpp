@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <ctime>
 #include <filesystem>
+#include <future>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -420,7 +421,33 @@ public:
         auto shown = find(shown_, path);
         if (auto known = shown ? shown : find(hashes_, path))
             data = contents_->find(*known);
-        if (!data) {
+        if (!data)
+            data = readOnce(path, shown);
+        sizeCallback(data->size());
+        sink(*data);
+    }
+
+private:
+    /**
+     * Read `path` through the tree once, however many evaluator threads
+     * miss it at the same time: the others wait for that read's bytes,
+     * or its failure. Each would be one more round trip to a remote
+     * client. A failure is not kept, so a later read tries again.
+     */
+    std::string readOnce(const nix::CanonPath & path, const std::optional<std::string> & shown)
+    {
+        std::promise<std::string> reading;
+        std::shared_future<std::string> pending;
+        {
+            std::lock_guard lock(mutex_);
+            if (auto i = inFlight_.find(path.abs()); i != inFlight_.end())
+                pending = i->second;
+            else
+                inFlight_.emplace(path.abs(), reading.get_future().share());
+        }
+        if (pending.valid())
+            return pending.get();
+        try {
             nix::StringSink collected;
             target()->readFile(path, collected, [](uint64_t) {});
             auto hash = contents_->keep(collected.s);
@@ -431,15 +458,23 @@ public:
                     path_.to_string(),
                     *shown,
                     hash);
-            std::lock_guard lock(mutex_);
-            hashes_.insert_or_assign(path.abs(), hash);
-            data = std::move(collected.s);
+            {
+                std::lock_guard lock(mutex_);
+                hashes_.insert_or_assign(path.abs(), hash);
+                inFlight_.erase(path.abs());
+            }
+            reading.set_value(collected.s);
+            return std::move(collected.s);
+        } catch (...) {
+            {
+                std::lock_guard lock(mutex_);
+                inFlight_.erase(path.abs());
+            }
+            reading.set_exception(std::current_exception());
+            throw;
         }
-        sizeCallback(data->size());
-        sink(*data);
     }
 
-private:
     struct Lacking
     {
         const FileContents & contents;
@@ -541,6 +576,7 @@ private:
     std::set<std::string> shownHashes_;
     std::map<std::string, std::string> hashes_;
     std::set<std::string> read_;
+    std::map<std::string, std::shared_future<std::string>> inFlight_;
     std::shared_ptr<FileContents> contents_;
     // The shape's chunk hashes, in order, and the chunks taken until the
     // last one is in.
