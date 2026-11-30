@@ -948,6 +948,12 @@ class Emitter:
             # to hide it, `derived_path` had not.
             if pr is not None and pr.arrives is ir.Arrives.ABSENT:
                 note(ir.TypeRef.optional_of(pr.type))
+        # A method of a class held through a `shared_ptr` takes `self` as
+        # one (`_self`), which no declared type names. Without the caster
+        # the module compiles and each call raises "incompatible function
+        # arguments": `FileContents.holds` did.
+        if any(cls.holder is Holder.SHARED_PTR and cls.bound for cls in classes):
+            casters.add("shared_ptr")
         # A hook has no signature worth casting, and it still names the
         # header its C++ lives in. `wanted` below is where that lands.
 
