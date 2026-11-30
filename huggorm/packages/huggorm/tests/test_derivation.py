@@ -192,6 +192,39 @@ def test_json_round_trips_to_the_same_path(store: Any, tmp_path: pathlib.Path) -
     assert store.add_derivation(document) == path
 
 
+def drv_text(tmp_path: pathlib.Path, path: Any) -> str:
+    """The `.drv` file under the chroot store at `tmp_path`."""
+    return (tmp_path / "nix" / "store" / path.to_string()).read_text()
+
+
+def test_the_aterm_reads_and_prints_back(store: Any, tmp_path: pathlib.Path) -> None:
+    path = instantiate(tmp_path, ROOT)
+    text = drv_text(tmp_path, path)
+    drv = store.parse_derivation(text, "root")
+    assert drv.to_json() == store.read_derivation(path).to_json()
+    assert store.print_derivation(drv) == text
+
+
+def test_the_name_is_the_one_given(store: Any, tmp_path: pathlib.Path) -> None:
+    """The ATerm holds no name: the `.drv` path does. 2.36 also checks a
+    fixed output's path against it (NixOS/nix#16318); 2.35 does not."""
+    text = drv_text(tmp_path, instantiate(tmp_path, LEAF))
+    assert store.parse_derivation(text, "other").name() == "other"
+
+
+def test_text_that_is_no_derivation_is_refused(store: Any) -> None:
+    from huggorm_bindings.errors import NixError
+
+    with pytest.raises(NixError, match="expected string 'D'"):
+        store.parse_derivation("Nope(", "x")
+
+
+async def test_the_aterm_crosses_the_socket(client: Any, tmp_path: pathlib.Path) -> None:
+    store = await client.acquire(AsyncStore, str(tmp_path))
+    text = drv_text(tmp_path, instantiate(tmp_path, ROOT))
+    assert await store.print_derivation(await store.parse_derivation(text, "root")) == text
+
+
 def test_a_dev_shell_derivation_from_generated_operations(store: Any, tmp_path: pathlib.Path) -> None:
     """What `nix develop` does to a derivation, as one operation.
 

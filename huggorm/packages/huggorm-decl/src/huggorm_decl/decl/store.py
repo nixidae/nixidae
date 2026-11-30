@@ -1098,6 +1098,24 @@ class Store:
         `add_derivation` does the same from Nix's JSON."""
         Cxx("return self.writeDerivation(drv, repair ? nix::Repair : nix::NoRepair);")
 
+    # A store's act, as for a derived path: the ATerm names store paths,
+    # and which directory they live under is the store's fact.
+    @needs(Local("huggorm_decl/cpp/derivation.hpp"))
+    def parse_derivation(self, text: Str, name: StrView) -> Derivation:
+        """The text of a `.drv` file as a derivation named `name`.
+
+        Raises when the text is not one, in libstore's own words.
+        `name` is the base name without `.drv`: a fixed output's path
+        is checked against it. `DrvWithVersion`, floating and impure
+        outputs need their experimental features."""
+        Cxx("return huggorm::parse_derivation(self.config, std::move(text), name);")
+
+    @needs(Local("huggorm_decl/cpp/derivation.hpp"))
+    def print_derivation(self, drv: Derivation) -> Str:
+        """`drv` as the text of its `.drv` file, which is what
+        `write_derivation` writes and `parse_derivation` reads."""
+        Cxx("return huggorm::unparse_derivation(self.config, drv);")
+
     if NIX_2_36:
 
         @needs(Local("nix/store/store-cast.hh"), Local("nix/store/submit-store.hh"))

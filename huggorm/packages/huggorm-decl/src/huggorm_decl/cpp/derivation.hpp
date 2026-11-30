@@ -17,7 +17,36 @@
 #  define HUGGORM_FULL_INPUTS 1
 #endif
 
+/*
+ * The ATerm codec. 2.36 moves it to free functions in `derivation/aterm.hh`;
+ * 2.35 and Determinate keep `parseDerivation` and `Derivation::unparse`.
+ */
+#if __has_include("nix/store/derivation/aterm.hh")
+#  include "nix/store/derivation/aterm.hh"
+#  define HUGGORM_ATERM_FREE 1
+#endif
+
 namespace huggorm {
+
+/** A `.drv` file's text as a derivation named `name`. */
+inline nix::Derivation parse_derivation(const nix::StoreDirConfig & store, std::string text, std::string_view name)
+{
+#ifdef HUGGORM_ATERM_FREE
+    return nix::derivation::parse(store, std::move(text), name);
+#else
+    return nix::parseDerivation(store, std::move(text), name);
+#endif
+}
+
+/** The text of a `.drv` file, as `writeDerivation` writes it. */
+inline std::string unparse_derivation(const nix::StoreDirConfig & store, const nix::Derivation & drv)
+{
+#ifdef HUGGORM_ATERM_FREE
+    return nix::derivation::unparse(drv, store);
+#else
+    return drv.unparse(store, false);
+#endif
+}
 
 /** Store paths the build reads that no derivation makes. */
 inline nix::StorePathSet input_srcs(const nix::Derivation & drv)
