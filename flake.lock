@@ -69,11 +69,11 @@
     "deferimport": {
       "flake": false,
       "locked": {
-        "lastModified": 1793561684,
-        "narHash": "sha256-BQfm+R8GEK89v8Ftz51X342ZKHEFlwIvpqpuYxIeRB4=",
+        "lastModified": 1796059733,
+        "narHash": "sha256-2mH4Sraf//EKcm8H2pybikPfARvW+KPXzq1qNg19Vu4=",
         "owner": "Lillecarl",
         "repo": "deferimport",
-        "rev": "2d62762e16373432335bbd9838258ae493339351",
+        "rev": "0fc1115a5d9812bf592cd8c3af27e9341c8e7d53",
         "type": "github"
       },
       "original": {
