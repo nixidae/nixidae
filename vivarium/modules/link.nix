@@ -2,15 +2,11 @@
   Slow and long links (nixidae/nixidae#1691).
 
   A link is a guest's cable. Each device in `vivarium.netdevs` whose link
-  does something gets, on what leaves it, netem for delay, jitter and
-  loss, and a tbf under it for the rate, its latency the link's `buffer`.
-  What arrives goes to an IFB device with a pair of its own. So each
-  direction gets the delay, and two guests with links of 20 and 30 ms see
-  100 ms between them.
-
-  Not netem's own `rate`: its queue counts frames, not bytes. Sized for
-  full frames, a few small ones fill it: measured, a ping under load was
-  lost or waited 2.2 s. tbf queues bytes, for at most `buffer`.
+  does something gets a unit that runs `vivarium-link apply <device>`
+  (pkgs/vivarium-agent/vivarium_agent/link.py), which makes the tc
+  commands. A phase's `Machine.link` runs the same program, so a link set
+  at run time is the same link as one set here. Each direction gets the
+  delay, so two guests with links of 20 and 30 ms see 100 ms between them.
 
   The router's port to a guest carries that guest's uplink link with its
   directions swapped (modules/router.nix), so a guest of any kind behind
@@ -23,49 +19,24 @@
   ...
 }:
 let
-  inherit (lib) mkOption;
+  inherit (lib) mkOption types;
   cfg = config.vivarium;
-  ip = lib.getExe' pkgs.iproute2 "ip";
-  tc = lib.getExe' pkgs.iproute2 "tc";
+  tool = lib.getExe' config.system.build.vivariumAgentPackage "vivarium-link";
 
-  # Each value for one direction: its own, else the value for both.
   towards =
     link: side:
     lib.genAttrs [ "delay" "jitter" "loss" "rate" ] (
       name: if link.${side}.${name} != null then link.${side}.${name} else link.${name}
     );
 
-  shapes = link: side: lib.any (value: value != null) (lib.attrValues (towards link side));
+  shapes =
+    link:
+    lib.any (side: lib.any (value: value != null) (lib.attrValues (towards link side))) [
+      "send"
+      "receive"
+    ];
 
-  /**
-    The tc commands for one direction of `link` (`send` or `receive`, as
-    the device sees it) on what leaves `device`; empty when it does
-    nothing.
-  */
-  qdiscs =
-    device: mtu: link: side:
-    let
-      one = towards link side;
-      netem =
-        lib.optional (one.delay != null)
-          "delay ${one.delay}${lib.optionalString (one.jitter != null) " ${one.jitter}"}"
-        ++ lib.optional (one.loss != null) "loss ${one.loss}"
-        ++ [ "limit ${toString link.limit}" ];
-    in
-    lib.optionals (shapes link side) (
-      [
-        "${tc} qdisc add dev ${device} root handle 1: netem ${lib.concatStringsSep " " netem}"
-      ]
-      # A burst of one frame, the Ethernet header included: tbf sends
-      # nothing larger than its burst.
-      ++
-        lib.optional (one.rate != null)
-          "${tc} qdisc add dev ${device} parent 1:1 handle 2: tbf rate ${one.rate} burst ${toString (mtu + 14)} latency ${link.buffer}"
-    );
-
-  linkShapes = link: shapes link "send" || shapes link "receive";
-
-  shaped = lib.filter (dev: linkShapes dev.link) (lib.attrValues cfg.netdevs);
+  shaped = lib.filter (dev: shapes dev.link) (lib.attrValues cfg.netdevs);
 
   /**
     The oneshot that shapes `dev`, a `vivarium.netdevs` entry.
@@ -73,15 +44,7 @@ let
   unit =
     dev:
     let
-      ifb = "ifb-n${toString dev.nic}";
-      leaving = qdiscs dev.name dev.mtu dev.link "send";
-      arriving = qdiscs ifb dev.mtu dev.link "receive";
       ready = lib.optional (dev.ready != null) dev.ready;
-      clear = [
-        "-${tc} qdisc del dev ${dev.name} ingress"
-        "-${tc} qdisc del dev ${dev.name} root"
-        "-${ip} link del ${ifb}"
-      ];
     in
     lib.nameValuePair "vivarium-link-${dev.name}" {
       description = "The cable of ${dev.name}";
@@ -91,26 +54,12 @@ let
       # never runs on an unshaped link.
       before = [ "multi-user.target" ];
       wantedBy = ready ++ [ "multi-user.target" ];
+      path = [ pkgs.iproute2 ];
       serviceConfig = {
         Type = "oneshot";
         RemainAfterExit = true;
-        # `add` after a clear, never `replace`: netem's `replace` keeps
-        # arguments the new ones leave out, measured with `rate`.
-        ExecStartPre = clear;
-        ExecStart =
-          leaving
-          ++ lib.optionals (arriving != [ ]) (
-            [
-              "${ip} link add ${ifb} mtu ${toString dev.mtu} type ifb"
-              "${ip} link set ${ifb} up"
-            ]
-            ++ arriving
-            ++ [
-              "${tc} qdisc add dev ${dev.name} handle ffff: ingress"
-              "${tc} filter add dev ${dev.name} parent ffff: matchall action mirred egress redirect dev ${ifb}"
-            ]
-          );
-        ExecStop = clear;
+        ExecStart = "${tool} apply ${dev.name}";
+        ExecStop = "${tool} clear ${dev.name}";
       };
     };
 
@@ -127,21 +76,34 @@ let
   }) cfg.interfaces;
 in
 {
-  options.vivarium.uplink.link = mkOption {
-    type = import ./link-type.nix lib;
-    default = { };
-    example = {
-      delay = "50ms";
-      rate = "20mbit";
+  options.vivarium.uplink = {
+    link = mkOption {
+      type = import ./link-type.nix lib;
+      default = { };
+      example = {
+        delay = "50ms";
+        rate = "20mbit";
+      };
+      description = ''
+        The uplink's (`vec0`) cable: delay, loss and a rate in each
+        direction, or in one with `send` and `receive`. Behind the router,
+        the router shapes its port to this guest, so the guest's kind does
+        not matter, and traffic to another guest behind the router crosses
+        both guests' cables. The router holds the delayed frames in its
+        memory: raise its `vivarium.memory` for a long, fast link.
+      '';
     };
-    description = ''
-      The uplink's (`vec0`) cable: delay, loss and a rate in each
-      direction, or in one with `send` and `receive`. Behind the router,
-      the router shapes its port to this guest, so the guest's kind does
-      not matter, and traffic to another guest behind the router crosses
-      both guests' cables. The router holds the delayed frames in its
-      memory: raise its `vivarium.memory` for a long, fast link.
-    '';
+    port = mkOption {
+      type = types.str;
+      internal = true;
+      readOnly = true;
+      default = "g${toString cfg.index}";
+      description = ''
+        The router's device to this guest's uplink, when the guest sits
+        behind the router: its index, so the name fits in 15 characters.
+        A template's evaluation index is no node's.
+      '';
+    };
   };
 
   config = lib.mkMerge [
@@ -153,7 +115,7 @@ in
         }
         {
           # Each instance of a template joins one hub port on the router.
-          assertion = !(cfg.template && cfg.uplink.proxy == "router" && linkShapes cfg.uplink.link);
+          assertion = !(cfg.template && cfg.uplink.proxy == "router" && shapes cfg.uplink.link);
           message = "vivarium: template ${config.networking.hostName} sets vivarium.uplink.link, but its instances share one port on the router.";
         }
       ]
@@ -177,7 +139,16 @@ in
         }
       ) declared;
     }
-    (lib.mkIf (shaped != [ ]) {
+    # Every NixOS guest can take a link at run time, so the program, its
+    # devices and the IFB rule are there whether a link is declared or not.
+    (lib.mkIf (cfg.kind == "nixos") {
+      environment.etc."vivarium/netdevs.json".text = builtins.toJSON (
+        lib.mapAttrs (_: dev: { inherit (dev) nic mtu link; }) cfg.netdevs
+      );
+      environment.systemPackages = [
+        config.system.build.vivariumAgentPackage
+        pkgs.iproute2
+      ];
       systemd.services = lib.listToAttrs (map unit shaped);
       # An IFB device is tc's, not networkd's.
       systemd.network.networks."05-vivarium-ifb" = lib.mkIf config.systemd.network.enable {

@@ -97,12 +97,41 @@ let
     };
   };
 
-  wrong = lib.filterAttrs (_: case: evaluates "link-refusal" case.test != case.accepted) cases;
+  # The same table `vivarium-link` is held to, so a value Nix takes is one
+  # a phase can set at run time, and the other way round.
+  valueCases = lib.listToAttrs (
+    map (
+      case:
+      lib.nameValuePair "${case.field} ${builtins.toJSON case.value}" {
+        accepted = case.ok;
+        typed =
+          (builtins.tryEval (
+            builtins.deepSeq
+              (lib.evalModules {
+                modules = [
+                  {
+                    options.link = lib.mkOption { type = import ../../modules/link-type.nix lib; };
+                    config.link.${case.field} = case.value;
+                  }
+                ];
+              }).config.link
+              true
+          )).success;
+      }
+    ) (lib.importJSON ../../pkgs/vivarium-agent/tests/link_values.json)
+  );
+
+  wrong =
+    lib.filterAttrs (_: case: evaluates "link-refusal" case.test != case.accepted) cases
+    // lib.filterAttrs (_: case: case.typed != case.accepted) valueCases;
 in
 pkgs.runCommand "link-refusals" { } ''
   ${lib.concatMapStringsSep "\n" (name: ''
     echo "link-refusals: ${name}: ${
-      if cases.${name}.accepted then "refused, but it is valid" else "accepted, but it is not valid"
+      if (cases // valueCases).${name}.accepted then
+        "refused, but it is valid"
+      else
+        "accepted, but it is not valid"
     }" >&2
   '') (lib.attrNames wrong)}
   ${if wrong == { } then "touch $out" else "exit 1"}

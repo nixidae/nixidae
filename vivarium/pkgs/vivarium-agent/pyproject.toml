@@ -15,6 +15,7 @@ dependencies = ["anyio", "rpyc"]
 
 [project.scripts]
 vivarium-agent = "vivarium_agent.agent:main"
+vivarium-link = "vivarium_agent.link:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["vivarium_agent"]

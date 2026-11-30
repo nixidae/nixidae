@@ -8,11 +8,11 @@ lib:
 let
   inherit (lib) mkOption types;
   # tc(8)'s units, checked here so a typo fails the evaluation, not the
-  # boot.
-  number = "(0|[1-9][0-9]*)(\\.[0-9]+)?";
-  time = types.nullOr (types.strMatching "${number}(s|ms|us)");
-  percent = types.nullOr (types.strMatching "${number}%");
-  speed = types.nullOr (types.strMatching "${number}([kKmMgGtT]i?)?(bit|bps)");
+  # boot. `vivarium-link` checks a link set at run time with the same file.
+  units = lib.importJSON ../pkgs/vivarium-agent/vivarium_agent/link_units.json;
+  time = types.nullOr (types.strMatching "${units.number}${units.time}");
+  percent = types.nullOr (types.strMatching "${units.number}${units.percent}");
+  speed = types.nullOr (types.strMatching "${units.number}${units.speed}");
 
   conditions = where: {
     delay = mkOption {
@@ -65,7 +65,7 @@ types.submodule {
     send = direction "send";
     receive = direction "receive";
     buffer = mkOption {
-      type = types.strMatching "${number}(s|ms|us)";
+      type = types.strMatching "${units.number}${units.time}";
       default = "100ms";
       example = "2s";
       description = ''

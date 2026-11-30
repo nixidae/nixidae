@@ -62,9 +62,7 @@ let
   routedTemplates = lib.filterAttrs (_: node: node.vivarium.uplink.proxy == "router") templateNodes;
   ported = guests // routedTemplates;
 
-  # The router's port to a guest or a template: at most 15 characters, so
-  # its index. A template's evaluation index is no node's.
-  port = node: "g${toString node.vivarium.index}";
+  port = node: node.vivarium.uplink.port;
 
   # `uplink.address index` stays below the DHCP pool at .215.
   maxGuests = 200;

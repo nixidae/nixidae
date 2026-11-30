@@ -1,0 +1,17 @@
+[
+  { "field": "delay", "value": "50ms", "ok": true },
+  { "field": "delay", "value": "0.5s", "ok": true },
+  { "field": "delay", "value": "250us", "ok": true },
+  { "field": "delay", "value": "50 ms", "ok": false },
+  { "field": "delay", "value": "50", "ok": false },
+  { "field": "delay", "value": "050ms", "ok": false },
+  { "field": "delay", "value": "50ms; reboot", "ok": false },
+  { "field": "loss", "value": "1%", "ok": true },
+  { "field": "loss", "value": "0.1%", "ok": true },
+  { "field": "loss", "value": "1", "ok": false },
+  { "field": "rate", "value": "20mbit", "ok": true },
+  { "field": "rate", "value": "1Gibit", "ok": true },
+  { "field": "rate", "value": "100kbps", "ok": true },
+  { "field": "rate", "value": "20mb", "ok": false },
+  { "field": "rate", "value": "fast", "ok": false }
+]

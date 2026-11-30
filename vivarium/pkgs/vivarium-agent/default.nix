@@ -30,7 +30,10 @@ let
       dinit-client
     ];
 
-    pythonImportsCheck = [ "vivarium_agent.agent" ];
+    pythonImportsCheck = [
+      "vivarium_agent.agent"
+      "vivarium_agent.link"
+    ];
 
     passthru = { inherit tests; };
 
@@ -57,7 +60,7 @@ let
         python -m pytest -p no:cacheprovider ${
           lib.fileset.toSource {
             root = ./.;
-            fileset = lib.fileset.fileFilter (file: file.hasExt "py") ./tests;
+            fileset = lib.fileset.fileFilter (file: file.hasExt "py" || file.hasExt "json") ./tests;
           }
         }/tests
         touch $out
