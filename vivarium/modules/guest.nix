@@ -365,6 +365,11 @@ in
       // lib.optionalAttrs cfg.cloud { VIVARIUM_CLOUD = "1"; };
       serviceConfig = {
         ExecStart = lib.getExe config.system.build.vivariumAgentPackage;
+        # The commands the agent runs are in its unit. systemd's default,
+        # `stop`, stops the whole unit when the kernel kills one of them
+        # for memory: the command's own failure became "the guest stopped
+        # answering".
+        OOMPolicy = "continue";
         StandardOutput = "journal+console";
         StandardError = "journal+console";
       };

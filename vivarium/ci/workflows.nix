@@ -65,6 +65,12 @@ let
       timeoutMinutes = 30;
       backend = "uml";
     };
+    agent-output = {
+      # The channel nixidae/nixidae#1178 broke is QEMU's named port.
+      description = "the agent channel carries large answers, one after another";
+      timeoutMinutes = 20;
+      backend = "qemu";
+    };
     memory = {
       # One guest, one closure read, and four numbers. Its own job
       # because it is the only check that measures the host rather than
@@ -584,6 +590,7 @@ let
       "checks.verdict"
       "checks.kept"
       "checks.needs"
+      "checks.agent-oom"
     ];
     features = [
       "checks.cloud"
@@ -893,7 +900,7 @@ let
     ghanix = sandboxBootstrap;
     steps = [
       (steps.build {
-        name = "The session: phase rules, knobs, --only, on-demand boot, recipes, guest suites, stream, pytest, breakpoints, printed commands, parallel, report, peers, switch, cleanup, interactive, red verdicts, kept environments, host needs";
+        name = "The session: phase rules, knobs, --only, on-demand boot, recipes, guest suites, stream, pytest, breakpoints, printed commands, parallel, report, peers, switch, cleanup, interactive, red verdicts, kept environments, host needs, an OOM-killed command";
         attrs = built.sessions;
         timeoutMinutes = 20;
       })
