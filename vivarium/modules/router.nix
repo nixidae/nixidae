@@ -520,7 +520,15 @@ in
       vivarium.launch.config.egress = "${egress}/bin/egress";
 
       vivarium.interfaces = lib.mapAttrs' (
-        _: node: lib.nameValuePair (port node) { segment = node.vivarium.uplink.segment; }
+        _: node:
+        lib.nameValuePair (port node) {
+          segment = node.vivarium.uplink.segment;
+          # The guest's cable, seen from this end: what it sends arrives here.
+          link = node.vivarium.uplink.link // {
+            send = node.vivarium.uplink.link.receive;
+            receive = node.vivarium.uplink.link.send;
+          };
+        }
       ) ported;
 
       assertions = [
@@ -887,6 +895,8 @@ in
     })
     (lib.mkIf ownRelay {
       vivarium.launch.config.egress = "${egress}/bin/egress";
+      # `vec0` is the veth pair's end, which vivarium-uplink makes.
+      vivarium.netdevs.vec0.ready = "vivarium-uplink.service";
 
       /**
         The uplink's namespace and the relay, for a guest kind with no

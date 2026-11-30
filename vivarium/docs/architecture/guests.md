@@ -111,6 +111,26 @@ names its segment in `vivarium.interfaces.<name>.segment`.
 Every backend takes the same file descriptor, so one segment can join
 guests of different backends.
 
+## Network devices
+
+`vivarium.netdevs` (`modules/netdevs.nix`) lists every network device of
+a guest by its name in the guest: `vec0`, each of
+`vivarium.interfaces`, and on the router each port `g<index>`. A module
+that acts on a device reads it there and works out nothing itself:
+
+- `nic`: the NIC number, 0 for `vec0`. A name made from it, such as
+  `ifb-n3`, fits the kernel's 15 characters.
+- `ready`: the unit the device comes and goes with. udev renames a NIC
+  by its MAC, so its device unit, escaped. A container has no udev, and
+  the launcher names its devices: none. The own relay's `vec0` is a
+  veth: `vivarium-uplink.service`.
+- `mtu` and `link`.
+
+A link (`modules/link.nix`) is the first user: netem and tbf on what
+leaves a device, and an IFB device for what arrives. The router's port
+carries the routed guest's uplink link with `send` and `receive`
+swapped, so link.nix only ever shapes a guest's own devices.
+
 ## The uplink
 
 `vec0` is the uplink: the guest's way to the host's network, and the

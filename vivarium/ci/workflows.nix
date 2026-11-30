@@ -322,6 +322,12 @@ let
       description = "a guest reaches another by lab name, and TLS units restart by themselves";
       timeoutMinutes = 30;
     };
+    link = {
+      # netem on the router's port and in a guest (nixidae/nixidae#1691).
+      attr = "checks.link";
+      description = "a link's delay and rate reach both directions, on the uplink and on a segment";
+      timeoutMinutes = 30;
+    };
     web-devenv-own = {
       # The README's own-project dev.nix, as it is.
       attr = "checks.web-devenv-own";
@@ -548,6 +554,7 @@ let
       "checks.check-scripts"
       "checks.docs"
       "checks.docs-site"
+      "checks.link-refusals"
       "checks.check-python"
       "checks.check-k8s-images"
       "checks.check-k8s-config"

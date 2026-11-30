@@ -89,6 +89,19 @@ let
           leaves the interface with its IPv6 link-local address alone.
         '';
       };
+      link = lib.mkOption {
+        type = import ./link-type.nix lib;
+        default = { };
+        example = {
+          delay = "20ms";
+          loss = "1%";
+        };
+        description = ''
+          This interface's cable: delay, loss and a rate in each
+          direction. The guest shapes its own device, and holds the
+          delayed frames in its memory.
+        '';
+      };
     };
   };
 
@@ -130,6 +143,8 @@ in
     ./image.nix
     ./kept.nix
     ./lab.nix
+    ./link.nix
+    ./netdevs.nix
     ./needs.nix
     ./nftables.nix
     ./qemu.nix
@@ -1134,6 +1149,15 @@ in
           one of these each.
         '';
       };
+
+      link = lib.mkOption {
+        type = import ./link-type.nix lib;
+        default = { };
+        example = {
+          delay = "50ms";
+        };
+        description = "Shorthand for `interfaces.vec1.link`.";
+      };
     };
   };
 
@@ -1146,6 +1170,7 @@ in
 
     vivarium.interfaces.vec1 = lib.mkIf (config.vivarium.lan.network != null) {
       segment = config.vivarium.lan.network;
+      inherit (config.vivarium.lan) link;
       addresses = lib.optional (config.vivarium.lan.address != null) config.vivarium.lan.address;
     };
     vivarium.nics =

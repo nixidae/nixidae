@@ -920,6 +920,56 @@ A phase starts and stops one with `await vms.segment("core").capture()`
 and `end_capture()`. By hand: `vivarium ctl --out O segment core cut leaf1`.
 `docs/reference.md` has the rest.
 
+## Make a link slow or long
+
+A guest's `link` is its cable: a delay, jitter, loss and a rate, in each
+direction. netem applies them. The values are `tc-netem(8)`'s own spelling.
+`send` and `receive` set one direction, as the guest sees it, in place of
+the value for both.
+
+```nix
+nodes.a.vivarium.uplink.link.delay = "20ms";   # the router shapes its port to a
+nodes.c.vivarium.uplink.link = {               # a home line: fast down, slow up
+  rate = "50mbit";
+  send.rate = "10mbit";
+};
+nodes.c.vivarium.lan.link = { delay = "30ms"; loss = "1%"; };   # c shapes its own vec1
+```
+
+- The delay is in each direction. A round trip between two guests adds
+  twice each guest's delay. Above, `a` to a plain guest takes 40 ms.
+  Each direction may have its own: `send.delay = "10ms"` with
+  `receive.delay = "30ms"` gives the same 40 ms round trip.
+- The router shapes a guest's uplink, so the uplink of a guest of any
+  kind can take a link. The guest shapes a `vec1` or any other
+  `interfaces.<name>` itself.
+- The delayed frames are in memory: the router's for an uplink, the
+  guest's own for an interface. Measured on krun: 85 MB of frames at
+  50 ms and 6 Gbit/s, and 100-130 MiB more router memory. The router
+  has 512M on krun and 256M on UML. Raise its `vivarium.memory` for a
+  long, fast link.
+- TCP over a long link is as fast as the guests' socket buffers allow,
+  not the link. At 50 ms with the defaults: 582 Mbit/s. With
+  `net.ipv4.tcp_rmem` and `tcp_wmem` at 512 MiB: 6.2 Gbit/s.
+- `rate` counts whole frames, and `vivarium.mtu` is large: a
+  65000-byte frame takes 0.52 s at 1mbit. Give a slow link an MTU of
+  1500.
+- A link with a `rate` holds frames for its `buffer`, 100 ms by default,
+  then drops them, as a real link does. Measured at 20 Mbit/s under
+  load, with 40 ms of delay: a ping waited at most 166-222 ms on the four
+  backends, against 1.2 s with no bound. `buffer = "2s"` tests
+  bufferbloat. While frames wait out a delay, netem holds up to `limit`,
+  100000: its own default, 1000, drops at a long delay, and the drops
+  look like loss.
+- On UML, the kernel has high-resolution timers for netem. Without
+  them, each shaped direction waits for the next 10 ms tick.
+- A template's instances share one port on the router, so a template
+  takes no uplink link. A guest that is not NixOS takes only an uplink
+  link, behind the router. Both fail at evaluation.
+
+`checks.link` proves both paths and both directions. `checks.link-refusals`
+proves what evaluation refuses.
+
 ## Find out what went wrong
 
 `vivarium logs` prints a run's events as its `log` file shows them. It
