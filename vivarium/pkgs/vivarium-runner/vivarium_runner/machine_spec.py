@@ -141,6 +141,7 @@ class MachineSpecJson(TypedDict):
     systems: NotRequired[SystemsJson]
     launch: NotRequired[LaunchSpecJson]
     uplinkAddress: NotRequired[str]
+    uplinkPort: NotRequired[str]
     networkPorts: NotRequired[list[int]]
     socks: NotRequired[SocksJson]
     requires: NotRequired[list[str]]
@@ -315,6 +316,10 @@ class MachineSpec:
     uplink_address: str | None = None
     """A guest behind the router: its address there, which the router's
     egress forwards to."""
+    uplink_port: str | None = None
+    """A guest behind the router: the router's device to it, which
+    shapes the guest's uplink (`vivarium.uplink.port`). None for an
+    instance, whose template's port every instance shares."""
     network_ports: tuple[int, ...] = ()
     """The router: the vsock port of each of its networks' relays to the
     egress (`vivarium.router.networkPorts`, nixidae/nixidae#1523)."""
@@ -379,6 +384,7 @@ class MachineSpec:
             systems=Systems.from_json(systems) if systems is not None else Systems(),
             launch=LaunchSpec.from_json(launch) if launch is not None else None,
             uplink_address=data.get("uplinkAddress"),
+            uplink_port=data.get("uplinkPort"),
             network_ports=tuple(data.get("networkPorts", ())),
             socks=Socks.from_json(socks) if (socks := data.get("socks")) is not None else None,
             keep=data.get("keep"),

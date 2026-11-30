@@ -131,6 +131,16 @@ leaves a device, and an IFB device for what arrives. The router's port
 carries the routed guest's uplink link with `send` and `receive`
 swapped, so link.nix only ever shapes a guest's own devices.
 
+The tc commands come from one place, the guest program `vivarium-link`
+(`vivarium_agent/link.py`). It reads `/etc/vivarium/netdevs.json`, which
+link.nix writes from `vivarium.netdevs`. Each shaped device's unit runs
+`vivarium-link apply <device>` at boot. `Machine.link` runs the same
+command with `--link` while the run goes (`vivarium_runner/link.py`).
+`route` decides from the spec which guest shapes a device: the router,
+at the port `uplinkPort` names, for a routed guest's `vec0`; else the
+guest itself. The value patterns are in `link_units.json`, which the Nix
+type reads too.
+
 ## The uplink
 
 `vec0` is the uplink: the guest's way to the host's network, and the

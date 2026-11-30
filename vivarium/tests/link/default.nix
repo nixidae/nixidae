@@ -56,4 +56,15 @@ mkTest {
     script = ../link.py;
     after = [ "lab" ];
   };
+  # Without the router: `Machine.link` reaches it through the routed guest.
+  phases.runtime = {
+    script = ../link.py;
+    after = [ "links" ];
+    nodes = [
+      "a"
+      "b"
+      "c"
+      "d"
+    ];
+  };
 }

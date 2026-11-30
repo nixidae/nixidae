@@ -278,6 +278,7 @@ rec {
     }
     // lib.optionalAttrs (machine.vivarium.uplink.proxy == "router") {
       uplinkAddress = machine.vivarium.router.address machine.vivarium.index;
+      uplinkPort = machine.vivarium.uplink.port;
     }
     // lib.optionalAttrs machine.vivarium.router.enable {
       inherit (machine.vivarium.router) networkPorts;

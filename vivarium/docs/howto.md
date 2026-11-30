@@ -970,6 +970,39 @@ nodes.c.vivarium.lan.link = { delay = "30ms"; loss = "1%"; };   # c shapes its o
 `checks.link` proves both paths and both directions. `checks.link-refusals`
 proves what evaluation refuses.
 
+### Change a link while the run goes
+
+A phase changes a cable with `vms.link(guest, device)`, or
+`Machine.link(device)`. The device is `vec0` when you leave it out.
+
+```python
+from vivarium_runner import Direction, Link
+
+await vms.link("b").set(Link(delay="200ms", loss="2%"))      # a bad day
+await vms.link("c").set(Link(send=Direction(rate="1mbit")))  # c's uplink gets slow
+await vms.link("c", "vec1").set(Link())                      # no link at all
+await vms.link("b").reset()                                  # what Nix declares
+```
+
+- `set` makes the `Link` the whole cable. Values it leaves out are not
+  kept from before. `Link` has the fields of `vivarium.uplink.link`, and
+  refuses a value tc cannot read, as evaluation does.
+- `reset` puts back the link that Nix declares for the device.
+- The phase does not need the router. Behind the router, `vms.link("b")`
+  shapes the router's port to `b`, from its other end.
+- `set` drops the frames that the old link holds. Measured: of 100 pings
+  10 ms apart across one `set`, none were lost on QEMU, krun and the
+  container, and none or one on UML.
+- A change lasts until the next `set` or `reset`. A device that goes
+  away and comes back gets the link that Nix declares.
+- Every NixOS guest can take a link, also one that declares none. A
+  template's instance cannot take an uplink link, and a guest that is not
+  NixOS cannot take a link on its own devices. `MachineError` names why.
+
+The guest program `vivarium-link` applies a link, at boot and here. In a
+guest, `vivarium-link apply vec1 --link '{"delay": "5ms"}'` does the same
+by hand.
+
 ## Find out what went wrong
 
 `vivarium logs` prints a run's events as its `log` file shows them. It

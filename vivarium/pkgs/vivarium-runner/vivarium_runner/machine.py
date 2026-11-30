@@ -54,6 +54,7 @@ from .control import (
 )
 from .guestprocess import GuestProcess
 from .held import Held, hold
+from .link import UPLINK, LinkControl, LinkRouteError, route as link_route
 from .machine_spec import Interface, MachineSpec, Systems
 from .store import Store, StoreError
 
@@ -1078,6 +1079,25 @@ class Machine:
         if done.returncode == 0:
             raise MachineError(f"[{self.name}] command unexpectedly succeeded: {command}\n{_both(done)}")
         return done
+
+    def link(self, device: str = UPLINK) -> LinkControl:
+        """The cable of *device*, to `set` or `reset` while the run goes.
+
+        Behind the router, the uplink's cable is the router's port to
+        this guest, so the guest's kind does not matter.
+        """
+        try:
+            where = link_route(self.spec, device)
+        except LinkRouteError as error:
+            raise MachineError(f"[{self.name}] link {device}: {error}") from None
+        shaper = self
+        if where.at_router:
+            if self.behind is None:
+                raise MachineError(
+                    f"[{self.name}] link {device}: this guest sits behind a router the run has not given it"
+                )
+            shaper = self.behind
+        return LinkControl(guest=self, device=device, shaper=shaper, route=where)
 
     async def switch_to(
         self,

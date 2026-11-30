@@ -9,6 +9,7 @@ from typing import Any, NoReturn, Protocol
 
 import anyio
 
+from .link import UPLINK, LinkControl
 from .machine import Machine, MachineError
 from .net import Lan
 
@@ -267,6 +268,12 @@ class Machines(dict[str, Machine]):
             return self.segments[name]
         except KeyError:
             raise MachineError(f"no segment {name!r} in this test; have {', '.join(self.segments) or 'none'}") from None
+
+    def link(self, guest: str, device: str = UPLINK) -> LinkControl:
+        """`Machine.link` of the guest *guest*: its cable, to ``set`` or ``reset``."""
+        if guest not in self:
+            raise MachineError(f"no guest {guest!r} in this phase; have {', '.join(self) or 'none'}")
+        return self[guest].link(device)
 
     async def until[T](
         self,

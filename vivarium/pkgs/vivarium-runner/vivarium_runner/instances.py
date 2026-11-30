@@ -73,7 +73,14 @@ def instance_spec(
             raise InstanceError(f"index {index}: the router leases an address to indexes below {ROUTED_INDEXES}")
         uplink = str(ipaddress.ip_address(uplink) + (index - template.index))
     return replace(
-        template, name=name, index=index, interfaces=interfaces, inbound=(), address=lan, uplink_address=uplink
+        template,
+        name=name,
+        index=index,
+        interfaces=interfaces,
+        inbound=(),
+        address=lan,
+        uplink_address=uplink,
+        uplink_port=None,
     )
 
 
