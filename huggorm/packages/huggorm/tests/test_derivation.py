@@ -194,7 +194,8 @@ def test_json_round_trips_to_the_same_path(store: Any, tmp_path: pathlib.Path) -
 
 def drv_text(tmp_path: pathlib.Path, path: Any) -> str:
     """The `.drv` file under the chroot store at `tmp_path`."""
-    return (tmp_path / "nix" / "store" / path.to_string()).read_text()
+    base: str = path.to_string()
+    return (tmp_path / "nix" / "store" / base).read_text()
 
 
 def test_the_aterm_reads_and_prints_back(store: Any, tmp_path: pathlib.Path) -> None:

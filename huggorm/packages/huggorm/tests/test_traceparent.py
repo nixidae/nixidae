@@ -128,7 +128,8 @@ async def _serve(features: list[str], tmp_path: pathlib.Path) -> dict[str, str]:
     socket = tmp_path / "daemon.sock"
     with anyio.fail_after(30):
         async with await anyio.create_unix_listener(socket) as listener, anyio.create_task_group() as tg:
-            tg.start_soon(listener.serve, functools.partial(_daemon, features, seen))
+            # `None` is `serve`'s own default: `start_soon` types every positional parameter.
+            tg.start_soon(listener.serve, functools.partial(_daemon, features, seen), None)
             await _calls(socket)
             tg.cancel_scope.cancel()
     return seen
