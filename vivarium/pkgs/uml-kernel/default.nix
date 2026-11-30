@@ -406,6 +406,24 @@ let
     NFT_QUEUE = yes;
   };
 
+  # `vivarium.uplink.link` and `interfaces.<name>.link`: netem with a tbf
+  # child on egress, and ingress redirected to an IFB device with its own.
+  linkConfig = with lib.kernel; {
+    NET_SCHED = yes;
+    NET_SCH_NETEM = yes;
+    NET_SCH_TBF = yes;
+    NET_SCH_INGRESS = yes;
+    NET_SCH_FQ_CODEL = yes;
+    NET_CLS = yes;
+    NET_CLS_ACT = yes;
+    NET_CLS_MATCHALL = yes;
+    NET_ACT_MIRRED = yes;
+    IFB = yes;
+    # netem's watchdog is an hrtimer. Without high resolution it fires on
+    # the 10 ms tick (HZ=100): a rate-shaped link added 17 ms to a ping.
+    HIGH_RES_TIMERS = yes;
+  };
+
   smpConfig = lib.optionalAttrs smp (
     with lib.kernel;
     {
@@ -450,7 +468,13 @@ in
     "CC=${lib.getExe stdenv.cc}"
   ];
   structuredExtraConfig =
-    baseConfig // containerConfig // ipsecConfig // vyosConfig // routerConfig // smpConfig;
+    baseConfig
+    // containerConfig
+    // ipsecConfig
+    // vyosConfig
+    // routerConfig
+    // linkConfig
+    // smpConfig;
   extraMeta.platforms = lib.platforms.linux;
 }).overrideAttrs
   (
