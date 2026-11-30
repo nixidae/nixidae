@@ -2031,18 +2031,27 @@ def test_a_virtual_crosses_bytes_as_a_string(tmp_path: pathlib.Path) -> None:
     assert "return from_bytes(nb::cast<nb::bytes>(answer));" in text
 
 
-@pytest.mark.parametrize(
-    "declared",
-    [
-        "take(self, data: Vec[Bytes]) -> None",
-        "give(self) -> Vec[Bytes]",
-    ],
-)
-def test_a_virtual_refuses_a_list_of_bytes(tmp_path: pathlib.Path, declared: str) -> None:
+def test_a_virtual_answers_a_list_of_bytes_as_strings(tmp_path: pathlib.Path) -> None:
+    """Each item converts as a single `Bytes` answer does."""
+    from huggorm_gen.cppgen import nbemit
+
+    from huggorm_dsl.read import read
+    from huggorm_gen import ir
+
+    text = "\n".join(nbemit.trampoline(_stream(tmp_path, "give(self) -> Vec[Bytes]")))
+    assert "std::vector<std::string> give() override" in text
+    assert "return from_bytes(nb::cast<std::vector<nb::bytes>>(answer));" in text
+    unit = ir.ModuleModel.of(read(_declaration(tmp_path, STREAMED.replace("DECLARED", "give(self) -> Vec[Bytes]"))), "")
+    model = ir.Model({c.name: c for c in unit.classes}, {}, {}, {}, ir.Errors("", {}), (unit,))
+    bound = nbemit.Emitter(model, unit).bind_function(unit.classes[0])
+    assert "std::vector<std::string> answer;" in bound, bound
+
+
+def test_a_virtual_refuses_a_list_of_bytes_parameter(tmp_path: pathlib.Path) -> None:
     from huggorm_gen.cppgen import nbemit
 
     with pytest.raises(TypeError, match="Stream"):
-        nbemit.trampoline(_stream(tmp_path, declared))
+        nbemit.trampoline(_stream(tmp_path, "take(self, data: Vec[Bytes]) -> None"))
 
 
 POSTED = '''"""A stream whose write Nix need not wait for."""

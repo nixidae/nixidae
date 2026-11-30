@@ -665,7 +665,8 @@ def _answer_cxx(m: ir.MethodModel) -> str:
             held, _ = _enum(t)
             return _container(t).of(held) if t.optional else held
         case ir.Answer.BYTES:
-            return "std::string"
+            assert t is not None
+            return "std::vector<std::string>" if t.bytes_list else "std::string"
         case ir.Answer.CAST | ir.Answer.HANDLE | ir.Answer.LIST | ir.Answer.MAP | ir.Answer.WIDTH:
             assert t is not None
             return t.cxx
@@ -681,7 +682,9 @@ def _taken(m: ir.MethodModel) -> list[str]:
         case ir.Answer.NOTHING:
             return ["return;"]
         case ir.Answer.BYTES:
-            return ["return from_bytes(nb::cast<nb::bytes>(answer));"]
+            assert t is not None
+            taken = "std::vector<nb::bytes>" if t.bytes_list else "nb::bytes"
+            return [f"return from_bytes(nb::cast<{taken}>(answer));"]
         case ir.Answer.WORD_MAP:
             assert t is not None
             held, parser = _enum(t.inner)
@@ -1381,7 +1384,7 @@ class Emitter:
                 ]
             case ir.Answer.BYTES:
                 body += [
-                    f"{INDENT * 4}std::string answer;",
+                    f"{INDENT * 4}{_answer_cxx(m)} answer;",
                     f"{INDENT * 4}{{",
                     *release,
                     f"{INDENT * 5}answer = {call};",
