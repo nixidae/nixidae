@@ -5,8 +5,7 @@ callbacks, so a read that escapes to the server's disk fails.
 
 The client shows the server its tracked files only: `scratch/` is on
 the client's disk and never reaches the server. Then the same
-evaluation runs with added latency on the link, to show what each
-callback costs.
+evaluation runs timed, at the link the test declares.
 """
 
 from __future__ import annotations
@@ -21,8 +20,6 @@ ROOT = "/root/project"
 KEY = "/root/.ssh/id_ed25519"
 FILES = "/root/files"
 SCRATCH_FILES = 2000
-# One-way delay on each guest's LAN link, so a round trip is twice this.
-DELAYS_MS = (0, 5, 25)
 
 
 async def evaluate(client: Machine, settings: dict[str, Any], *extra: str) -> dict[str, Any]:
@@ -80,16 +77,12 @@ async def test(vms: Machines) -> None:
         raise AssertionError(f"an absolute path did not fail on the server: {error!r}")
     print(f"[test] the server reads the client's tracked files, and an absolute path fails: {error}")
 
-    rows = []
-    for delay in DELAYS_MS:
-        for vm in (server, client):
-            await vm.succeed(f"tc qdisc replace dev vec1 root netem delay {delay}ms")
-        rtt = (await client.succeed(f"ping -c3 -q {settings['server']} | tail -1")).stdout.strip()
-        timed = await evaluate(client, settings, "--repeat 2")
-        cold, warm = timed["passes"]
-        rows.append(
-            f"{2 * delay:>4} ms rtt ({rtt}): connect {timed['seconds']['connect']:.2f} s,"
-            f" cold {cold['seconds']:.3f} s for {sum(cold['calls'].values())} callbacks,"
-            f" warm {warm['seconds']:.3f} s for {sum(warm['calls'].values())} callbacks"
-        )
-    print("[test] latency sweep:\n" + "\n".join(rows))
+    # The declared link, as the client sees it: the proof it is shaped.
+    rtt = (await client.succeed(f"ping -c5 -q {settings['server']} | tail -1")).stdout.strip()
+    timed = await evaluate(client, settings, "--repeat 2")
+    cold, warm = timed["passes"]
+    print(
+        f"[test] link {settings['linkName']} ({rtt}): connect {timed['seconds']['connect']:.2f} s,"
+        f" cold {cold['seconds']:.3f} s for {sum(cold['calls'].values())} callbacks,"
+        f" warm {warm['seconds']:.3f} s for {sum(warm['calls'].values())} callbacks"
+    )

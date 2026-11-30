@@ -8,8 +8,8 @@ tree again, and the server reads only that file. A second run sends
 the files the server lacks after each mount, and the server reads
 none back: all of them first, then the edited one. Then the edit is
 committed and the server fetches that commit from the client's git
-daemon itself, with no callbacks. At each round-trip time the rows say
-what each step costs.
+daemon itself, with no callbacks. The rows say what each step costs at
+the link the test declares.
 """
 
 from __future__ import annotations
@@ -22,8 +22,11 @@ from vivarium_runner import Machine, Machines
 ROOT = "/root/repo"
 CLIENT = "192.168.98.3"
 KEY = "/root/.ssh/id_ed25519"
-# One-way delay on each guest's link: a round trip is twice this.
-DELAYS_MS = (0, 25, 75)
+# Files the evaluation never reads, as most of a real repository: the
+# callbacks never cross them, and `Form.CONTENTS` sends every one. A
+# chosen size, not a measured one; random bytes, so no file repeats.
+UNREAD_FILES = 200
+UNREAD_BYTES = 16384
 EXPR = "(import ./default.nix) // { untracked = builtins.pathExists ./untracked.txt; }"
 GIT = "git -c user.name=client -c user.email=client@invalid"
 
@@ -87,54 +90,54 @@ async def fetched(client: Machine, settings: dict[str, Any], rev: str) -> dict[s
 
 
 async def test(vms: Machines) -> None:
-    server, client = vms.server, vms.client
+    client = vms.client
     settings: dict[str, Any] = vms.settings  # Any: vivarium's settings, read by key.
     await client.succeed("git daemon --reuseaddr --export-all --base-path=/root --detach")
 
+    link = settings["linkName"]
+    await client.succeed(f"rm -rf {ROOT} && cp -r --no-preserve=mode {settings['project']} {ROOT}")
+    await client.succeed(
+        f"mkdir {ROOT}/unread && for i in $(seq {UNREAD_FILES}); do"
+        f" head -c {UNREAD_BYTES} /dev/urandom > {ROOT}/unread/$i; done"
+    )
+    await client.succeed(
+        f"cd {ROOT} && echo committed > live.txt && git init --quiet"
+        f" && git add . && {GIT} commit --quiet --message committed"
+        " && echo dirty > live.txt && echo 1 > untracked.txt"
+    )
     rows = []
-    for delay in DELAYS_MS:
-        await client.succeed(f"rm -rf {ROOT} && cp -r --no-preserve=mode {settings['project']} {ROOT}")
-        await client.succeed(
-            f"cd {ROOT} && echo committed > live.txt && git init --quiet"
-            f" && git add . && {GIT} commit --quiet --message {delay}"
-            " && echo dirty > live.txt && echo 1 > untracked.txt"
+    for send in (False, True):
+        if send:
+            # Another tree than the run before, which the server's new
+            # state has not read.
+            await client.succeed(f"echo sent > {ROOT}/live.txt")
+        report = await shown(client, settings, send=send)
+        check(report, send=send)
+        seconds = report["seconds"]
+        cold = report["passes"][0]
+        edited = report["edited"]
+        sent = (
+            f"  sent {report['sent']['files']} files {report['sent']['size']} B,"
+            f" again {report['edited_sent']['files']} files {report['edited_sent']['size']} B"
+            if send
+            else ""
         )
-        for vm in (server, client):
-            await vm.succeed(f"tc qdisc replace dev vec1 root netem delay {delay}ms")
-        for send in (False, True):
-            if send:
-                # Another tree than the run before, which the server's new
-                # state has not read.
-                await client.succeed(f"echo sent > {ROOT}/live.txt")
-            report = await shown(client, settings, send=send)
-            check(report, send=send)
-            seconds = report["seconds"]
-            cold = report["passes"][0]
-            edited = report["edited"]
-            sent = (
-                f"  sent {report['sent']['files']} files {report['sent']['size']} B,"
-                f" again {report['edited_sent']['files']} files {report['edited_sent']['size']} B"
-                if send
-                else ""
-            )
-            rows.append(
-                f"{2 * delay:>4} ms  {'contents' if send else 'callbacks'}:"
-                f"  describe {seconds['describe']:.3f}s  connect {seconds['connect']:.2f}s"
-                f"  mount {seconds['mount']:.3f}s  cold {cold['seconds']:.3f}s/{sum(cold['calls'].values())}"
-                f"  describe again {seconds['describe_edited']:.3f}s  mount again {seconds['mount_edited']:.3f}s"
-                f"  edited {edited['seconds']:.3f}s/{sum(edited['calls'].values())}{sent}"
-            )
-        # The edit `shown` made, committed: the tree the server fetches.
-        rev = (await client.succeed(f"cd {ROOT} && {GIT} commit --quiet -am fetched && git rev-parse HEAD")).stdout
-        # A cold fetch: the server's git cache would hold the objects of
-        # the commits before.
-        await server.succeed("rm -rf /root/.cache/nix")
-        far = await fetched(client, settings, rev.strip())
-        cold = far["passes"][0]
         rows.append(
-            f"{2 * delay:>4} ms  fetched by the server: connect {far['seconds']['connect']:.2f}s"
-            f"  mount {far['seconds']['mount']:.3f}s  cold {cold['seconds']:.3f}s/0"
+            f"{link}  {'contents' if send else 'callbacks'}:"
+            f"  describe {seconds['describe']:.3f}s  connect {seconds['connect']:.2f}s"
+            f"  mount {seconds['mount']:.3f}s  cold {cold['seconds']:.3f}s/{sum(cold['calls'].values())}"
+            f"  describe again {seconds['describe_edited']:.3f}s  mount again {seconds['mount_edited']:.3f}s"
+            f"  edited {edited['seconds']:.3f}s/{sum(edited['calls'].values())}{sent}"
         )
-    for vm in (server, client):
-        await vm.succeed("tc qdisc del dev vec1 root")
-    print("[test] rtt  step seconds/callbacks\n" + "\n".join(rows))
+    # The edit `shown` made, committed: the tree the server fetches.
+    rev = (await client.succeed(f"cd {ROOT} && {GIT} commit --quiet -am fetched && git rev-parse HEAD")).stdout
+    far = await fetched(client, settings, rev.strip())
+    cold = far["passes"][0]
+    rows.append(
+        f"{link}  fetched by the server: connect {far['seconds']['connect']:.2f}s"
+        f"  mount {far['seconds']['mount']:.3f}s  cold {cold['seconds']:.3f}s/0"
+    )
+    print(
+        f"[test] {UNREAD_FILES} unread files of {UNREAD_BYTES} B in the tree\n"
+        "[test] link  step seconds/callbacks\n" + "\n".join(rows)
+    )

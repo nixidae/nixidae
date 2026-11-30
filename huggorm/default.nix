@@ -661,6 +661,11 @@ let
         huggorm-generated
         ;
     };
+    # The same test over a slow or long link, one attribute per condition:
+    # nix run --file . internal.remote-eval-links.home.driver -- --out DIR --only git
+    remote-eval-links = lib.mapAttrs (
+      linkName: clientLink: remote-eval.override { inherit linkName clientLink; }
+    ) (import ./nix/remote-eval/links.nix);
     # nix run --file . internal.check
     #
     # The same two tools the builds gate on, over the whole tree at once,

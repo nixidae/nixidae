@@ -19,6 +19,9 @@ ROOT = "/root/warm"
 KEY = "/root/.ssh/id_ed25519"
 MARKER = "/root/reading"
 DROP = "/root/drop.json"
+# The LAN segment: three members, so its frames pass the runner's hub,
+# which can cut one.
+LAN = "remote-eval"
 # The client's keepalive gives up after 6 s; the rest is slack for load.
 DROP_BOUND_SECONDS = 30
 
@@ -48,8 +51,6 @@ async def test(vms: Machines) -> None:
     server, client = vms.server, vms.client
     settings = vms.settings
 
-    for vm in (server, client):
-        await vm.succeed("tc qdisc del dev vec1 root || true")
     await server.wait_for_unit("huggorm-server.service")
     await client.succeed(
         f"cp -r --no-preserve=mode {settings['project']} {ROOT}"
@@ -72,10 +73,11 @@ async def test(vms: Machines) -> None:
         f"rm -f {MARKER} {DROP}; ({command(settings, 'drop', *claim, f'--marker {MARKER}')} > {DROP} 2> {DROP}.err &)"
     )
     await client.wait_until_succeeds(f"test -e {MARKER}", timeout=60)
-    await client.succeed("tc qdisc replace dev vec1 root netem loss 100%")
+    segment = vms.segment(LAN)
+    await segment.cut("client")
     print("[test] the link drops while the server waits on the client's read")
     await client.wait_until_succeeds(f"test -s {DROP}", timeout=DROP_BOUND_SECONDS + 30)
-    await client.succeed("tc qdisc del dev vec1 root")
+    await segment.restore("client")
     dropped: dict[str, Any] = json.loads((await client.succeed(f"cat {DROP}")).stdout)
     print(f"[test] drop: {json.dumps(dropped)}")
     if not dropped["error_type"] or dropped["seconds"] > DROP_BOUND_SECONDS:

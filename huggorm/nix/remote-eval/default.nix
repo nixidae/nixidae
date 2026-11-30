@@ -9,10 +9,14 @@
   The tree is in the client's store view only, so a read that escapes to
   the server's disk fails instead of passing by accident.
 
-  QEMU by default: the UML kernel has no `netem`, which the latency
-  sweep needs, and UML timings mislead.
+  `clientLink` is the client's cable on the LAN, a `vivarium.lan.link`:
+  each phase measures at that one condition, and `links.nix` names the
+  conditions. Only the client's cable, so its `send` and `receive` are
+  the client's upload and download, and a round trip is twice its delay.
+  QEMU by default: UML timings mislead.
 
       nix run --file . internal.remote-eval.driver -- --out DIR
+      nix run --file . internal.remote-eval-links.home.driver -- --out DIR --only git
 */
 {
   lib,
@@ -23,6 +27,9 @@
   huggorm,
   huggorm-bindings,
   huggorm-generated,
+  # The condition's name, for the rows each phase prints.
+  linkName ? "lan",
+  clientLink ? { },
 }:
 let
   venv = nixvenv {
@@ -50,8 +57,11 @@ let
   };
 in
 vivarium.mkTest {
-  name = "huggorm-remote-eval";
+  name = "huggorm-remote-eval" + lib.optionalString (clientLink != { }) "-${linkName}";
   backend = "qemu";
+  # A shaped link's rate counts whole frames, and vivarium's default MTU
+  # is 65000: one frame takes 0.52 s at 1mbit.
+  segments = lib.optionalAttrs (clientLink != { }) { remote-eval.mtu = 1500; };
   phases = {
     test = {
       script = ./test.py;
@@ -144,6 +154,7 @@ vivarium.mkTest {
     };
     client = {
       imports = [ (lan "192.168.98.3/24") ];
+      vivarium.lan.link = clientLink;
       environment.systemPackages = [
         venv
         pkgs.git
@@ -163,7 +174,12 @@ vivarium.mkTest {
     };
   };
   settings = {
-    inherit python socket listenPort;
+    inherit
+      python
+      socket
+      listenPort
+      linkName
+      ;
     client = "${./client.py}";
     warm = "${./warm.py}";
     project = "${./project}";
