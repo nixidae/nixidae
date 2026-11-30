@@ -94,14 +94,9 @@ class BuildSuccess:
         """Rebuild one from the parts that crossed.
 
         An aggregate: upstream declares no constructor, so the braces
-        initialise the two members in order. The status arrives as the
-        WORD, which is what crossed, so it goes back through the same
-        switch that made it."""
-        Cxx("""
-            return nix::BuildResult::Success{
-                huggorm::from_word<nix::BuildResultSuccessStatus>(status),
-                built_outputs};
-        """)
+        initialise the two members in order. The status crosses as the
+        word, and the emitter parses it before this body runs."""
+        Cxx("return nix::BuildResult::Success{status, built_outputs};")
 
 
 @produced

@@ -637,6 +637,17 @@ def _container(t: ir.TypeRef) -> Cxx:
     return fact(t.spelling, t.spelled)
 
 
+def _parsed_word(name: str, t: ir.TypeRef, parser: str, depth: int) -> list[str]:
+    """The lines that parse `<name>_`, a vocabulary's string or an optional one, into `name`."""
+    if t.optional:
+        return [
+            f"{INDENT * depth}{_container(t).of(f'decltype({parser}(*{name}_))')} {name};",
+            f"{INDENT * depth}if ({name}_)",
+            f"{INDENT * (depth + 1)}{name} = {parser}(*{name}_);",
+        ]
+    return [f"{INDENT * depth}const auto {name} = {parser}({name}_);"]
+
+
 def _answer_cxx(m: ir.MethodModel) -> str:
     """A @virtual's C++ return type. A vocabulary is its enum, and bytes
     are a `std::string`: the C++ side of the trampoline runs without the
@@ -1433,16 +1444,8 @@ class Emitter:
                 # value - and a second method taking the same vocabulary
                 # cannot spell the parse differently.
                 case ir.Arrives.WORD:
-                    parser = pr.parsed_by
                     args += f", {pr.cxx} {pr.name}_"
-                    if pr.type.optional:
-                        opening += [
-                            f"{INDENT * depth}{_container(pr.type).of(f'decltype({parser}(*{pr.name}_))')} {pr.name};",
-                            f"{INDENT * depth}if ({pr.name}_)",
-                            f"{INDENT * (depth + 1)}{pr.name} = {parser}(*{pr.name}_);",
-                        ]
-                    else:
-                        opening.append(f"{INDENT * depth}const auto {pr.name} = {parser}({pr.name}_);")
+                    opening += _parsed_word(pr.name, pr.type, pr.parsed_by, depth)
                 case ir.Arrives.ABSENT:
                     held = pr.type.required.cxx
                     args += f", const {OPT.of(held)} & {pr.name}_"
@@ -2049,7 +2052,16 @@ class Emitter:
         if not fields and not cls.semantics.unit:
             return []
         types = self.part_types(cls)
-        args = ", ".join(f"{t} {n}" for (n, _, _), t in zip(fields, types, strict=True))
+        # A vocabulary part arrives as its string, and the body gets the
+        # parsed value under the part's name, as a method's parameter does.
+        params, opening = [], []
+        for (n, _, _), t, f in zip(fields, types, cls.wire_fields, strict=True):
+            if parser := f.type.leaf.parsed_by:
+                params.append(f"{t} {n}_")
+                opening += _parsed_word(n, f.type, parser, 3)
+            else:
+                params.append(f"{t} {n}")
+        args = ", ".join(params)
         # `.none()` on an `nb::object` part, and nothing else needs it.
         # nanobind refuses None for a parameter unless the ARGUMENT says
         # it takes one, and an nb::object caster accepts anything - so the
@@ -2071,7 +2083,12 @@ class Emitter:
             )
             body = [f"{INDENT * 3}return {cls.held}({names});"]
         doc = _doc(written.doc) if written is not None and written.doc else FROM_PARTS_DOC
-        return [f'{INDENT * 2}.def_static("_from_parts", []({args}) {{', *body, f'{INDENT * 2}}}{keywords}, "{doc}")']
+        return [
+            f'{INDENT * 2}.def_static("_from_parts", []({args}) {{',
+            *opening,
+            *body,
+            f'{INDENT * 2}}}{keywords}, "{doc}")',
+        ]
 
     def bind_function(self, cls: ir.ClassModel) -> str:
         """The whole `bind_<name>` function for one declared class.
