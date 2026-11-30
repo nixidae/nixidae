@@ -106,6 +106,49 @@ class HashAlgorithm(StrEnum):
     known, the feature is off until enabled."""
 
 
+@header(Local("nix/util/compression-algo.hh"))
+@words(
+    parsed_by="nix::parseCompressionAlgo",
+    enumerated=Enumerated(
+        "nix::CompressionAlgo",
+        # Every word: upstream's enumerators are lower case, and
+        # `br` is `brotli`.
+        spelled={
+            "NONE": "none",
+            "BROTLI": "brotli",
+            "BZIP2": "bzip2",
+            "COMPRESS": "compress",
+            "GRZIP": "grzip",
+            "GZIP": "gzip",
+            "LRZIP": "lrzip",
+            "LZ4": "lz4",
+            "LZIP": "lzip",
+            "LZMA": "lzma",
+            "LZOP": "lzop",
+            "XZ": "xz",
+            "ZSTD": "zstd",
+        },
+    ),
+)
+class CompressionAlgorithm(StrEnum):
+    """A compression Nix reads and writes, as a binary cache's
+    `compression` setting names it."""
+
+    NONE = "none"
+    BROTLI = "br"
+    BZIP2 = "bzip2"
+    COMPRESS = "compress"
+    GRZIP = "grzip"
+    GZIP = "gzip"
+    LRZIP = "lrzip"
+    LZ4 = "lz4"
+    LZIP = "lzip"
+    LZMA = "lzma"
+    LZOP = "lzop"
+    XZ = "xz"
+    ZSTD = "zstd"
+
+
 @header(Local("nix/util/file-content-address.hh"))
 @words(
     parsed_by="nix::parseFileSerialisationMethod",

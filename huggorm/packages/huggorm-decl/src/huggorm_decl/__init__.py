@@ -69,6 +69,7 @@ NANOBIND = (
     "terminal.py",
     "filetransfer.py",
     "tarfile.py",
+    "compression.py",
     "url.py",
 )
 

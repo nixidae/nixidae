@@ -2,7 +2,10 @@
 The frames huggorm speaks on its Unix socket.
 
 A frame is a u32 big-endian length, then a msgpack array whose first
-element is an `Op`. Values inside a frame are `codec` shapes.
+element is an `Op`. Values inside a frame are `codec` shapes. When the
+length's top bit is set, the body is that array compressed with zstd:
+a sender compresses a body of `COMPRESS_FROM` bytes or more, off the
+loop, and sends whichever is smaller.
 
 Both ends run the same build, so nothing here negotiates. HELLO
 carries the build identity, and a server refuses any other
@@ -61,15 +64,24 @@ import anyio.lowlevel
 from anyio.abc import ByteStream, SocketAttribute, TaskGroup
 from anyio.streams.buffered import BufferedByteReceiveStream
 
+from huggorm_bindings import CompressionAlgorithm
+from huggorm_bindings.errors import NixError
+from huggorm_generated import compress, decompress
 from huggorm_generated._callspec import Call, Wire, WireKind
 from huggorm_generated._policy import ERROR_FIELDS, ERROR_LEASES, ERROR_MODULE, FREE, METHODS
 
 from .codec import Codec, pack, unpack
 
-# A frame larger than this is a bug or an attack. The largest real
-# answer is a store's whole path list, far below it.
+# A frame larger than this, packed or unpacked, is a bug or an attack.
+# The largest real answer is a store's whole path list, far below it.
 MAX_FRAME = 256 << 20
 _LENGTH = struct.Struct(">I")
+# The length's top bit: the body is zstd. MAX_FRAME leaves the bit free.
+_ZSTD: Final = 1 << 31
+# A body this large or larger crosses as zstd when that is smaller.
+# Source files and a tree's listing shrink about four times
+# (nixidae/nixidae#1710), and a small frame gains nothing.
+COMPRESS_FROM: Final = 64 << 10
 
 
 def _log_calls() -> tuple[Wire, Call]:
@@ -197,11 +209,16 @@ class Channel:
         body = pack(frame)
         if len(body) > MAX_FRAME:
             raise ProtocolError(f"a {len(body)} byte frame is over the {MAX_FRAME} byte limit")
+        head = len(body)
+        if len(body) >= COMPRESS_FROM:
+            packed = await compress(CompressionAlgorithm.ZSTD, body)
+            if len(packed) < len(body):
+                body, head = packed, len(packed) | _ZSTD
         # Shielded: a cancel in the middle of a write leaves the peer
         # reading a body that never ends.
         with anyio.CancelScope(shield=True):
             async with self._send_lock:
-                await self.stream.send(_LENGTH.pack(len(body)) + body)
+                await self.stream.send(_LENGTH.pack(head) + body)
 
     async def receive(self) -> list[Any]:
         """The next frame, as `[Op, ...]`. Raises EndOfStream when the
@@ -213,12 +230,19 @@ class Channel:
         except anyio.IncompleteRead:
             raise anyio.EndOfStream from None
         (length,) = _LENGTH.unpack(head)
+        packed = bool(length & _ZSTD)
+        length &= ~_ZSTD
         if length > MAX_FRAME:
             raise ProtocolError(f"a {length} byte frame is over the {MAX_FRAME} byte limit")
         try:
             body = await self._reader.receive_exactly(length)
         except anyio.IncompleteRead:
             raise ProtocolError(f"the peer closed inside a {length} byte frame") from None
+        if packed:
+            try:
+                body = await decompress(CompressionAlgorithm.ZSTD, body, MAX_FRAME)
+            except NixError as e:
+                raise ProtocolError(f"a {length} byte zstd frame does not decompress: {e}") from e
         frame = unpack(body)
         if type(frame) is not list or not frame or type(frame[0]) is not int:
             raise ProtocolError(f"a frame arrived as {frame!r:.80}")

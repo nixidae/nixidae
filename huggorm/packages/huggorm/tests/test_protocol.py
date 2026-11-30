@@ -16,7 +16,10 @@ import pytest
 from anyio.abc import SocketStream, UNIXSocketStream
 from conftest import socket_path
 
+from huggorm import protocol
+from huggorm.codec import unpack
 from huggorm.protocol import (
+    COMPRESS_FROM,
     MAX_FRAME,
     Channel,
     ConnectionLost,
@@ -30,6 +33,7 @@ from huggorm.protocol import (
     build_identity,
     peer_uid,
 )
+from huggorm_bindings import CompressionAlgorithm, decompress
 
 
 @pytest.fixture
@@ -80,6 +84,55 @@ async def test_a_bad_frame_is_refused(pair: tuple[Channel, Channel]) -> None:
     left, right = pair
     await left.stream.send(struct.pack(">I", MAX_FRAME + 1))
     with pytest.raises(ProtocolError, match="over the"):
+        await right.receive()
+
+
+async def _on_the_wire(left: Channel, right: Channel, frame: list[Any]) -> tuple[int, bytes]:
+    """The length word and the body `left` sends for `frame`, read raw
+    off `right`'s stream."""
+    async with anyio.create_task_group() as tg:
+        tg.start_soon(left.send, frame)
+        (head,) = struct.unpack(">I", await right._reader.receive_exactly(4))
+        body = await right._reader.receive_exactly(head & ~ZSTD_BIT)
+    return int(head), body
+
+
+ZSTD_BIT = 1 << 31
+
+
+@pytest.mark.anyio
+async def test_a_large_frame_crosses_as_zstd(pair: tuple[Channel, Channel]) -> None:
+    """Source text shrinks, so a large body crosses as zstd: the length's
+    top bit set, and the length the compressed body's. The reader sees
+    the frame that was sent."""
+    left, right = pair
+    text = b"{ pkgs, lib }: lib.mkIf true pkgs.hello;\n" * 4096
+    sent: list[Any] = [Op.RESULT, 1, text]
+    head, body = await _on_the_wire(left, right, sent)
+    assert head & ZSTD_BIT and len(body) < len(text) // 10
+    assert unpack(decompress(CompressionAlgorithm.ZSTD, body, MAX_FRAME)) == [int(Op.RESULT), 1, text]
+    await left.send(sent)
+    assert await right.receive() == sent
+
+
+@pytest.mark.anyio
+async def test_a_body_that_does_not_shrink_crosses_as_it_is(pair: tuple[Channel, Channel]) -> None:
+    left, right = pair
+    sent = [Op.RESULT, 1, os.urandom(COMPRESS_FROM * 2)]
+    head, body = await _on_the_wire(left, right, sent)
+    assert not head & ZSTD_BIT and unpack(body) == [int(Op.RESULT), 1, sent[2]]
+
+
+@pytest.mark.anyio
+async def test_a_frame_that_decompresses_past_the_limit_is_refused(
+    pair: tuple[Channel, Channel], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A few kilobytes of zstd can hold far more than MAX_FRAME, so the
+    reader stops at the limit instead of holding it all."""
+    left, right = pair
+    await left.send([Op.RESULT, 1, bytes(2 << 20)])
+    monkeypatch.setattr(protocol, "MAX_FRAME", 1 << 20)
+    with pytest.raises(ProtocolError, match=r"does not decompress: .*more than 1048576 bytes"):
         await right.receive()
 
 
