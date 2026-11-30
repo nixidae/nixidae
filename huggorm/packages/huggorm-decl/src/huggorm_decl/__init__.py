@@ -51,6 +51,7 @@ NANOBIND = (
     "derived_path.py",
     "realisation.py",
     "pathinfo.py",
+    "nar_info.py",
     "build_result.py",
     "derivation.py",
     "gc.py",

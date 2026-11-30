@@ -392,6 +392,7 @@ def test_a_produced_class_nothing_returns_fails_the_build(tmp_path: pathlib.Path
     model = declared_model()
     assert model.producers["PathInfo"] == (
         "LayeredStore.query_path_info",
+        "NarInfo.path_info",
         "Store.add_to_store_slow",
         "Store.query_path_info",
     )

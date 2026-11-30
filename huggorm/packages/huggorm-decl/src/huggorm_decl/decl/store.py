@@ -16,6 +16,7 @@ from huggorm_decl.decl.derivation import Derivation
 from huggorm_decl.decl.derived_path import DerivedPath
 from huggorm_decl.decl.gc import GCOptions, GCResults
 from huggorm_decl.decl.hash import Hash
+from huggorm_decl.decl.nar_info import NarInfo
 from huggorm_decl.decl.path import StorePath
 from huggorm_decl.decl.pathinfo import PathInfo
 from huggorm_decl.decl.realisation import DrvOutput, Realisation
@@ -1115,6 +1116,17 @@ class Store:
         """`drv` as the text of its `.drv` file, which is what
         `write_derivation` writes and `parse_derivation` reads."""
         Cxx("return huggorm::unparse_derivation(self.config, drv);")
+
+    # A store's act, as for a derivation: `StorePath:` is read against
+    # this store's directory.
+    @needs(Local("nix/store/nar-info.hh"))
+    def parse_nar_info(self, text: Str, whence: Str) -> NarInfo:
+        """The text of a `.narinfo` file, as a binary cache reads it.
+
+        Raises when Nix calls the file corrupt, naming `whence` in the
+        message. `CA:` lines go through `ContentAddress::parse`, so
+        `git:` and `blake3` need their experimental features."""
+        Cxx("return nix::NarInfo{self.config, text, whence};")
 
     if NIX_2_36:
 

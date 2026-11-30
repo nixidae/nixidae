@@ -30,6 +30,7 @@ from nixversion import (
     STILL_ALIVE,
     UNKNOWN_HASH,
     built_output,
+    compression,
     drv_output,
     drv_output_parts,
     needs_collector,
@@ -1771,6 +1772,17 @@ def wire_samples(chroot: Store) -> dict[str, tuple[Any, list[tuple[Any, ...]]]]:
         "MissingPaths": (_rebuild(MissingPaths, [held], [], [other], 1, 2), [([], [other], [held, other], 3, 4)]),
         "StorePath": (held, [(other.to_string(),)]),
         "PathInfo": (info, [populated]),
+        # Parsed from text, as a binary cache answers; the parts case
+        # differs in every part, the file hash absent.
+        "NarInfo": (
+            chroot.parse_nar_info(
+                f"StorePath: {chroot.print_store_path(held)}\nURL: nar/x.nar.xz\nCompression: xz\n"
+                f"FileHash: {info.nar_hash().to_string()}\nFileSize: 5\n"
+                f"NarHash: {info.nar_hash().to_string()}\nNarSize: {info.nar_size()}\n",
+                "sample.narinfo",
+            ),
+            [(_rebuild(PathInfo, *populated), "nar/y.nar", compression("zstd"), None, 0)],
+        ),
         "StoreLocation": (chroot.to_store_path(chroot.print_store_path(held)), [(other, "/bin/sh")]),
         # The success ARM of a build result. Both constructed: a
         # hermetic store builds nothing, so no producer here answers

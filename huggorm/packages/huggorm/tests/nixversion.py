@@ -13,7 +13,7 @@ from typing import Any, cast
 
 import pytest
 
-from huggorm_bindings import DrvOutput, Hash, HashAlgorithm, StorePath
+from huggorm_bindings import CompressionAlgorithm, DrvOutput, Hash, HashAlgorithm, StorePath
 from huggorm_bindings.errors import NixError, SysError
 from huggorm_dsl.declare import DETERMINATE, NIX_2_35
 
@@ -57,6 +57,12 @@ else:
     def built_output(path: StorePath) -> Realisation:
         """What a build says one output became: 2.34 keeps the key."""
         return cast("Realisation", _from_parts(Realisation, drv_output(0, "out"), path, []))
+
+
+def compression(word: str) -> CompressionAlgorithm | str:
+    """A `NarInfo`'s compression: 2.35 holds the algorithm, and 2.34
+    holds the word as the file wrote it."""
+    return CompressionAlgorithm(word) if NIX_2_35 else word
 
 
 def _from_parts(kind: Any, *parts: object) -> object:
