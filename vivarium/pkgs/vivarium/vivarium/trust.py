@@ -58,9 +58,7 @@ def joined(pems: Sequence[str]) -> str:
 class Trust:
     """`vivarium_runner.Trust` for one run."""
 
-    def __init__(
-        self, run: str, access: Path, state: Path, exports: Exports, roots: Sequence[Path] = ()
-    ) -> None:
+    def __init__(self, run: str, access: Path, state: Path, exports: Exports, roots: Sequence[Path] = ()) -> None:
         self._run = run
         self._access = access
         self._state = state
