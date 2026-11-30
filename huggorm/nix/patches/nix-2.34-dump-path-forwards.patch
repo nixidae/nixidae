@@ -1,0 +1,112 @@
+The evaluator's accessors forward `dumpPath` to the accessor that holds the path.
+
+`SourceAccessor::dumpPath` is virtual (src/libutil/archive.cc), but the
+wrappers the evaluator reads the store through do not override it:
+`UnionSourceAccessor`, `MountedSourceAccessor` and
+`FilteringSourceAccessor`. 2.34 has no `CachingSourceAccessor`. So `"${./lib}"`, `builtins.path` and a
+derivation's `src = ./.` dump a mounted tree with the base walk, one
+`readFile` at a time, and a mounted accessor never sees the dump.
+huggorm's `Mount` answers a dump with one batched read of every file it
+lacks (nixidae/nixidae#1735). Over a remote client at 150 ms, nixpkgs'
+`lib` (286 files) took 9.7 s, one round trip per file.
+
+Each wrapper now forwards the dump, and the dump is the same NAR:
+- Union forwards only when one accessor alone holds the path. Where two
+  hold it, their directories merge, and the base walk merges them.
+- Mounted forwards only when no other mount lies below the path, and
+  renames each path the filter sees back to the caller's name for it.
+- Filtering joins its access check to the filter, as `readDirectory`
+  hides a path it does not allow, and checks the path itself first.
+
+diff -ruN a/src/libfetchers/filtering-source-accessor.cc b/src/libfetchers/filtering-source-accessor.cc
+--- a/src/libfetchers/filtering-source-accessor.cc	2026-12-01 00:45:19.741303946 +0100
++++ b/src/libfetchers/filtering-source-accessor.cc	2026-12-01 00:45:19.749915152 +0100
+@@ -49,6 +49,20 @@
+     return next->readLink(prefix / path);
+ }
+ 
++/* `next` dumps, and a path this accessor hides is one the filter drops,
++   as `readDirectory` drops it. The filter names each path as the caller
++   does. */
++void FilteringSourceAccessor::dumpPath(const CanonPath & path, Sink & sink, PathFilter & filter)
++{
++    checkAccess(path);
++    auto inner = prefix / path;
++    PathFilter allowed = [&](const std::string & p) {
++        auto outer = path / CanonPath(p).removePrefix(inner);
++        return isAllowed(outer) && filter(outer.abs());
++    };
++    next->dumpPath(inner, sink, allowed);
++}
++
+ std::string FilteringSourceAccessor::showPath(const CanonPath & path)
+ {
+     return displayPrefix + next->showPath(prefix / path) + displaySuffix;
+diff -ruN a/src/libfetchers/include/nix/fetchers/filtering-source-accessor.hh b/src/libfetchers/include/nix/fetchers/filtering-source-accessor.hh
+--- a/src/libfetchers/include/nix/fetchers/filtering-source-accessor.hh	2026-12-01 00:45:19.746303989 +0100
++++ b/src/libfetchers/include/nix/fetchers/filtering-source-accessor.hh	2026-12-01 00:45:19.750131538 +0100
+@@ -48,6 +48,8 @@
+ 
+     std::string readLink(const CanonPath & path) override;
+ 
++    void dumpPath(const CanonPath & path, Sink & sink, PathFilter & filter) override;
++
+     std::string showPath(const CanonPath & path) override;
+ 
+     std::pair<CanonPath, std::optional<std::string>> getFingerprint(const CanonPath & path) override;
+diff -ruN a/src/libutil/mounted-source-accessor.cc b/src/libutil/mounted-source-accessor.cc
+--- a/src/libutil/mounted-source-accessor.cc	2026-12-01 00:45:19.736303904 +0100
++++ b/src/libutil/mounted-source-accessor.cc	2026-12-01 00:45:19.750473571 +0100
+@@ -51,6 +51,25 @@
+         return accessor->readLink(subpath);
+     }
+ 
++    /* The mount that holds `path` dumps it, unless another mount lies
++       below `path`: only the walk here crosses into that one. The
++       filter names each path as the caller does, not as the mount does. */
++    void dumpPath(const CanonPath & path, Sink & sink, PathFilter & filter) override
++    {
++        bool mountBelow = false;
++        mounts.cvisit_all([&](auto & kv) {
++            if (kv.first != path && kv.first.isWithin(path))
++                mountBelow = true;
++        });
++        if (mountBelow)
++            return SourceAccessor::dumpPath(path, sink, filter);
++        auto [accessor, subpath] = resolve(path);
++        PathFilter rebased = [&, subpath = subpath](const std::string & inner) {
++            return filter((path / CanonPath(inner).removePrefix(subpath)).abs());
++        };
++        accessor->dumpPath(subpath, sink, rebased);
++    }
++
+     std::string showPath(const CanonPath & path) override
+     {
+         auto [accessor, subpath] = resolve(path);
+diff -ruN a/src/libutil/union-source-accessor.cc b/src/libutil/union-source-accessor.cc
+--- a/src/libutil/union-source-accessor.cc	2026-12-01 00:45:19.732303871 +0100
++++ b/src/libutil/union-source-accessor.cc	2026-12-01 00:45:19.750707681 +0100
+@@ -62,6 +62,23 @@
+         throw FileNotFound("path '%s' does not exist", showPath(path));
+     }
+ 
++    /* One accessor alone holds `path`, so it holds all below it too, and
++       the dump is that accessor's. Where two hold it, their directories
++       merge, and only the walk here merges them. */
++    void dumpPath(const CanonPath & path, Sink & sink, PathFilter & filter) override
++    {
++        std::shared_ptr<SourceAccessor> holder;
++        for (auto & accessor : accessors)
++            if (accessor->maybeLstat(path)) {
++                if (holder)
++                    return SourceAccessor::dumpPath(path, sink, filter);
++                holder = accessor;
++            }
++        if (!holder)
++            return SourceAccessor::dumpPath(path, sink, filter);
++        holder->dumpPath(path, sink, filter);
++    }
++
+     std::string showPath(const CanonPath & path) override
+     {
+         for (auto & accessor : accessors)

@@ -104,6 +104,11 @@ let
   # Root values took the collector's global lock to allocate and to free
   # (nixidae/nixidae#1557). Last: it applies after every `eval.cc` patch.
   rootCells = patch "nix-thread-local-root-cells";
+  # The store's accessors forward a dump to the one that holds the path, so
+  # a mounted tree is read in one batch (nixidae/nixidae#1735). 2.34 has no
+  # `CachingSourceAccessor`.
+  dumpPath = patch "nix-dump-path-forwards";
+  dumpPath234 = patch "nix-2.34-dump-path-forwards";
 
   determinate = import ./determinate.nix { inherit pkgs sources; };
 in
@@ -134,6 +139,7 @@ in
       setOptionsByName
       openTelemetryClient234
       rootCells
+      dumpPath234
     ];
   };
   nix_2_35 = {
@@ -159,6 +165,7 @@ in
       setOptionsByName235
       openTelemetryClient235
       rootCells
+      dumpPath
     ];
   };
   # Unpinned on purpose: it follows nixpkgs' `nixComponents_git`, so a
@@ -188,6 +195,7 @@ in
       setOptionsByName235
       openTelemetryClient236
       rootCells
+      dumpPath
     ];
     # Nix master uses `#embed`, which needs GCC 15. Every PyPA image
     # ships gcc-toolset-14 (nixidae/nixidae#660).
@@ -219,6 +227,9 @@ in
       # Root value slots came from one list under one mutex
       # (nixidae/nixidae#1557).
       (patch "nix-determinate-thread-local-root-slots")
+      # The store's accessors forward a dump to the one that holds the
+      # path (nixidae/nixidae#1735).
+      (patch "nix-determinate-dump-path-forwards")
       emptyBindings
       baseEnvSize
       gmtime234
