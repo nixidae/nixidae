@@ -666,6 +666,19 @@ let
     remote-eval-links = lib.mapAttrs (
       linkName: clientLink: remote-eval.override { inherit linkName clientLink; }
     ) (import ./nix/remote-eval/links.nix);
+    # The `home` link on Determinate Nix, whose evaluator forces a value
+    # on `eval-cores` threads: several reads can wait on the link at once.
+    remote-eval-determinate = remote-eval.override {
+      inherit (lanes.determinate)
+        nixvenv
+        python3
+        huggorm
+        huggorm-bindings
+        huggorm-generated
+        ;
+      linkName = "home-determinate";
+      clientLink = (import ./nix/remote-eval/links.nix).home;
+    };
     # nix run --file . internal.check
     #
     # The same two tools the builds gate on, over the whole tree at once,
