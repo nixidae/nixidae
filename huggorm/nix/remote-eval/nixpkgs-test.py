@@ -7,7 +7,10 @@ second pass on the same state reads none. The client records what each
 evaluation read, and a run on a new server process with that record
 sends those files at the mount and reads none back
 (nixidae/nixidae#1710). A server that keeps the file contents on its
-disk is sent nothing at all the next time. The rows say what a mount and each pass cost at
+disk is sent nothing at all the next time: no file, and no chunk of
+the tree's shape. After an edit to one file it is sent the one chunk
+of the shape that changed (nixidae/nixidae#1707). The rows say what a
+mount and each pass cost at
 the link the test declares, and how many files and bytes were sent and
 read.
 """
@@ -25,6 +28,7 @@ READS = "/root/reads"
 # Where the server keeps the file contents its states read, on the server.
 CONTENTS = "/var/tmp/huggorm-contents"
 KEY = "/root/.ssh/id_ed25519"
+EDITED = "README.md"
 GIT = "git -c user.name=client -c user.email=client@invalid"
 EXPRS = {
     "hello": '(import ./. { system = "x86_64-linux"; }).hello.drvPath',
@@ -36,13 +40,17 @@ EXPRS = {
 }
 
 
-async def evaluated(client: Machine, settings: dict[str, Any], expr: str, *, stored: bool) -> dict[str, Any]:
+async def evaluated(
+    client: Machine, settings: dict[str, Any], expr: str, *, stored: bool, edit: bool
+) -> dict[str, Any]:
     # Any: vivarium's settings, and the client's JSON report read by key.
     contents = f" --contents {CONTENTS}" if stored else ""
+    # A file no evaluation reads: the edit changes the tree's shape alone.
+    edited = f" --edit {EDITED}" if edit else ""
     result = await client.succeed(
         f"{settings['python']} {settings['client']}"
         f" --server {settings['server']} --key {KEY} --python {settings['python']}"
-        f" --root {ROOT} --git --trace --repeat 2 --reads {READS}{contents} --expr '{expr}'",
+        f" --root {ROOT} --git --trace --repeat 2 --reads {READS}{contents}{edited} --expr '{expr}'",
         timeout=3600,
     )
     report: dict[str, Any] = json.loads(result.stdout)
@@ -65,8 +73,10 @@ async def test(vms: Machines) -> None:
         # tree with the record the first left. The last two keep file
         # contents on the server's disk: the first of them fills it, and
         # the second is sent nothing.
+        whole = 0
         for run in ("first", "recorded", "stored", "stored again"):
-            report = await evaluated(client, settings, expr, stored=run.startswith("stored"))
+            again = run == "stored again"
+            report = await evaluated(client, settings, expr, stored=run.startswith("stored"), edit=again)
             if not str(report["value"]).endswith(".drv"):
                 raise AssertionError(f"{name}: not a derivation: {report['value']}")
             cold, warm = report["passes"]
@@ -78,14 +88,30 @@ async def test(vms: Machines) -> None:
             sent = report["sent"]
             if run != "first" and reads:
                 raise AssertionError(f"{name} {run}: the server still read {len(reads)} files back")
-            if run == "stored again" and sent["files"]:
+            shape = report["shape_sent"]
+            if run == "first":
+                whole = shape
+                if not shape:
+                    raise AssertionError(f"{name}: a server process of its own was sent no shape")
+            if again and sent["files"]:
                 raise AssertionError(f"{name}: a server that keeps file contents was sent {sent['files']} files")
+            if again and shape:
+                raise AssertionError(f"{name}: a server that keeps the shape was sent {shape} B of it")
             seconds = report["seconds"]
-            rows.append(
+            row = (
                 f"{settings['linkName']}  {name} {run}:  describe {seconds['describe']:.2f}s"
                 f"  connect {seconds['connect']:.2f}s  mount {seconds['mount']:.2f}s"
-                f" sending {sent['files']} files of {sent['size']} B"
+                f" sending {sent['files']} files of {sent['size']} B and {shape} B of shape"
                 f"  cold {cold['seconds']:.2f}s for {len(reads)} reads of {sum(reads)} B"
                 f"  again {warm['seconds']:.2f}s  recorded {report['recorded']}"
             )
+            if again:
+                edited_shape = report["edited_shape_sent"]
+                # One chunk of about 110: the edit sends that chunk alone.
+                if not 0 < edited_shape < whole // 20:
+                    raise AssertionError(f"{name}: an edit sent {edited_shape} B of a {whole} B shape")
+                if report["edited"]["calls"]:
+                    raise AssertionError(f"{name}: after an edit the server read {report['edited']['calls']}")
+                row += f"  edited: mount {seconds['mount_edited']:.2f}s, {edited_shape} B of shape"
+            rows.append(row)
     print(f"[test] {files} files in the client's nixpkgs\n[test] link  expression  step\n" + "\n".join(rows))
