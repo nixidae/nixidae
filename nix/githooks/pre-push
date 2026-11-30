@@ -1,0 +1,12 @@
+#!/bin/sh
+# Refuses a push of main that moves it backwards or carries stale locks.
+# `lock-subtrees --pre-push` holds the rule. Enable per clone with
+# `git config core.hooksPath nix/githooks`. jj pushes with --no-verify,
+# so it never runs this; pyjj runs it when `pyjj.git-push-hooks` is true.
+root=$(git rev-parse --show-toplevel) || exit 1
+script="$root/pkgs/lock-subtrees/lock_subtrees.py"
+# The script needs Python 3.12 (`type` statements). Without it, nix builds one.
+if python3 -c 'import sys; sys.exit(sys.version_info < (3, 12))' 2>/dev/null; then
+  exec python3 "$script" --pre-push "$@"
+fi
+exec nix run --file "$root" lock-subtrees -- --pre-push "$@"

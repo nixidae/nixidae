@@ -12,14 +12,21 @@ changes nothing else. A source at that commit then builds against siblings
 with the same code as its own.
 
     lock-subtrees              lock to the commit under the working copy,
-                               and commit the locks with jj
+                               and commit the locks with jj or git
     lock-subtrees --check      exit 1 unless every lock names a commit that
                                only lock files have changed since
     lock-subtrees --check REV  the same, for REV
+    lock-subtrees --pre-push   git's pre-push hook (nix/githooks/pre-push)
 
 In a jj workspace, default or not, the commit under the working copy is
 `@-`, and REV is a revset. In a git checkout without jj, such as CI's, they
 are HEAD and a git revision. nixidae/nixidae#18.
+
+`--pre-push` reads git's pre-push lines on stdin. A push to `main` must move
+it forward, and the pushed commit must pass the first half of `--check`:
+every lock names a commit that only lock files changed since. It runs git
+only, no nix, because a push must not wait on the daemon. CI's `--check` also
+compares each lock with what lock-subtrees writes.
 
 A source is a member in `nix/members.nix` with a `flake.nix`.
 """
@@ -38,6 +45,7 @@ from typing import Any, Final
 OWNER: Final = "nixidae"
 REPO: Final = "nixidae"
 LOCK: Final = "flake.lock"
+MAIN: Final = "refs/heads/main"
 
 type Lock = dict[str, Any]
 
@@ -72,6 +80,12 @@ def git(ws: Workspace, *args: str) -> str:
     return run("git", "--git-dir", str(ws.git_dir), *args)
 
 
+def git_ok(ws: Workspace, *args: str) -> str | None:
+    """`git`, with `None` for a nonzero exit: an absent path or commit."""
+    done = subprocess.run(["git", "--git-dir", str(ws.git_dir), *args], capture_output=True, text=True)
+    return done.stdout if done.returncode == 0 else None
+
+
 def workspace(start: Path) -> Workspace:
     """The jj workspace or git checkout that holds `start`. The nearest marker wins."""
     start = start.resolve()
@@ -80,9 +94,17 @@ def workspace(start: Path) -> Workspace:
             root = Path(run("jj", "--no-pager", "-R", str(directory), "root"))
             return Workspace(Vcs.JJ, root, Path(run("jj", "--no-pager", "-R", str(root), "git", "root")))
         if (directory / ".git").exists():
-            root = Path(run("git", "-C", str(directory), "rev-parse", "--show-toplevel"))
-            return Workspace(Vcs.GIT, root, Path(run("git", "-C", str(root), "rev-parse", "--absolute-git-dir")))
+            return git_checkout(directory)
     raise SystemExit(f"lock-subtrees: {start} is in no jj workspace and no git checkout: no .jj or .git above it")
+
+
+def git_checkout(start: Path) -> Workspace:
+    """
+    The git checkout that holds `start`, ignoring jj. A colocated jj
+    workspace is a git worktree too, and its commits are in that store.
+    """
+    root = Path(run("git", "-C", str(start), "rev-parse", "--show-toplevel"))
+    return Workspace(Vcs.GIT, root, Path(run("git", "-C", str(root), "rev-parse", "--absolute-git-dir")))
 
 
 def one_commit(revset: str, out: str) -> str:
@@ -120,6 +142,18 @@ def nix_json(expr: str) -> Any:
 def sources(root: Path) -> list[str]:
     members = nix_json(f"builtins.attrNames (import {root}/nix/members.nix)")
     return [name for name in members if (root / name / "flake.nix").exists()]
+
+
+def tree_sources(ws: Workspace, rev: str) -> list[str]:
+    """
+    The top-level directories with a `flake.nix` at `rev`. The same set as
+    `sources` on 2026-11-30, without nix; CI's `--check` uses `sources`.
+    """
+    directories = git(ws, "ls-tree", "-d", "--name-only", rev).splitlines()
+    if not directories:
+        return []
+    flakes = git(ws, "ls-tree", "--name-only", rev, "--", *(f"{d}/flake.nix" for d in directories))
+    return [path.split("/")[0] for path in flakes.splitlines()]
 
 
 def declared(root: Path, name: str) -> dict[str, Any]:
@@ -176,13 +210,19 @@ def wanted(root: Path, name: str, rev: str, meta: dict[str, Any]) -> str:
     return render(subtree_lock(root_lock, declared(root, name), rev, meta))
 
 
+def commit_locks(ws: Workspace, message: str, written: list[str]) -> None:
+    if ws.vcs is Vcs.JJ:
+        jj(ws, "commit", "-m", message, *written)
+        return
+    run("git", "-C", str(ws.root), "add", "--", *written)
+    run("git", "-C", str(ws.root), "commit", "--quiet", "-m", message, "--", *written)
+
+
 def write(ws: Workspace) -> int:
-    if ws.vcs is not Vcs.JJ:
-        print(f"lock-subtrees: {ws.root} is a git checkout without jj, and the locks are committed with jj", file=sys.stderr)
-        return 1
     pending = uncommitted(ws)
     if pending:
-        print("lock-subtrees: commit the work first; the locks name @-, and these are in @:", file=sys.stderr)
+        under = "@-, and these are in @" if ws.vcs is Vcs.JJ else "HEAD, and these are uncommitted"
+        print(f"lock-subtrees: commit the work first; the locks name {under}:", file=sys.stderr)
         print("\n".join(pending), file=sys.stderr)
         return 1
     rev = head(ws)
@@ -197,28 +237,40 @@ def write(ws: Workspace) -> int:
     if not written:
         print(f"lock-subtrees: every lock already names {rev[:12]}")
         return 0
+    # The `locks()` revset alias matches this text; keep it the same for jj and git.
     message = f"Lock the sources at nixidae {rev[:12]}\n\nWritten by lock-subtrees."
-    jj(ws, "commit", "-m", message, *written)
+    commit_locks(ws, message, written)
     print(f"lock-subtrees: committed {len(written)} locks at {rev[:12]}")
     return 0
+
+
+def pinned(ws: Workspace, name: str, at: str) -> tuple[str | None, str | None]:
+    """The source's lock text at commit `at`, and the nixidae revision it names."""
+    text = git_ok(ws, "show", f"{at}:{name}/{LOCK}")
+    if text is None:
+        return None, None
+    return text, json.loads(text)["nodes"][REPO]["locked"]["rev"]
+
+
+def stale(ws: Workspace, at: str, rev: str) -> list[str]:
+    """Files other than the source locks that changed between `rev` and `at`."""
+    changed = git(ws, "diff", "--name-only", rev, at).splitlines()
+    return [p for p in changed if not (p.endswith("/" + LOCK) and p.count("/") == 1)]
 
 
 def check(ws: Workspace, at: str) -> int:
     failed = 0
     for name in sources(ws.root):
-        path = ws.root / name / LOCK
-        if not path.exists():
+        text, rev = pinned(ws, name, at)
+        if text is None or rev is None:
             print(f"{name}: no {LOCK}")
             failed = 1
             continue
-        lock = json.loads(path.read_text())
-        rev = lock["nodes"][REPO]["locked"]["rev"]
-        changed = git(ws, "diff", "--name-only", rev, at).splitlines()
-        stale = [p for p in changed if not (p.endswith("/" + LOCK) and p.count("/") == 1)]
-        if stale:
-            print(f"{name}: locked at {rev[:12]}, and {len(stale)} files changed since, such as {stale[0]}")
+        changed = stale(ws, at, rev)
+        if changed:
+            print(f"{name}: locked at {rev[:12]}, and {len(changed)} files changed since, such as {changed[0]}")
             failed = 1
-        elif path.read_text() != wanted(ws.root, name, rev, fetched(ws, rev)):
+        elif text != wanted(ws.root, name, rev, fetched(ws, rev)):
             print(f"{name}: {LOCK} is not what lock-subtrees writes for {rev[:12]}")
             failed = 1
         else:
@@ -228,13 +280,79 @@ def check(ws: Workspace, at: str) -> int:
     return failed
 
 
+def is_zero(sha: str) -> bool:
+    return set(sha) == {"0"}
+
+
+def push_refusals(ws: Workspace, lines: list[str]) -> tuple[list[str], bool]:
+    """
+    Why each pushed update of `main` is refused, and whether a lock is
+    stale; an empty list when nothing is refused.
+    """
+    refused = []
+    any_stale = False
+    for line in lines:
+        fields = line.split()
+        if len(fields) != 4 or fields[2] != MAIN:
+            continue
+        _local_ref, local, _remote_ref, remote = fields
+        if is_zero(local):
+            refused.append("main: the push deletes it; main is never deleted")
+            continue
+        if not is_zero(remote):
+            if git_ok(ws, "cat-file", "-e", f"{remote}^{{commit}}") is None:
+                refused.append(f"main: the remote is at {remote[:12]}, which this repository lacks; fetch, land again")
+                continue
+            if git_ok(ws, "merge-base", "--is-ancestor", remote, local) is None:
+                refused.append(f"main: {local[:12]} is not a descendant of the remote's {remote[:12]}; land again")
+                continue
+        by_rev: dict[str, list[str]] = {}
+        for name in tree_sources(ws, local):
+            _text, rev = pinned(ws, name, local)
+            if rev is None:
+                refused.append(f"{name}: no {LOCK} at {local[:12]}")
+                any_stale = True
+            else:
+                by_rev.setdefault(rev, []).append(name)
+        for rev, names in by_rev.items():
+            changed = stale(ws, local, rev)
+            if changed:
+                any_stale = True
+                refused.append(
+                    f"{', '.join(names)}: locked at {rev[:12]}; {len(changed)} files changed since, first {changed[0]}"
+                )
+    return refused, any_stale
+
+
+def pre_push(start: Path, lines: list[str]) -> int:
+    refused, any_stale = push_refusals(git_checkout(start), lines)
+    if not refused:
+        return 0
+    print("lock-subtrees: refusing the push of main:", file=sys.stderr)
+    print("\n".join(f"  {reason}" for reason in refused), file=sys.stderr)
+    if any_stale:
+        print(
+            "Run `nix run --file . lock-subtrees` after the last change (`pyjj wf land` does it), then push again.",
+            file=sys.stderr,
+        )
+    return 1
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument(
         "--check", metavar="REV", nargs="?", const="", help="check the locks at REV (the commit under the working copy)"
     )
+    parser.add_argument(
+        "--pre-push",
+        metavar="REMOTE",
+        nargs="*",
+        help="git's pre-push hook: remote and URL as arguments, refs on stdin",
+    )
     parser.add_argument("--root", type=Path, default=Path.cwd())
     args = parser.parse_args()
+    if args.pre_push is not None:
+        return pre_push(args.root, sys.stdin.read().splitlines())
     ws = workspace(args.root)
     if args.check is not None:
         return check(ws, resolve(ws, args.check) if args.check else head(ws))

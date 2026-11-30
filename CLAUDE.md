@@ -44,7 +44,18 @@ pyjj config set --repo revsets.log 'builtin_log() ~ locks()'
 
 The default log hides lock commits. `pyjj log -r 'locks()'` lists them; add `| locks()` to a revset to see them in place.
 
-lock-subtrees commits the locks with jj, so landing needs jj; `--check` also runs in a plain git checkout. The push starts the `josh export` run: `lock-subtrees --check` and `josh-export --verify --push`. Landing ends at the push; do not wait for that run. josh runs in CI only: its vendored libgit2 refuses the `relativeworktrees` extension that a colocated jj workspace sets.
+### Push guard
+
+`nix/githooks/pre-push` runs `lock-subtrees --pre-push`. It refuses a push of `main` that deletes it, moves it backwards or sideways, or carries a lock that names a commit with other changes since. It runs git only, no nix. Enable it once per clone:
+
+```sh
+git config core.hooksPath nix/githooks
+pyjj config set --repo pyjj.git-push-hooks true   # pyjj runs the hook too; jj never does (it pushes with --no-verify)
+```
+
+Without jj: commit the work, rebase onto `origin/main`, run `nix run --file . lock-subtrees` (it commits the locks with git), fast-forward `main`, push.
+
+The push starts the `josh export` run: `lock-subtrees --check` and `josh-export --verify --push`. Landing ends at the push; do not wait for that run. josh runs in CI only: its vendored libgit2 refuses the `relativeworktrees` extension that a colocated jj workspace sets.
 
 ## Gates
 
