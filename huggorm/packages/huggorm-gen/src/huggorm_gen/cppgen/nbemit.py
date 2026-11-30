@@ -159,6 +159,28 @@ def _carried(body: Body, depth: int) -> list[str]:
     ]
 
 
+def _released_bytes(fn: ir.FunctionModel, body: Body) -> list[str]:
+    """A free function's body that waits and answers bytes. The body runs
+    with the GIL released and answers what the bytes hold; `to_bytes`
+    builds them after, with the GIL held. A call guard would build them
+    without it, and an `nb::bytes` built so corrupts the interpreter."""
+    t = fn.returns
+    if t is None or not (t.is_bytes or t.bytes_list):
+        spelled = t.spelling if t is not None else "None"
+        raise TypeError(f"{fn.name}: a body that waits answers `Bytes` or `Vec[Bytes]`, not `{spelled}`.")
+    answer = "std::string" if t.is_bytes else "std::vector<std::string>"
+    return [
+        f"{INDENT * 2}{answer} nb_answer;",
+        f"{INDENT * 2}{{",
+        f"{INDENT * 3}nb::gil_scoped_release nb_released;",
+        f"{INDENT * 3}nb_answer = [&]() -> {answer} {{",
+        *_carried(body, 4),
+        f"{INDENT * 3}}}();",
+        f"{INDENT * 2}}}",
+        f"{INDENT * 2}return to_bytes(nb_answer);",
+    ]
+
+
 def placed_lines(text: str, name: str) -> str:
     """`text` with each body's end marker numbered as line of `name`."""
     lines = text.splitlines()
@@ -1228,6 +1250,12 @@ class Emitter:
         tail = f', "{doc}"' if doc else ""
         if m.cxx_body is not None:
             # A method the declaration could not derive, carried verbatim.
+            if waits(cls, m) and _holds_bytes(m.returns):
+                raise TypeError(
+                    f"{cls.name}.{m.name}: a body that waits runs without the GIL, "
+                    f"and its `{m.return_spelling}` answer needs it to be built. "
+                    f"Only a free function answers bytes from such a body."
+                )
             me, held = self._self(cls)
             args, opening = self._signature(m.params)
             head = f'{INDENT * 2}.def("{m.name}", []({me}{args}){self._returns(m)} {{'
@@ -2196,8 +2224,11 @@ class Emitter:
                 f"{fn.name}: a free function names the C++ it binds, or "
                 f'carries it. Use @binds("cxx_name") or a Cxx(...) body.'
             )
+        waiting = fn.blocks and not fn.instant
+        # Bytes are built after the release ends, so no call guard.
+        releases_itself = waiting and fn.cxx_body is not None and _holds_bytes(fn.returns)
         extras = []
-        if fn.blocks and not fn.instant:
+        if waiting and not releases_itself:
             extras.append("nb::call_guard<nb::gil_scoped_release>()")
         for pr in fn.params:
             arg = f'"{pr.name}"_a'
@@ -2225,7 +2256,8 @@ class Emitter:
         # The opening spells the return type, as `_lambda_head` does for
         # a factory body: one rule for both kinds of body.
         head, opening = self._lambda_head(fn, 2)
-        return [f'{INDENT}m.def("{fn.name}", {head}', *opening, *_carried(fn.cxx_body, 2), f"{INDENT}}}{tail});"]
+        body = _released_bytes(fn, fn.cxx_body) if releases_itself else _carried(fn.cxx_body, 2)
+        return [f'{INDENT}m.def("{fn.name}", {head}', *opening, *body, f"{INDENT}}}{tail});"]
 
     def free_functions(self, fns: Sequence[ir.FunctionModel]) -> str:
         """Every free binding, in one function the module can call.
