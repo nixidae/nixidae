@@ -9,8 +9,10 @@ sends those files at the mount and reads none back
 (nixidae/nixidae#1710). A server that keeps the file contents on its
 disk is sent nothing at all the next time: no file, and no chunk of
 the tree's shape. After an edit to one file it is sent the one chunk
-of the shape that changed (nixidae/nixidae#1707). The rows say what a
-mount and each pass cost at
+of the shape that changed (nixidae/nixidae#1707). The client keeps each
+tree's shape by its fingerprint, so only the first run and the edit
+describe the tree by reading it (nixidae/nixidae#1708). The rows say
+what a mount and each pass cost at
 the link the test declares, and how many files and bytes were sent and
 read.
 """
@@ -27,6 +29,8 @@ ROOT = "/root/nixpkgs"
 READS = "/root/reads"
 # Where the server keeps the file contents its states read, on the server.
 CONTENTS = "/var/tmp/huggorm-contents"
+# The client's shapes of the trees it described (nixidae/nixidae#1708).
+SHAPES = "/root/shapes"
 KEY = "/root/.ssh/id_ed25519"
 EDITED = "README.md"
 GIT = "git -c user.name=client -c user.email=client@invalid"
@@ -50,7 +54,8 @@ async def evaluated(
     result = await client.succeed(
         f"{settings['python']} {settings['client']}"
         f" --server {settings['server']} --key {KEY} --python {settings['python']}"
-        f" --root {ROOT} --git --trace --repeat 2 --reads {READS}{contents}{edited} --expr '{expr}'",
+        f" --root {ROOT} --git --trace --repeat 2 --reads {READS} --shapes {SHAPES}{contents}{edited}"
+        f" --expr '{expr}'",
         timeout=3600,
     )
     report: dict[str, Any] = json.loads(result.stdout)
@@ -97,9 +102,14 @@ async def test(vms: Machines) -> None:
                 raise AssertionError(f"{name}: a server that keeps file contents was sent {sent['files']} files")
             if again and shape:
                 raise AssertionError(f"{name}: a server that keeps the shape was sent {shape} B of it")
+            # The tree has not changed since the first run described it.
+            kept = report["kept"]
+            if run != "first" and not kept["describe"]:
+                raise AssertionError(f"{name} {run}: the client described an unchanged tree again")
             seconds = report["seconds"]
             row = (
                 f"{settings['linkName']}  {name} {run}:  describe {seconds['describe']:.2f}s"
+                f"{' kept' if kept['describe'] else ''}"
                 f"  connect {seconds['connect']:.2f}s  mount {seconds['mount']:.2f}s"
                 f" sending {sent['files']} files of {sent['size']} B and {shape} B of shape"
                 f"  cold {cold['seconds']:.2f}s for {len(reads)} reads of {sum(reads)} B"
@@ -112,6 +122,11 @@ async def test(vms: Machines) -> None:
                     raise AssertionError(f"{name}: an edit sent {edited_shape} B of a {whole} B shape")
                 if report["edited"]["calls"]:
                     raise AssertionError(f"{name}: after an edit the server read {report['edited']['calls']}")
-                row += f"  edited: mount {seconds['mount_edited']:.2f}s, {edited_shape} B of shape"
+                if kept["describe_edited"]:
+                    raise AssertionError(f"{name}: an edited tree was answered with a kept shape")
+                row += (
+                    f"  edited: describe {seconds['describe_edited']:.2f}s"
+                    f"  mount {seconds['mount_edited']:.2f}s, {edited_shape} B of shape"
+                )
             rows.append(row)
     print(f"[test] {files} files in the client's nixpkgs\n[test] link  expression  step\n" + "\n".join(rows))
