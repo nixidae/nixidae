@@ -24,11 +24,14 @@ from huggorm_dsl.declare import (
     Cxx,
     Local,
     Str,
+    StrView,
     binding,
     header,
     instant,
     local,
+    needs,
     reads,
+    threading,
     wire_value,
 )
 
@@ -81,3 +84,16 @@ class ContentAddress:
 
         What `nix path-info --json` prints, and what a caller compares
         against a string they were given."""
+
+
+@needs(Local("nix/store/content-address.hh"))
+@threading("pool")
+def parse_content_address(text: StrView) -> ContentAddress:
+    """Read `text` as `ContentAddress::parse` does: the inverse of
+    `ContentAddress.render`.
+
+    `text:<algo>:<hash>`, or `fixed:` with `r:` or `git:` before the
+    algorithm. The hash is Base16, Nix32 or Base64, and carries no
+    prefix of its own. `git:` needs `git-hashing`, and `blake3` needs
+    `blake3-hashes`. Raises `UsageError` in Nix's words otherwise."""
+    Cxx("return nix::ContentAddress::parse(text);")
