@@ -29,6 +29,7 @@ import collections
 import concurrent.futures
 import contextlib
 import copy
+import dataclasses
 import functools
 import importlib
 import queue
@@ -39,6 +40,7 @@ from collections.abc import Awaitable, Callable, Iterable, Iterator
 from typing import Any, Protocol, TypeVar, runtime_checkable
 
 import anyio
+from anyio.abc import TaskGroup
 
 from ._callspec import Call, Local, Wire, WireKind
 
@@ -403,9 +405,35 @@ class _Home(concurrent.futures.Executor):
         # The thread holds the queue, not the home, so a home dropped
         # without `shutdown` stops its thread, as a ThreadPoolExecutor's does.
         self._thread = threading.Thread(target=_serve, args=(self._queue,), name=f"{name}_0")
+        # The calls running on the thread, outermost first: a call that
+        # waits runs the next one on top of it.
+        self._calls: list[_Call] = []
         _start_with_eval_stack(self._thread)
         weakref.finalize(self, self._queue.put, None)
         _POOLS.add(self)
+
+    def runs_here(self) -> bool:
+        return threading.current_thread() is self._thread
+
+    @contextlib.contextmanager
+    def running(self, call: _Call) -> Iterator[None]:
+        """On this home's thread: `call` runs on it."""
+        with self._lock:
+            self._calls.append(call)
+        try:
+            yield
+        finally:
+            with self._lock:
+                self._calls.remove(call)
+
+    def outermost(self) -> _Call | None:
+        """The call this home's thread runs under every other one, or
+        None. Determinate Nix evaluates on threads of its own while that
+        call waits for them, and a hook one of them reaches belongs to
+        it."""
+        # nixidae/nixidae#1717
+        with self._lock:
+            return self._calls[0] if self._calls else None
 
     def submit(self, fn: Callable[..., Any], /, *args: Any, **kwargs: Any) -> concurrent.futures.Future[Any]:
         job = _Job(functools.partial(fn, *args, **kwargs))
@@ -503,6 +531,15 @@ again: the wake signal is lost when it lands between Nix's interrupt
 check and the read that then blocks (`interrupt.hpp`)."""
 
 
+@dataclasses.dataclass(frozen=True, slots=True)
+class _Asked:
+    hook: Callable[[], Awaitable[Any]]
+    answer: concurrent.futures.Future[Any]
+    posted: bool
+    # Asked by a thread working for the call, not by the call's own.
+    beside: bool
+
+
 class _Hooks:
     """The async hooks one call's worker asks its awaiting coroutine to
     run, through a stub Nix calls.
@@ -522,15 +559,18 @@ class _Hooks:
     nothing that only the loop's thread can make: `signal` is
     thread-safe and wakes the awaiting coroutine."""
 
-    __slots__ = ("_asked", "_awake", "_broken", "_closed", "_lock", "_posted", "_signal", "executor")
+    __slots__ = ("_asked", "_awake", "_broken", "_closed", "_lock", "_posted", "_signal", "executor", "worker")
 
-    def __init__(self, executor: _Home | _Pool, signal: Callable[[], None]) -> None:
+    def __init__(self, executor: _Home | _Pool, signal: Callable[[], None], worker: threading.Thread | None) -> None:
         self._signal = signal
         self.executor = executor
+        # The call's own thread. A hook asked from any other one is
+        # Determinate Nix's evaluator working for the call
+        # (nixidae/nixidae#1717): it runs beside the others, so their
+        # waits overlap.
+        self.worker = worker
         self._lock = threading.Lock()
-        self._asked: collections.deque[tuple[Callable[[], Awaitable[Any]], concurrent.futures.Future[Any], bool]] = (
-            collections.deque()
-        )
+        self._asked: collections.deque[_Asked] = collections.deque()
         self._awake = False
         self._closed = False
         # The first posted hook that failed. The ones after it do not
@@ -540,9 +580,15 @@ class _Hooks:
         self._posted: collections.deque[concurrent.futures.Future[Any]] = collections.deque()
 
     def ask(self, hook: Callable[[], Awaitable[Any]]) -> Any:
-        """From the worker: what `hook` answers on the loop."""
+        """From the worker, or a thread working for it: what `hook`
+        answers on the loop."""
         answer: concurrent.futures.Future[Any] = concurrent.futures.Future()
-        self._wait(answer, lambda: self._put(hook, answer, posted=False))
+        if threading.current_thread() is self.worker:
+            self._wait(answer, lambda: self._put(hook, answer, posted=False))
+        else:
+            # Not `executor.wait`: a home runs its queue only on its own thread.
+            self._put(hook, answer, posted=False, beside=True)
+            concurrent.futures.wait([answer])
         return answer.result()
 
     def post(self, hook: Callable[[], Awaitable[Any]]) -> None:
@@ -576,48 +622,61 @@ class _Hooks:
     def _wait(self, done: concurrent.futures.Future[Any], start: Callable[[], None] = lambda: None) -> None:
         self.executor.wait(done, start)
 
-    def _put(self, hook: Callable[[], Awaitable[Any]], answer: concurrent.futures.Future[Any], posted: bool) -> None:
+    def _put(
+        self,
+        hook: Callable[[], Awaitable[Any]],
+        answer: concurrent.futures.Future[Any],
+        posted: bool,
+        beside: bool = False,
+    ) -> None:
         with self._lock:
             if self._closed:
                 answer.set_exception(_cancelled())
                 return
-            self._asked.append((hook, answer, posted))
+            self._asked.append(_Asked(hook, answer, posted, beside))
             if self._awake:
                 return
             self._awake = True
         self._signal()
 
-    async def run_asked(self) -> None:
-        """Run every hook asked so far, in order."""
+    async def run_asked(self, beside: TaskGroup) -> None:
+        """Run every hook asked so far: the worker's in order, and each
+        one a thread working for it asked in a task of `beside`."""
         while True:
             with self._lock:
                 if not self._asked:
                     self._awake = False
                     return
-                hook, answer, posted = self._asked.popleft()
-            if posted and self._broken is not None:
-                answer.set_exception(self._broken)
-                continue
-            try:
-                result = await hook()
-            except Exception as e:
-                if posted:
-                    self._broken = e
-                answer.set_exception(e)
-            except BaseException:
-                answer.set_exception(_cancelled())
-                raise
+                asked = self._asked.popleft()
+            if asked.beside:
+                beside.start_soon(self._run, asked)
             else:
-                answer.set_result(result)
+                await self._run(asked)
+
+    async def _run(self, asked: _Asked) -> None:
+        if asked.posted and self._broken is not None:
+            asked.answer.set_exception(self._broken)
+            return
+        try:
+            result = await asked.hook()
+        except Exception as e:
+            if asked.posted:
+                self._broken = e
+            asked.answer.set_exception(e)
+        except BaseException:
+            asked.answer.set_exception(_cancelled())
+            raise
+        else:
+            asked.answer.set_result(result)
 
     def close(self) -> None:
         """Fail every hook asked, and every one asked later: the
-        coroutine that runs them was cancelled."""
+        coroutine that runs them was cancelled, or its call ended."""
         with self._lock:
             self._closed = True
             asked, self._asked = self._asked, collections.deque()
-        for _, answer, _ in asked:
-            answer.set_exception(_cancelled())
+        for each in asked:
+            each.answer.set_exception(_cancelled())
 
 
 @functools.cache
@@ -635,12 +694,25 @@ def _cancelled() -> RuntimeError:
     return RuntimeError("the call that asked for this hook was cancelled")
 
 
-def adapt(base: type, obj: Any) -> Any:
+def _adapted(spec: Call | Local, args: list[Any], home: _Home | None) -> list[Any]:
+    """Each argument a `@calls_back` parameter takes, as Nix can call
+    it. A `Local` spec declares no parameter of that kind."""
+    if isinstance(spec, Local):
+        return args
+    return [
+        adapt(_classes().CALLED_BACK[a.type.name], x, home) if a.type.kind is WireKind.CLIENT else x
+        for a, x in zip(spec.args, args, strict=True)
+    ]
+
+
+def adapt(base: type, obj: Any, home: _Home | None = None) -> Any:
     """`obj` as Nix can call it: itself when it is a `base`, else a
-    stub whose hooks run `obj`'s async methods."""
+    stub whose hooks run `obj`'s async methods. `home` is the thread of
+    the object it is handed to: a hook on a thread no call runs on goes
+    to the call that runs there."""
     if obj is None or isinstance(obj, base):
         return obj
-    return _stub_class(base)(obj)
+    return _stub_class(base)(obj, home)
 
 
 @functools.cache
@@ -652,17 +724,19 @@ def _stub_class(base: type) -> type:
     # the copy the build writes.
     callbacks = importlib.import_module(f"{__package__}._policy").CALLBACKS
 
-    def __init__(self: Any, target: Any) -> None:
+    def __init__(self: Any, target: Any, home: _Home | None) -> None:
         base.__init__(self)
         self._target = target
+        self._home = home
 
     def hook(name: str, posted: bool) -> Callable[..., Any]:
         def call(self: Any, *args: Any) -> Any:
-            hooks: _Call | None = getattr(_CALLING, "hooks", None)
+            own: _Call | None = getattr(_CALLING, "hooks", None)
+            hooks = own if own is not None or self._home is None else self._home.outermost()
             if hooks is None:
                 raise RuntimeError(f"{name} is an async hook, and no huggorm call runs on this thread to run it from")
             run = functools.partial(getattr(self._target, name), *args)
-            if posted:
+            if posted and own is not None:
                 hooks.post(run)
                 return None
             return hooks.ask(run)
@@ -787,6 +861,7 @@ class _Call:
         "hooks",
         "loop",
         "request",
+        "thread",
         "wake",
     )
 
@@ -808,6 +883,7 @@ class _Call:
         self._started = False
         self._withdrawn = False
         self.hooks: _Hooks | None = None
+        self.thread: threading.Thread | None = None
         self.wake: asyncio.Future[None] = loop.create_future()
         self.finished = False
         self._result: Any = None
@@ -820,8 +896,10 @@ class _Call:
             if self._withdrawn:
                 return
             self._started = True
+            self.thread = threading.current_thread()
+        home = self._executor if isinstance(self._executor, _Home) else None
         try:
-            with _InRequest(self.request, self):
+            with _InRequest(self.request, self), home.running(self) if home else contextlib.nullcontext():
                 result = self._fn()
         except Exception as e:
             outcome: tuple[Any, BaseException | None] = (None, _typed_failure(self._label, e))
@@ -848,7 +926,7 @@ class _Call:
     def _hooks(self) -> _Hooks:
         with self._lock:
             if self.hooks is None:
-                self.hooks = _Hooks(self._executor, self._signal_soon)
+                self.hooks = _Hooks(self._executor, self._signal_soon, self.thread)
                 if self._closed:
                     self.hooks.close()
             return self.hooks
@@ -911,15 +989,18 @@ async def _until_done(call: _Call) -> Any:
     fails the hook that runs and refuses the next, so a worker that
     waits for one stops too, and the shielded wait ends."""
     try:
-        while True:
-            await call.wake
-            if call.finished:
-                break
-            # Before the hooks run: a hook asked after `run_asked` finds
-            # the queue empty signals this one.
-            call.wake = call.loop.create_future()
-            if call.hooks is not None:
-                await call.hooks.run_asked()
+        async with anyio.create_task_group() as beside:
+            while True:
+                await call.wake
+                if call.finished:
+                    break
+                # Before the hooks run: a hook asked after `run_asked` finds
+                # the queue empty signals this one.
+                call.wake = call.loop.create_future()
+                if call.hooks is not None:
+                    await call.hooks.run_asked(beside)
+        # A thread working for the call that asks now has outlived it.
+        call.close()
     except BaseException:
         import huggorm_bindings
 
@@ -1213,16 +1294,12 @@ class BaseRunner:
             return result
         return _classes().CLASSES[returns.name]._adopt(result, self)
 
-    @staticmethod
-    def _adapted_args(spec: Call | Local, args: list[Any]) -> list[Any]:
-        """Each argument a `@calls_back` parameter takes, as Nix can call
-        it. A `Local` spec declares no parameter of that kind."""
-        if isinstance(spec, Local):
+    def _adapted_args(self, spec: Call | Local, args: list[Any]) -> list[Any]:
+        # Asked only when a stub needs it: not every runner has an executor.
+        if isinstance(spec, Local) or all(a.type.kind is not WireKind.CLIENT for a in spec.args):
             return args
-        return [
-            adapt(_classes().CALLED_BACK[a.type.name], x) if a.type.kind is WireKind.CLIENT else x
-            for a, x in zip(spec.args, args, strict=True)
-        ]
+        executor = self._executor()
+        return _adapted(spec, args, executor if isinstance(executor, _Home) else None)
 
     async def call(self, spec: Call | Local, args: list[Any]) -> Any:
         args = self._adapted_args(spec, args)
@@ -1491,7 +1568,7 @@ async def call_function(spec: Call | Local, fn: Callable[..., Any], args: list[A
     unwrap_arg: a caller holding an async wrapper passes it here exactly
     as it would to a method. `spec` adapts the arguments and adopts the
     return as a method's does, with the pool as the producer."""
-    args = BaseRunner._adapted_args(spec, args)
+    args = _adapted(spec, args, None)
     await _materialize_args(args)
     return PoolRunner(None)._adopted(
         spec.returns, await _hop(_shared_pool(), fn.__name__, lambda: fn(*[unwrap_arg(a) for a in args]))

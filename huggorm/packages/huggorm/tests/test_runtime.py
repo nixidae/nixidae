@@ -412,6 +412,72 @@ async def test_a_failed_posted_hook_stops_the_ones_after_it() -> None:
     assert ran == [0, 1, 2]
 
 
+class _AllAtOnce:
+    """A tree whose every read waits until `n` reads have started: they
+    finish only if they run side by side."""
+
+    def __init__(self, n: int) -> None:
+        self.n = n
+        self.started = 0
+        self.all_started = anyio.Event()
+
+    async def read_file(self, path: str) -> bytes:
+        self.started += 1
+        if self.started == self.n:
+            self.all_started.set()
+        await self.all_started.wait()
+        return path.encode()
+
+
+def _read_on_threads(stub: Any, n: int) -> list[bytes | BaseException]:
+    """`stub.read_file` on `n` threads of no huggorm call, as Determinate
+    Nix's evaluator reads while the state's call waits for it."""
+    answers: list[bytes | BaseException] = [b""] * n
+
+    def read(i: int) -> None:
+        try:
+            answers[i] = stub.read_file(f"/{i}")
+        except BaseException as e:  # noqa: BLE001 -- the answer is the result
+            answers[i] = e
+
+    threads = [threading.Thread(target=read, args=(i,)) for i in range(n)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(10)
+    return answers
+
+
+async def test_a_hook_on_a_thread_of_no_call_runs_for_the_call_on_its_home() -> None:
+    """nixidae/nixidae#1717: a hook reached from a thread no huggorm call
+    runs on goes to the call running on the thread of the object the
+    accessor was handed to, and runs beside the others."""
+    from huggorm_bindings import SourceAccessor
+    from huggorm_generated import AsyncEvalState, AsyncStore, _runtime
+
+    state = AsyncEvalState(AsyncStore(URI))
+    runner = runner_of(state)
+    home = runner._executor()
+    assert isinstance(home, _runtime._Home)
+    stub = _runtime.adapt(SourceAccessor, _AllAtOnce(8), home)
+    with anyio.fail_after(20):
+        got = await runner.run(lambda _: _read_on_threads(stub, 8))
+    assert got == [f"/{i}".encode() for i in range(8)]
+    await state.aclose()
+
+
+async def test_a_hook_on_a_thread_of_no_call_without_a_home_is_refused() -> None:
+    from huggorm_bindings import SourceAccessor
+    from huggorm_generated import AsyncEvalState, AsyncStore, _runtime
+
+    state = AsyncEvalState(AsyncStore(URI))
+    stub = _runtime.adapt(SourceAccessor, _AllAtOnce(2))
+    with anyio.fail_after(20):
+        got = await runner_of(state).run(lambda _: _read_on_threads(stub, 2))
+    assert all(isinstance(e, RuntimeError) and "no huggorm call runs on this thread" in str(e) for e in got)
+    await state.aclose()
+
+
 async def test_a_posted_hook_may_call_the_state_that_posts_it() -> None:
     """On a home thread a posted hook is asked: posted, it would run
     while the thread works, and its call would queue behind the call
