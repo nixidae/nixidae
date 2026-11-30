@@ -37,6 +37,18 @@ let
   # "/var/lib/etcd" -> "var-lib-etcd": the directory each path keeps on
   # the store. systemd's escaping, so two paths never share one.
   source = path: "${root}/${utils.escapeSystemdPath path}";
+
+  under = path: file: file == path || lib.hasPrefix "${path}/" file;
+
+  # `environment.etc` files the bind mounts hide: NixOS writes them to the
+  # root, and the kept directory then lies over them. Measured on a kept
+  # kubeadm node: a file under /etc/kubernetes was gone, and the
+  # apiserver's hostPath for it never mounted.
+  hidden = lib.filter (file: lib.any (path: under path file) cfg.persist) (
+    map (entry: "/etc/${entry.target}") (
+      lib.filter (entry: entry.enable) (lib.attrValues config.environment.etc)
+    )
+  );
 in
 {
   options.vivarium = {
@@ -50,7 +62,9 @@ in
         store per guest: `<state>/envs/NAME/disks/<guest>` on the host.
         `vivarium rm NAME` deletes it. Every other run, a sandboxed check
         included, gets a blank store that lasts the run, so a check proves
-        the first run. The root stays the run's own.
+        the first run. The root stays the run's own, and a kept path
+        hides what the root has under it: an `environment.etc` file under
+        one is an evaluation error.
 
         A phase decides whether its work is done with `vms.state`,
         `vms.previous` and `vms.skip`. NixOS guests only.
@@ -77,6 +91,10 @@ in
       {
         assertion = lib.all (path: path != "/" && !(lib.hasPrefix "${root}" path)) cfg.persist;
         message = "vivarium.persist: neither / nor a path under ${root}.";
+      }
+      {
+        assertion = hidden == [ ];
+        message = "vivarium.persist hides what environment.etc writes under a kept path: ${lib.concatStringsSep ", " hidden}. Put the file outside every kept path.";
       }
     ];
 

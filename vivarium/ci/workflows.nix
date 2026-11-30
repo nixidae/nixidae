@@ -561,6 +561,7 @@ let
       "checks.docs"
       "checks.docs-site"
       "checks.link-refusals"
+      "checks.persist-refusals"
       "checks.check-python"
       "checks.check-k8s-images"
       "checks.check-k8s-config"
