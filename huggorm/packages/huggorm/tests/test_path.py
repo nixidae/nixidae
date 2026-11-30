@@ -82,6 +82,17 @@ def test_the_colour_is_kept_beside_the_plain_message() -> None:
     assert SHORT_STORE_PATH in err.message
 
 
+def test_a_message_goes_on_past_a_nul_byte() -> None:
+    """`what()` is a `const char *`, and libstore echoes the input into
+    its message, so a NUL in the input ended the message there with no
+    sign of the rest (nixidae/nixidae#1712). The message crosses whole."""
+    with pytest.raises(NixError) as caught:
+        StorePath("0" * 32 + "-a\x00b")
+    _, nul, after = str(caught.value).partition("\x00")
+    assert nul, repr(str(caught.value))
+    assert after, "the message ends at the NUL"
+
+
 def test_accessors_do_not_hand_back_views() -> None:
     """Every accessor returns a string_view INTO the object's baseName.
     A view outliving its owner is a dangling pointer, not an exception,

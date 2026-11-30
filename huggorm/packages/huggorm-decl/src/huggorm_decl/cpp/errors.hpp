@@ -21,8 +21,8 @@
 #include <string>
 #include <utility>
 
-// `filterANSIEscapes` is the one nix name this file says, and
-// `terminal.hh` is the one nix header it needs.
+// `filterANSIEscapes` and `BaseError` are the nix names this file says,
+// and `terminal.hh` and `error.hh` the nix headers it needs.
 //
 // Three more sat here until 2026-09-05, for the EMITTED files: each
 // includes this header and then catches `nix::InvalidPath`,
@@ -30,9 +30,28 @@
 // generated code, stated in a hand-written helper. The emitter writes
 // them now, from `header = "nix/..."` beside each `cxx` in
 // `decl/errors.py` (nixidae/nixidae#627).
+#include "nix/util/error.hh"
 #include "nix/util/terminal.hh"
 
 namespace huggorm {
+
+/**
+ * The whole message of `e`.
+ *
+ * `what()` is a `const char *`, so a message ends at its first NUL.
+ * Nix echoes input into its messages - `hash '<input>' does not
+ * include a type` - so the input decides where the message ends, and
+ * nothing says the rest is gone (nixidae/nixidae#1712). A
+ * `nix::BaseError` keeps the `std::string` that `what()` points into,
+ * and `msg()` returns it with its length. Any other exception has
+ * `what()` alone.
+ */
+inline std::string message_of(const std::exception & e)
+{
+    if (const auto * nix_error = dynamic_cast<const nix::BaseError *>(&e))
+        return nix_error->msg();
+    return e.what();
+}
 
 /**
  * A `std::string` as Python text, lossily.
@@ -94,7 +113,7 @@ template <typename... Extra>
 inline nanobind::object as_error(const char * module, const char * name,
                                  const std::exception & e, Extra &&... extra)
 {
-    const std::string colored = e.what();
+    const std::string colored = message_of(e);
     const std::string plain = nix::filterANSIEscapes(colored, /*filterAll=*/true);
     nanobind::object cls = nanobind::module_::import_(module).attr(name);
     return cls(lossy_str(plain), lossy_str(colored),
@@ -129,7 +148,7 @@ inline void raise_as(const char * module, const char * name,
     } catch (...) {
         PyErr_Clear();
         nanobind::object fallback = lossy_str(
-            nix::filterANSIEscapes(e.what(), /*filterAll=*/true));
+            nix::filterANSIEscapes(message_of(e), /*filterAll=*/true));
         PyErr_SetObject(PyExc_RuntimeError, fallback.ptr());
     }
 }
