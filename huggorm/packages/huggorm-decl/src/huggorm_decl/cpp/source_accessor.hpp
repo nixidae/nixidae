@@ -13,6 +13,7 @@
  * gives, so the trampoline needs no `CanonPath` type.
  */
 
+#include <algorithm>
 #include <ctime>
 #include <filesystem>
 #include <map>
@@ -28,8 +29,8 @@
 #include "nix/util/error.hh"
 #include "nix/util/serialise.hh"
 #include "huggorm_decl/cpp/file_contents.hpp"
+#include "huggorm_decl/cpp/shape_chunk.hpp"
 #include "nix/store/path.hh"
-#include "nix/util/nar-listing.hh"
 #include "nix/util/source-accessor.hh"
 #include "nix/util/util.hh"
 
@@ -268,16 +269,74 @@ public:
     }
 
     /**
-     * Learn the whole tree's shape from `listing`, a NAR listing of its
-     * root, so `lstat`, directory listings and links need no read. The
-     * listing is complete: a path it lacks does not exist. TRUSTED, as
-     * the store path is: a wrong one shows the evaluator a wrong tree.
+     * Show the tree's shape as the hashes of its chunks
+     * (`shape_chunk.hpp`), in order. The chunks the state holds are taken
+     * now; `shapeLacking` names the rest, and `supplyShape` takes them.
+     * Once every chunk is in, the mount knows each path's type, each
+     * directory's entries, each link's target and each file's hash, so
+     * only file contents are read, and a path the shape lacks does not
+     * exist. Until then the tree answers. A file whose bytes hash
+     * otherwise than the shape says is refused: the tree behind the
+     * accessor is not the one the store path names any more. TRUSTED,
+     * as the store path is: a wrong shape shows the evaluator a wrong
+     * tree.
+     *
+     * A mount that knows its shape keeps it: the path names the content,
+     * so a show again at the path shows the same shape.
      */
-    void learn(const nix::NarListing & listing)
+    void showShape(const std::vector<std::string> & chunks)
+    {
+        {
+            std::lock_guard lock(mutex_);
+            if (complete_)
+                return;
+            chunks_ = chunks;
+            held_.clear();
+        }
+        // Outside the lock: a store on disk reads and hashes each chunk.
+        std::map<std::string, std::string> found;
+        for (auto & hash : chunks)
+            if (auto data = contents_->find(hash))
+                found.emplace(hash, std::move(*data));
+        std::lock_guard lock(mutex_);
+        held_.merge(found);
+        learnShape();
+    }
+
+    /** The hashes of the shape's chunks the mount has not taken, each once. */
+    std::vector<std::string> shapeLacking() const
     {
         std::lock_guard lock(mutex_);
-        learnAt(nix::CanonPath::root, listing);
-        complete_ = true;
+        std::set<std::string> seen;
+        std::vector<std::string> lacking;
+        if (complete_)
+            return lacking;
+        for (auto & hash : chunks_)
+            if (!held_.contains(hash) && seen.insert(hash).second)
+                lacking.push_back(hash);
+        return lacking;
+    }
+
+    /**
+     * Take `data`, a chunk of the shape shown, and keep it in the state
+     * for later shows. Answers whether the mount knows the whole shape
+     * now. Bytes that are no chunk shown are refused.
+     */
+    bool supplyShape(std::string data)
+    {
+        auto hash = FileContents::hashOf(data);
+        {
+            std::lock_guard lock(mutex_);
+            if (complete_)
+                return true;
+            if (std::find(chunks_.begin(), chunks_.end(), hash) == chunks_.end())
+                throw nix::Error("bytes that hash to %s are no chunk of the shape shown at '%s'", hash, path_.to_string());
+        }
+        contents_->keep(data);
+        std::lock_guard lock(mutex_);
+        held_.insert_or_assign(hash, std::move(data));
+        learnShape();
+        return complete_;
     }
 
     std::optional<Stat> maybeLstat(const nix::CanonPath & path) override
@@ -297,22 +356,6 @@ public:
     std::string readLink(const nix::CanonPath & path) override
     {
         return kept(links_, path, [&] { return target()->readLink(path); });
-    }
-
-    /**
-     * Learn each file's SHA-256 (hex) by its path in the tree, so a file
-     * whose bytes the state already holds is not read. A file read
-     * whose bytes hash otherwise is refused: the tree behind the
-     * accessor is not the one the store path names any more.
-     */
-    template<typename Map>
-    void learnHashes(const Map & hashes)
-    {
-        std::lock_guard lock(mutex_);
-        for (auto & [path, hash] : hashes) {
-            shown_.insert_or_assign(nix::CanonPath(path).abs(), hash);
-            shownHashes_.insert(hash);
-        }
     }
 
     /** The shown files whose bytes the state does not hold, one path for each content. */
@@ -422,40 +465,43 @@ private:
         return complete_;
     }
 
-    void learnAt(const nix::CanonPath & at, const nix::NarListing & node)
+    /** Under the lock: learn the shape once every chunk is held. */
+    void learnShape()
     {
-        std::visit(
-            nix::overloaded{
-                [&](const nix::NarListing::Regular & file) {
-                    stats_.insert_or_assign(
-                        at.abs(), Stat{.type = tRegular, .fileSize = file.contents.fileSize, .isExecutable = file.executable});
-                },
-                [&](const nix::NarListing::Directory & directory) {
-                    stats_.insert_or_assign(at.abs(), Stat{.type = tDirectory});
-                    DirEntries entries;
-                    for (auto & [name, child] : directory.entries) {
-                        entries.emplace(name, typeOf(child));
-                        learnAt(at / name, child);
-                    }
-                    directories_.insert_or_assign(at.abs(), std::move(entries));
-                },
-                [&](const nix::NarListing::Symlink & link) {
-                    stats_.insert_or_assign(at.abs(), Stat{.type = tSymlink});
-                    links_.insert_or_assign(at.abs(), link.target);
-                },
-            },
-            node.raw);
+        if (complete_ || chunks_.empty())
+            return;
+        for (auto & hash : chunks_)
+            if (!held_.contains(hash))
+                return;
+        for (auto & hash : chunks_)
+            for (auto & entry : readChunk(held_.at(hash)))
+                learnEntry(entry);
+        held_.clear();
+        complete_ = true;
     }
 
-    static Type typeOf(const nix::NarListing & node)
+    void learnEntry(const ShapeEntry & entry)
     {
-        return std::visit(
-            nix::overloaded{
-                [](const nix::NarListing::Regular &) { return tRegular; },
-                [](const nix::NarListing::Directory &) { return tDirectory; },
-                [](const nix::NarListing::Symlink &) { return tSymlink; },
-            },
-            node.raw);
+        stats_.insert_or_assign(
+            entry.path, Stat{.type = entry.type, .fileSize = entry.size, .isExecutable = entry.executable});
+        if (entry.path != "/") {
+            nix::CanonPath at{entry.path};
+            directories_[at.parent()->abs()].insert_or_assign(std::string{*at.baseName()}, entry.type);
+        }
+        switch (entry.type) {
+        case tDirectory:
+            directories_.try_emplace(entry.path);
+            break;
+        case tRegular:
+            shown_.insert_or_assign(entry.path, entry.hash);
+            shownHashes_.insert(entry.hash);
+            break;
+        case tSymlink:
+            links_.insert_or_assign(entry.path, entry.target);
+            break;
+        default:
+            break;
+        }
     }
 
     template<typename T>
@@ -496,6 +542,10 @@ private:
     std::map<std::string, std::string> hashes_;
     std::set<std::string> read_;
     std::shared_ptr<FileContents> contents_;
+    // The shape's chunk hashes, in order, and the chunks taken until the
+    // last one is in.
+    std::vector<std::string> chunks_;
+    std::map<std::string, std::string> held_;
     bool complete_ = false;
 };
 

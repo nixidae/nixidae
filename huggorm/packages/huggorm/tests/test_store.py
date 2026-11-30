@@ -1870,16 +1870,17 @@ def wire_samples(chroot: Store) -> dict[str, tuple[Any, list[tuple[Any, ...]]]]:
             _rebuild(MountedInput, held, _rebuild(Input, {"type": "github", "owner": "o", "repo": "r"})),
             [(other, _rebuild(Input, {"type": "path", "path": "/x", "lastModified": 5}))],
         ),
-        # A hash, a listing and a map, each different in the second case,
-        # and the second's map is empty.
+        # A hash, a map, chunks and their hashes, each different in the
+        # second case, and the second's map and lists are empty.
         "TreeShape": (
             _rebuild(
                 TreeShape,
                 Hash(HashAlgorithm.SHA256, bytes(range(32))),
-                '{"type":"directory","entries":{}}',
                 {"/a": "0" * 64, "/b/c": "f" * 64},
+                [b'[["/","d"]]', b"\x00\xff"],
+                ["1" * 64, "2" * 64],
             ),
-            [(Hash(HashAlgorithm.SHA256, bytes(32)), '{"type":"regular","size":0}', {})],
+            [(Hash(HashAlgorithm.SHA256, bytes(32)), {}, [], [])],
         ),
         # Two references and a flag, each different in the second case.
         "LockedInput": (

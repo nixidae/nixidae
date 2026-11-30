@@ -142,7 +142,7 @@ class SourceAccessor:
 
 
 @header(Local("huggorm_decl/cpp/source_accessor.hpp"))
-# Blocking: `supply` hashes every file it is given.
+# Blocking: `supply` and `supply_shape` hash everything they are given.
 @binding(cxx="huggorm::Mount", holder="shared_ptr", threading="pool", blocking=True)
 class Mount:
     """A tree an `EvalState` shows at a store path: what `EvalState.mount`
@@ -201,6 +201,28 @@ class Mount:
             for (auto & data : contents)
                 held += self.supply(std::string(data.c_str(), data.size()));
             return held;
+        """)
+
+    def shape_lacking(self) -> Vec[Str]:
+        """The hashes of the shape's chunks the state does not hold, each
+        once: what `supply_shape` takes. Empty once the mount knows the
+        whole shape, and for a mount shown with none."""
+        Cxx("return self.shapeLacking();")
+
+    def supply_shape(self, chunks: Vec[Bytes]) -> Bint:
+        """Take `chunks`, chunks of the shape the tree was shown with
+        (`TreeShape.chunks`), and keep them in the state for later
+        shows. Answers whether the mount knows the whole shape now: until
+        it does, the evaluator reads the shape through the tree, and
+        `lacking` and `lacking_among` know only what the state read.
+        Bytes whose hash is no chunk shown are refused.
+
+        BLOCKS: it hashes every chunk."""
+        Cxx("""
+            bool complete = false;
+            for (auto & data : chunks)
+                complete = self.supplyShape(std::string(data.c_str(), data.size()));
+            return complete;
         """)
 
 

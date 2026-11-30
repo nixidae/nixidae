@@ -2,18 +2,18 @@
 
 /**
  * What a client tells an evaluator about a tree it shows through
- * callbacks (nixidae/nixidae#1668): its content address, its shape and
- * each file's hash. A walk, so not a declaration body: a body cannot
- * recurse.
+ * callbacks (nixidae/nixidae#1668): its content address, each file's
+ * hash, and its shape in chunks (`shape_chunk.hpp`). A walk, so not a
+ * declaration body: a body cannot recurse.
  */
 
 #include <map>
 #include <string>
 #include <utility>
-
-#include <nlohmann/json.hpp>
+#include <vector>
 
 #include "huggorm_decl/cpp/file_contents.hpp"
+#include "huggorm_decl/cpp/shape_chunk.hpp"
 #include "nix/expr/eval.hh"
 #include "nix/fetchers/fetch-to-store.hh"
 #include "nix/util/hash.hh"
@@ -27,8 +27,9 @@ namespace huggorm {
 struct TreeShape
 {
     nix::Hash narHash;
-    std::string listing;
     std::map<std::string, std::string> hashes;
+    std::vector<std::string> chunks;
+    std::vector<std::string> chunkHashes;
 };
 
 inline void hashFiles(
@@ -62,7 +63,11 @@ inline TreeShape treeShape(nix::EvalState & state, nix::ref<nix::SourceAccessor>
     auto narHash = nix::fetchToStore2(
                        state.fetchSettings, *state.store, nix::SourcePath{tree}, nix::FetchMode::DryRun, "source")
                        .second;
-    return {std::move(narHash), nlohmann::json(listing).dump(), std::move(hashes)};
+    auto chunks = cutShape(listing, hashes);
+    std::vector<std::string> chunkHashes;
+    for (auto & chunk : chunks)
+        chunkHashes.push_back(FileContents::hashOf(chunk));
+    return {std::move(narHash), std::move(hashes), std::move(chunks), std::move(chunkHashes)};
 }
 
 } // namespace huggorm

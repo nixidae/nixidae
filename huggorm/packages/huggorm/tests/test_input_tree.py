@@ -628,13 +628,14 @@ async def test_a_new_state_of_the_same_principal_holds_what_an_earlier_one_read(
 ) -> None:
     """nixidae/nixidae#1710: the server keeps file contents per principal,
     so a state a later connection opens reads nothing back and is sent
-    nothing, with no record on the client. A server that keeps none
-    sends the files again."""
+    nothing, no chunk of the tree's shape either (nixidae/nixidae#1707),
+    with no record on the client. A server that keeps none sends the
+    files and the shape again."""
     _dirty(repo)
     async with AsyncSession(DUMMY) as local:
         here = local.eval(local.store(), NO_GLOBAL)
         tree, counted = _counted(await show.fetched(here, _at(repo)))
-        results, sent = [], []
+        results, sent, shapes = [], [], []
         for server in (contents_server, contents_server, callback_server, callback_server):
             async with remote.connect(server.path, experimental_callbacks=True) as client:
                 store = await client.acquire(AsyncStore, DUMMY)
@@ -643,11 +644,14 @@ async def test_a_new_state_of_the_same_principal_holds_what_an_earlier_one_read(
                 shown = await show.show(state, tree, send=True)
                 results.append((await _evaluated(state, store, shown.path), sorted(counted.calls)))
                 sent.append(shown.sent)
+                shapes.append(shown.shape)
     assert len({json.dumps(got) for got, _ in results}) == 1
     assert [calls for _, calls in results] == [results[0][1], [], results[0][1], results[0][1]]
     assert results[0][1]
     assert sent[1] == show.Sent(files=0, size=0, kept=0)
     assert sent[3] == sent[0]
+    whole = sum(map(len, tree.shape.chunks()))
+    assert shapes == [whole, 0, whole, whole]
 
 
 async def test_a_remote_caller_cannot_pass_its_own_file_contents(

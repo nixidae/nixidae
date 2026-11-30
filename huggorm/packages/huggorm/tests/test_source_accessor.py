@@ -443,16 +443,16 @@ def test_a_mount_answers_a_read_it_made_once() -> None:
     assert tree.calls == []
 
 
-def test_a_listing_leaves_only_file_contents_to_read() -> None:
-    """With the tree's NAR listing, the mount answers every stat, listing
-    and link itself, and a path the listing lacks does not exist."""
+def test_a_shape_leaves_only_file_contents_to_read() -> None:
+    """With the tree's shape, the mount answers every stat, listing and
+    link itself, and a path the shape lacks does not exist."""
     from huggorm_bindings import EvalState
 
     tree = Calls(SOURCE)
     path = dummy().add_accessor_to_store("source", Memory(SOURCE))
     store = dummy()
     state = EvalState(store)
-    state.mount(tree, path=path, listing=Memory(SOURCE).list_nar("/", True))
+    shaped(state, tree, SOURCE, path)
     entry = f"{store.print_store_path(path)}/default.nix"
     got = json.loads(state.eval_file(entry).to_json())
     assert got["missing"] is False and got["linked"] == "hello\n"
@@ -490,6 +490,16 @@ def hashes_of(tree: dict[str, Any]) -> dict[str, str]:
     }
 
 
+def shaped(state: Any, accessor: SourceAccessor, content: dict[str, Any], path: Any) -> Any:
+    """Mount `accessor` at `path` with the shape of `content`, and send
+    the chunks the state lacks, as a client does."""
+    shape = state.tree_shape(Memory(content))
+    mounted = state.mount(accessor, path=path, shape=shape.chunk_hashes())
+    if mounted.shape_lacking():
+        assert mounted.supply_shape(shape.chunks())
+    return mounted
+
+
 def test_after_an_edit_only_the_changed_file_is_read() -> None:
     """An edit moves the tree to a new store path, so a new mount. With
     each file's hash, the state answers the unchanged files with the
@@ -502,7 +512,7 @@ def test_after_an_edit_only_the_changed_file_is_read() -> None:
     before, after = Calls(SOURCE), Calls(edited_tree)
     for tree, content in ((before, SOURCE), (after, edited_tree)):
         path = dummy().add_accessor_to_store("source", Memory(content))
-        state.mount(tree, path=path, listing=Memory(content).list_nar("/", True), hashes=hashes_of(content))
+        shaped(state, tree, content, path)
         got = json.loads(state.eval_file(f"{store.print_store_path(path)}/default.nix").to_json())
     assert got["joined"] == "edited\n"
     assert "read /default.nix" in before.calls
@@ -522,7 +532,7 @@ def test_a_mount_names_every_file_it_read_held_or_not() -> None:
     mounts = []
     for tree, content in ((before, SOURCE), (after, edited_tree)):
         path = dummy().add_accessor_to_store("source", Memory(content))
-        mounted = state.mount(tree, path=path, listing=Memory(content).list_nar("/", True), hashes=hashes_of(content))
+        mounted = shaped(state, tree, content, path)
         assert mounted.read_paths() == []
         state.eval_file(f"{store.print_store_path(path)}/default.nix").to_json()
         mounts.append(mounted)
@@ -532,23 +542,28 @@ def test_a_mount_names_every_file_it_read_held_or_not() -> None:
     assert "/hello.txt" in read and "/default.nix" in read
 
 
-def _read_by(contents: Any, store: Any, tree: dict[str, Any]) -> list[str]:
+def _read_by(contents: Any, store: Any, tree: dict[str, Any], *, shape: bool = True) -> list[str]:
     """Evaluate `tree` in a new state over `contents`, and answer the
-    files that state read from the tree itself."""
+    files that state read from the tree itself. Without `shape`, the
+    contents hold file bytes alone."""
     from huggorm_bindings import EvalState
 
     state = EvalState(store, None, None, contents)
     calls = Calls(tree)
     path = dummy().add_accessor_to_store("source", Memory(tree))
-    state.mount(calls, path=path, listing=Memory(tree).list_nar("/", True), hashes=hashes_of(tree))
+    if shape:
+        shaped(state, calls, tree, path)
+    else:
+        state.mount(calls, path=path)
     state.eval_file(f"{store.print_store_path(path)}/default.nix").to_json()
     return sorted({c.removeprefix("read ") for c in calls.calls if c.startswith("read ")})
 
 
 def test_a_second_state_over_the_same_file_contents_reads_nothing_back(tmp_path: pathlib.Path) -> None:
     """nixidae/nixidae#1710: contents on disk outlive the state that read
-    them. A state over contents of its own reads every file again."""
-    from huggorm_bindings import FileContents
+    them, the shape's chunks with them. A state over contents of its own
+    reads every file again."""
+    from huggorm_bindings import EvalState, FileContents
 
     store = dummy()
     kept = FileContents(tmp_path / "contents", 1 << 20)
@@ -558,7 +573,8 @@ def test_a_second_state_over_the_same_file_contents_reads_nothing_back(tmp_path:
     assert _read_by(FileContents(tmp_path / "contents", 1 << 20), store, SOURCE) == []
     assert _read_by(None, store, SOURCE) == first
     on_disk = {p.name for p in (tmp_path / "contents").iterdir()}
-    assert on_disk == {hashes_of(SOURCE)[p] for p in first}
+    chunks = EvalState(store).tree_shape(Memory(SOURCE)).chunk_hashes()
+    assert on_disk == {hashes_of(SOURCE)[p] for p in first} | set(chunks)
     assert all(p.stat().st_mode & 0o777 == 0o600 for p in (tmp_path / "contents").iterdir())
 
 
@@ -584,7 +600,7 @@ def test_past_its_budget_the_least_recently_used_file_goes(tmp_path: pathlib.Pat
 
     sizes = {p: len(SOURCE[p]) for p in ("/default.nix", "/sub/x.nix", "/hello.txt")}
     kept = FileContents(tmp_path / "contents", sum(sizes.values()) - 1)
-    _read_by(kept, dummy(), SOURCE)
+    _read_by(kept, dummy(), SOURCE, shape=False)
     held = {p for p, h in hashes_of(SOURCE).items() if kept.holds(h)}
     assert held == {"/sub/x.nix", "/hello.txt"}
     assert {p.name for p in (tmp_path / "contents").iterdir()} == {hashes_of(SOURCE)[p] for p in held}
@@ -608,7 +624,7 @@ def test_lacking_names_one_path_for_each_content_of_those_asked() -> None:
     tree = {"/a.txt": b"same\n", "/b.txt": b"same\n", "/c.txt": b"other\n", "/d.txt": b"third\n"}
     state = EvalState(dummy())
     path = dummy().add_accessor_to_store("source", Memory(tree))
-    mounted = state.mount(Memory(tree), path=path, listing=Memory(tree).list_nar("/", True), hashes=hashes_of(tree))
+    mounted = shaped(state, Memory(tree), tree, path)
     assert mounted.supply([b"third\n"]) == 1
     assert sorted(mounted.lacking()) in (["/a.txt", "/c.txt"], ["/b.txt", "/c.txt"])
     assert mounted.lacking_among(["/b.txt", "/a.txt", "/d.txt", "/gone.txt"]) == ["/b.txt"]
@@ -629,14 +645,14 @@ def test_bytes_that_are_not_the_shown_hashs_are_refused() -> None:
     first, second = Calls(SOURCE), Calls(salted)
 
     path = dummy().add_accessor_to_store("source", Memory(SOURCE))
-    state.mount(first, path=path, listing=Memory(SOURCE).list_nar("/", True), hashes={"/hello.txt": shown})
+    shaped(state, first, {**SOURCE, "/hello.txt": b"something else\n"}, path)
     entry = f"{store.print_store_path(path)}/hello.txt"
     with pytest.raises(NixError, match=f"'/hello.txt' in '.*' changed after its tree was shown: its hash was {shown}"):
         state.eval_expr(f"builtins.readFile {entry}").string_value()
     assert first.calls == ["read /hello.txt"]
 
     path = dummy().add_accessor_to_store("source", Memory(salted))
-    state.mount(second, path=path, listing=Memory(salted).list_nar("/", True), hashes=hashes_of(salted))
+    shaped(state, second, salted, path)
     entry = f"{store.print_store_path(path)}/hello.txt"
     assert state.eval_expr(f"builtins.readFile {entry}").string_value() == "hello\n"
     assert second.calls == []
@@ -644,18 +660,107 @@ def test_bytes_that_are_not_the_shown_hashs_are_refused() -> None:
 
 def test_the_shape_of_a_tree_is_what_a_mount_takes() -> None:
     """`tree_shape` answers what a client computed by hand: the NAR hash
-    that names the store path, the listing, and each file's hash."""
+    that names the store path, each file's hash, and every path in
+    chunks named by their hashes. A state that holds no chunk asks for
+    each, and with them reads nothing to mount."""
     from huggorm_bindings import EvalState
 
     store = dummy()
     state = EvalState(store)
     shape = state.tree_shape(Memory(SOURCE))
-    assert shape.listing() == Memory(SOURCE).list_nar("/", True)
     assert shape.hashes() == hashes_of(SOURCE)
+    assert shape.chunk_hashes() == [hashlib.sha256(chunk).hexdigest() for chunk in shape.chunks()]
+    entries = [entry for chunk in shape.chunks() for entry in json.loads(chunk)]
+    assert entries == [
+        ["/", "d"],
+        ["/default.nix", "f", len(SOURCE["/default.nix"]), False, hashes_of(SOURCE)["/default.nix"]],
+        ["/hello.txt", "f", 6, False, hashes_of(SOURCE)["/hello.txt"]],
+        ["/link", "l", "hello.txt"],
+        ["/sub", "d"],
+        ["/sub/x.nix", "f", 7, False, hashes_of(SOURCE)["/sub/x.nix"]],
+    ]
     tree = Calls(SOURCE)
-    mounted = state.mount(tree, nar_hash=shape.nar_hash(), listing=shape.listing(), hashes=shape.hashes())
+    mounted = state.mount(tree, nar_hash=shape.nar_hash(), shape=shape.chunk_hashes())
+    assert mounted.shape_lacking() == list(dict.fromkeys(shape.chunk_hashes()))
+    assert mounted.supply_shape(shape.chunks())
+    assert mounted.shape_lacking() == []
     assert mounted.path() == dummy().add_accessor_to_store("source", Memory(SOURCE))
     assert tree.calls == []
+
+
+def _many(edit: dict[str, Any] | None = None) -> dict[str, Any]:
+    """A tree of 4,000 files in 37 directories: several chunks."""
+    return {**{f"/d{i % 37}/f{i}.nix": f"{i}\n".encode() for i in range(4000)}, **(edit or {})}
+
+
+def test_an_edit_changes_the_one_chunk_that_holds_it() -> None:
+    """A cut follows a path, not a count, so an edited, added or removed
+    file changes the chunk that holds it and no other."""
+    from huggorm_bindings import EvalState
+
+    state = EvalState(dummy())
+    before = state.tree_shape(Memory(_many())).chunk_hashes()
+    assert len(before) > 3
+    edited = state.tree_shape(Memory(_many({"/d5/f5.nix": b"edited\n"}))).chunk_hashes()
+    added = state.tree_shape(Memory(_many({"/d5/new.nix": b"new\n"}))).chunk_hashes()
+    removed = _many()
+    del removed["/d5/f5.nix"]
+    for after in (edited, added, state.tree_shape(Memory(removed)).chunk_hashes()):
+        assert len(set(after) - set(before)) == 1
+        assert len(set(before) - set(after)) == 1
+
+
+def test_a_state_over_the_same_contents_holds_the_shape(tmp_path: pathlib.Path) -> None:
+    """The chunks a mount took outlive its state, as file bytes do, so
+    the next state of the principal is sent none."""
+    from huggorm_bindings import EvalState, FileContents
+
+    kept = FileContents(tmp_path / "contents", 1 << 20)
+    shape = EvalState(dummy()).tree_shape(Memory(SOURCE))
+    path = dummy().add_accessor_to_store("source", Memory(SOURCE))
+    first = EvalState(dummy(), None, None, kept).mount(Memory(SOURCE), path=path, shape=shape.chunk_hashes())
+    assert first.shape_lacking() == shape.chunk_hashes()
+    assert first.supply_shape(shape.chunks())
+    store = dummy()
+    tree = Calls(SOURCE)
+    state = EvalState(store, None, None, kept)
+    again = state.mount(tree, path=path, shape=shape.chunk_hashes())
+    assert again.shape_lacking() == []
+    state.eval_file(f"{store.print_store_path(path)}/default.nix").to_json()
+    assert tree.calls and all(c.startswith("read ") for c in tree.calls), tree.calls
+    alone = EvalState(dummy()).mount(Memory(SOURCE), path=path, shape=shape.chunk_hashes())
+    assert alone.shape_lacking() == shape.chunk_hashes()
+
+
+def test_until_the_whole_shape_is_in_the_tree_answers() -> None:
+    """A mount that lacks a chunk knows nothing of the shape: the tree
+    answers stats and listings, and no file is lacking yet."""
+    from huggorm_bindings import EvalState
+
+    store = dummy()
+    state = EvalState(store)
+    shape = state.tree_shape(Memory(_many()))
+    tree = Calls(_many())
+    path = dummy().add_accessor_to_store("source", Memory(_many()))
+    mounted = state.mount(tree, path=path, shape=shape.chunk_hashes())
+    assert not mounted.supply_shape(shape.chunks()[:-1])
+    assert mounted.lacking() == []
+    assert state.eval_expr(f"builtins.pathExists {store.print_store_path(path)}/d5/f5.nix").boolean()
+    assert tree.calls
+    assert mounted.supply_shape(shape.chunks()[-1:])
+    assert len(mounted.lacking()) == 4000
+
+
+def test_bytes_that_are_no_chunk_of_the_shape_are_refused() -> None:
+    from huggorm_bindings import EvalState
+
+    state = EvalState(dummy())
+    shape = state.tree_shape(Memory(SOURCE))
+    path = dummy().add_accessor_to_store("source", Memory(SOURCE))
+    mounted = state.mount(Memory(SOURCE), path=path, shape=shape.chunk_hashes())
+    with pytest.raises(NixError, match=r"hash to .* are no chunk of the shape shown at"):
+        mounted.supply_shape([b"[]"])
+    assert mounted.shape_lacking() == shape.chunk_hashes()
 
 
 def test_a_mount_takes_a_path_or_a_nar_hash() -> None:

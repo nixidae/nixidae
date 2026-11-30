@@ -1835,15 +1835,13 @@ class EvalState:
         Local("nix/fetchers/fetch-to-store.hh"),
         Local("nix/store/content-address.hh"),
         Local("nix/util/mounted-source-accessor.hh"),
-        Local("nlohmann/json.hpp"),
     )
     def mount(
         self,
         accessor: SourceAccessor,
         name: Str = "source",
         path: Opt[StorePath] = None,
-        listing: Opt[Str] = None,
-        hashes: Opt[Map[Str]] = None,
+        shape: Opt[Vec[Str]] = None,
         nar_hash: Opt[Hash] = None,
     ) -> Mount:
         """Show `accessor`'s tree to the evaluator at its store path.
@@ -1878,27 +1876,24 @@ class EvalState:
         connection. A path Nix mounted itself (a lazily fetched input)
         is refused.
 
-        `listing` is the tree's shape, as `accessor.list_nar("/",
-        recursive=True)` gives it. With it the evaluator stats files,
-        lists directories and reads links without asking `accessor`,
-        and a path the listing lacks does not exist; only file contents
-        are read. Over a remote link that removes most round trips. It
-        is TRUSTED, as `nar_hash` and `path` are.
-
-        `hashes` maps a file's path in the tree to the SHA-256 of its
-        bytes, in hex. Every mount on this state shares the bytes it
+        `shape` is the hashes of the tree's shape in chunks,
+        `TreeShape.chunk_hashes`. The mount takes the chunks this state
+        holds; `Mount.shape_lacking` names the rest and
+        `Mount.supply_shape` takes them. With the whole shape the
+        evaluator stats files, lists directories and reads links without
+        asking `accessor`, a path the shape lacks does not exist, and
+        only file contents are read. Over a remote link that removes
+        most round trips. Every mount on this state shares the bytes it
         read, keyed by the hash this state computed of them, so after an
         edit only the files that changed are read. A state only ever
         answers bytes it read itself, and refuses a read whose bytes are
-        not the ones `hashes` names: the tree changed after its hashes
-        were taken (a work tree edited after `tree_shape`), and the
-        store path names the tree as it was."""
+        not the ones the shape names: the tree changed after its shape
+        was taken (a work tree edited after `tree_shape`), and the store
+        path names the tree as it was. The shape is TRUSTED, as
+        `nar_hash` and `path` are."""
         Cxx("""
             auto & state = self.state();
             nix::ref<nix::SourceAccessor> tree{accessor};
-            std::optional<nix::NarListing> shape;
-            if (listing)
-                shape = nlohmann::json::parse(*listing).get<nix::NarListing>();
             if (path && nar_hash)
                 throw std::invalid_argument("a mount takes a path or a NAR hash, not both");
             if (nar_hash && nar_hash->algo != nix::HashAlgorithm::SHA256)
@@ -1920,18 +1915,16 @@ class EvalState:
                 if (!shown)
                     throw nix::Error("Nix mounted '%s' on this state itself; huggorm cannot replace it", point.abs());
                 shown->rebind(accessor);
-                if (shape)
-                    shown->learn(*shape);
-                // An optional map arrives as a map: None is empty.
-                shown->learnHashes(hashes);
+                // An optional list arrives as a list: None is empty.
+                if (!shape.empty())
+                    shown->showShape(shape);
                 return shown;
             }
             state.allowPath(at);
             bool mounted = !(path || nar_hash) || !state.store->isValidPath(at);
             auto shown = std::make_shared<huggorm::Mount>(at, accessor, mounted, self.file_contents());
-            if (shape)
-                shown->learn(*shape);
-            shown->learnHashes(hashes);
+            if (!shape.empty())
+                shown->showShape(shape);
             if (mounted)
                 state.storeFS->mount(point, nix::ref<nix::SourceAccessor>{shown});
             return shown;

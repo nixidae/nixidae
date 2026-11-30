@@ -66,12 +66,14 @@ class Tree:
 class Shown:
     """Where the evaluator shows the tree, and the input locked, as
     `EvalState.mount_input` answers both. `mount` is the callback mount,
-    which a client that reconnects rebinds; a fetched tree has none."""
+    which a client that reconnects rebinds; a fetched tree has none.
+    `shape` is the bytes of the shape's chunks the state lacked."""
 
     path: StorePath
     locked: Input
     mount: AsyncMount | None
     sent: Sent | None = None
+    shape: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -118,27 +120,52 @@ async def show(state: AsyncEvalState, tree: Tree, *, send: bool = False, reads: 
     if send and reads is not None:
         raise ValueError("a show sends every file the state lacks, or those of `reads`, not both")
     shape = tree.shape
-    mounted = await state.mount(
-        tree.accessor, nar_hash=shape.nar_hash(), listing=shape.listing(), hashes=shape.hashes()
-    )
-    if not send and reads is None:
-        return Shown(await mounted.path(), tree.locked, mounted)
+    mounted = await state.mount(tree.accessor, nar_hash=shape.nar_hash(), shape=shape.chunk_hashes())
+    sending = send or reads is not None
     among = None if send else sorted(reads or ())
-    # At once: the path and the send need nothing of each other, and on a
-    # server each is a round trip.
+    # At once: each is a round trip on a server, and none needs another's
+    # answer when the state holds the whole shape. Without it, the files
+    # lacking are asked again once the shape is in.
     path: list[StorePath] = []
-    sent: list[Sent] = []
+    lacking_chunks: list[str] = []
+    lacking: list[str] = []
 
     async def ask_path() -> None:
         path.append(await mounted.path())
 
-    async def ask_sent() -> None:
-        sent.append(await send_lacking(mounted, tree, among))
+    async def ask_chunks() -> None:
+        lacking_chunks.extend(await mounted.shape_lacking())
+
+    async def ask_lacking() -> None:
+        lacking.extend(await (mounted.lacking() if among is None else mounted.lacking_among(among)))
 
     async with anyio.create_task_group() as tg:
         tg.start_soon(ask_path)
-        tg.start_soon(ask_sent)
-    return Shown(path[0], tree.locked, mounted, sent[0])
+        tg.start_soon(ask_chunks)
+        if sending:
+            tg.start_soon(ask_lacking)
+    shape_sent = await supply_shape(mounted, tree, lacking_chunks)
+    if not sending:
+        return Shown(path[0], tree.locked, mounted, shape=shape_sent)
+    if lacking_chunks:
+        lacking = await (mounted.lacking() if among is None else mounted.lacking_among(among))
+    return Shown(path[0], tree.locked, mounted, await send_lacking(mounted, tree, lacking), shape_sent)
+
+
+async def supply_shape(mount: AsyncMount, tree: Tree, lacking: Collection[str]) -> int:
+    """Send the state behind `mount` the chunks of `tree`'s shape named
+    in `lacking`, and answer their bytes."""
+    if not lacking:
+        return 0
+    wanted = set(lacking)
+    chunks = []
+    for chunk, digest in zip(tree.shape.chunks(), tree.shape.chunk_hashes(), strict=True):
+        if digest in wanted:
+            wanted.discard(digest)
+            chunks.append(chunk)
+    if not await mount.supply_shape(chunks):
+        raise RuntimeError(f"the state lacks part of the shape of {tree.locked.to_string()} after it was sent")
+    return sum(map(len, chunks))
 
 
 def batches(contents: Iterable[bytes]) -> Iterator[list[bytes]]:
@@ -155,12 +182,11 @@ def batches(contents: Iterable[bytes]) -> Iterator[list[bytes]]:
         yield batch
 
 
-async def send_lacking(mount: AsyncMount, tree: Tree, among: list[str] | None = None) -> Sent:
-    """Send the state behind `mount` the bytes of each file of `tree`
-    it lacks, or of each file of `among` it lacks, so the evaluator
-    reads none of them back. Each file is read through `tree.accessor`
-    on the shared pool, off the loop."""
-    paths = await (mount.lacking() if among is None else mount.lacking_among(among))
+async def send_lacking(mount: AsyncMount, tree: Tree, paths: list[str]) -> Sent:
+    """Send the state behind `mount` the bytes of each file of `tree` at
+    `paths`, the files `Mount.lacking` names, so the evaluator reads
+    none of them back. Each file is read through `tree.accessor` on the
+    shared pool, off the loop."""
     reader = pooled(SourceAccessor, tree.accessor)
     limiter = anyio.CapacityLimiter(IN_FLIGHT)
     read: dict[str, bytes] = {}

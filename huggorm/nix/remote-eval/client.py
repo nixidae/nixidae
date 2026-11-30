@@ -174,6 +174,10 @@ class Report:
     # With `--send`: what the client sent at each mount.
     sent: show.Sent | None = None
     edited_sent: show.Sent | None = None
+    # With `--git`: the bytes of the shape's chunks the client sent at
+    # each mount.
+    shape_sent: int | None = None
+    edited_shape_sent: int | None = None
     seconds: dict[str, float] = field(default_factory=dict)
     # With `--trace`: each call of the first pass, in order.
     trace: list[tuple[str, str, int]] = field(default_factory=list)
@@ -263,6 +267,7 @@ async def run(options: Options) -> Report:
                 shown_tree = await show.show(state, work_tree, send=options.send, reads=recorded)
                 at = shown_tree.path
                 report.sent = shown_tree.sent
+                report.shape_sent = shown_tree.shape
             else:
                 at = await (await state.mount(tree, "source", local_path)).path()
             report.seconds["mount"] = time.monotonic() - started
@@ -286,6 +291,7 @@ async def run(options: Options) -> Report:
                 started = time.monotonic()
                 again = await show.show(state, dataclasses.replace(fetched, accessor=edited), send=options.send)
                 report.edited_sent = again.sent
+                report.edited_shape_sent = again.shape
                 report.seconds["mount_edited"] = time.monotonic() - started
                 report.edited, report.edited_value = await evaluate(
                     state, edited, options.expr, await store.print_store_path(again.path)
