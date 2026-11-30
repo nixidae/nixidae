@@ -344,8 +344,23 @@ public:
         return contents_->holds(hash);
     }
 
+    /**
+     * Every path the evaluator read the bytes of, whether the state held
+     * them or not. A record of misses alone would be empty after a show
+     * whose bytes were all held, and the show after that cold again.
+     */
+    std::vector<std::string> readPaths() const
+    {
+        std::lock_guard lock(mutex_);
+        return {read_.begin(), read_.end()};
+    }
+
     void readFile(const nix::CanonPath & path, nix::Sink & sink, nix::fun<void(uint64_t)> sizeCallback) override
     {
+        {
+            std::lock_guard lock(mutex_);
+            read_.insert(path.abs());
+        }
         std::optional<std::string> data;
         auto shown = find(shown_, path);
         if (auto known = shown ? shown : find(hashes_, path))
@@ -454,6 +469,7 @@ private:
     std::map<std::string, std::string> shown_;
     std::set<std::string> shownHashes_;
     std::map<std::string, std::string> hashes_;
+    std::set<std::string> read_;
     std::shared_ptr<FileContents> contents_;
     bool complete_ = false;
 };

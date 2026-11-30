@@ -509,6 +509,29 @@ def test_after_an_edit_only_the_changed_file_is_read() -> None:
     assert after.calls == ["read /hello.txt"]
 
 
+def test_a_mount_names_every_file_it_read_held_or_not() -> None:
+    """After an edit the state holds every file but the edited one, so
+    the tree is asked for one file. The mount still names each file the
+    evaluator read: the next show needs them all."""
+    from huggorm_bindings import EvalState
+
+    edited_tree = {**SOURCE, "/hello.txt": b"edited\n"}
+    store = dummy()
+    state = EvalState(store)
+    before, after = Calls(SOURCE), Calls(edited_tree)
+    mounts = []
+    for tree, content in ((before, SOURCE), (after, edited_tree)):
+        path = dummy().add_accessor_to_store("source", Memory(content))
+        mounted = state.mount(tree, path=path, listing=Memory(content).list_nar("/", True), hashes=hashes_of(content))
+        assert mounted.read_paths() == []
+        state.eval_file(f"{store.print_store_path(path)}/default.nix").to_json()
+        mounts.append(mounted)
+    assert after.calls == ["read /hello.txt"]
+    read = {c.removeprefix("read ") for c in before.calls if c.startswith("read ")}
+    assert set(mounts[0].read_paths()) == set(mounts[1].read_paths()) == read
+    assert "/hello.txt" in read and "/default.nix" in read
+
+
 def test_bytes_that_are_not_the_shown_hashs_are_refused() -> None:
     """A file whose bytes are not the ones its hash names is refused: the
     tree changed after it was shown, as a work tree does when it is

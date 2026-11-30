@@ -175,6 +175,12 @@ class Mount:
         does not hold: what a read would ask the client for."""
         Cxx("return self.lacking();")
 
+    def read_paths(self) -> Vec[Str]:
+        """Every path in the tree whose bytes the evaluator read through
+        this mount, whether the state held them or a read asked the
+        client: what a later show of the tree is likely to read again."""
+        Cxx("return self.readPaths();")
+
     def supply(self, contents: Vec[Bytes]) -> U64:
         """Keep `contents`, the bytes of files the tree was shown with,
         in the state, so no read asks the client for them. Answers how
