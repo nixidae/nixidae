@@ -1,0 +1,17 @@
+#!/bin/sh
+# Copies the paths `.wscopy` names into a new worktree, as `pyjj workspace
+# add` does. Enabled with the pre-push hook (`core.hooksPath nix/githooks`).
+# git passes an all-zero previous HEAD only to a new worktree or a clone.
+case $1 in *[!0]*) exit 0 ;; esac
+new=$(git rev-parse --show-toplevel) || exit 0
+main=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
+[ "$new" = "$main" ] && exit 0
+[ -f "$main/.wscopy" ] || exit 0
+# git matches the patterns itself: untracked paths only, gitignore syntax.
+git -C "$main" ls-files --others --ignored --exclude-from="$main/.wscopy" |
+  while IFS= read -r path; do
+    [ -e "$new/$path" ] || [ -L "$new/$path" ] && continue
+    mkdir -p "$(dirname "$new/$path")"
+    cp -P -p "$main/$path" "$new/$path" && echo "Copied from .wscopy: $path" >&2
+  done
+exit 0

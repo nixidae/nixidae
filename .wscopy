@@ -1,0 +1,6 @@
+# Untracked files a new workspace starts with: `pyjj workspace add`, or
+# `git worktree add` with `core.hooksPath nix/githooks`. .gitignore syntax.
+# Keep each pattern anchored with a leading `/`: an unanchored one makes
+# pyjj walk the whole tree.
+/CLAUDE.local.md
+/.claude/settings.local.json

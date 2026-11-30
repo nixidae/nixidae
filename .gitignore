@@ -6,6 +6,7 @@
 /*
 !/.gitignore
 !/.envrc
+!/.wscopy
 !/.github/
 !/CLAUDE.md
 !/LICENSE

@@ -44,18 +44,21 @@ pyjj config set --repo revsets.log 'builtin_log() ~ locks()'
 
 The default log hides lock commits. `pyjj log -r 'locks()'` lists them; add `| locks()` to a revset to see them in place.
 
-### Push guard
+The push starts the `josh export` run: `lock-subtrees --check` and `josh-export --verify --push`. Landing ends at the push; do not wait for that run. josh runs in CI only: its vendored libgit2 refuses the `relativeworktrees` extension that a colocated jj workspace sets.
 
-`nix/githooks/pre-push` runs `lock-subtrees --pre-push`. It refuses a push of `main` that deletes it, moves it backwards or sideways, or carries a lock that names a commit with other changes since. It runs git only, no nix. Enable it once per clone:
+### Git hooks
+
+Enable them once per clone:
 
 ```sh
 git config core.hooksPath nix/githooks
-pyjj config set --repo pyjj.git-push-hooks true   # pyjj runs the hook too; jj never does (it pushes with --no-verify)
+pyjj config set --repo pyjj.git-push-hooks true   # pyjj runs pre-push too; jj never does (it pushes with --no-verify)
 ```
 
-Without jj: commit the work, rebase onto `origin/main`, run `nix run --file . lock-subtrees` (it commits the locks with git), fast-forward `main`, push.
+- `pre-push` runs `lock-subtrees --pre-push`. It refuses a push of `main` that deletes it, moves it backwards or sideways, or carries a lock that names a commit with other changes since. It runs git only, no nix.
+- `post-checkout` copies the untracked paths `.wscopy` names (`CLAUDE.local.md`, `.claude/settings.local.json`) from the main checkout into a new `git worktree add`. `pyjj workspace add` does the same copy itself, with no hook.
 
-The push starts the `josh export` run: `lock-subtrees --check` and `josh-export --verify --push`. Landing ends at the push; do not wait for that run. josh runs in CI only: its vendored libgit2 refuses the `relativeworktrees` extension that a colocated jj workspace sets.
+Without jj: commit the work, rebase onto `origin/main`, run `nix run --file . lock-subtrees` (it commits the locks with git), fast-forward `main`, push.
 
 ## Gates
 
@@ -68,7 +71,7 @@ Each source's own gates are in its section below.
 
 ## Personal instructions
 
-This file holds what is true for everyone. One person's workflow goes in `.claude/claudemd/<name>.md`. Claude Code loads it through a gitignored `CLAUDE.local.md` at the root that holds one line, `@.claude/claudemd/<name>.md`. Each checkout and each jj workspace needs its own copy of that line.
+This file holds what is true for everyone. One person's workflow goes in `.claude/claudemd/<name>.md`. Claude Code loads it through a gitignored `CLAUDE.local.md` at the root that holds one line, `@.claude/claudemd/<name>.md`. Each checkout needs its own copy of that line; a new workspace gets it through `.wscopy` (see Git hooks).
 
 ## Shared conventions
 
