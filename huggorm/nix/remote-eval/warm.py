@@ -18,7 +18,7 @@ and prints one JSON document.
 from __future__ import annotations
 
 import argparse
-import hashlib
+import dataclasses
 import json
 import pathlib
 import sys
@@ -32,8 +32,9 @@ from typing import Any
 import anyio
 import asyncssh
 
-from huggorm import remote, ssh
-from huggorm_bindings import FileType, SourceAccessor, Stat, Store, filesystem_accessor
+from huggorm import remote, show, ssh
+from huggorm.session import AsyncSession
+from huggorm_bindings import FileType, SourceAccessor, Stat, Store, filesystem_accessor, input_from_attrs
 from huggorm_generated import AsyncEvalState, AsyncStore
 
 DUMMY = "dummy://?read-only=false"
@@ -230,23 +231,25 @@ async def sweep(target: Target) -> Sweep:
     def took(name: str, started: float, before: int) -> None:
         report.steps[name] = Timed(time.monotonic() - started, tree.calls - before)
 
-    started = time.monotonic()
-    async with target.link() as link:
-        took("ssh", started, 0)
-        dial = target.over(link)
-        token, state_id = await session(target, dial, tree, took)
-        # A new connection over the same link claims the state: what a
-        # client pays to reconnect when its SSH link stays up.
+    async with AsyncSession(DUMMY) as local:
+        here = local.eval(local.store())
         started = time.monotonic()
-        async with remote.connect(dial, claim=token, experimental_callbacks=True) as client:
-            claimed = client.proxy(AsyncEvalState, state_id)
-            await (await claimed.eval_expr("1 + 1")).integer()
-        took("reclaim", started, tree.calls)
+        async with target.link() as link:
+            took("ssh", started, 0)
+            dial = target.over(link)
+            token, state_id = await session(target, dial, tree, took, here)
+            # A new connection over the same link claims the state: what a
+            # client pays to reconnect when its SSH link stays up.
+            started = time.monotonic()
+            async with remote.connect(dial, claim=token, experimental_callbacks=True) as client:
+                claimed = client.proxy(AsyncEvalState, state_id)
+                await (await claimed.eval_expr("1 + 1")).integer()
+            took("reclaim", started, tree.calls)
     return report
 
 
 async def session(
-    target: Target, dial: Any, tree: Logged, took: Callable[[str, float, int], None]
+    target: Target, dial: Any, tree: Logged, took: Callable[[str, float, int], None], here: AsyncEvalState
 ) -> tuple[str, str]:
     """Each step of one connection; the token and state it detaches."""
     # Any: huggorm.transport.Dialer, a callable alias.
@@ -270,45 +273,36 @@ async def session(
             before, started = tree.calls, time.monotonic()
             await (await state.eval_expr(expr, root)).to_json()
             took(name, started, before)
-        # A second state, mounted with the tree's listing: only file
-        # contents cross the link.
-        listing = listing_of(target.root)
-        listed = await client.acquire(AsyncEvalState, store)
+        # A second state, shown the tree's shape: only file contents
+        # cross the link.
+        shaped = await client.acquire(AsyncEvalState, store)
         before, started = tree.calls, time.monotonic()
-        await listed.mount(tree, "source", path, listing)
-        took("mount+listing", started, before)
+        shown = await show.show(shaped, await described(here, target.root, tree))
+        took("mount+shape", started, before)
+        shown_root = await store.print_store_path(shown.path)
         before, started = tree.calls, time.monotonic()
-        await (await listed.eval_expr("builtins.toJSON (import ./default.nix)", root)).to_json()
-        took("cold+listing", started, before)
-        # An edit: a new store path, so a new mount, sent with each
-        # file's hash. Only the edited file should cross the link.
+        await (await shaped.eval_expr("builtins.toJSON (import ./default.nix)", shown_root)).to_json()
+        took("cold+shape", started, before)
+        # An edit: a new store path, so a new mount, shown its new shape.
+        # Only the edited file should cross the link.
         await anyio.Path(target.root / "live.txt").write_text(f"edit {time.time_ns()}\n")
-        edited, sums = await anyio.to_thread.run_sync(edited_tree, target)
+        edited = await described(here, target.root, tree)
         before, started = tree.calls, time.monotonic()
-        mounted = await listed.mount(tree, "source", edited, listing_of(target.root), sums)
-        edited_root = await store.print_store_path(await mounted.path())
-        await (await listed.eval_expr("builtins.toJSON (import ./default.nix)", edited_root)).to_json()
+        edited_root = await store.print_store_path((await show.show(shaped, edited)).path)
+        await (await shaped.eval_expr("builtins.toJSON (import ./default.nix)", edited_root)).to_json()
         took("edit", started, before)
         if not await client.detach(all=True):
             raise RuntimeError("detach moved no lease")
         if client.token is None:
             raise RuntimeError("a detached client has no token")
-        return client.token, remote.handle_of(listed)
+        return client.token, remote.handle_of(shaped)
 
 
-def listing_of(root: pathlib.Path) -> str:
-    return str(filesystem_accessor(root).list_nar("/", True))
-
-
-def edited_tree(target: Target) -> tuple[Any, dict[str, str]]:
-    """The tree's store path, and each file's SHA-256 by its path in the
-    tree, computed on this side."""
-    sums = {
-        "/" + str(file.relative_to(target.root)): hashlib.sha256(file.read_bytes()).hexdigest()
-        for file in target.root.rglob("*")
-        if file.is_file() and not file.is_symlink()
-    }
-    return target.path(), sums
+async def described(here: AsyncEvalState, root: pathlib.Path, tree: Logged) -> show.Tree:
+    """The directory at `root`, described in this process, and read
+    through `tree` once mounted."""
+    fetched = await show.fetched(here, input_from_attrs({"type": "path", "path": str(root)}))
+    return dataclasses.replace(fetched, accessor=tree)
 
 
 def main() -> None:

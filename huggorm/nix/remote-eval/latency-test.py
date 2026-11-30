@@ -5,7 +5,9 @@ The same session runs over both ways in: sshd forwarding to the
 server's socket, and the server's own SSH listener.
 Each keeps one SSH link: open it, connect, acquire, mount, a cold
 evaluation, the same evaluation warm, two passes that run their reads
-again, then a new connection over the same link that claims the state.
+again, a second state shown the tree's shape, an edit of one file
+shown to it, then a new connection over the same link that claims the
+state.
 Each step reports its seconds and its callbacks.
 """
 
@@ -37,6 +39,10 @@ async def test(vms: Machines) -> None:
             timeout=600,
         )
         steps: dict[str, Any] = json.loads(result.stdout)["steps"]  # Any: Timed as JSON.
+        # A state shown the tree's shape asks the client only for the
+        # bytes of the one edited file.
+        if steps["edit"]["callbacks"] != 1:
+            raise AssertionError(f"{via}: an edit of one file made {steps['edit']['callbacks']} callbacks, want 1")
         cells = "  ".join(f"{name} {s['seconds']:6.3f}s/{s['callbacks']:>2}" for name, s in steps.items())
         rows.append(f"{settings['linkName']}  {via:<6}  {cells}")
     print("[test] link  via  step seconds/callbacks\n" + "\n".join(rows))
