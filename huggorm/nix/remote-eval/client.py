@@ -60,22 +60,29 @@ class Counted(SourceAccessor):
         super().__init__(below)
         self.calls: collections.Counter[str] = collections.Counter()
         self.hidden_asked: set[str] = set()
+        # Each call in the order it came: the hook, the path, the bytes read.
+        self.trace: list[tuple[str, str, int]] = []
 
     def maybe_lstat(self, path: str) -> Stat | None:
         self.calls["maybe_lstat"] += 1
+        self.trace.append(("maybe_lstat", path, 0))
         return super().maybe_lstat(path)
 
     def read_directory(self, path: str) -> dict[str, FileType | None]:
         self.calls["read_directory"] += 1
+        self.trace.append(("read_directory", path, 0))
         return super().read_directory(path)
 
     def read_link(self, path: str) -> str:
         self.calls["read_link"] += 1
+        self.trace.append(("read_link", path, 0))
         return super().read_link(path)
 
     def read_file(self, path: str) -> bytes:
         self.calls["read_file"] += 1
-        return super().read_file(path)
+        data = super().read_file(path)
+        self.trace.append(("read_file", path, len(data)))
+        return data
 
 
 class Tracked(SourceAccessor):
@@ -139,6 +146,7 @@ class Options:
     settings: dict[str, str]
     repeat: int
     load_config: bool
+    trace: bool
 
 
 @dataclass(slots=True)
@@ -165,6 +173,8 @@ class Report:
     sent: show.Sent | None = None
     edited_sent: show.Sent | None = None
     seconds: dict[str, float] = field(default_factory=dict)
+    # With `--trace`: each call of the first pass, in order.
+    trace: list[tuple[str, str, int]] = field(default_factory=list)
 
 
 def shown_by(files: pathlib.Path | None) -> frozenset[str] | None:
@@ -251,6 +261,8 @@ async def run(options: Options) -> Report:
             for _ in range(options.repeat):
                 done, report.value = await evaluate(state, tree, options.expr, report.mounted_at)
                 report.passes.append(done)
+                if options.trace and isinstance(tree, Counted) and not report.trace:
+                    report.trace = list(tree.trace)
 
             if work_tree is not None and options.edit is not None:
                 await anyio.Path(options.root / options.edit).write_text(f"edited {time.time_ns()}\n")
@@ -294,6 +306,7 @@ def main() -> None:
     parser.add_argument("--load-config", action="store_true", help="the server reads its own nix.conf")
     parser.add_argument("--user", default="root")
     parser.add_argument("--provision", action="store_true", help="copy the closure to a server that lacks it")
+    parser.add_argument("--trace", action="store_true", help="with --git: report each call of the first pass")
     args = parser.parse_args()
     options = Options(
         server=args.server,
@@ -315,6 +328,7 @@ def main() -> None:
         settings=dict(args.setting),
         repeat=args.repeat,
         load_config=args.load_config,
+        trace=args.trace,
     )
     json.dump(asdict(anyio.run(run, options)), sys.stdout)
 

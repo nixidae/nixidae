@@ -79,6 +79,10 @@ vivarium.mkTest {
       script = ./git-test.py;
       after = [ "test" ];
     };
+    nixpkgs = {
+      script = ./nixpkgs-test.py;
+      after = [ "test" ];
+    };
     ship = {
       script = ./ship-test.py;
       after = [ "boot" ];
@@ -130,6 +134,8 @@ vivarium.mkTest {
       # store, which lives in memory. Guest RAM is sparse, so the ceiling
       # costs nothing until a fetch touches it.
       vivarium.memory = "6144M";
+      # Each derivation a NixOS system evaluates writes its .drv here.
+      vivarium.diskSize = 4096;
       nix.settings.experimental-features = [
         "nix-command"
         "flakes"
@@ -170,7 +176,13 @@ vivarium.mkTest {
         "${./client.py}"
         "${./warm.py}"
         "${./project}"
+        "${pkgs.path}"
       ];
+      # A nixpkgs work tree and its git index: 300 MB and more.
+      vivarium.diskSize = 4096;
+      # Describing that tree peaks at 305M in the client's processes, git
+      # included, and a 512M guest ran out. RAM is sparse.
+      vivarium.memory = "4096M";
     };
   };
   settings = {
@@ -183,6 +195,7 @@ vivarium.mkTest {
     client = "${./client.py}";
     warm = "${./warm.py}";
     project = "${./project}";
+    nixpkgs = "${pkgs.path}";
     server = "192.168.98.2";
     bare = "192.168.98.4";
     venv = "${venv}";
