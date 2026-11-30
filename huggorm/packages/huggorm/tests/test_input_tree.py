@@ -32,6 +32,7 @@ from huggorm_bindings import (
     Stat,
     Store,
     StorePath,
+    TreeShape,
     Verbosity,
     filesystem_accessor,
     get_setting,
@@ -811,3 +812,54 @@ async def test_a_commit_is_hashed_once(repo: _Repo, tmp_path: pathlib.Path, moun
     assert paths[0] == paths[1]
     assert len(work[0]) == 1, f"the first mount hashes the commit once: {work[0]}"
     assert work[1] == []
+
+
+def _same(kept: TreeShape, fresh: TreeShape) -> bool:
+    return (kept.nar_hash(), kept.hashes(), kept.chunks(), kept.chunk_hashes()) == (
+        fresh.nar_hash(),
+        fresh.hashes(),
+        fresh.chunks(),
+        fresh.chunk_hashes(),
+    )
+
+
+async def test_a_work_tree_described_before_is_not_read_again(repo: _Repo, tmp_path: pathlib.Path) -> None:
+    """nixidae/nixidae#1708: the shape is kept under the fingerprint Nix's
+    fetcher cache keys on. An edit, a deletion or a mode change is a new
+    tree; undoing it is the old one again. Each kept shape is the one a
+    fresh describe gives."""
+    repo.commit({"default.nix": NIX, "answer.nix": "42", "salt.nix": f'"{repo.root}"'})
+    shapes = show.shapes_at(tmp_path / "shapes")
+    answer = repo.root / "answer.nix"
+    steps: list[tuple[str, Callable[[], object]]] = [
+        ("clean", lambda: None),
+        ("again", lambda: None),
+        ("edited", lambda: answer.write_text("43")),
+        ("edited again", lambda: None),
+        ("reverted", lambda: answer.write_text("42")),
+        ("deleted", answer.unlink),
+        ("restored", lambda: answer.write_text("42")),
+        ("executable", lambda: answer.chmod(0o755)),
+        ("not executable", lambda: answer.chmod(0o644)),
+    ]
+    kept = {}
+    async with AsyncSession(DUMMY) as local:
+        here = local.eval(local.store(), NO_GLOBAL)
+        for name, step in steps:
+            step()
+            tree = await show.fetched(here, _at(repo), shapes)
+            fresh = await here.tree_shape(tree.accessor)
+            assert not fresh.kept()
+            assert _same(tree.shape, fresh), name
+            kept[name] = tree.shape.kept()
+    assert kept == {
+        "clean": False,
+        "again": True,
+        "edited": False,
+        "edited again": True,
+        "reverted": True,
+        "deleted": False,
+        "restored": True,
+        "executable": False,
+        "not executable": True,
+    }

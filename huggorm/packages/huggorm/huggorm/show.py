@@ -36,7 +36,7 @@ from typing import Final
 
 import anyio
 
-from huggorm_bindings import Input, SourceAccessor, StorePath, TreeShape
+from huggorm_bindings import FileContents, Input, SourceAccessor, StorePath, TreeShape
 from huggorm_generated import AsyncEvalState, AsyncMount
 from huggorm_generated._runtime import Remote, pooled
 
@@ -51,6 +51,8 @@ class Form(StrEnum):
 # file larger than a batch goes in a call of its own.
 BATCH: Final = 8 << 20
 IN_FLIGHT: Final = 4
+# nixpkgs' shape is 8.9 MB, and an edit adds about 80 KB of chunks.
+SHAPES_BUDGET: Final = 256 << 20
 
 
 @dataclass(frozen=True, slots=True)
@@ -102,13 +104,22 @@ def form_for(state: AsyncEvalState, source: Input) -> Form:
     return Form.CALLBACKS if remote and on_this_machine(source) else Form.FETCH
 
 
-async def fetched(state: AsyncEvalState, source: Input) -> Tree:
+async def fetched(state: AsyncEvalState, source: Input, shapes: FileContents | None = None) -> Tree:
     """Fetch `source` anew on `state`, an `EvalState` in this process,
     and describe its tree. The lock holds the tree's `narHash`, and a
-    `narHash` in `source` that differs is refused."""
+    `narHash` in `source` that differs is refused. With `shapes`
+    (`shapes_at`), a tree described before is not read again."""
     accessor = await state.input_accessor(source)
-    shape = await state.tree_shape(accessor)
+    shape = await state.tree_shape(accessor, shapes)
     return Tree(accessor, shape, await state.lock_input(source, shape.nar_hash()))
+
+
+def shapes_at(directory: pathlib.Path | None = None, budget: int = SHAPES_BUDGET) -> FileContents:
+    """Where this machine keeps the shapes of trees it described, by the
+    fingerprint Nix's fetcher cache keys on: `directory`, by default
+    `cache_home() / "shapes"`. An unchanged work tree is then described
+    without reading its files."""
+    return FileContents(directory or cache_home() / "shapes", budget)
 
 
 async def show(state: AsyncEvalState, tree: Tree, *, send: bool = False, reads: Collection[str] | None = None) -> Shown:
@@ -221,12 +232,14 @@ async def mounted(
     here: AsyncEvalState | None = None,
     form: Form | None = None,
     reads: Reads | None = None,
+    shapes: FileContents | None = None,
 ) -> Shown:
     """Show `source`'s tree to `state`, in `form`, or the one `form_for`
     picks. `here` is a state in this process, which fetches the input
-    for `Form.CALLBACKS`. In that form, `reads` is the record of what
-    evaluations of `source` read: the show sends those files at once,
-    and `remember` adds what the next evaluation reads.
+    for `Form.CALLBACKS` and `Form.CONTENTS`, and describes it once
+    with `shapes` (`fetched`). In the callback form, `reads` is the
+    record of what evaluations of `source` read: the show sends those
+    files at once, and `remember` adds what the next evaluation reads.
 
     A server that cannot reach an input it was asked to fetch fails as
     `mount_input` fails; nothing falls back to callbacks, so a caller
@@ -237,7 +250,7 @@ async def mounted(
         return Shown(there.path(), there.locked_input(), None)
     if here is None:
         raise ValueError(f"showing {source.to_string()} in form {chosen} needs a state in this process")
-    tree = await fetched(here, source)
+    tree = await fetched(here, source, shapes)
     if chosen is Form.CONTENTS:
         return await show(state, tree, send=True)
     return await show(state, tree, reads=await reads.load() if reads is not None else None)

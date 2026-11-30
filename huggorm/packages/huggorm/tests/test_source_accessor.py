@@ -751,6 +751,54 @@ def test_until_the_whole_shape_is_in_the_tree_answers() -> None:
     assert len(mounted.lacking()) == 4000
 
 
+def test_a_shape_reads_each_file_once() -> None:
+    """nixidae/nixidae#1708: a tree whose NAR hash is not cached is hashed
+    file by file as its NAR is, not read a second time."""
+    from huggorm_bindings import EvalState
+
+    tree = Calls(SOURCE)
+    shape = EvalState(dummy()).tree_shape(tree)
+    reads = [c for c in tree.calls if c.startswith("read ")]
+    assert sorted(reads) == sorted(f"read {p}" for p in hashes_of(SOURCE))
+    assert shape.hashes() == hashes_of(SOURCE)
+
+
+def test_a_tree_without_a_fingerprint_is_described_each_time(tmp_path: pathlib.Path) -> None:
+    """A Python subclass may change what it shows, so it has no
+    fingerprint, and a kept shape would name a tree it no longer is."""
+    from huggorm_bindings import EvalState, FileContents
+
+    shapes = FileContents(tmp_path / "shapes", 1 << 20)
+    state = EvalState(dummy())
+    for _ in range(2):
+        tree = Calls(SOURCE)
+        assert not state.tree_shape(tree, shapes).kept()
+        assert tree.calls
+
+
+def test_an_evicted_chunk_is_asked_for_again(tmp_path: pathlib.Path) -> None:
+    """A chunk another process removed, or the budget evicted, is not
+    held: the mount names it, and the show sends it again."""
+    from huggorm_bindings import EvalState, FileContents
+
+    kept = FileContents(tmp_path / "contents", 1 << 20)
+    shape = EvalState(dummy()).tree_shape(Memory(_many()))
+    path = dummy().add_accessor_to_store("source", Memory(_many()))
+    first = EvalState(dummy(), None, None, kept).mount(Memory(_many()), path=path, shape=shape.chunk_hashes())
+    assert first.supply_shape(shape.chunks())
+    gone = shape.chunk_hashes()[1]
+    (tmp_path / "contents" / gone).unlink()
+    store = dummy()
+    tree = Calls(_many())
+    state = EvalState(store, None, None, kept)
+    again = state.mount(tree, path=path, shape=shape.chunk_hashes())
+    assert again.shape_lacking() == [gone]
+    assert again.supply_shape([shape.chunks()[1]])
+    root = store.print_store_path(path)
+    assert state.eval_expr(f"builtins.readFile {root}/d5/f5.nix").string_value() == "5\n"
+    assert all(c.startswith("read ") for c in tree.calls), tree.calls
+
+
 def test_bytes_that_are_no_chunk_of_the_shape_are_refused() -> None:
     from huggorm_bindings import EvalState
 

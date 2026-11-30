@@ -140,7 +140,7 @@ public:
             if (!usable_ || data.size() > budget_ || index_.contains(hash))
                 return hash;
         }
-        if (!write(hash, data))
+        if (!write(*directory_, hash, data))
             return hash;
         std::vector<std::filesystem::path> victims;
         {
@@ -154,6 +154,63 @@ public:
             std::filesystem::remove(victim, ignored);
         }
         return hash;
+    }
+
+    /**
+     * Names say which contents a key stands for, which a hash cannot:
+     * a tree's fingerprint names its shape's chunks. A name holds a small
+     * value, not counted in the budget. On disk the newest `maxNames`
+     * stay, in `names/`, one file per key's SHA-256.
+     */
+    static constexpr size_t maxNames = 256;
+
+    std::optional<std::string> named(const std::string & key) const
+    {
+        if (!directory_) {
+            std::lock_guard lock(mutex_);
+            auto i = names_.find(key);
+            if (i == names_.end())
+                return std::nullopt;
+            return i->second;
+        }
+        return readAll(*directory_ / "names" / hashOf(key));
+    }
+
+    void name(const std::string & key, const std::string & value)
+    {
+        if (!directory_) {
+            std::lock_guard lock(mutex_);
+            names_.insert_or_assign(key, value);
+            return;
+        }
+        {
+            std::lock_guard lock(mutex_);
+            load();
+            if (!usable_)
+                return;
+        }
+        auto names = *directory_ / "names";
+        std::error_code error;
+        std::filesystem::create_directory(names, error);
+        if (error) {
+            failed("cannot make names in", *directory_, error);
+            return;
+        }
+        if (!write(names, hashOf(key), value))
+            return;
+        std::vector<std::pair<std::filesystem::file_time_type, std::filesystem::path>> held;
+        for (auto & entry : std::filesystem::directory_iterator(names, error)) {
+            std::error_code ignored;
+            if (isHash(entry.path().filename().string()))
+                held.emplace_back(entry.last_write_time(ignored), entry.path());
+        }
+        if (held.size() <= maxNames)
+            return;
+        std::ranges::sort(held);
+        for (size_t i = 0; i < held.size() - maxNames; ++i) {
+            std::error_code ignored;
+            std::filesystem::remove(held[i].second, ignored);
+        }
     }
 
 private:
@@ -228,10 +285,10 @@ private:
         usable_ = true;
     }
 
-    bool write(const std::string & hash, const std::string & data)
+    bool write(const std::filesystem::path & directory, const std::string & name, const std::string & data)
     {
         thread_local std::mt19937_64 random{std::random_device{}()};
-        auto temporary = *directory_ / (".tmp-" + std::to_string(random()));
+        auto temporary = directory / (".tmp-" + std::to_string(random()));
         std::error_code error;
         {
             std::ofstream out(temporary, std::ios::binary | std::ios::trunc);
@@ -246,7 +303,7 @@ private:
                 error = std::make_error_code(std::errc::io_error);
         }
         if (!error)
-            std::filesystem::rename(temporary, *directory_ / hash, error);
+            std::filesystem::rename(temporary, directory / name, error);
         if (error) {
             std::error_code ignored;
             std::filesystem::remove(temporary, ignored);
@@ -290,6 +347,7 @@ private:
     mutable std::mutex mutex_;
     // In memory.
     std::map<std::string, std::string> contents_;
+    std::map<std::string, std::string> names_;
     // On disk.
     std::optional<std::filesystem::path> directory_;
     std::uint64_t budget_ = 0;

@@ -35,6 +35,9 @@ namespace huggorm {
 
 constexpr unsigned shapeCut = 512;
 
+/** Changes with the entry format or the cut, so a cache of chunks this code did not write misses. */
+constexpr uint64_t shapeFormat = 1;
+
 struct ShapeEntry
 {
     std::string path;

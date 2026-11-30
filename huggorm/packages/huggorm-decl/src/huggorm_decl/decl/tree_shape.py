@@ -7,7 +7,7 @@ it has not read before (nixidae/nixidae#1668). A VALUE.
 """
 
 from huggorm_decl.decl.hash import Hash
-from huggorm_dsl.declare import Bytes, Local, Map, Str, Vec, binding, header, produced, reads, wire_value
+from huggorm_dsl.declare import Bint, Bytes, Local, Map, Str, Vec, binding, header, produced, reads, wire_value
 
 
 @produced
@@ -35,3 +35,8 @@ class TreeShape:
     @reads("chunkHashes")
     def chunk_hashes(self) -> Vec[Str]:
         """Each chunk's SHA-256, in hex, in the order of `chunks`."""
+
+    @reads("kept")
+    def kept(self) -> Bint:
+        """Whether `EvalState.tree_shape` answered this from its `shapes`,
+        without reading the tree."""

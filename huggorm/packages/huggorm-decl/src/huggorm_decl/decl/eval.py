@@ -2016,19 +2016,29 @@ class EvalState:
 
     @blocks
     @needs(Local("huggorm_decl/cpp/tree_shape.hpp"))
-    def tree_shape(self, accessor: SourceAccessor) -> TreeShape:
+    def tree_shape(self, accessor: SourceAccessor, shapes: Opt[FileContents] = None) -> TreeShape:
         """What `mount` takes beside `accessor`, so the evaluator that
         mounts it reads only file contents: the tree's NAR hash, its
-        listing and each file's hash. A client computes it in its own
-        process, where reading its files is cheap.
+        shape in chunks and each file's hash. A client computes it in
+        its own process, where reading its files is cheap.
 
         The NAR hash is the one `mount` computes, through Nix's fetcher
         cache: a tree with a fingerprint (`input_accessor`'s commit, or a
-        work tree's commit and edits) is hashed once. The file hashes
-        read every file each call.
+        work tree's commit and edits) is hashed once. Each file is read
+        once more to hash it, or, when the NAR hash is not cached, hashed
+        as the NAR is.
+
+        With `shapes`, a tree with a fingerprint is described once: the
+        shape is kept there under the fingerprint, and a later call
+        answers it without reading the tree (`TreeShape.kept`). A tree
+        without one, such as a Python subclass, is read each call. On a
+        server, `shapes` is the file contents of the principal.
 
         BLOCKS: it reads the whole tree."""
-        Cxx("return huggorm::treeShape(self.state(), nix::ref<nix::SourceAccessor>{accessor});")
+        Cxx("""
+            return huggorm::treeShape(
+                self.state(), nix::ref<nix::SourceAccessor>{accessor}, shapes.value_or(nullptr));
+        """)
 
     @needs(Local("nix/util/mounted-source-accessor.hh"))
     def mount_at(self, path: StorePath) -> Mount:

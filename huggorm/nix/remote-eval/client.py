@@ -26,6 +26,7 @@ import asyncssh
 from huggorm import ServerOptions, remote, show, ssh
 from huggorm.session import AsyncSession
 from huggorm_bindings import (
+    FileContents,
     FileType,
     Input,
     SourceAccessor,
@@ -149,6 +150,7 @@ class Options:
     trace: bool
     reads: pathlib.Path | None
     contents: pathlib.Path | None
+    shapes: pathlib.Path | None
 
 
 @dataclass(slots=True)
@@ -183,6 +185,8 @@ class Report:
     trace: list[tuple[str, str, int]] = field(default_factory=list)
     # With `--reads`: the paths the record holds after this run.
     recorded: int | None = None
+    # With `--shapes`: whether each describe found the shape kept.
+    kept: dict[str, bool] = field(default_factory=dict)
 
 
 def shown_by(files: pathlib.Path | None) -> frozenset[str] | None:
@@ -207,11 +211,14 @@ def work_tree_at(root: pathlib.Path) -> Input:
     return input_from_attrs({"type": "git", "url": f"file://{root}"})
 
 
-async def described(here: AsyncEvalState, root: pathlib.Path, report: Report, step: str) -> show.Tree:
+async def described(
+    here: AsyncEvalState, root: pathlib.Path, shapes: FileContents | None, report: Report, step: str
+) -> show.Tree:
     """The work tree at `root`, fetched and described in this process."""
     started = time.monotonic()
-    tree = await show.fetched(here, work_tree_at(root))
+    tree = await show.fetched(here, work_tree_at(root), shapes)
     report.seconds[step] = time.monotonic() - started
+    report.kept[step] = tree.shape.kept()
     return tree
 
 
@@ -227,13 +234,14 @@ async def run(options: Options) -> Report:
         local_path: StorePath | None = None
         remote_input: Input | None = None
         reads = None if options.reads is None else show.Reads.of(work_tree_at(options.root), options.reads)
+        shapes = None if options.shapes is None else show.shapes_at(options.shapes)
         if options.fetch_from is not None:
             pinned = {} if options.rev is None else {"rev": options.rev}
             remote_input = input_from_attrs({"type": "git", "url": options.fetch_from, **pinned})
         elif options.git:
             # The client's own nix.conf turns on the feature `fetchTree` needs.
             load_config()
-            fetched = await described(here, options.root, report, "describe")
+            fetched = await described(here, options.root, shapes, report, "describe")
             tree = Counted(fetched.accessor)
             work_tree = dataclasses.replace(fetched, accessor=tree)
         else:
@@ -286,7 +294,7 @@ async def run(options: Options) -> Report:
 
             if work_tree is not None and options.edit is not None:
                 await anyio.Path(options.root / options.edit).write_text(f"edited {time.time_ns()}\n")
-                fetched = await described(here, options.root, report, "describe_edited")
+                fetched = await described(here, options.root, shapes, report, "describe_edited")
                 edited = Counted(fetched.accessor)
                 started = time.monotonic()
                 again = await show.show(state, dataclasses.replace(fetched, accessor=edited), send=options.send)
@@ -334,6 +342,9 @@ def main() -> None:
     parser.add_argument(
         "--contents", type=pathlib.Path, help="the server keeps the file contents its states read in this directory"
     )
+    parser.add_argument(
+        "--shapes", type=pathlib.Path, help="with --git: keep each work tree's shape here, by its fingerprint"
+    )
     args = parser.parse_args()
     options = Options(
         server=args.server,
@@ -358,6 +369,7 @@ def main() -> None:
         trace=args.trace,
         reads=args.reads,
         contents=args.contents,
+        shapes=args.shapes,
     )
     json.dump(asdict(anyio.run(run, options)), sys.stdout)
 
