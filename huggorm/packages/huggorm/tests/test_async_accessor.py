@@ -6,6 +6,7 @@ runs on the loop, in the task that awaits the call.
 """
 
 import json
+import threading
 from collections.abc import Awaitable, Callable
 from typing import Any
 
@@ -14,8 +15,9 @@ import pytest
 from nixversion import PURE_EVAL
 from test_source_accessor import SOURCE, Memory
 
-from huggorm_bindings import FileType, Stat, Store
+from huggorm_bindings import FileType, SourceAccessor, Stat, Store
 from huggorm_generated import AsyncEvalState, AsyncStore
+from huggorm_generated._runtime import pooled
 
 DUMMY = "dummy://?read-only=false"
 
@@ -127,3 +129,28 @@ async def test_a_failing_hook_fails_the_call() -> None:
     with anyio.fail_after(30), pytest.raises(Exception) as caught:
         await AsyncStore(DUMMY).add_accessor_to_store("source", Tree(SOURCE, fails))
     assert "cannot read" in str(caught.value.__cause__)
+
+
+class _Failing(Memory):
+    def read_file(self, path: str) -> bytes:
+        raise KeyError(path)
+
+
+async def test_a_sync_tree_is_awaited_on_the_pool() -> None:
+    """`pooled` is `adapt` turned round (nixidae/nixidae#1688): a sync
+    tree's hooks run on the shared pool, and a failure is the hook's own."""
+    threads: list[str] = []
+
+    class Seen(Memory):
+        def read_file(self, path: str) -> bytes:
+            threads.append(threading.current_thread().name)
+            return super().read_file(path)
+
+    with anyio.fail_after(30):
+        assert await pooled(SourceAccessor, Seen(SOURCE)).read_file("/hello.txt") == SOURCE["/hello.txt"]
+        with pytest.raises(KeyError, match=r"/hello\.txt"):
+            await pooled(SourceAccessor, _Failing(SOURCE)).read_file("/hello.txt")
+    assert len(threads) == 1 and threads[0] != threading.current_thread().name
+    assert threads[0].startswith("huggorm-pool")
+    async_tree = Tree(SOURCE)
+    assert pooled(SourceAccessor, async_tree) is async_tree

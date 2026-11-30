@@ -673,6 +673,49 @@ def _stub_class(base: type) -> type:
     return types.new_class(f"Hooked{base.__name__}", (base,), {}, lambda ns: ns.update(namespace))
 
 
+def pooled(base: type, obj: Any) -> Any:
+    """`obj` as an async program awaits it: itself when it is not a
+    `base`, else an object whose hooks run `obj`'s on the shared pool.
+    The inverse of `adapt`.
+
+    On the loop, a sync hook holds the loop until it answers, as a
+    whole tree read to send it does. A failure the hook raises is
+    raised as itself, as on the loop. Every `@calls_back` class is a
+    pool class (`called_back_on_the_pool`)."""
+    # nixidae/nixidae#1688
+    if not isinstance(obj, base):
+        return obj
+    return _pooled_class(base)(obj)
+
+
+@functools.cache
+def _pooled_class(base: type) -> type:
+    callbacks = importlib.import_module(f"{__package__}._policy").CALLBACKS
+
+    def __init__(self: Any, target: Any) -> None:
+        self._target = target
+
+    def hook(name: str) -> Callable[..., Any]:
+        async def call(self: Any, *args: Any) -> Any:
+            def run() -> Any:
+                try:
+                    return getattr(self._target, name)(*args)
+                except Exception as e:
+                    if isinstance(e, TypedError):
+                        raise
+                    return _Raised(e)
+
+            outcome = await _hop(_shared_pool(), name, run)
+            if isinstance(outcome, _Raised):
+                raise outcome.error
+            return outcome
+
+        return functools.update_wrapper(call, getattr(base, name), updated=())
+
+    namespace = {"__init__": __init__, **{h.call.name: hook(h.call.name) for h in callbacks[base.__name__]}}
+    return types.new_class(f"Pooled{base.__name__}", (), {}, lambda ns: ns.update(namespace))
+
+
 class _InRequest:
     """Name the call, ON the thread that runs it.
 

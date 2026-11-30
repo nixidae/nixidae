@@ -131,6 +131,21 @@ def local_returns(model: ir.Model) -> list[str]:
     return bad
 
 
+def called_back_on_the_pool(model: ir.Model) -> list[str]:
+    """Every `@calls_back` class is a pool class.
+
+    An async program awaits a sync object of one through `pooled`,
+    which runs its hooks on the shared pool (nixidae/nixidae#1688).
+    An affine object has one thread to run on, and the pool is not it."""
+    return [
+        f"{c.name} is @calls_back and threading '{c.threading}': an async "
+        f"program reads a sync {c.name} on the shared pool, so it must be "
+        f"threading 'pool'."
+        for c in model.called_back
+        if c.threading is not Threading.POOL
+    ]
+
+
 def wire(model: ir.Model) -> list[str]:
     """The wire policy and the serialization contract must agree.
 
@@ -187,6 +202,7 @@ def complaints(model: ir.Model) -> list[tuple[str, str]]:
             ("policy", affine_from_pool),
             ("free function contract", free_functions),
             ("local return contract", local_returns),
+            ("callback thread contract", called_back_on_the_pool),
             ("wire contract", wire),
         )
         for why in check(model)

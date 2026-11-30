@@ -34,9 +34,9 @@ import anyio
 import anyio.abc
 
 from huggorm_generated._callspec import Acquire, Call
-from huggorm_generated._classes import CLASSES, DECLARED
+from huggorm_generated._classes import CALLED_BACK, CLASSES, DECLARED
 from huggorm_generated._policy import ACQUIRE, CALLBACKS, FREE, NO_RPC
-from huggorm_generated._runtime import Remote, typed_or_internal
+from huggorm_generated._runtime import Remote, pooled, typed_or_internal
 
 from . import transport, views
 from .codec import Codec, encode_data
@@ -503,15 +503,15 @@ class NixClient:
         n = self._object_ids.get(id(obj))
         if n is None:
             n = self._object_ids[id(obj)] = len(self._objects) + 1
-            self._objects[n] = (cls, obj)
+            self._objects[n] = (cls, pooled(CALLED_BACK[cls], obj))
         return n
 
     async def _answer_callback(self, n: int, client_id: int, name: str, raw: list[Any]) -> list[Any]:
         """Answer one CALL from the server with its RESULT or FAULT. In
         its own task, so the reader keeps reading. An async method (`AsyncSourceAccessor`)
-        is awaited, and may call the server meanwhile. A sync one, such
-        as a binding object, runs on the loop and blocks it while it
-        runs (nixidae/nixidae#740)."""
+        is awaited, and may call the server meanwhile. A sync object's
+        runs on the shared pool (`pooled`), so it does not hold the loop
+        (nixidae/nixidae#1688)."""
         try:
             cls, obj = self._objects[client_id]
             spec = next(h.call for h in CALLBACKS[cls] if h.call.name == name)

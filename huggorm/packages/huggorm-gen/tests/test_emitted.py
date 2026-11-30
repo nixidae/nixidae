@@ -299,6 +299,24 @@ def test_a_served_method_returns_no_in_process_class() -> None:
     assert contracts.local_returns(declared_model()) == []
 
 
+def test_a_class_called_back_is_a_pool_class() -> None:
+    """`pooled` runs a sync object's hooks on the shared pool, which an
+    affine object may not run on (nixidae/nixidae#1688)."""
+    import dataclasses
+
+    from huggorm_gen import contracts
+    from huggorm_gen.cppgen.generate import declared_model
+
+    model = _model(
+        dataclasses.replace(_cls("Pool", wire=Crossing.LOCAL), calls_back=True),
+        dataclasses.replace(_cls("Affine", wire=Crossing.LOCAL, threading=Threading.AFFINE), calls_back=True),
+        _cls("Served", threading=Threading.AFFINE),
+    )
+    complaints = contracts.called_back_on_the_pool(model)
+    assert len(complaints) == 1 and complaints[0].startswith("Affine "), complaints
+    assert contracts.called_back_on_the_pool(declared_model()) == []
+
+
 def test_each_wrapper_constructor_is_the_declared_one(out: pathlib.Path) -> None:
     """Every emitted wrapper __init__ states its declared constructor
     parameters and passes each one through unwrap_arg.

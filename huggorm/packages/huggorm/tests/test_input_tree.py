@@ -7,6 +7,7 @@ makes its own repository: a new commit has a fingerprint no earlier run
 wrote into Nix's fetcher cache.
 """
 
+import asyncio
 import dataclasses
 import io
 import json
@@ -14,6 +15,7 @@ import pathlib
 import re
 import subprocess
 import tarfile
+import threading
 from collections.abc import Awaitable, Callable
 
 import pytest
@@ -613,6 +615,57 @@ async def test_bytes_that_are_no_shown_file_are_refused(repo: _Repo, callback_se
         with pytest.raises(NixError, match=r"bytes that hash to [0-9a-f]{64} are no file shown at"):
             await shown.mount.supply([b"not a file of the tree"])
         assert await shown.mount.lacking() == lacking
+
+
+class _NeedsTheLoop(SourceAccessor):
+    """Nix's accessor, whose `read_file` returns only once the loop has
+    run a callback the read posted: never while the read holds the loop."""
+
+    def __init__(self, below: SourceAccessor, loop: asyncio.AbstractEventLoop) -> None:
+        super().__init__(below)
+        self.loop = loop
+        self.read_on_loop: list[str] = []
+
+    def read_file(self, path: str) -> bytes:
+        ran = threading.Event()
+        self.loop.call_soon_threadsafe(ran.set)
+        if not ran.wait(timeout=5):
+            self.read_on_loop.append(path)
+        return super().read_file(path)
+
+
+async def test_sending_reads_the_tree_off_the_loop(repo: _Repo, callback_server: Server) -> None:
+    """nixidae/nixidae#1688: the client reads the files it sends on the
+    shared pool, and the loop runs while each read waits."""
+    _dirty(repo)
+    async with (
+        AsyncSession(DUMMY) as local,
+        remote.connect(callback_server.path, experimental_callbacks=True) as client,
+    ):
+        tree = await show.fetched(local.eval(local.store(), NO_GLOBAL), _at(repo))
+        waiting = _NeedsTheLoop(tree.accessor, asyncio.get_running_loop())
+        state = await client.acquire(AsyncEvalState, await client.acquire(AsyncStore, DUMMY), NO_GLOBAL)
+        shown = await show.show(state, dataclasses.replace(tree, accessor=waiting), send=True)
+    assert shown.sent is not None and shown.sent.files == 3
+    assert waiting.read_on_loop == []
+
+
+async def test_a_callback_reads_the_tree_off_the_loop(repo: _Repo, callback_server: Server) -> None:
+    """nixidae/nixidae#1688: the client answers a server's read on the
+    shared pool, and the loop runs while the read waits."""
+    _dirty(repo)
+    async with (
+        AsyncSession(DUMMY) as local,
+        remote.connect(callback_server.path, experimental_callbacks=True) as client,
+    ):
+        tree = await show.fetched(local.eval(local.store(), NO_GLOBAL), _at(repo))
+        waiting = _NeedsTheLoop(tree.accessor, asyncio.get_running_loop())
+        store = await client.acquire(AsyncStore, DUMMY)
+        state = await client.acquire(AsyncEvalState, store, NO_GLOBAL)
+        shown = await show.show(state, dataclasses.replace(tree, accessor=waiting))
+        got = await _evaluated(state, store, shown.path)
+    assert got == {"answer": 43, "files": ["answer.nix", "default.nix", "salt.nix"]}
+    assert waiting.read_on_loop == []
 
 
 async def test_callbacks_need_a_state_in_this_process(repo: _Repo, callback_server: Server) -> None:

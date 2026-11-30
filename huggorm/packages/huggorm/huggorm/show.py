@@ -33,7 +33,7 @@ import anyio
 
 from huggorm_bindings import Input, SourceAccessor, StorePath, TreeShape
 from huggorm_generated import AsyncEvalState, AsyncMount
-from huggorm_generated._runtime import Remote
+from huggorm_generated._runtime import Remote, pooled
 
 
 class Form(StrEnum):
@@ -147,19 +147,28 @@ def batches(contents: Iterable[bytes]) -> Iterator[list[bytes]]:
 
 async def send_lacking(mount: AsyncMount, tree: Tree) -> Sent:
     """Send the state behind `mount` the bytes of each file of `tree`
-    it lacks, so the evaluator reads none of them back.
-
-    The bytes are read here through `tree.accessor`, a binding object
-    whose reads block the event loop while they run
-    (nixidae/nixidae#1688)."""
+    it lacks, so the evaluator reads none of them back. Each file is
+    read through `tree.accessor` on the shared pool, off the loop."""
     lacking = set(await mount.lacking())
     paths: dict[str, str] = {}
     for path, digest in tree.shape.hashes().items():
         if digest in lacking:
             paths.setdefault(digest, path)
-    contents = [tree.accessor.read_file(path) for path in paths.values()]
-    kept = 0
+    reader = pooled(SourceAccessor, tree.accessor)
     limiter = anyio.CapacityLimiter(IN_FLIGHT)
+    read: dict[str, bytes] = {}
+
+    async def read_one(path: str) -> None:
+        async with limiter:
+            read[path] = await reader.read_file(path)
+
+    async with anyio.create_task_group() as tg:
+        for path in paths.values():
+            tg.start_soon(read_one, path)
+    # In the order of the shape, so the batches do not depend on which
+    # read finished first.
+    contents = [read[path] for path in paths.values()]
+    kept = 0
 
     async def supply(batch: list[bytes]) -> None:
         nonlocal kept
