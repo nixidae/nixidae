@@ -95,6 +95,12 @@ let
   # (nixidae/nixidae#1198). 2.35 builds its handshake features in a variable.
   setOptionsByName = patch "nix-set-options-by-name";
   setOptionsByName235 = patch "nix-2.35-set-options-by-name";
+  # A client sends the caller's `traceparent` to a daemon that names the
+  # `open-telemetry` feature, pynixd included (nixidae/nixidae#1664).
+  # Determinate's client does it already.
+  openTelemetryClient234 = patch "nix-2.34-open-telemetry-client";
+  openTelemetryClient235 = patch "nix-2.35-open-telemetry-client";
+  openTelemetryClient236 = patch "nix-2.36-open-telemetry-client";
   # Root values took the collector's global lock to allocate and to free
   # (nixidae/nixidae#1557). Last: it applies after every `eval.cc` patch.
   rootCells = patch "nix-thread-local-root-cells";
@@ -126,6 +132,7 @@ in
       addSignatures
       recordDerivations
       setOptionsByName
+      openTelemetryClient234
       rootCells
     ];
   };
@@ -150,6 +157,7 @@ in
       addSignatures
       recordDerivations
       setOptionsByName235
+      openTelemetryClient235
       rootCells
     ];
   };
@@ -178,6 +186,7 @@ in
       developOutputChecks
       recordDerivations236
       setOptionsByName235
+      openTelemetryClient236
       rootCells
     ];
     # Nix master uses `#embed`, which needs GCC 15. Every PyPA image
