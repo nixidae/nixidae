@@ -516,6 +516,8 @@ class Decl:
     wire: Crossing = Crossing.PROXY
     # A client may hand the server one of these: `@calls_back`.
     calls_back: bool = False
+    # The server passes one of these for its connection: `@supplied`.
+    supplied: bool = False
     # The declared class this one derives from, or "". Only an
     # `@in_process` class has one: no async or remote surface carries
     # a hierarchy.
@@ -819,6 +821,18 @@ def calls_back() -> None:
     the server calls its `@virtual` methods back over the connection,
     from the thread that needs the answer. Off unless both ends enable
     callbacks."""
+
+
+@flag(Target.CLASS)
+def supplied() -> None:
+    """A remote call never carries one of these: the server passes it.
+
+    For an `@in_process` class the server keeps one per principal
+    (the key or user a connection logged in as), built from a directory
+    of that principal's own: `__init__(directory: Path, budget: U64)`.
+    A parameter of this type is the last one, optional, and None by
+    default. A remote client must leave it None; in process, a caller
+    passes its own or None."""
 
 
 @flag(Target.CLASS)
@@ -1437,4 +1451,6 @@ def binds(name: str) -> str:
 _exclusive(blocks, instant)
 _exclusive(in_process, wire_value)
 _requires(calls_back, in_process)
+_requires(supplied, in_process)
+_exclusive(supplied, calls_back)
 _requires(posted, virtual)

@@ -43,6 +43,8 @@ from huggorm.ssh import (
     socket_dialer,
     spawned,
 )
+from huggorm.ssh_server import _Admits
+from huggorm.supply import Supplies, key_principal, own_principal
 from huggorm_generated import AsyncEvalState, AsyncStore
 
 
@@ -411,6 +413,7 @@ class _Listening:
     port: int
     key: asyncssh.SSHKey
     authorized: pathlib.Path
+    supplies: Supplies
 
 
 def _free_port() -> int:
@@ -430,9 +433,10 @@ async def listening(tmp_path: pathlib.Path) -> AsyncIterator[_Listening]:
     path = tmp_path / "server.sock"
     port = _free_port()
     listen = SshListen("127.0.0.1", port, tmp_path / "host_key", authorized)
+    supplies = Supplies(tmp_path / "contents")
     async with anyio.create_task_group() as tg:
-        await tg.start(functools.partial(serve, str(path), callbacks=True, ssh=listen))
-        yield _Listening(path, port, key, authorized)
+        await tg.start(functools.partial(serve, str(path), callbacks=True, ssh=listen, supplies=supplies))
+        yield _Listening(path, port, key, authorized, supplies)
         tg.cancel_scope.cancel()
 
 
@@ -470,6 +474,49 @@ async def test_the_ssh_listener_admits_a_key_added_while_it_runs(listening: _Lis
         async with _over_ssh(listening, later) as dial, remote.connect(dial) as client:
             state = await client.acquire(AsyncEvalState, await client.acquire(AsyncStore, DUMMY))
             assert await (await state.eval_expr("1")).integer() == 1
+
+
+async def test_each_key_and_the_servers_own_user_get_a_file_store_of_their_own(listening: _Listening) -> None:
+    """nixidae/nixidae#1710: a state is given the store of the principal
+    its connection logged in as, never a store another key shares."""
+    other = asyncssh.generate_private_key("ssh-ed25519")
+    authorized = anyio.Path(listening.authorized)
+    await authorized.write_bytes(await authorized.read_bytes() + other.export_public_key())
+    with anyio.fail_after(60):
+        for key in (listening.key, other):
+            async with _over_ssh(listening, key) as dial, remote.connect(dial) as client:
+                await client.acquire(AsyncEvalState, await client.acquire(AsyncStore, DUMMY))
+        async with remote.connect(listening.path) as local:
+            await local.acquire(AsyncEvalState, await local.acquire(AsyncStore, DUMMY))
+    assert listening.supplies.principals == {
+        key_principal(listening.key.public_data),
+        key_principal(other.public_data),
+        own_principal(),
+    }
+
+
+class _Peer:
+    def get_extra_info(self, name: str, default: Any = None) -> Any:
+        return ("127.0.0.1", 22) if name == "peername" else default
+
+
+async def test_the_principal_is_the_key_that_signed_not_one_only_queried(tmp_path: pathlib.Path) -> None:
+    """A client may query key V and then log in with key A. asyncssh
+    validates the signing key last, so A is the principal, and no later
+    validation changes it."""
+    # A login offers public keys: a private key compares unequal to its own public half.
+    queried, signed = (asyncssh.generate_private_key("ssh-ed25519").convert_to_public() for _ in range(2))
+    authorized = tmp_path / "authorized_keys"
+    authorized.write_bytes(queried.export_public_key() + signed.export_public_key())
+    admits = _Admits(authorized)
+    admits.connection_made(_Peer())  # type: ignore[arg-type]  # a stand-in that answers peername alone
+    assert await admits.begin_auth("t")
+    assert admits.validate_public_key("t", queried)
+    assert admits.validate_public_key("t", signed)
+    assert admits.principal is None
+    admits.auth_completed()
+    assert not admits.validate_public_key("t", queried)
+    assert admits.principal == key_principal(signed.public_data)
 
 
 async def test_the_ssh_listener_admits_nobody_without_authorized_keys(listening: _Listening) -> None:

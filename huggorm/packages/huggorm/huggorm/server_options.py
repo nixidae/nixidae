@@ -1,6 +1,7 @@
 """
 What a server process sets up before it serves: its Nix settings, its
-nix.conf, its overlay namespace, its sweep TTL and its callbacks.
+nix.conf, its overlay namespace, its sweep TTL, its callbacks and
+where it keeps file contents.
 
 One typed value for every way a server starts. `argv()` renders it as
 the command line takes it, for a server in a process of its own or
@@ -16,6 +17,7 @@ from dataclasses import dataclass, field
 
 from . import namespace
 from .namespace import TEMPORARY, Temporary
+from .supply import DEFAULT_BUDGET, Root, Supplies, default_root
 
 #: How long a silent connection lives before the server sweeps it.
 DEFAULT_TTL = 120.0
@@ -61,6 +63,23 @@ class ServerOptions:
     #: SourceAccessor (nixidae/nixidae#738). EXPERIMENTAL, and unsafe
     #: for a state that several clients share.
     callbacks: bool = False
+    #: Keep the file contents each principal's states read on disk,
+    #: under this directory: `Root.DEFAULT` is `supply.default_root()`
+    #: where the server runs. None keeps each state's in memory.
+    contents: pathlib.Path | Root | None = Root.DEFAULT
+    #: Bytes kept per principal.
+    contents_budget: int = DEFAULT_BUDGET
+
+    def supplies(self) -> Supplies | None:
+        """What the server passes for each principal, or None. Call it
+        where the server runs."""
+        match self.contents:
+            case None:
+                return None
+            case Root.DEFAULT:
+                return Supplies(default_root(), self.contents_budget)
+            case pathlib.Path() as root:
+                return Supplies(root, self.contents_budget)
 
     def overlay_namespace(self) -> namespace.OverlayNamespace | None:
         """The overlay the server enters, or None without one."""
@@ -91,6 +110,12 @@ class ServerOptions:
             arguments.append("--remove-overlay")
         if self.callbacks:
             arguments.append("--experimental-callbacks")
+        if self.contents is None:
+            arguments.append("--no-contents")
+        elif isinstance(self.contents, pathlib.Path):
+            arguments += ["--contents-dir", os.fspath(self.contents)]
+        if self.contents_budget != DEFAULT_BUDGET:
+            arguments += ["--contents-budget", str(self.contents_budget)]
         for name, value in self.settings.items():
             arguments += ["--option", name, value]
         return arguments

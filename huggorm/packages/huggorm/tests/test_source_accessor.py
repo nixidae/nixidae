@@ -532,6 +532,74 @@ def test_a_mount_names_every_file_it_read_held_or_not() -> None:
     assert "/hello.txt" in read and "/default.nix" in read
 
 
+def _read_by(contents: Any, store: Any, tree: dict[str, Any]) -> list[str]:
+    """Evaluate `tree` in a new state over `contents`, and answer the
+    files that state read from the tree itself."""
+    from huggorm_bindings import EvalState
+
+    state = EvalState(store, None, None, contents)
+    calls = Calls(tree)
+    path = dummy().add_accessor_to_store("source", Memory(tree))
+    state.mount(calls, path=path, listing=Memory(tree).list_nar("/", True), hashes=hashes_of(tree))
+    state.eval_file(f"{store.print_store_path(path)}/default.nix").to_json()
+    return sorted({c.removeprefix("read ") for c in calls.calls if c.startswith("read ")})
+
+
+def test_a_second_state_over_the_same_file_contents_reads_nothing_back(tmp_path: pathlib.Path) -> None:
+    """nixidae/nixidae#1710: contents on disk outlive the state that read
+    them. A state over contents of its own reads every file again."""
+    from huggorm_bindings import FileContents
+
+    store = dummy()
+    kept = FileContents(tmp_path / "contents", 1 << 20)
+    first = _read_by(kept, store, SOURCE)
+    assert first == ["/default.nix", "/hello.txt", "/sub/x.nix"]
+    assert _read_by(kept, store, SOURCE) == []
+    assert _read_by(FileContents(tmp_path / "contents", 1 << 20), store, SOURCE) == []
+    assert _read_by(None, store, SOURCE) == first
+    on_disk = {p.name for p in (tmp_path / "contents").iterdir()}
+    assert on_disk == {hashes_of(SOURCE)[p] for p in first}
+    assert all(p.stat().st_mode & 0o777 == 0o600 for p in (tmp_path / "contents").iterdir())
+
+
+def test_a_file_gone_or_altered_on_disk_is_read_from_the_tree(tmp_path: pathlib.Path) -> None:
+    """Bytes read back are hashed again: altered bytes answer nothing and
+    go. A file another server removed is read through the tree."""
+    from huggorm_bindings import FileContents
+
+    store = dummy()
+    kept = FileContents(tmp_path / "contents", 1 << 20)
+    _read_by(kept, store, SOURCE)
+    (tmp_path / "contents" / hashes_of(SOURCE)["/sub/x.nix"]).write_bytes(b"1 + 1\n")
+    (tmp_path / "contents" / hashes_of(SOURCE)["/hello.txt"]).unlink()
+    assert _read_by(kept, store, SOURCE) == ["/hello.txt", "/sub/x.nix"]
+    assert kept.holds(hashes_of(SOURCE)["/sub/x.nix"])
+    assert (tmp_path / "contents" / hashes_of(SOURCE)["/sub/x.nix"]).read_bytes() == SOURCE["/sub/x.nix"]
+
+
+def test_past_its_budget_the_least_recently_used_file_goes(tmp_path: pathlib.Path) -> None:
+    """`/default.nix` is read first and is the largest. Keeping the
+    third file passes the budget, so it goes, and the two small ones stay."""
+    from huggorm_bindings import FileContents
+
+    sizes = {p: len(SOURCE[p]) for p in ("/default.nix", "/sub/x.nix", "/hello.txt")}
+    kept = FileContents(tmp_path / "contents", sum(sizes.values()) - 1)
+    _read_by(kept, dummy(), SOURCE)
+    held = {p for p, h in hashes_of(SOURCE).items() if kept.holds(h)}
+    assert held == {"/sub/x.nix", "/hello.txt"}
+    assert {p.name for p in (tmp_path / "contents").iterdir()} == {hashes_of(SOURCE)[p] for p in held}
+
+
+def test_contents_that_cannot_be_written_keep_nothing_and_fail_nothing(tmp_path: pathlib.Path) -> None:
+    from huggorm_bindings import FileContents
+
+    (tmp_path / "a-file").write_text("")
+    kept = FileContents(tmp_path / "a-file" / "contents", 1 << 20)
+    store = dummy()
+    assert _read_by(kept, store, SOURCE) == ["/default.nix", "/hello.txt", "/sub/x.nix"]
+    assert not any(kept.holds(h) for h in hashes_of(SOURCE).values())
+
+
 def test_lacking_names_one_path_for_each_content_of_those_asked() -> None:
     """Two files with the same bytes are one content to send. A path the
     tree does not show is not lacking, and a held content is not."""

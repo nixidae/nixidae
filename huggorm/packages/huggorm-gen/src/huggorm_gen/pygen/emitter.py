@@ -986,11 +986,15 @@ def classes_module(model: ir.Model) -> ast.Module:
     adopts a returned proxy into, and `DECLARED` the same pairs from the
     class: a caller names a class by the class (nixidae/nixidae#994).
     `CALLED_BACK` holds each `@calls_back` binding, which `adapt`
-    subclasses for an argument that is a program's own object. A module
+    subclasses for an argument that is a program's own object, and
+    `SUPPLIED` each `@supplied` binding, which a server builds per
+    principal. A module
     of its own, because it imports every async class, and each of those
     imports `_policy`."""
     served = model.ordered_served
     hooked = [c.name for c in model.called_back]
+    supplied = [c.name for c in model.supplied]
+    bound = sorted({*hooked, *supplied})
     mod = ast.Module(
         type_ignores=[],
         body=[
@@ -1000,7 +1004,7 @@ def classes_module(model: ir.Model) -> ast.Module:
                 )
             ),
             import_from("typing", "Any"),
-            *([import_from("huggorm_bindings", *hooked)] if hooked else []),
+            *([import_from("huggorm_bindings", *bound)] if bound else []),
             *(import_from(f"async_{c.name.lower()}", c.async_name, level=1) for c in served),
             _table("CLASSES", "dict[str, type[Any]]", [(c.name, ast.Name(id=c.async_name)) for c in served]),
             ast.AnnAssign(
@@ -1013,6 +1017,7 @@ def classes_module(model: ir.Model) -> ast.Module:
                 simple=1,
             ),
             _table("CALLED_BACK", "dict[str, type[Any]]", [(n, ast.Name(id=n)) for n in hooked]),
+            _table("SUPPLIED", "dict[str, type[Any]]", [(n, ast.Name(id=n)) for n in supplied]),
         ],
     )
     ast.fix_missing_locations(mod)

@@ -146,6 +146,35 @@ def called_back_on_the_pool(model: ir.Model) -> list[str]:
     ]
 
 
+def supplied(model: ir.Model) -> list[str]:
+    """A `@supplied` class is built from a directory and a budget, and a
+    parameter of one is the last, optional, and None by default.
+
+    The server builds one per principal from those two, and fills the
+    parameter after the arguments a client sent: a client may send
+    fewer than a constructor declares, so only the last place is free."""
+    bad = []
+    for c in model.supplied:
+        names = tuple(p.name for p in c.init.params) if c.init is not None else ()
+        if names != ("directory", "budget"):
+            bad.append(f"{c.name} is @supplied, so its __init__ takes (directory: Path, budget: U64), not {names}")
+    callables = [
+        *((f"{c.name}.{m.name}", m.params) for c in model.classes.values() for m in c.callables),
+        *((name, f.params) for name, f in model.functions.items()),
+    ]
+    for owner, params in callables:
+        for i, p in enumerate(params):
+            if p.type.leaf.kind is not ir.Kind.SUPPLIED:
+                continue
+            last = i == len(params) - 1
+            if not last or not p.type.optional or p.type.required.kind is not ir.Kind.SUPPLIED or p.default is not None:
+                bad.append(
+                    f"{owner}: parameter {p.name!r} is @supplied, so it is the last "
+                    f"parameter, typed `{p.type.leaf.name} | None`, with default None"
+                )
+    return bad
+
+
 def wire(model: ir.Model) -> list[str]:
     """The wire policy and the serialization contract must agree.
 
@@ -203,6 +232,7 @@ def complaints(model: ir.Model) -> list[tuple[str, str]]:
             ("free function contract", free_functions),
             ("local return contract", local_returns),
             ("callback thread contract", called_back_on_the_pool),
+            ("supplied contract", supplied),
             ("wire contract", wire),
         )
         for why in check(model)

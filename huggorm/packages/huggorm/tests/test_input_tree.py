@@ -25,6 +25,7 @@ from huggorm import remote, show
 from huggorm.session import AsyncSession
 from huggorm_bindings import (
     EvalState,
+    FileContents,
     FileType,
     Input,
     SourceAccessor,
@@ -620,6 +621,42 @@ async def test_a_recorded_read_set_reaches_a_new_state_in_one_step(
     assert got == {"answer": 44, "files": ["answer.nix", "default.nix", "salt.nix"]}
     assert second.sent == show.Sent(files=2, size=len(NIX) + 2, kept=2)
     assert sorted(counted.calls) == ["read /answer.nix", "read /default.nix"]
+
+
+async def test_a_new_state_of_the_same_principal_holds_what_an_earlier_one_read(
+    repo: _Repo, contents_server: Server, callback_server: Server
+) -> None:
+    """nixidae/nixidae#1710: the server keeps file contents per principal,
+    so a state a later connection opens reads nothing back and is sent
+    nothing, with no record on the client. A server that keeps none
+    sends the files again."""
+    _dirty(repo)
+    async with AsyncSession(DUMMY) as local:
+        here = local.eval(local.store(), NO_GLOBAL)
+        tree, counted = _counted(await show.fetched(here, _at(repo)))
+        results, sent = [], []
+        for server in (contents_server, contents_server, callback_server, callback_server):
+            async with remote.connect(server.path, experimental_callbacks=True) as client:
+                store = await client.acquire(AsyncStore, DUMMY)
+                state = await client.acquire(AsyncEvalState, store, NO_GLOBAL)
+                counted.calls.clear()
+                shown = await show.show(state, tree, send=True)
+                results.append((await _evaluated(state, store, shown.path), sorted(counted.calls)))
+                sent.append(shown.sent)
+    assert len({json.dumps(got) for got, _ in results}) == 1
+    assert [calls for _, calls in results] == [results[0][1], [], results[0][1], results[0][1]]
+    assert results[0][1]
+    assert sent[1] == show.Sent(files=0, size=0, kept=0)
+    assert sent[3] == sent[0]
+
+
+async def test_a_remote_caller_cannot_pass_its_own_file_contents(
+    contents_server: Server, tmp_path: pathlib.Path
+) -> None:
+    async with remote.connect(contents_server.path) as client:
+        store = await client.acquire(AsyncStore, DUMMY)
+        with pytest.raises(TypeError, match="the server supplies the FileContents"):
+            await client.acquire(AsyncEvalState, store, NO_GLOBAL, None, FileContents(tmp_path, 1))
 
 
 async def test_a_record_adds_what_was_read_and_drops_what_is_gone(repo: _Repo, tmp_path: pathlib.Path) -> None:

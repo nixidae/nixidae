@@ -54,6 +54,9 @@ class WireKind(StrEnum):
     # An object the client keeps, by the client's id for it. `name` is
     # the class, whose `CALLBACKS` the server calls (nixidae/nixidae#738).
     CLIENT = "client"
+    # An object the server passes for the connection's principal, and a
+    # client never sends: it crosses as nil. `name` is the class.
+    SUPPLIED = "supplied"
     # A repeated field or a `map<string, V>`. `item` is what it holds.
     LIST = "list"
     MAP = "map"

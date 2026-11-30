@@ -483,6 +483,9 @@ let
               # writes there, and every Nix process of the user's reads
               # the user's own cache.
               export XDG_CACHE_HOME="$PYTEST_DEBUG_TEMPROOT/cache"
+              # A server keeps file contents under the state directory,
+              # and one the user runs reads it too.
+              export XDG_STATE_HOME="$PYTEST_DEBUG_TEMPROOT/state"
               # SAID OUT LOUD, because no gate can hold this. The suite runs
               # inside a build sandbox too, where the variable is unset and
               # the default root is right - so a test asserting the root

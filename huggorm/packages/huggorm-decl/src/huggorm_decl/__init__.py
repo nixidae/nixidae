@@ -59,6 +59,7 @@ NANOBIND = (
     "source_accessor.py",
     "store.py",
     "layered_store.py",
+    "file_contents.py",
     "eval.py",
     "registry.py",
     "profiles.py",

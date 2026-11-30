@@ -789,6 +789,6 @@ async def test_a_wrapper_checks_its_arity_at_construction() -> None:
     from huggorm_generated import AsyncEvalState, AsyncStore
 
     with pytest.raises(TypeError):
-        AsyncEvalState(AsyncStore(URI), None, None, "unexpected-arg")  # type: ignore[call-arg]
+        AsyncEvalState(AsyncStore(URI), None, None, None, "unexpected-arg")  # type: ignore[call-arg]
     with pytest.raises(TypeError):
         AsyncEvalState()  # type: ignore[call-arg]

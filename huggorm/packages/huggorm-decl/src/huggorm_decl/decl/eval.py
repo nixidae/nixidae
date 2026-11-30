@@ -27,6 +27,7 @@ in this binding a declaration could not have written, and
 """
 
 from huggorm_decl.decl.fetchers import Input
+from huggorm_decl.decl.file_contents import FileContents
 from huggorm_decl.decl.flakeref import FlakeRef
 from huggorm_decl.decl.hash import Hash
 from huggorm_decl.decl.log import (  # noqa: F401 -- named by `@spells` on LogRecord
@@ -1693,7 +1694,13 @@ class EvalState:
     # Goal 1: a binding is not MORE permissive than what it binds.
     # Carl decided this; nixidae/nixidae#622 records it.
 
-    def __init__(self, store: Store, settings: Opt[Map[Str]] = None, build_store: Opt[Store] = None) -> None:
+    def __init__(
+        self,
+        store: Store,
+        settings: Opt[Map[Str]] = None,
+        build_store: Opt[Store] = None,
+        contents: Opt[FileContents] = None,
+    ) -> None:
         """Open a state against a store.
 
         REQUIRED, with no default. A state is bound to a store and a
@@ -1716,7 +1723,13 @@ class EvalState:
         `build_store` is a second store to BUILD in, as `nix
         --eval-store A --store B` splits them: evaluation writes
         `.drv` files to the first, and a realise builds in the second
-        and copies the outputs back. None builds where it evaluates."""
+        and copies the outputs back. None builds where it evaluates.
+
+        `contents` keeps the bytes this state's mounts read. None keeps
+        them in memory, for this state alone. A server passes the one
+        that belongs to the principal the connection logged in as, so a
+        new state starts with what that principal's states read before;
+        a remote caller cannot pass one."""
 
     @inert
     def set_setting(self, name: Str, value: Str) -> None:

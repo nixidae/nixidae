@@ -84,6 +84,8 @@ class Kind(StrEnum):
     PROXY = "proxy"
     # An object a remote client keeps, which the server calls back.
     CLIENT = "client"
+    # An object the server passes for the connection's principal.
+    SUPPLIED = "supplied"
     MODULE = "module"
     OPAQUE = "opaque"
 
@@ -105,6 +107,8 @@ class Kind(StrEnum):
                 return callspec.WireKind.PROXY
             case Kind.CLIENT:
                 return callspec.WireKind.CLIENT
+            case Kind.SUPPLIED:
+                return callspec.WireKind.SUPPLIED
             case Kind.SCALAR | Kind.MODULE | Kind.OPAQUE:
                 return None
             case _:
@@ -151,6 +155,8 @@ class Resolver:
             return Kind.UNION
         if cls.decl.calls_back:
             return Kind.CLIENT
+        if cls.decl.supplied:
+            return Kind.SUPPLIED
         return Kind.VALUE if cls.decl.wire is Crossing.VALUE else Kind.PROXY
 
 
@@ -351,6 +357,8 @@ def wire_blocker(t: TypeRef, served: frozenset[str]) -> str | None:
             element = element.required
         if element.kind == Kind.CLIENT:
             return f"{t.spelling}: a client object crosses alone, as one argument"
+        if element.kind == Kind.SUPPLIED:
+            return f"{t.spelling}: the server supplies one object, never a container of them"
         if element.kind == Kind.PROXY:
             # One lease per element, and nothing grants leases in bulk.
             return (
@@ -381,7 +389,7 @@ def wire_blocker(t: TypeRef, served: frozenset[str]) -> str | None:
                 f"wiretypes.SPELLED names for it, and SPELLED names "
                 f"none for this one"
             )
-        case Kind.SCALAR | Kind.ENUM | Kind.UNION | Kind.ERROR | Kind.VALUE | Kind.CLIENT:
+        case Kind.SCALAR | Kind.ENUM | Kind.UNION | Kind.ERROR | Kind.VALUE | Kind.CLIENT | Kind.SUPPLIED:
             return None
         case _:
             assert_never(t.kind)
@@ -623,6 +631,8 @@ def blockers(params: Sequence[ParamModel], returns: TypeRef | None, served: froz
         out.append(f"return type: {why}")
     elif returns is not None and returns.leaf.kind == Kind.CLIENT:
         out.append(f"return type: {returns.spelling} crosses only from a client, as an argument")
+    elif returns is not None and returns.leaf.kind == Kind.SUPPLIED:
+        out.append(f"return type: {returns.spelling} stays on the server")
     return out
 
 
@@ -1063,6 +1073,8 @@ class ClassModel:
     holder: Holder | None = None
     # A remote client may pass one, and the server calls it back.
     calls_back: bool = False
+    # The server passes one for the connection's principal.
+    supplied: bool = False
     # How Python data becomes a value, or None.
     builds: shapes.Builds[str] | None = None
 
@@ -1130,6 +1142,7 @@ class ClassModel:
             base=decl.base,
             holder=decl.holder,
             calls_back=decl.calls_back,
+            supplied=decl.supplied,
         )
 
     @property
@@ -1734,7 +1747,7 @@ class Model:
         if t.origin:
             return None
         match t.kind:
-            case Kind.VALUE | Kind.PROXY | Kind.CLIENT:
+            case Kind.VALUE | Kind.PROXY | Kind.CLIENT | Kind.SUPPLIED:
                 return self.classes[t.name]
             case Kind.UNION:
                 return self.unions[t.name]
@@ -1860,6 +1873,11 @@ class Model:
     def called_back(self) -> list[ClassModel]:
         """Every `@calls_back` class, by name."""
         return [self.classes[n] for n in sorted(self.classes) if self.classes[n].calls_back]
+
+    @property
+    def supplied(self) -> list[ClassModel]:
+        """Every `@supplied` class, by name."""
+        return [self.classes[n] for n in sorted(self.classes) if self.classes[n].supplied]
 
     @property
     def ordered_served(self) -> list[ClassModel]:

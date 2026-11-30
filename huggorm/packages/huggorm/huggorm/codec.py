@@ -249,6 +249,8 @@ class Codec:
                         f"experimental callbacks (nixidae/nixidae#738)"
                     )
                 return client_id(w.name, value)
+            case WireKind.SUPPLIED:
+                raise TypeError(f"the server supplies the {w.name}: a remote call passes None for it")
             case _:
                 assert_never(w.kind)
 
@@ -310,6 +312,8 @@ class Codec:
                         f"it with --experimental-callbacks"
                     )
                 return client_obj(w.name, raw)
+            case WireKind.SUPPLIED:
+                raise TypeError(f"a client sent a {w.name}, which only the server supplies")
             case _:
                 assert_never(w.kind)
 

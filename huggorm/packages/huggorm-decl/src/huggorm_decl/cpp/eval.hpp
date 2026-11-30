@@ -407,7 +407,7 @@ class EvalCore
 {
 public:
     EvalCore(nix::ref<nix::Store> store, const Settings & settings,
-             std::shared_ptr<nix::Store> build_store)
+             std::shared_ptr<nix::Store> build_store, std::shared_ptr<FileContents> contents)
         // The process's `readOnlyMode`, as `common-eval-args.cc:25` wires
         // it: `derivationStrict` reads that global and not this object.
         : eval_settings_(nix::settings.readOnlyMode)
@@ -415,6 +415,7 @@ public:
         , store_(std::move(store))
         , build_store_(std::move(build_store))
         , state_(nix::LookupPath{}, store_, fetch_settings_, eval_settings_, build_store_)
+        , file_contents_(contents ? std::move(contents) : std::make_shared<FileContents>())
     {
     }
 
@@ -582,7 +583,7 @@ private:
     mutable nb::ft_mutex primops_mutex_;
     std::atomic<const Evaluator *> owner_ = nullptr;
     mutable std::atomic<bool> evaluated_ = false;
-    std::shared_ptr<FileContents> file_contents_ = std::make_shared<FileContents>();
+    std::shared_ptr<FileContents> file_contents_;
 };
 
 /**
@@ -600,9 +601,10 @@ private:
  * the core, so the deleter would not always run for it.
  */
 inline std::shared_ptr<EvalCore> make_core(nix::ref<nix::Store> store, const Settings & settings,
-                                           std::shared_ptr<nix::Store> build_store)
+                                           std::shared_ptr<nix::Store> build_store,
+                                           std::shared_ptr<FileContents> contents)
 {
-    return {new EvalCore(std::move(store), settings, std::move(build_store)), [](EvalCore * core) {
+    return {new EvalCore(std::move(store), settings, std::move(build_store), std::move(contents)), [](EvalCore * core) {
                 gc_register_thread();
                 delete core;
             }};
@@ -631,9 +633,10 @@ public:
     // Shares the caller's store rather than opening a second one: an
     // in-memory store opened twice is two empty stores.
     explicit Evaluator(const std::shared_ptr<nix::Store> & store, const std::optional<Settings> & settings = std::nullopt,
-                       const std::optional<std::shared_ptr<nix::Store>> & build_store = std::nullopt)
+                       const std::optional<std::shared_ptr<nix::Store>> & build_store = std::nullopt,
+                       const std::optional<std::shared_ptr<FileContents>> & contents = std::nullopt)
         : core_(make_core(nix::ref<nix::Store>(store), settings.value_or(Settings{}),
-                          build_store.value_or(nullptr)))
+                          build_store.value_or(nullptr), contents.value_or(nullptr)))
     {
         gc_register_thread();
         core_->set_owner(this);

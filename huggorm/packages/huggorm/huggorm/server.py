@@ -32,7 +32,7 @@ from typing import Any
 import anyio
 from anyio.abc import ByteStream, Listener, TaskGroup
 
-from huggorm_generated._callspec import Acquire, Call
+from huggorm_generated._callspec import Acquire, Call, WireKind
 from huggorm_generated._classes import CLASSES, DECLARED
 from huggorm_generated._policy import (
     ACQUIRE,
@@ -46,7 +46,7 @@ from huggorm_generated._runtime import BaseRunner, typed_or_internal
 from huggorm_generated._shapes import Subscription
 from huggorm_generated.free_functions import FUNCTIONS
 
-from . import namespace, transport, tree
+from . import namespace, supply, transport, tree
 from .callbacks import Callbacks
 from .codec import Codec
 from .lifecycle import HandleTable, ShareMode
@@ -65,6 +65,7 @@ from .protocol import (
     peer_uid,
 )
 from .server_options import DEFAULT_TTL, ServerOptions, SshListen
+from .supply import Supplies, own_principal
 from .walk import Build, TreeWalk
 
 logger = logging.getLogger(__name__)
@@ -117,29 +118,34 @@ def _method(spec: Call) -> Callable[..., Awaitable[Any]]:
     through a runner: a log reader is a fan-out `Reader`, duck-typed as
     the class the spec belongs to."""
 
-    async def run(token: str, target: Any, *args: Any) -> Any:
-        return await getattr(target, spec.name)(*args)
+    async def run(token: str, target: Any, *args: Any, **supplied: Any) -> Any:
+        return await getattr(target, spec.name)(*args, **supplied)
 
     return run
 
 
 def _construct(wrapper_cls: Any) -> Callable[..., Awaitable[Any]]:
-    async def run(token: str, *args: Any) -> Any:
-        return wrapper_cls(*args)
+    async def run(token: str, *args: Any, **supplied: Any) -> Any:
+        return wrapper_cls(*args, **supplied)
 
     return run
 
 
 def _function(fn: Any) -> Callable[..., Awaitable[Any]]:
-    async def run(token: str, *args: Any) -> Any:
-        return await fn(*args)
+    async def run(token: str, *args: Any, **supplied: Any) -> Any:
+        return await fn(*args, **supplied)
 
     return run
 
 
 class Dispatcher:
     def __init__(
-        self, tasks: Any, lease_ttl: float = DEFAULT_TTL, escrow_ttl: float | None = 300.0, callbacks: bool = False
+        self,
+        tasks: Any,
+        lease_ttl: float = DEFAULT_TTL,
+        escrow_ttl: float | None = 300.0,
+        callbacks: bool = False,
+        supplies: Supplies | None = None,
     ) -> None:
         """Every table it reads is emitted, in
         `huggorm_generated._policy`, so this reads them by name.
@@ -158,6 +164,8 @@ class Dispatcher:
         # EXPERIMENTAL (nixidae/nixidae#738): whether a client may hand over an
         # object the server calls back.
         self.callbacks = callbacks
+        # None leaves every `@supplied` parameter None.
+        self.supplies = supplies
         self.table.on_drop = self._on_drop
         self.codec = Codec()
         # One fan-out per state, so many readers share one
@@ -375,11 +383,29 @@ class Dispatcher:
         if not least <= len(raw) <= len(spec.args):
             raise TypeError(f"{len(raw)} argument(s) for {least}..{len(spec.args)}")
         client_obj = None if back is None else back.obj
+        # A supplied place is decoded too, so a client that fills it is refused.
         return [
-            self.codec.decode(a.type, v, resolve, client_obj=client_obj) for a, v in zip(spec.args, raw, strict=False)
+            decoded
+            for a, v in zip(spec.args, raw, strict=False)
+            if (decoded := self.codec.decode(a.type, v, resolve, client_obj=client_obj)) is not None
+            or a.type.kind is not WireKind.SUPPLIED
         ]
 
-    async def _run_call(self, token: str, index: int, hid: Any, raw: list[Any], back: Callbacks | None = None) -> Any:
+    def _supplied(self, spec: Call | Acquire, principal: str) -> dict[str, Any]:
+        """Each `@supplied` parameter, by name, as this principal's own."""
+        if self.supplies is None:
+            return {}
+        return {a.name: self.supplies.of(a.type.name, principal) for a in spec.args if a.type.kind is WireKind.SUPPLIED}
+
+    async def _run_call(
+        self,
+        token: str,
+        index: int,
+        hid: Any,
+        raw: list[Any],
+        back: Callbacks | None = None,
+        principal: str | None = None,
+    ) -> Any:
         """One CALL, answered as a codec value.
 
         A proxy answer leases to the caller's connection. A method's
@@ -393,17 +419,18 @@ class Dispatcher:
         def resolve(handle: str) -> Any:
             return self.resolve(handle, token)
 
+        supplied = self._supplied(spec, principal or own_principal())
         match h.target:
             case Target.HANDLE:
                 if type(hid) is not str:
                     raise ProtocolError(f"{h.label} names no handle")
                 target = resolve(hid)
-                result = await h.run(token, target, *self._arguments(spec, raw, resolve, back))
+                result = await h.run(token, target, *self._arguments(spec, raw, resolve, back), **supplied)
                 return self.codec.encode(returns, result, lambda obj: self.put(obj, token, parents=[hid]))
             case Target.NEW:
-                return self.put(await h.run(token, *self._arguments(spec, raw, resolve, back)), token)
+                return self.put(await h.run(token, *self._arguments(spec, raw, resolve, back), **supplied), token)
             case Target.NONE:
-                result = await h.run(token, *self._arguments(spec, raw, resolve, back))
+                result = await h.run(token, *self._arguments(spec, raw, resolve, back), **supplied)
                 return self.codec.encode(returns, result, lambda obj: self.put(obj, token))
 
     # -- session operations ---------------------------------------------
@@ -580,12 +607,16 @@ class Dispatcher:
         raise ProtocolError(f"{control.name} with arguments {args!r:.80}")
 
     # -- connections -----------------------------------------------------
-    async def connection(self, stream: ByteStream, *, trusted: bool = False) -> None:
+    async def connection(self, stream: ByteStream, *, trusted: bool = False, principal: str | None = None) -> None:
         """Serve one connection until the peer closes it.
 
         `trusted` skips the uid check, for a stream whose other end
         started this process: a pipe pair has no peer credentials, and
         whoever holds the pipes spawned the server.
+
+        `principal` is who the peer logged in as (`huggorm.supply`).
+        None is the server's own user, which is all the socket admits
+        and whoever runs a stdio server.
 
         Never raises: one broken peer must not stop the listener. EOF
         cancels the connection's running calls, because nobody can
@@ -594,14 +625,14 @@ class Dispatcher:
         that detached claims them back. A token that holds no lease
         and no other stream is forgotten."""
         try:
-            await self._connection(stream, trusted)
+            await self._connection(stream, trusted, principal or own_principal())
         except Exception:
             logger.warning("a connection failed", exc_info=True)
         finally:
             with anyio.CancelScope(shield=True):
                 await stream.aclose()
 
-    async def _connection(self, stream: ByteStream, trusted: bool) -> None:
+    async def _connection(self, stream: ByteStream, trusted: bool, principal: str) -> None:
         if not trusted:
             uid = peer_uid(stream)
             if uid != os.geteuid():
@@ -635,20 +666,22 @@ class Dispatcher:
         bound = self.table.connections[token]
         try:
             await channel.send([Op.WELCOME, token, ttl])
-            await self._serve(channel, token)
+            await self._serve(channel, token, principal)
         finally:
             self.table.unbind(token, bound)
 
-    async def _serve(self, channel: Channel, token: str) -> None:
+    async def _serve(self, channel: Channel, token: str, principal: str) -> None:
         peer = Peer(channel, self.faults)
         back = Callbacks(peer, self.codec) if self.callbacks else None
         async with anyio.create_task_group() as calls:
             try:
-                await self._frames(peer, token, calls, back)
+                await self._frames(peer, token, calls, back, principal)
             finally:
                 peer.close()
 
-    async def _frames(self, peer: Peer, token: str, calls: TaskGroup, back: Callbacks | None = None) -> None:
+    async def _frames(
+        self, peer: Peer, token: str, calls: TaskGroup, back: Callbacks | None = None, principal: str | None = None
+    ) -> None:
         """Read frames until EOF. Each CALL and CONTROL runs in its own
         task, so a slow call does not hold up the next."""
         while True:
@@ -667,7 +700,7 @@ class Dispatcher:
                             token,
                             cid,
                             label,
-                            functools.partial(self._run_call, token, index, hid, args, back),
+                            functools.partial(self._run_call, token, index, hid, args, back, principal),
                         ),
                     )
                 case [Op.CONTROL, int(cid), int(number), list(args)]:
@@ -721,7 +754,11 @@ def _swept(token: str) -> Refused:
 
 @contextlib.asynccontextmanager
 async def dispatching(
-    lease_ttl: float = DEFAULT_TTL, *, escrow_ttl: float | None = 300.0, callbacks: bool = False
+    lease_ttl: float = DEFAULT_TTL,
+    *,
+    escrow_ttl: float | None = 300.0,
+    callbacks: bool = False,
+    supplies: Supplies | None = None,
 ) -> AsyncIterator[Dispatcher]:
     """A dispatcher, and the two scopes every background task lives in.
     A connection source serves its connections through it.
@@ -747,7 +784,9 @@ async def dispatching(
     # point: `loops` is entered second, so it exits first. Ruff asks
     # for the combined form and it says the same thing.
     async with anyio.create_task_group() as work, anyio.create_task_group() as loops:
-        dispatcher = Dispatcher(work, lease_ttl=lease_ttl, escrow_ttl=escrow_ttl, callbacks=callbacks)
+        dispatcher = Dispatcher(
+            work, lease_ttl=lease_ttl, escrow_ttl=escrow_ttl, callbacks=callbacks, supplies=supplies
+        )
 
         # Connection liveness: transports never report death; the
         # sweeper notices silence past the TTL and releases what
@@ -787,6 +826,7 @@ async def serve(
     escrow_ttl: float | None = 300.0,
     callbacks: bool = False,
     ssh: SshListen | None = None,
+    supplies: Supplies | None = None,
     task_status: Any = anyio.TASK_STATUS_IGNORED,
 ) -> None:
     """The server on the Unix socket at `path`, on SSH as `ssh` says, or
@@ -795,11 +835,14 @@ async def serve(
 
     The socket is mode 0600, and a connection checks the peer's uid
     as well: only this uid may connect. An SSH session is admitted by
-    its key alone."""
+    its key alone.
+
+    `supplies` gives each principal's states their own file store;
+    None keeps each state's in memory."""
     if path is None and ssh is None:
         raise ValueError("serve needs a socket path, an SSH listener, or both")
     async with (
-        dispatching(lease_ttl, escrow_ttl=escrow_ttl, callbacks=callbacks) as dispatcher,
+        dispatching(lease_ttl, escrow_ttl=escrow_ttl, callbacks=callbacks, supplies=supplies) as dispatcher,
         anyio.create_task_group() as tg,
     ):
         if ssh is not None:
@@ -828,6 +871,7 @@ async def serve_stream(
     *,
     escrow_ttl: float | None = 300.0,
     callbacks: bool = False,
+    supplies: Supplies | None = None,
     task_status: Any = anyio.TASK_STATUS_IGNORED,
 ) -> None:
     """The server on one stream whose other end started this process,
@@ -836,7 +880,7 @@ async def serve_stream(
 
     One connection, so a client cannot detach and claim it back over
     another. No `--ready-fd`: WELCOME is the ready signal."""
-    async with dispatching(lease_ttl, escrow_ttl=escrow_ttl, callbacks=callbacks) as dispatcher:
+    async with dispatching(lease_ttl, escrow_ttl=escrow_ttl, callbacks=callbacks, supplies=supplies) as dispatcher:
         task_status.started()
         await dispatcher.connection(stream, trusted=True)
 
@@ -864,10 +908,15 @@ def main(argv: list[str] | None = None) -> None:
     options = _options(args)
     with _owned(options):
         _configure(options)
+        supplies = options.supplies()
         if args.stdio:
-            serving = functools.partial(serve_stream, _stdio_stream(), options.ttl, callbacks=options.callbacks)
+            serving = functools.partial(
+                serve_stream, _stdio_stream(), options.ttl, callbacks=options.callbacks, supplies=supplies
+            )
         else:
-            serving = functools.partial(serve, args.path, options.ttl, callbacks=options.callbacks, ssh=ssh)
+            serving = functools.partial(
+                serve, args.path, options.ttl, callbacks=options.callbacks, ssh=ssh, supplies=supplies
+            )
         anyio.run(_until_signalled, serving, args.ready_fd)
 
 
@@ -890,7 +939,9 @@ def serve_on_socket(sock: socket.socket, options: ServerOptions) -> None:
 
     async def serving(*, task_status: anyio.abc.TaskStatus[None]) -> None:
         stream = await anyio.abc.SocketStream.from_socket(sock)
-        await serve_stream(stream, options.ttl, callbacks=options.callbacks, task_status=task_status)
+        await serve_stream(
+            stream, options.ttl, callbacks=options.callbacks, supplies=options.supplies(), task_status=task_status
+        )
 
     with _owned(options):
         _configure(options)
@@ -912,6 +963,23 @@ def _parser() -> argparse.ArgumentParser:
         "unsafe for a state that several clients share",
     )
     parser.add_argument("--load-config", action="store_true", help="read nix.conf and NIX_CONFIG as nix does")
+    parser.add_argument(
+        "--contents-dir",
+        metavar="DIR",
+        type=pathlib.Path,
+        help="keep the file contents each principal's states read under DIR/<principal> "
+        f"(default: {supply.default_root()})",
+    )
+    parser.add_argument(
+        "--contents-budget",
+        metavar="BYTES",
+        type=int,
+        default=supply.DEFAULT_BUDGET,
+        help="bytes kept per principal, so the disk used is this times the principals served (default: %(default)s)",
+    )
+    parser.add_argument(
+        "--no-contents", action="store_true", help="keep no file contents on disk: each state keeps its own in memory"
+    )
     parser.add_argument("--ssh-listen", metavar="HOST:PORT", help="listen on SSH itself (needs the ssh extra)")
     parser.add_argument("--ssh-host-key", metavar="PATH", help="the SSH host key, made there if it does not exist")
     parser.add_argument("--ssh-authorized-keys", metavar="PATH", help="the keys an SSH session may log in with")
@@ -946,6 +1014,8 @@ def _options(args: argparse.Namespace) -> ServerOptions:
         remove_overlay=args.remove_overlay,
         ttl=args.ttl,
         callbacks=args.experimental_callbacks,
+        contents=None if args.no_contents else (args.contents_dir or supply.Root.DEFAULT),
+        contents_budget=args.contents_budget,
     )
 
 

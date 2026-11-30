@@ -44,7 +44,7 @@ from .logbus import LOG_CAPACITY, LOG_LEVEL, Fanout, Reader
 from .remote import NixClient, connect
 
 if TYPE_CHECKING:
-    from huggorm_bindings import LogRecord, Store
+    from huggorm_bindings import FileContents, LogRecord, Store
 
 logger = logging.getLogger(__name__)
 
@@ -239,6 +239,7 @@ class AsyncSessionLike(Protocol):
         store: AsyncStore,
         settings: dict[str, str] | None = None,
         build_store: AsyncStore | None = None,
+        contents: FileContents | None = None,
     ) -> AsyncEvalState:
         """An evaluator bound to `store`, not yet opened."""
         ...
@@ -297,6 +298,7 @@ class AsyncSession:
         store: AsyncStore,
         settings: dict[str, str] | None = None,
         build_store: Store | AsyncStore | None = None,
+        contents: FileContents | None = None,
     ) -> AsyncEvalState:
         """Make an evaluator on a store this session made.
 
@@ -306,7 +308,7 @@ class AsyncSession:
         """
         if store not in self._stores:
             raise ValueError("this store belongs to another session; make the evaluator where the store was made")
-        state = AsyncEvalState(store, settings, build_store)
+        state = AsyncEvalState(store, settings, build_store, contents)
         self._evals.add(state)
         return state
 
@@ -486,6 +488,7 @@ class AsyncRemoteSessionLike(Protocol):
         store: AsyncStore,
         settings: dict[str, str] | None = None,
         build_store: AsyncStore | None = None,
+        contents: FileContents | None = None,
     ) -> AsyncEvalState:
         """An evaluator on the server, bound to `store`."""
         ...
@@ -616,16 +619,18 @@ class AsyncRemoteSession:
         store: AsyncStore,
         settings: dict[str, str] | None = None,
         build_store: AsyncStore | None = None,
+        contents: FileContents | None = None,
     ) -> AsyncEvalState:
         """Build an evaluator on a store this session made.
 
         A foreign store raises `ValueError`: the evaluator would pin
         a store this connection tracks elsewhere, and releasing it
-        here would pull it out from under its owner.
+        here would pull it out from under its owner. `contents` is the
+        server's to pass, so any but None raises `TypeError`.
         """
         if store not in self._stores:
             raise ValueError("this store belongs to another session; make the evaluator where the store was made")
-        proxy = await self._client.acquire(AsyncEvalState, store, settings, build_store)
+        proxy = await self._client.acquire(AsyncEvalState, store, settings, build_store, contents)
         self._evals.add(proxy)
         return proxy
 

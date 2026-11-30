@@ -222,6 +222,10 @@ async def _serve(ttl: float | None, *extra: str) -> AsyncIterator[Server]:
         argv += ["--ttl", str(ttl)]
     # The `flakes` fixture turns the feature on in THIS process only.
     argv += ["--option", "extra-experimental-features", "flakes", *extra]
+    # A server shared by many tests keeps each state's file contents to
+    # itself: one test's reads must not be held for the next.
+    if "--contents-dir" not in extra:
+        argv.append("--no-contents")
     logs: list[str] = []
 
     async with await anyio.open_process(argv, stdout=None, stderr=None) as process, anyio.create_task_group() as tg:
@@ -260,6 +264,14 @@ async def callback_server() -> AsyncIterator[Server]:
     """A server that lets a client hand over objects it calls back
     (nixidae/nixidae#738)."""
     async for s in _serve(None, "--experimental-callbacks"):
+        yield s
+
+
+@pytest.fixture
+async def contents_server(tmp_path: pathlib.Path) -> AsyncIterator[Server]:
+    """A callback server that keeps each principal's file contents in a
+    directory of this test's own (nixidae/nixidae#1710)."""
+    async for s in _serve(None, "--experimental-callbacks", "--contents-dir", str(tmp_path / "contents")):
         yield s
 
 

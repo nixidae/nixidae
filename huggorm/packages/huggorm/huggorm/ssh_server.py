@@ -25,6 +25,7 @@ import asyncssh
 
 from .server_options import SshListen
 from .ssh import SshStream
+from .supply import key_principal
 
 logger = logging.getLogger(__name__)
 
@@ -39,20 +40,47 @@ Serve = Callable[..., Awaitable[None]]
 class _Admits(asyncssh.SSHServer):
     """Reads `authorized_keys` at each connection, as sshd does: a key
     added to the file is admitted with no restart. A file that is absent
-    admits nobody."""
+    admits nobody. A `from=` option holds; a `cert-authority` line
+    admits nobody.
+
+    `principal` names the key the client logged in with, and stays
+    None until the login completes. asyncssh validates a key once for
+    the client's query and again with its signature, and a client may
+    query several keys first. The signed validation is the last one:
+    asyncssh sends the success and calls `auth_completed` straight
+    after it, with no await between (`auth.py`, `_ServerPublicKeyAuth`),
+    so the key last validated then is the key that logged in."""
 
     def __init__(self, authorized_keys: pathlib.Path) -> None:
         self._authorized_keys = anyio.Path(authorized_keys)
         self._connection: asyncssh.SSHServerConnection | None = None
+        self._keys: asyncssh.SSHAuthorizedKeys | None = None
+        self._validated: asyncssh.SSHKey | None = None
+        self.principal: str | None = None
 
     def connection_made(self, conn: asyncssh.SSHServerConnection) -> None:
         self._connection = conn
 
     async def begin_auth(self, username: str) -> bool:
-        if self._connection is not None and await self._authorized_keys.exists():
-            keys = asyncssh.import_authorized_keys(await self._authorized_keys.read_text())
-            self._connection.set_authorized_keys(keys)
+        if await self._authorized_keys.exists():
+            self._keys = asyncssh.import_authorized_keys(await self._authorized_keys.read_text())
         return True
+
+    def public_key_auth_supported(self) -> bool:
+        return True
+
+    def validate_public_key(self, username: str, key: asyncssh.SSHKey) -> bool:
+        if self._keys is None or self._connection is None or self.principal is not None:
+            return False
+        host, *_ = self._connection.get_extra_info("peername", ("",))
+        if self._keys.validate(key, host, host) is None:
+            return False
+        self._validated = key
+        return True
+
+    def auth_completed(self) -> None:
+        if self._validated is not None:
+            self.principal = key_principal(self._validated.public_data)
 
 
 def load_host_key(path: pathlib.Path) -> asyncssh.SSHKey:
@@ -88,7 +116,11 @@ async def serve_ssh(
 
             async def run() -> None:
                 try:
-                    await connection(SshStream(process.stdin, process.stdout), trusted=True)
+                    principal = process.channel.get_connection().get_owner().principal
+                    if principal is None:
+                        logger.warning("refused an SSH session that logged in with no key")
+                        return
+                    await connection(SshStream(process.stdin, process.stdout), trusted=True, principal=principal)
                 finally:
                     done.set()
 

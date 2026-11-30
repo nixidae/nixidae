@@ -132,10 +132,10 @@ async def main() -> None:
         # Deliberately wrong, and a typechecker says so - which is the
         # point being demonstrated. The ignore is what makes the demo
         # runnable AND checkable.
-        AsyncEvalState(AsyncStore("dummy://"), None, None, "extra")  # type: ignore[call-arg]
+        AsyncEvalState(AsyncStore("dummy://"), None, None, None, "extra")  # type: ignore[call-arg]
         print("should not happen")
     except TypeError as e:
-        print(f"AsyncEvalState(store, None, None, 'extra') -> TypeError: {e}")
+        print(f"AsyncEvalState(store, None, None, None, 'extra') -> TypeError: {e}")
     try:
         AsyncEvalState()  # type: ignore[call-arg]
         print("should not happen")

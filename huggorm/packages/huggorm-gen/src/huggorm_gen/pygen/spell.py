@@ -128,7 +128,7 @@ class Spelling:
                 if self._expand is not None:
                     return self._arms(t.name)
                 self.need(t.name, UNIONS)
-            case Kind.SCALAR | Kind.ENUM | Kind.ERROR | Kind.VALUE | Kind.CLIENT | Kind.OPAQUE:
+            case Kind.SCALAR | Kind.ENUM | Kind.ERROR | Kind.VALUE | Kind.CLIENT | Kind.SUPPLIED | Kind.OPAQUE:
                 if t.name not in BUILTIN:
                     self.need(t.name, BINDINGS)
             case _:
