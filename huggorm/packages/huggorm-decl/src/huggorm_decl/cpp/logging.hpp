@@ -599,6 +599,20 @@ inline uint64_t & thread_request()
 }
 
 /**
+ * The W3C `traceparent` of the Python span the call on this thread runs
+ * under, or empty.
+ *
+ * Beside `thread_request`, for its reason: the call runs on a worker
+ * thread, which carries none of the caller's context, so the runtime
+ * computes the value on the loop thread and writes it here.
+ */
+inline std::string & thread_traceparent()
+{
+    static thread_local std::string traceparent;
+    return traceparent;
+}
+
+/**
  * The one slot for records raised on a thread that subscribed to none.
  *
  * The gap `thread_queue` names, closed. A fetcher thread, a
@@ -731,6 +745,41 @@ public:
     }
 };
 
+namespace detail {
+
+template <typename L>
+concept trace_context = requires(L & l) { l.getTraceContext(nix::ActivityId{}); };
+
+}  // namespace detail
+
+/**
+ * A client sends what `getTraceContext` answers to a daemon that names
+ * the `open-telemetry` feature: Determinate's own client, and each lane
+ * huggorm patches (nixidae/nixidae#1664). A base for `JsonResults`' reason.
+ *
+ * It answers for any `act`, because every activity on a thread belongs
+ * to the call that thread runs. A thread no call runs on answers none.
+ */
+template <typename Base = nix::Logger, bool = detail::trace_context<Base>>
+class TraceContext : public Base
+{
+};
+
+template <typename Base>
+class TraceContext<Base, true> : public Base
+{
+public:
+    using Headers = decltype(std::declval<Base &>().getTraceContext(nix::ActivityId{}));
+
+    Headers getTraceContext(nix::ActivityId) override
+    {
+        auto & traceparent = thread_traceparent();
+        if (traceparent.empty())
+            return {};
+        return {{"traceparent", traceparent}};
+    }
+};
+
 /**
  * The `nix::Logger` that fills the queues.
  *
@@ -744,7 +793,7 @@ public:
  * clean, and `isVerbose` keeps a failed build's message the shape it
  * had.
  */
-class LogTap : public JsonResults<LogTap>
+class LogTap : public JsonResults<LogTap, TraceContext<>>
 {
 public:
     /**

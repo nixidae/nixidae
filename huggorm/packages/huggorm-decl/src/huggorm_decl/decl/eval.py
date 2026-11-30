@@ -2824,6 +2824,22 @@ def log_message(level: I64, message: Str) -> None:
 
 
 @needs(Local("huggorm_decl/cpp/logging.hpp"))
+def swap_traceparent(traceparent: Str) -> Str:
+    """Say which span this thread's call runs under. Answers the one before.
+
+    A W3C `traceparent`, or empty for none. Nix sends it with each
+    operation to a daemon that names `open-telemetry`.
+
+    No `@threading`, for `begin_request`'s reason."""
+    Cxx("""
+        auto & slot = huggorm::thread_traceparent();
+        auto previous = std::move(slot);
+        slot = std::move(traceparent);
+        return previous;
+    """)
+
+
+@needs(Local("huggorm_decl/cpp/logging.hpp"))
 def current_request() -> I64:
     """The call this thread is inside, as `begin_request` named it, or 0.
 

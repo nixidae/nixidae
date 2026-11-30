@@ -78,6 +78,29 @@ def set_pool_size(workers: int) -> None:
         _POOL_SIZE = workers
 
 
+# What answers the caller's W3C `traceparent`, or None: no tracing, and
+# a call pays one check.
+_TRACEPARENT: Callable[[], str] | None = None
+
+
+def set_traceparent_source(source: Callable[[], str] | None) -> Callable[[], str] | None:
+    """Name what answers the caller's W3C `traceparent`, or None to stop. Answers the one before.
+
+    `source` runs on the event loop thread as each call starts, so it
+    sees the caller's context: `opentelemetry` keeps the current span in
+    a contextvar. Nix sends the answer with each operation to a daemon
+    that names the `open-telemetry` feature, and the daemon parents its
+    work on it. An empty answer sends nothing to parent on.
+
+    A hook and not a dependency: this package imports no tracing
+    library, and the caller that exports spans owns the choice. A caller
+    puts back the one it replaced, so a nested caller leaves the outer
+    one in place."""
+    global _TRACEPARENT
+    previous, _TRACEPARENT = _TRACEPARENT, source
+    return previous
+
+
 class WrapperError(Exception):
     """Base for typed, serializable errors raised inside wrapped targets."""
 
@@ -806,18 +829,22 @@ class _InRequest:
     exactly as `_release_gc_thread` does it: the runtime otherwise
     knows nothing about them."""
 
-    __slots__ = ("_hooks", "_outer", "_previous", "_request")
+    __slots__ = ("_hooks", "_outer", "_previous", "_previous_traceparent", "_request", "_traceparent")
 
-    def __init__(self, request: int, hooks: _Call | None = None) -> None:
+    def __init__(self, request: int, hooks: _Call | None = None, traceparent: str = "") -> None:
         self._request = request
         self._previous = 0
         self._hooks = hooks
         self._outer: _Call | None = None
+        self._traceparent = traceparent
+        self._previous_traceparent = ""
 
     def __enter__(self) -> None:
         import huggorm_bindings
 
         self._previous = huggorm_bindings.begin_request(self._request)
+        if self._traceparent:
+            self._previous_traceparent = huggorm_bindings.swap_traceparent(self._traceparent)
         self._outer = getattr(_CALLING, "hooks", None)
         _CALLING.hooks = self._hooks
 
@@ -831,6 +858,8 @@ class _InRequest:
                 raise failure
         finally:
             _CALLING.hooks = self._outer
+            if self._traceparent:
+                huggorm_bindings.swap_traceparent(self._previous_traceparent)
             # Pushes the "finalized" marker for the id that is ending, and
             # puts back whatever this thread was inside before.
             huggorm_bindings.end_request(self._previous)
@@ -862,6 +891,7 @@ class _Call:
         "loop",
         "request",
         "thread",
+        "traceparent",
         "wake",
     )
 
@@ -872,12 +902,14 @@ class _Call:
         label: str,
         request: int,
         fn: Callable[[], Any],
+        traceparent: str = "",
     ) -> None:
         self.loop = loop
         self._executor = executor
         self._label = label
         self.request = request
         self._fn = fn
+        self.traceparent = traceparent
         self._lock = threading.Lock()
         self._closed = False
         self._started = False
@@ -899,7 +931,10 @@ class _Call:
             self.thread = threading.current_thread()
         home = self._executor if isinstance(self._executor, _Home) else None
         try:
-            with _InRequest(self.request, self), home.running(self) if home else contextlib.nullcontext():
+            with (
+                _InRequest(self.request, self, self.traceparent),
+                home.running(self) if home else contextlib.nullcontext(),
+            ):
                 result = self._fn()
         except Exception as e:
             outcome: tuple[Any, BaseException | None] = (None, _typed_failure(self._label, e))
@@ -1036,7 +1071,8 @@ async def _hop(executor: _Home | _Pool, label: str, fn: Callable[[], Any]) -> An
     would not reach the thread that does the work."""
     # Post before the first await: a home thread runs its calls in the
     # order they arrive (nixidae/nixidae#740).
-    call = _Call(asyncio.get_running_loop(), executor, label, _next_request(), fn)
+    traceparent = _TRACEPARENT() if _TRACEPARENT is not None else ""
+    call = _Call(asyncio.get_running_loop(), executor, label, _next_request(), fn, traceparent)
     executor.post(call)
     return await _until_done(call)
 

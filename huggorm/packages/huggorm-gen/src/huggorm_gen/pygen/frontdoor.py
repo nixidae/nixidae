@@ -61,7 +61,7 @@ from huggorm_gen.pygen.fmt import format_paths
 # Keyed by the module each comes from, the way the emitted imports
 # are grouped. A relative name is relative to `huggorm` itself.
 LOCAL: dict[str, list[str]] = {
-    "huggorm_generated._runtime": ["set_pool_size"],
+    "huggorm_generated._runtime": ["set_pool_size", "set_traceparent_source"],
     ".remote": ["ConnectionExpired", "NixClient", "connect"],
     ".server": ["serve"],
     ".namespace": ["TEMPORARY"],
