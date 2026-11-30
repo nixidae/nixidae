@@ -1279,6 +1279,18 @@ def posted() -> None:
     queued call has run."""
 
 
+@marker(Target.METHOD)
+def batch_of(item: str) -> str:
+    """This hook is `item` for many arguments in one call.
+
+    For a `@virtual` on a `@calls_back` class. It takes a list of what
+    `item` takes and answers a list of what `item` answers, in order.
+    An async object may leave it out: the runtime then calls `item`
+    once for each argument, in the object's own process. A remote
+    client so answers the batch in one round trip."""
+    return item
+
+
 @marker(Target.METHOD, Target.FREE)
 def subscription(role: Subscription) -> Subscription:
     """A server shares this call among its callers (nixidae/nixidae#622).
@@ -1454,3 +1466,4 @@ _requires(calls_back, in_process)
 _requires(supplied, in_process)
 _exclusive(supplied, calls_back)
 _requires(posted, virtual)
+_requires(batch_of, virtual)

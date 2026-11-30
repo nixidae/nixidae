@@ -143,10 +143,12 @@ class Hook:
     """One method Nix calls on an object a program implements.
 
     `posted` is `@posted`: Nix goes on before an async object's call has
-    run."""
+    run. `batch_of` is `@batch_of`: the hook an object that lacks this
+    one answers it with, once for each argument."""
 
     call: Call
     posted: bool = False
+    batch_of: str = ""
 
 
 @dataclass(frozen=True, slots=True)

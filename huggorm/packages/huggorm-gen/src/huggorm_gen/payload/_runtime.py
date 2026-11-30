@@ -32,6 +32,7 @@ import copy
 import dataclasses
 import functools
 import importlib
+import inspect
 import queue
 import threading
 import types
@@ -42,7 +43,7 @@ from typing import Any, Protocol, TypeVar, runtime_checkable
 import anyio
 from anyio.abc import TaskGroup
 
-from ._callspec import Call, Local, Wire, WireKind
+from ._callspec import Call, Hook, Local, Wire, WireKind
 
 # What a `run` function answers. A TypeVar, not `run[T]`: what ships
 # parses on Python 3.11.
@@ -728,6 +729,25 @@ def _adapted(spec: Call | Local, args: list[Any], home: _Home | None) -> list[An
     ]
 
 
+def answering(obj: Any, hook: Hook) -> Callable[..., Any]:
+    """`obj`'s method for `hook`. An object that lacks a `@batch_of`
+    hook answers it with its item hook, once for each argument, in
+    order."""
+    name = hook.call.name
+    if not hook.batch_of or hasattr(obj, name):
+        return getattr(obj, name)
+    item = getattr(obj, hook.batch_of)
+
+    async def batch(items: list[Any]) -> list[Any]:
+        answers = []
+        for x in items:
+            answer = item(x)
+            answers.append(await answer if inspect.isawaitable(answer) else answer)
+        return answers
+
+    return batch
+
+
 def adapt(base: type, obj: Any, home: _Home | None = None) -> Any:
     """`obj` as Nix can call it: itself when it is a `base`, else a
     stub whose hooks run `obj`'s async methods. `home` is the thread of
@@ -752,21 +772,23 @@ def _stub_class(base: type) -> type:
         self._target = target
         self._home = home
 
-    def hook(name: str, posted: bool) -> Callable[..., Any]:
+    def hook(spec: Hook) -> Callable[..., Any]:
+        name = spec.call.name
+
         def call(self: Any, *args: Any) -> Any:
             own: _Call | None = getattr(_CALLING, "hooks", None)
             hooks = own if own is not None or self._home is None else self._home.outermost()
             if hooks is None:
                 raise RuntimeError(f"{name} is an async hook, and no huggorm call runs on this thread to run it from")
-            run = functools.partial(getattr(self._target, name), *args)
-            if posted and own is not None:
+            run = functools.partial(answering(self._target, spec), *args)
+            if spec.posted and own is not None:
                 hooks.post(run)
                 return None
             return hooks.ask(run)
 
         return functools.update_wrapper(call, getattr(base, name))
 
-    namespace = {"__init__": __init__, **{h.call.name: hook(h.call.name, h.posted) for h in callbacks[base.__name__]}}
+    namespace = {"__init__": __init__, **{h.call.name: hook(h) for h in callbacks[base.__name__]}}
     return types.new_class(f"Hooked{base.__name__}", (base,), {}, lambda ns: ns.update(namespace))
 
 

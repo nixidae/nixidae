@@ -817,6 +817,8 @@ class MethodModel:
     virtual: bool = False
     # `@posted`: Nix need not wait for an async override.
     posted: bool = False
+    # `@batch_of`: the hook this one calls for many arguments at once.
+    batch_of: str = ""
     # `@subscription`: what it does to a subscription a server shares.
     subscription: shapes.Subscription | None = None
     # The C++ type of the HANDLE class it returns, or "".
@@ -857,6 +859,7 @@ class MethodModel:
             local=m.local,
             virtual=virtual,
             posted=_posted(owner, m),
+            batch_of=_batch_of(owner, m, params, returns, resolver),
             subscription=_subscription(f"{owner.name}.{m.name}", m),
             returns_handle=cxx.held(handle) if handle else "",
             headers=m.headers,
@@ -1260,6 +1263,38 @@ def _posted(owner: Class, m: Method) -> bool:
             f"take its answer."
         )
     return True
+
+
+def _batch_of(
+    owner: Class, m: Method, params: tuple[ParamModel, ...], returns: TypeRef | None, resolver: Resolver
+) -> str:
+    """`@batch_of`, refused unless the runtime can answer it from its
+    item hook: one list parameter of what the item takes, and a list
+    of what the item answers."""
+    if not m.batch_of:
+        return ""
+    where = f'{owner.name}.{m.name}: @batch_of("{m.batch_of}")'
+    if not owner.decl.calls_back:
+        raise TypeError(f"{where} needs a @calls_back class. Only an async object may leave the batch out.")
+    item = next((x for x in owner.methods if x.name == m.batch_of and x.virtual), None)
+    if item is None:
+        raise TypeError(f"{where}: the class has no @virtual of that name.")
+    if len(item.params) != 1 or item.ret is None:
+        raise TypeError(f"{where}: the item hook must take one argument and answer a value.")
+    takes = type_ref(item.params[0].type, resolver)
+    answers = type_ref(item.ret, resolver)
+    if (
+        len(params) != 1
+        or params[0].type.origin is not Origin.LIST
+        or params[0].type.inner != takes
+        or returns is None
+        or returns.origin is not Origin.LIST
+        or returns.inner != answers
+    ):
+        raise TypeError(
+            f"{where}: a batch takes a list of `{takes.spelling}` and answers a list of `{answers.spelling}`."
+        )
+    return m.batch_of
 
 
 def _virtual(owner: Class, m: Method) -> bool:

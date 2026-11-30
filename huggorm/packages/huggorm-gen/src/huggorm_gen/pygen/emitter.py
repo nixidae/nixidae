@@ -462,7 +462,13 @@ def policy_module(model: ir.Model) -> str:
             "CALLBACKS",
             "dict[str, tuple[Hook, ...]]",
             [
-                (c.name, tuple(cs.Hook(_spec(i, m.name, m.params, m.returns), m.posted) for i, m in enumerate(c.hooks)))
+                (
+                    c.name,
+                    tuple(
+                        cs.Hook(_spec(i, m.name, m.params, m.returns), m.posted, m.batch_of)
+                        for i, m in enumerate(c.hooks)
+                    ),
+                )
                 for c in model.called_back
             ],
         )
@@ -813,7 +819,9 @@ def protocol_module(model: ir.Model) -> ast.Module:
     (nixidae/nixidae#740).
 
     A hook takes and answers what the sync hook does: the stub that
-    calls it hands the answer to Nix unchanged."""
+    calls it hands the answer to Nix unchanged. A `@batch_of` hook is
+    left out: the runtime answers it from its item hook when an object
+    lacks it, so no object has to write it."""
     spell = Spelling(_as_async)
     classes: list[ast.stmt] = []
     for model_cls in model.called_back:
@@ -839,6 +847,8 @@ def protocol_module(model: ir.Model) -> ast.Module:
             ],
         )
         for m in model_cls.hooks:
+            if m.batch_of:
+                continue
             cls.body.append(
                 _def(
                     f"async def {m.name}()",

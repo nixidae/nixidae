@@ -2110,6 +2110,76 @@ def test_posted_reaches_the_hook_table(tmp_path: pathlib.Path) -> None:
     assert [(m.name, m.posted) for m in cls.hooks] == [("write", True)]
 
 
+BATCHED = '''"""A tree whose reads come one at a time or many at once."""
+
+from huggorm_dsl.declare import (
+    Local,
+    Map,
+    Opt,
+    Vec,
+    Str,
+    Bytes, batch_of, binding, calls_back, header, in_process, virtual)
+
+
+@in_process
+CALLS_BACK
+@header(Local("x.hpp"))
+@binding(cxx="x::Tree")
+class Tree:
+    """A tree."""
+
+    @virtual
+    def read_file(self, path: Str) -> Bytes:
+        """."""
+
+    @virtual
+    @batch_of("ITEM")
+    def DECLARED:
+        """."""
+'''
+
+
+def _batched(tmp_path: pathlib.Path, calls_back: str, item: str, declared: str) -> Any:
+    from huggorm_dsl.read import read
+    from huggorm_gen import ir
+
+    text = BATCHED.replace("CALLS_BACK", calls_back).replace("ITEM", item).replace("DECLARED", declared)
+    module = read(_declaration(tmp_path, text))
+    return ir.ClassModel.of(module.classes[0], "pkg", "mod", ir.Resolver.of(module))
+
+
+@pytest.mark.parametrize(
+    ("calls_back", "item", "declared", "refusal"),
+    [
+        ("", "read_file", "read_files(self, paths: Vec[Str]) -> Vec[Bytes]", "needs a @calls_back class"),
+        ("@calls_back", "read_link", "read_files(self, paths: Vec[Str]) -> Vec[Bytes]", "no @virtual of that name"),
+        ("@calls_back", "read_file", "read_files(self, paths: Vec[Str]) -> Bytes", "answers a list of `bytes`"),
+        ("@calls_back", "read_file", "read_files(self, path: Str) -> Vec[Bytes]", "takes a list of `str`"),
+    ],
+)
+def test_batch_of_refuses_what_its_item_cannot_answer(
+    tmp_path: pathlib.Path, calls_back: str, item: str, declared: str, refusal: str
+) -> None:
+    """The runtime answers a missing batch by calling its item once
+    for each argument, so the batch must be the item's shape, listed."""
+    with pytest.raises(TypeError, match=re.escape(refusal)):
+        _batched(tmp_path, calls_back, item, declared)
+
+
+def test_batch_of_reaches_the_hook_table_and_leaves_the_protocol(tmp_path: pathlib.Path) -> None:
+    """A program's async object need not write the batch: the Protocol
+    leaves it out, and the hook table names its item."""
+    from huggorm_gen import ir
+    from huggorm_gen.pygen import emitter
+
+    cls = _batched(tmp_path, "@calls_back", "read_file", "read_files(self, paths: Vec[Str]) -> Vec[Bytes]")
+    assert [(m.name, m.batch_of) for m in cls.hooks] == [("read_file", ""), ("read_files", "read_file")]
+    model = ir.Model({cls.name: cls}, {}, {}, {}, ir.Errors("", {}), ())
+    protocols = ast.unparse(emitter.protocol_module(model))
+    assert "async def read_file(" in protocols
+    assert "read_files" not in protocols
+
+
 SPELLED = '''"""A class whose markers are spelled CLASS_MARKER and METHOD_MARKER."""
 
 import typing

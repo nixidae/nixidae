@@ -510,6 +510,8 @@ class Method:
     virtual: bool = False
     # `@posted`: Nix need not wait for an async override.
     posted: bool = False
+    # `@batch_of`: the hook this one calls for many arguments at once.
+    batch_of: str = ""
     # The `@local` accessor the wire reads this part through, from
     # @wire_read. Empty means this accessor itself.
     wire_read: str = ""
