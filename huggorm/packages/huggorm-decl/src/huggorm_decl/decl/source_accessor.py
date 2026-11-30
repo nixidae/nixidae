@@ -39,6 +39,7 @@ from huggorm_dsl.declare import (
     Path,
     Str,
     Vec,
+    batch_of,
     binding,
     calls_back,
     header,
@@ -112,6 +113,13 @@ class SourceAccessor:
     def read_file(self, path: Str) -> Bytes:
         """The contents of the regular file at `path`. Not a symlink's
         target: Nix follows a symlink itself."""
+
+    @virtual
+    @batch_of("read_file")
+    def read_files(self, paths: Vec[Str]) -> Vec[Bytes]:
+        """The contents of each regular file in `paths`, in order, as
+        `read_file` answers each. huggorm asks for many at once where
+        Nix reads them all, as a copy into the store does."""
 
     def fingerprint(self) -> Opt[Str]:
         """What names the whole tree in Nix's fetcher cache, or None for

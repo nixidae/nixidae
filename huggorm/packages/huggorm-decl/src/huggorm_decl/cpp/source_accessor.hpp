@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <ctime>
 #include <filesystem>
+#include <functional>
 #include <future>
 #include <map>
 #include <memory>
@@ -179,6 +180,15 @@ public:
     virtual std::string read_file(const std::string & path)
     {
         return below("read_file").readFile(nix::CanonPath(path));
+    }
+
+    virtual std::vector<std::string> read_files(const std::vector<std::string> & paths)
+    {
+        std::vector<std::string> contents;
+        contents.reserve(paths.size());
+        for (auto & path : paths)
+            contents.push_back(read_file(path));
+        return contents;
     }
 
     std::optional<Stat> maybeLstat(const nix::CanonPath & path) override
@@ -427,7 +437,86 @@ public:
         sink(*data);
     }
 
+    /**
+     * Nix dumps a tree to copy it into a store or to hash it, and reads
+     * every file it keeps. With the shape known, the files the state
+     * lacks come from a huggorm tree in a few `read_files` calls, not in
+     * one call each. The filter runs here as the dump runs it, so a file
+     * it leaves out is not read; a Nix filter so runs twice for a path.
+     */
+    void dumpPath(const nix::CanonPath & path, nix::Sink & sink, nix::PathFilter & filter) override
+    {
+        readAllUnder(path, filter);
+        AccessorBase::dumpPath(path, sink, filter);
+    }
+
 private:
+    /** Under a frame of the wire (256 MiB), with room for the encoding. */
+    static constexpr uint64_t batchBytes = 64 << 20;
+
+    struct Wanted
+    {
+        std::string path;
+        std::string hash;
+        uint64_t size;
+    };
+
+    void readAllUnder(const nix::CanonPath & path, nix::PathFilter & filter)
+    {
+        auto tree = std::dynamic_pointer_cast<huggorm::SourceAccessor>(target());
+        if (!tree || !completeNow())
+            return;
+        std::set<std::string> seen;
+        std::vector<Wanted> wanted;
+        // No lock across the walk: a Nix filter reads this tree.
+        std::function<void(const nix::CanonPath &)> walk = [&](const nix::CanonPath & at) {
+            auto stat = find(stats_, at);
+            if (!stat || !*stat)
+                return;
+            if ((*stat)->type == tRegular) {
+                auto hash = find(shown_, at);
+                if (hash && !contents_->holds(*hash) && seen.insert(*hash).second)
+                    wanted.push_back({at.abs(), *hash, (*stat)->fileSize.value_or(0)});
+            } else if ((*stat)->type == tDirectory) {
+                if (auto entries = find(directories_, at))
+                    for (auto & [name, _] : *entries)
+                        if (filter((at / name).abs()))
+                            walk(at / name);
+            }
+        };
+        walk(path);
+        for (size_t first = 0; first < wanted.size();) {
+            std::vector<std::string> paths;
+            uint64_t bytes = 0;
+            size_t end = first;
+            for (; end < wanted.size() && (paths.empty() || bytes + wanted[end].size <= batchBytes); ++end) {
+                paths.push_back(wanted[end].path);
+                bytes += wanted[end].size;
+            }
+            auto contents = tree->read_files(paths);
+            if (contents.size() != paths.size())
+                throw nix::Error(
+                    "the tree at '%s' answered %d files of the %d asked", path_.to_string(), contents.size(), paths.size());
+            for (size_t i = 0; i < paths.size(); ++i) {
+                auto & want = wanted[first + i];
+                auto hash = contents_->keep(std::move(contents[i]));
+                if (hash != want.hash)
+                    throw changed(want.path, want.hash, hash);
+            }
+            first = end;
+        }
+    }
+
+    nix::Error changed(const std::string & path, const std::string & shown, const std::string & hash) const
+    {
+        return nix::Error(
+            "'%s' in '%s' changed after its tree was shown: its hash was %s, its bytes hash to %s",
+            path,
+            path_.to_string(),
+            shown,
+            hash);
+    }
+
     /**
      * Read `path` through the tree once, however many evaluator threads
      * miss it at the same time: the others wait for that read's bytes,
@@ -452,12 +541,7 @@ private:
             target()->readFile(path, collected, [](uint64_t) {});
             auto hash = contents_->keep(collected.s);
             if (shown && hash != *shown)
-                throw nix::Error(
-                    "'%s' in '%s' changed after its tree was shown: its hash was %s, its bytes hash to %s",
-                    path.abs(),
-                    path_.to_string(),
-                    *shown,
-                    hash);
+                throw changed(path.abs(), *shown, hash);
             {
                 std::lock_guard lock(mutex_);
                 hashes_.insert_or_assign(path.abs(), hash);

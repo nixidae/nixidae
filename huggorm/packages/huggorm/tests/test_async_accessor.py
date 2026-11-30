@@ -6,6 +6,7 @@ runs on the loop, in the task that awaits the call.
 """
 
 import json
+import pathlib
 import threading
 from collections.abc import Awaitable, Callable
 from typing import Any
@@ -154,3 +155,61 @@ async def test_a_sync_tree_is_awaited_on_the_pool() -> None:
     assert threads[0].startswith("huggorm-pool")
     async_tree = Tree(SOURCE)
     assert pooled(SourceAccessor, async_tree) is async_tree
+
+
+class BatchedTree(Tree):
+    """`Tree`, with the batch hook a program may write."""
+
+    def __init__(self, tree: dict[str, Any]) -> None:
+        super().__init__(tree)
+        self.batches: list[list[str]] = []
+
+    async def read_files(self, paths: list[str]) -> list[bytes]:
+        self.batches.append(paths)
+        return [self.sync.read_file(path) for path in paths]
+
+
+COPY = '(derivation { name = "x"; system = "x"; builder = "/bin/sh"; src = ./.; }).drvPath'
+
+
+async def copied(store: pathlib.Path, tree: Any, pure: bool = False, shaped: bool = True) -> tuple[Any, list[str]]:
+    """Mount `tree` over `store`, with its shape unless not `shaped`,
+    copy the whole tree into the store, and answer the copy and each
+    file the tree read one at a time."""
+    reads: list[str] = []
+
+    async def read(path: str) -> None:
+        reads.append(path)
+
+    tree.on_read = read
+    state = AsyncEvalState(AsyncStore(str(store)), {"pure-eval": "true"} if pure else {})
+    with anyio.fail_after(30):
+        if shaped:
+            shape = await state.tree_shape(Memory(SOURCE))
+            mounted = await state.mount(tree, path=local_path(), shape=shape.chunk_hashes())
+            if await mounted.shape_lacking():
+                assert await mounted.supply_shape(shape.chunks())
+        else:
+            await state.mount(tree, path=local_path())
+        at = Store(DUMMY).print_store_path(local_path())
+        got = json.loads(await (await state.eval_expr(COPY, at)).to_json())
+    await state.aclose()
+    return got, reads
+
+
+@pytest.mark.parametrize("pure", [False, True])
+async def test_a_copy_asks_an_async_tree_for_its_files_at_once(tmp_path: pathlib.Path, pure: bool) -> None:
+    """In pure mode, an access check sits over the store too."""
+    plain, _ = await copied(tmp_path / "plain", Tree(SOURCE), pure, shaped=False)
+    tree = BatchedTree(SOURCE)
+    got, reads = await copied(tmp_path / "shown", tree, pure)
+    assert got == plain
+    assert reads == []
+    assert tree.batches == [["/default.nix", "/hello.txt", "/sub/x.nix"]]
+
+
+async def test_a_tree_without_the_batch_hook_reads_each_file(tmp_path: pathlib.Path) -> None:
+    """The runtime answers the batch with `read_file`, in order, so a
+    program need not write it."""
+    _, reads = await copied(tmp_path, Tree(SOURCE))
+    assert reads == ["/default.nix", "/hello.txt", "/sub/x.nix"]

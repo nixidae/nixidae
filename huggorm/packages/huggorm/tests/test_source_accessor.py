@@ -857,3 +857,67 @@ def test_a_mount_takes_a_path_or_a_nar_hash() -> None:
         state.mount(Memory(SOURCE), path=path, nar_hash=shape.nar_hash())
     with pytest.raises(ValueError, match="NAR hash is SHA-256, not sha1"):
         state.mount(Memory(SOURCE), nar_hash=Hash(HashAlgorithm.SHA1, bytes(20)))
+
+
+class Batched(Calls):
+    """`Calls`, with a batch read recorded as one call."""
+
+    def read_files(self, paths: list[str]) -> list[bytes]:
+        self.calls.append(f"read_files {' '.join(paths)}")
+        return [Memory.read_file(self, path) for path in paths]
+
+
+# Each way an expression copies a shown tree into the store, and the
+# files the copy reads. The filter compares whole paths, so a filter
+# shown a path by another name keeps `hello.txt`.
+COPIES: list[tuple[str, list[str]]] = [
+    (
+        '(derivation { name = "x"; system = "x"; builder = "/bin/sh"; src = ./.; }).drvPath',
+        ["/default.nix", "/hello.txt", "/sub/x.nix"],
+    ),
+    ('"${./sub}"', ["/sub/x.nix"]),
+    ('"${./hello.txt}"', ["/hello.txt"]),
+    ('"${./link}"', []),
+    (
+        'builtins.path { path = ./.; filter = p: t: p != toString ./. + "/hello.txt"; }',
+        ["/default.nix", "/sub/x.nix"],
+    ),
+]
+
+
+def copied(state: Any, expr: str, path: Any) -> Any:
+    return json.loads(state.eval_expr(expr, dummy().print_store_path(path)).to_json())
+
+
+@pytest.mark.parametrize(("expr", "files"), COPIES)
+def test_a_copy_reads_its_files_in_one_call(tmp_path: pathlib.Path, expr: str, files: list[str]) -> None:
+    """Nix reads every file it copies, so a mount that knows the shape
+    asks the tree for all of them at once. A file the filter leaves out
+    is not read. The copy is the one a mount without a shape makes.
+    A store each: a store that holds the copy reads it, not the tree."""
+    from huggorm_bindings import EvalState
+
+    path = dummy().add_accessor_to_store("source", Memory(SOURCE))
+    plain = EvalState(Store(str(tmp_path / "plain")))
+    plain.mount(Memory(SOURCE), path=path)
+    state = EvalState(Store(str(tmp_path / "shown")))
+    tree = Batched(SOURCE)
+    shaped(state, tree, SOURCE, path)
+    assert copied(state, expr, path) == copied(plain, expr, path)
+    batched = [f"read_files {' '.join(files)}"] if files else []
+    assert [call for call in tree.calls if call.startswith("read ")] == []
+    assert [call for call in tree.calls if call.startswith("read_files")] == batched
+
+
+def test_a_copy_refuses_a_batch_that_does_not_match_the_shape(tmp_path: pathlib.Path) -> None:
+    from huggorm_bindings import EvalState
+
+    class Stale(Batched):
+        def read_files(self, paths: list[str]) -> list[bytes]:
+            return [b"stale\n" for _ in paths]
+
+    path = dummy().add_accessor_to_store("source", Memory(SOURCE))
+    state = EvalState(Store(str(tmp_path / "store")))
+    shaped(state, Stale(SOURCE), SOURCE, path)
+    with pytest.raises(NixError, match="changed after its tree was shown"):
+        copied(state, COPIES[0][0], path)
