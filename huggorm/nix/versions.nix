@@ -113,6 +113,9 @@ let
   # sg1's render sent 453 MiB of valid paths per evaluation
   # (nixidae/nixidae#1763).
   filteredSource = patch "nix-filtered-source-checks-the-store";
+  # An IFD whose outputs the eval store holds does not go to the build
+  # store: 203 round-trip builds cost sg1's render 16 s (nixidae/nixidae#1755).
+  ifdEvalStore = patch "nix-ifd-reads-the-eval-store";
 
   determinate = import ./determinate.nix { inherit pkgs sources; };
 in
@@ -145,6 +148,7 @@ in
       rootCells
       dumpPath234
       filteredSource
+      ifdEvalStore
     ];
   };
   nix_2_35 = {
@@ -172,6 +176,7 @@ in
       rootCells
       dumpPath
       filteredSource
+      ifdEvalStore
     ];
   };
   # Unpinned on purpose: it follows nixpkgs' `nixComponents_git`, so a
@@ -203,6 +208,7 @@ in
       rootCells
       dumpPath
       filteredSource
+      ifdEvalStore
     ];
     # Nix master uses `#embed`, which needs GCC 15. Every PyPA image
     # ships gcc-toolset-14 (nixidae/nixidae#660).
@@ -254,6 +260,7 @@ in
       recordDerivationsDeterminate
       setOptionsByName235
       filteredSource
+      ifdEvalStore
     ];
     # The fork's collector is newer bdwgc: the same five changes as
     # `boehmgcPatches` below, where its code moved.

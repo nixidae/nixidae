@@ -1,0 +1,62 @@
+Read an IFD's outputs from the eval store before asking the build store.
+
+With a separate build store, `realiseContext` (src/libexpr/primops.cc)
+calls `buildStore->buildPaths` for every import from derivation. That
+copies the .drv closure to the build store, builds there (a no-op when
+the output exists) and copies the outputs back -- even when the eval
+store holds every output already.
+
+Measured on sg1's render (nixidae/nixidae#1755): 203 IFDs per deploy,
+all held by the eval store, cost about 16 s against sg1's pynixd: about
+930 round trips plus QueryValidPaths and AddTempRoots for each .drv
+closure.
+
+Now each requested output is looked up in the eval store
+(`queryPartialDerivationOutputMap`), given a temproot and checked with
+`isValidPath`. When all are valid the build store is not asked. Any
+miss, a dynamic derivation, or `ca-derivations` takes the old path.
+An output the eval store holds may then be missing on the build store
+until something builds there with it as input.
+
+--- a/src/libexpr/primops.cc
++++ b/src/libexpr/primops.cc
+@@ -128,6 +128,39 @@
+             warn("built '%1%' during evaluation due to an import from derivation", drvs.begin()->to_string(*store));
+     }
+ 
++    /* A separate build store gets the .drv closure, builds and sends the outputs back, even
++       when the eval store holds every output already. Read them from the eval store first.
++       Not with content-addressed derivations: their placeholders need the build store. */
++    if (store != buildStore && !experimentalFeatureSettings.isEnabled(Xp::CaDerivations)) {
++        StorePathSet held;
++        auto holds = [&](const DerivedPath::Built & drv) {
++            auto * opaque = std::get_if<SingleDerivedPath::Opaque>(&drv.drvPath->raw());
++            auto * names = std::get_if<OutputsSpec::Names>(&drv.outputs.raw);
++            if (!opaque || !names)
++                return false;
++            auto outputs = store->queryPartialDerivationOutputMap(opaque->path);
++            for (auto & name : *names) {
++                auto output = outputs.find(name);
++                if (output == outputs.end() || !output->second)
++                    return false;
++                store->addTempRoot(*output->second);
++                if (!store->isValidPath(*output->second))
++                    return false;
++                held.insert(*output->second);
++            }
++            return true;
++        };
++        if (std::all_of(drvs.begin(), drvs.end(), holds)) {
++            for (auto & outputPath : held) {
++                if (maybePathsOut)
++                    maybePathsOut->emplace(outputPath);
++                if (isIFD)
++                    allowClosure(outputPath);
++            }
++            return res;
++        }
++    }
++
+     /* Build/substitute the context. */
+     std::vector<DerivedPath> buildReqs;
+     buildReqs.reserve(drvs.size());
