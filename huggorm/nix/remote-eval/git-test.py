@@ -56,7 +56,8 @@ def check(report: dict[str, Any], *, send: bool) -> None:
     if report["calls_mount"] != expected:
         raise AssertionError(f"a mount with the tree's shape read the client: {report['calls_mount']}")
     cold, warm = report["passes"]
-    if set(cold["calls"]) != (set() if send else {"read_file"}):
+    # The project's copy of `src` reads its files in one batch (nixidae/nixidae#1735).
+    if set(cold["calls"]) != (set() if send else {"read_file", "read_files"}):
         raise AssertionError(f"a cold pass read the client for more than it lacked: {cold['calls']}")
     if warm["calls"]:
         raise AssertionError(f"a warm pass read the client: {warm['calls']}")

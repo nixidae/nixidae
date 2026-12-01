@@ -87,9 +87,20 @@ async def test(vms: Machines) -> None:
             cold, warm = report["passes"]
             if warm["calls"]:
                 raise AssertionError(f"{name}: a second pass on the same state read the client: {warm['calls']}")
-            reads = [size for hook, _, size in report["trace"] if hook == "read_file"]
-            if len(reads) != sum(cold["calls"].values()):
-                raise AssertionError(f"{name}: the trace holds other than the first pass's reads")
+            # The trace holds a line per file, a batch's files included
+            # (nixidae/nixidae#1735); the calls count a batch once.
+            trace = report["trace"]
+            reads = [size for hook, _, size in trace if hook in {"read_file", "read_files"}]
+            singles = sum(1 for hook, _, _ in trace if hook == "read_file")
+            calls = cold["calls"]
+            batches = calls.get("read_files", 0)
+            if (
+                len(reads) != len(trace)
+                or singles != calls.get("read_file", 0)
+                or sum(calls.values()) != singles + batches
+                or (len(reads) > singles) != bool(batches)
+            ):
+                raise AssertionError(f"{name}: the trace holds other than the first pass's reads: {dict(calls)}")
             sent = report["sent"]
             if run != "first" and reads:
                 raise AssertionError(f"{name} {run}: the server still read {len(reads)} files back")
@@ -113,6 +124,7 @@ async def test(vms: Machines) -> None:
                 f"  connect {seconds['connect']:.2f}s  mount {seconds['mount']:.2f}s"
                 f" sending {sent['files']} files of {sent['size']} B and {shape} B of shape"
                 f"  cold {cold['seconds']:.2f}s for {len(reads)} reads of {sum(reads)} B"
+                f" ({len(reads) - singles} in {batches} batches)"
                 f"  again {warm['seconds']:.2f}s  recorded {report['recorded']}"
             )
             if again:
