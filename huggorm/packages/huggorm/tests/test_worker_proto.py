@@ -4,7 +4,7 @@ import struct
 
 import pytest
 
-from huggorm_bindings import BuildMode, GCAction, Source, Store, read_bool, read_string
+from huggorm_bindings import BuildMode, GCAction, Source, Store, read_bool, read_int, read_string
 from huggorm_bindings.errors import NixError
 
 PATH = "/nix/store/" + "a" * 32 + "-x"
@@ -139,3 +139,14 @@ def test_a_flag_reads_as_the_daemon_reads_it(number_: int, flag: bool) -> None:
 def test_a_flag_above_one_is_refused_in_nix_words() -> None:
     with pytest.raises(NixError, match=r"^error: serialised integer 2 is too large for type 'b'$"):
         read_bool(Give(number(2)))
+
+
+def test_an_int_reads_as_the_daemon_reads_it() -> None:
+    source = Give(number((1 << 32) - 1) + b"after")
+    assert read_int(source) == (1 << 32) - 1
+    assert source.data == b"after"
+
+
+def test_an_int_above_32_bits_is_refused_in_nix_words() -> None:
+    with pytest.raises(NixError, match=r"^error: serialised integer 4294967296 is too large for type 'j'$"):
+        read_int(Give(number(1 << 32)))

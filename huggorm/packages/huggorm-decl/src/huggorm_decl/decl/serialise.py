@@ -113,6 +113,14 @@ def read_bool(source: Source) -> Bint:
     Cxx("return nix::readNum<bool>(source);")
 
 
+@needs(Local("huggorm_decl/cpp/serialise.hpp"))
+def read_int(source: Source) -> U64:
+    """Read one number from `source`: `readInt`, which is
+    `readNum<unsigned int>`. A number above 2^32 - 1 raises in Nix's
+    words."""
+    Cxx("return nix::readInt(source);")
+
+
 @needs(Local("huggorm_decl/cpp/serialise.hpp"), Local("nix/util/archive.hh"))
 def copy_nar(source: Source, sink: Sink) -> None:
     """Copy one NAR from `source` into `sink`, as `copyNAR` does. Nix
