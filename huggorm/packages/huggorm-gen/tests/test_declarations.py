@@ -395,6 +395,7 @@ def test_a_produced_class_nothing_returns_fails_the_build(tmp_path: pathlib.Path
         "NarInfo.path_info",
         "Store.add_to_store_slow",
         "Store.query_path_info",
+        "Store.read_path_info_wire",
     )
     # A dict's value is made too: on 2.35 this is the only call that
     # makes an UnkeyedRealisation (nixidae/nixidae#698).
