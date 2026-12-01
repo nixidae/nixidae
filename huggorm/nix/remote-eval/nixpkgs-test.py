@@ -33,6 +33,8 @@ CONTENTS = "/var/tmp/huggorm-contents"
 SHAPES = "/root/shapes"
 KEY = "/root/.ssh/id_ed25519"
 EDITED = "README.md"
+# A module every NixOS evaluation reads: a developer's edit.
+MODULE = "nixos/modules/services/networking/ssh/sshd.nix"
 GIT = "git -c user.name=client -c user.email=client@invalid"
 EXPRS = {
     "hello": '(import ./. { system = "x86_64-linux"; }).hello.drvPath',
@@ -45,12 +47,14 @@ EXPRS = {
 
 
 async def evaluated(
-    client: Machine, settings: dict[str, Any], expr: str, *, stored: bool, edit: bool
+    client: Machine, settings: dict[str, Any], expr: str, *, stored: bool, edit: bool, module: bool = False
 ) -> dict[str, Any]:
     # Any: vivarium's settings, and the client's JSON report read by key.
     contents = f" --contents {CONTENTS}" if stored else ""
     # A file no evaluation reads: the edit changes the tree's shape alone.
     edited = f" --edit {EDITED}" if edit else ""
+    if module:
+        edited = f" --edit {MODULE} --edit-comment"
     result = await client.succeed(
         f"{settings['python']} {settings['client']}"
         f" --server {settings['server']} --key {KEY} --python {settings['python']}"
@@ -141,4 +145,18 @@ async def test(vms: Machines) -> None:
                     f"  mount {seconds['mount_edited']:.2f}s, {edited_shape} B of shape"
                 )
             rows.append(row)
+
+    # A developer's loop: edit a module the evaluation reads, on a server
+    # that keeps every other file. The server reads the one edited file
+    # and evaluates the system again.
+    report = await evaluated(client, settings, EXPRS["nixos"], stored=True, edit=False, module=True)
+    edited = report["edited"]
+    if edited["calls"] != {"read_file": 1} or not str(report["edited_value"]).endswith(".drv"):
+        raise AssertionError(f"nixos: after a module edit the server read {edited['calls']}")
+    seconds = report["seconds"]
+    rows.append(
+        f"{settings['linkName']}  nixos module edit:  describe {seconds['describe_edited']:.2f}s"
+        f"  mount {seconds['mount_edited']:.2f}s, {report['edited_shape_sent']} B of shape"
+        f"  eval {edited['seconds']:.2f}s for {edited['calls']}"
+    )
     print(f"[test] {files} files in the client's nixpkgs\n[test] link  expression  step\n" + "\n".join(rows))

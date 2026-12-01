@@ -153,6 +153,7 @@ class Options:
     files: pathlib.Path | None
     git: bool
     edit: pathlib.Path | None
+    edit_comment: bool
     send: bool
     fetch_from: str | None
     rev: str | None
@@ -308,7 +309,12 @@ async def run(options: Options) -> Report:
                 report.recorded = len(await show.remember(reads, work_tree, shown_tree))
 
             if work_tree is not None and options.edit is not None:
-                await anyio.Path(options.root / options.edit).write_text(f"edited {time.time_ns()}\n")
+                edited_file = anyio.Path(options.root / options.edit)
+                if options.edit_comment:
+                    # A Nix file the evaluation reads stays valid, and changes.
+                    await edited_file.write_text(f"{await edited_file.read_text()}# edited {time.time_ns()}\n")
+                else:
+                    await edited_file.write_text(f"edited {time.time_ns()}\n")
                 fetched = await described(here, options.root, shapes, report, "describe_edited")
                 edited = Counted(fetched.accessor)
                 started = time.monotonic()
@@ -339,6 +345,9 @@ def main() -> None:
     parser.add_argument("--files", type=pathlib.Path, help="the files to show, one relative path a line")
     parser.add_argument("--git", action="store_true", help="ROOT is a git work tree, shown as Nix fetches it")
     parser.add_argument("--edit", type=pathlib.Path, help="with --git: edit this file, show the tree again")
+    parser.add_argument(
+        "--edit-comment", action="store_true", help="with --edit: append a Nix comment to the file, not replace it"
+    )
     parser.add_argument("--send", action="store_true", help="with --git: send the files the server lacks")
     parser.add_argument("--fetch-from", help="a git URL the server fetches itself, in place of ROOT")
     parser.add_argument("--rev", help="with --fetch-from: the commit")
@@ -372,6 +381,7 @@ def main() -> None:
         files=args.files,
         git=args.git,
         edit=args.edit,
+        edit_comment=args.edit_comment,
         send=args.send,
         fetch_from=args.fetch_from,
         rev=args.rev,
