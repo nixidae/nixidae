@@ -6,7 +6,7 @@ import pytest
 
 from huggorm_bindings import BuildMode, GCAction, Source, Store, Verbosity, read_bool, read_int, read_string
 from huggorm_bindings.errors import NixError
-from huggorm_dsl.declare import NIX_2_36
+from huggorm_dsl.declare import NIX_2_35, NIX_2_36
 
 PATH = "/nix/store/" + "a" * 32 + "-x"
 REF = "/nix/store/" + "b" * 32 + "-y"
@@ -152,6 +152,47 @@ def test_an_int_above_32_bits_is_refused_in_nix_words() -> None:
     with pytest.raises(NixError, match=r"^error: serialised integer 4294967296 is too large for type 'j'$"):
         read_int(Give(number(1 << 32)))
 
+
+SIG = "k:" + "A" * 88
+WITH_PATH = ["realisation-with-path-not-hash"]
+
+if NIX_2_35:
+
+    def test_a_drv_output_reads_as_the_daemon_reads_it() -> None:
+        source = Give(string(DRV) + string("out") + b"after")
+        key = Store("dummy://").read_drv_output_wire(source, V38, WITH_PATH)
+        assert (key.drv_path().to_string(), key.output_name()) == (DRV.removeprefix("/nix/store/"), "out")
+        assert source.data == b"after"
+
+    def test_a_realisation_reads_as_the_daemon_reads_it() -> None:
+        source = Give(string(DRV) + string("out") + string(PATH) + number(2) + string(SIG) + string(SIG) + b"after")
+        realisation = Store("dummy://").read_realisation_wire(source, V38, WITH_PATH)
+        key = realisation.id()
+        assert (key.drv_path().to_string(), key.output_name()) == (DRV.removeprefix("/nix/store/"), "out")
+        assert realisation.out_path().to_string() == PATH.removeprefix("/nix/store/")
+        assert [sig.key_name() for sig in realisation.signatures()] == ["k"]
+        assert source.data == b"after"
+
+    @pytest.mark.parametrize("read", ["read_drv_output_wire", "read_realisation_wire"])
+    def test_a_realisation_without_the_feature_is_refused_in_nix_words(read: str) -> None:
+        with pytest.raises(NixError, match="missing the 'realisation-with-path-not-hash' protocol feature"):
+            getattr(Store("dummy://"), read)(Give(string(DRV) + string("out")), V38, [])
+
+else:
+    HASH = "sha256:" + "ab" * 32
+
+    def test_a_drv_output_reads_as_the_daemon_reads_it() -> None:
+        source = Give(string(HASH + "!out") + b"after")
+        assert Store("dummy://").read_drv_output_wire(source, V38, []).to_string() == HASH + "!out"
+        assert source.data == b"after"
+
+    def test_a_realisation_reads_as_the_daemon_reads_it() -> None:
+        text = f'{{"id": "{HASH}!out", "outPath": "{PATH.removeprefix("/nix/store/")}", "signatures": ["{SIG}"]}}'
+        source = Give(string(text) + b"after")
+        realisation = Store("dummy://").read_realisation_wire(source, V38, [])
+        assert realisation.id().to_string() == HASH + "!out"
+        assert [sig.key_name() for sig in realisation.signatures()] == ["k"]
+        assert source.data == b"after"
 
 
 if NIX_2_36:

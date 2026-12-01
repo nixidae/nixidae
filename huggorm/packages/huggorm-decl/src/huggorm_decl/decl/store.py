@@ -896,6 +896,33 @@ class Store:
                 self.config, {.from = source, .version = huggorm::negotiated(version, features)}));
         """)
 
+    @needs(Local("huggorm_decl/cpp/serialise.hpp"), Local("huggorm_decl/cpp/store.hpp"))
+    def read_drv_output_wire(self, source: Source, version: U64, features: Vec[Str]) -> DrvOutput:
+        """Read a `QueryRealisation` request's key from `source`:
+        `WorkerProto::Serialise<DrvOutput>::read`.
+
+        On 2.34 one string, `<hash>!<output>`, as `DrvOutput::parse`
+        reads it. From 2.35 a store path and an output name, and only
+        with the `realisation-with-path-not-hash` feature in `features`."""
+        Cxx("""
+            return nix::WorkerProto::Serialise<nix::DrvOutput>::read(
+                self.config, {.from = source, .version = huggorm::negotiated(version, features)});
+        """)
+
+    @needs(Local("huggorm_decl/cpp/serialise.hpp"), Local("huggorm_decl/cpp/store.hpp"))
+    def read_realisation_wire(self, source: Source, version: U64, features: Vec[Str]) -> Realisation:
+        """Read a `RegisterDrvOutput` request's realisation from `source`:
+        `WorkerProto::Serialise<Realisation>::read`.
+
+        On 2.34 one string that holds the JSON `parse_realisation`
+        reads. From 2.35 the key as `read_drv_output_wire` reads it, then
+        a store path and a set of signatures, and only with the
+        `realisation-with-path-not-hash` feature in `features`."""
+        Cxx("""
+            return nix::WorkerProto::Serialise<nix::Realisation>::read(
+                self.config, {.from = source, .version = huggorm::negotiated(version, features)});
+        """)
+
     @needs(Local("huggorm_decl/cpp/serialise.hpp"), Local("huggorm_decl/cpp/derivation.hpp"))
     def read_derivation_wire(self, source: Source, name: StrView) -> BasicDerivation:
         """Read one derivation from `source` as a daemon reads it from
