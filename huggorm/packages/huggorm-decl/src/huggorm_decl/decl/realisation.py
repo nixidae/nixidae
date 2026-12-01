@@ -20,13 +20,16 @@ from huggorm_dsl.declare import (
     Local,
     Opt,
     Str,
+    StrView,
     Vec,
     binding,
     header,
     instant,
     local,
+    needs,
     produced,
     reads,
+    threading,
     wire_value,
 )
 
@@ -167,38 +170,51 @@ class Realisation:
         set's."""
 
 
-if NIX_2_35:
+@produced
+@header(Local("nix/store/realisation.hh"))
+@binding(
+    cxx="nix::UnkeyedRealisation",
+    threading="pool",
+    blocking=False,
+)
+@wire_value(
+    # PARTS, for `Realisation`'s reason: upstream compares on
+    # `outPath` alone.
+    compare="parts",
+)
+class UnkeyedRealisation:
+    """What one output of a build turned out to be, without the key.
 
-    @produced
-    @header(Local("nix/store/realisation.hh"))
-    @binding(
-        cxx="nix::UnkeyedRealisation",
-        threading="pool",
-        blocking=False,
-    )
-    @wire_value(
-        # PARTS, for `Realisation`'s reason: upstream compares on
-        # `outPath` alone.
-        compare="parts",
-    )
-    class UnkeyedRealisation:
-        """What one output of a build turned out to be, without the key.
+    Nix 2.35 answers a build with these, keyed by output name,
+    because the caller already holds the derivation. Every version
+    reads a binary cache's build-trace file as one."""
 
-        Nix 2.35 answers a build with these, keyed by output name,
-        because the caller already holds the derivation."""
+    @reads("outPath")
+    def out_path(self) -> StorePath:
+        """The store path that output turned out to be."""
 
-        @reads("outPath")
-        def out_path(self) -> StorePath:
-            """The store path that output turned out to be."""
+    @reads("signatures")
+    def signatures(self) -> Vec[Signature]:
+        """Who vouched for it. Sorted, as Nix's set keeps them."""
 
-        @reads("signatures")
-        def signatures(self) -> Vec[Signature]:
-            """Who vouched for it. Sorted, as Nix's set keeps them."""
+    @staticmethod
+    def _from_parts() -> UnkeyedRealisation:
+        """Rebuild one from the parts that crossed."""
+        Cxx("""
+            return nix::UnkeyedRealisation{
+                out_path, as_set<std::set<nix::Signature>>(signatures)};
+        """)
 
-        @staticmethod
-        def _from_parts() -> UnkeyedRealisation:
-            """Rebuild one from the parts that crossed."""
-            Cxx("""
-                return nix::UnkeyedRealisation{
-                    out_path, as_set<std::set<nix::Signature>>(signatures)};
-            """)
+
+@needs(Local("nix/store/realisation.hh"), Local("nlohmann/json.hpp"))
+@threading("pool")
+def parse_build_trace_value(text: StrView) -> UnkeyedRealisation:
+    """Read `text` as a binary cache's build-trace file, as
+    `BinaryCacheStore::queryRealisationUncached` does: `nlohmann::json::parse`,
+    then the `UnkeyedRealisation` it holds.
+
+    The file is `realisations/<id>.doi` on 2.34 and
+    `build-trace-v2/<drv>/<output>.doi` from 2.35. Raises `JSONError` for
+    text that is no JSON, and `NixError` in Nix's words for a field Nix
+    refuses."""
+    Cxx("return nlohmann::json::parse(text).get<nix::UnkeyedRealisation>();")

@@ -92,6 +92,7 @@ from huggorm_bindings import (
     Trace,
     TreeShape,
     TrustedFlag,
+    UnkeyedRealisation,
     generate_secret_key,
 )
 from huggorm_bindings.errors import (
@@ -105,7 +106,7 @@ from huggorm_bindings.errors import (
 from huggorm_dsl.declare import DETERMINATE, NIX_2_35, NIX_2_36
 
 if NIX_2_35:
-    from huggorm_bindings import LazyAttr, UnkeyedRealisation
+    from huggorm_bindings import LazyAttr
 
 HELLO = "7rjjfrn5w3z1kb2v9v0ilxmvmb2n5k1y-hello-2.12.1"
 
@@ -2029,16 +2030,10 @@ def wire_samples(chroot: Store) -> dict[str, tuple[Any, list[tuple[Any, ...]]]]:
         ),
     }
 
+    samples["UnkeyedRealisation"] = (_rebuild(UnkeyedRealisation, held, []), [(other, [Signature("k", bytes(64))])])
     if NIX_2_35:
-        # What 2.35 declares and 2.34 does not: the key-less realisation
-        # a build answers with, and a fetcher attribute computed when it
-        # is read.
-        samples.update(
-            {
-                "UnkeyedRealisation": (_rebuild(UnkeyedRealisation, held, []), [(other, [Signature("k", bytes(64))])]),
-                "LazyAttr": (_rebuild(LazyAttr, 7), [(8,), ("7",), (True,)]),
-            }
-        )
+        # What 2.35 declares and 2.34 does not: a fetcher attribute computed when it is read.
+        samples["LazyAttr"] = (_rebuild(LazyAttr, 7), [(8,), ("7",), (True,)])
     return samples
 
 
