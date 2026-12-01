@@ -34,7 +34,15 @@ import asyncssh
 
 from huggorm import remote, show, ssh
 from huggorm.session import AsyncSession
-from huggorm_bindings import FileType, SourceAccessor, Stat, Store, filesystem_accessor, input_from_attrs
+from huggorm_bindings import (
+    FileType,
+    SourceAccessor,
+    Stat,
+    Store,
+    filesystem_accessor,
+    input_from_attrs,
+    set_setting,
+)
 from huggorm_generated import AsyncEvalState, AsyncStore
 
 DUMMY = "dummy://?read-only=false"
@@ -231,6 +239,9 @@ async def sweep(target: Target) -> Sweep:
     def took(name: str, started: float, before: int) -> None:
         report.steps[name] = Timed(time.monotonic() - started, tree.calls - before)
 
+    # Nix's `path:` scheme sits behind `flakes` (`path.cc:185` of 2.35);
+    # Determinate turns it on by default, upstream does not.
+    set_setting("extra-experimental-features", "flakes")
     async with AsyncSession(DUMMY) as local:
         here = local.eval(local.store())
         started = time.monotonic()
