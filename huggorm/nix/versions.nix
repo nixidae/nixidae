@@ -109,6 +109,10 @@ let
   # `CachingSourceAccessor`.
   dumpPath = patch "nix-dump-path-forwards";
   dumpPath234 = patch "nix-2.34-dump-path-forwards";
+  # A filtered source is sent to the store only when the store lacks it:
+  # sg1's render sent 453 MiB of valid paths per evaluation
+  # (nixidae/nixidae#1763).
+  filteredSource = patch "nix-filtered-source-checks-the-store";
 
   determinate = import ./determinate.nix { inherit pkgs sources; };
 in
@@ -140,6 +144,7 @@ in
       openTelemetryClient234
       rootCells
       dumpPath234
+      filteredSource
     ];
   };
   nix_2_35 = {
@@ -166,6 +171,7 @@ in
       openTelemetryClient235
       rootCells
       dumpPath
+      filteredSource
     ];
   };
   # Unpinned on purpose: it follows nixpkgs' `nixComponents_git`, so a
@@ -196,6 +202,7 @@ in
       openTelemetryClient236
       rootCells
       dumpPath
+      filteredSource
     ];
     # Nix master uses `#embed`, which needs GCC 15. Every PyPA image
     # ships gcc-toolset-14 (nixidae/nixidae#660).
@@ -246,6 +253,7 @@ in
       evalStoreCopy
       recordDerivationsDeterminate
       setOptionsByName235
+      filteredSource
     ];
     # The fork's collector is newer bdwgc: the same five changes as
     # `boehmgcPatches` below, where its code moved.

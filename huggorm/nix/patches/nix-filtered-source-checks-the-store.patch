@@ -1,0 +1,39 @@
+Send a source path to the store only when the store lacks it.
+
+`fetchToStore2` (src/libfetchers/fetch-to-store.cc) caches a copy only
+for a path with no filter. A filtered source -- `lib.cleanSource`,
+`lib.fileset`, `builtins.path { filter = ...; }` -- reaches
+`store.addToStore` on every evaluation, and over a daemon that streams
+the whole dump for the daemon to find the path valid already.
+
+Measured on sg1's render (nixidae/nixidae#1763): 453 MiB to the daemon
+per evaluation, about 900 `AddToStore` calls, every one valid; pynixd
+spent 15.0 s on them.
+
+The copy is named first now, as `DryRun` names it, and added only when
+`isValidPath` says no, with the temproot before the check as the cached
+branch has it. A path the store lacks is read twice, once to name it and
+once to add it.
+
+diff -ruN a/src/libfetchers/fetch-to-store.cc b/src/libfetchers/fetch-to-store.cc
+--- a/src/libfetchers/fetch-to-store.cc	2026-12-01 19:46:21.560139902 +0100
++++ b/src/libfetchers/fetch-to-store.cc	2026-12-01 19:46:21.761141372 +0100
+@@ -116,6 +116,18 @@
+                   return std::make_pair(storePath, hash);
+               }()
+             : [&]() {
++                  /* Nothing above caches a filtered path, so every evaluation gets here. Name the
++                     copy first, and send it only when the store lacks it: a daemon would read the
++                     whole dump to learn it holds it already. The temproot comes first, as above. */
++                  if (!repair) {
++                      auto [storePath, hash] =
++                          store.computeStorePath(name, path, method, HashAlgorithm::SHA256, {}, filter2);
++                      store.addTempRoot(storePath);
++                      if (store.isValidPath(storePath)) {
++                          debug("source path '%s' is valid in the store as '%s'", path, store.printStorePath(storePath));
++                          return std::make_pair(storePath, hash);
++                      }
++                  }
+                   // FIXME: ideally addToStore() would return the hash
+                   // right away (like computeStorePath()).
+                   auto storePath = store.addToStore(name, path, method, HashAlgorithm::SHA256, {}, filter2, repair);
