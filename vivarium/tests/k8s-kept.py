@@ -10,9 +10,11 @@ plane's kept containerd.
 from __future__ import annotations
 
 import shutil
+from pathlib import Path
 
 import anyio
 from vivarium_k8s import CONTROL_PLANE_TAINT, bring_up, kubectl, load_images, until
+from vivarium_k8s.images import held_images, image_ids
 from vivarium_runner import Machine, Machines
 
 PROBE = "kept-probe"
@@ -65,6 +67,25 @@ async def load(vms: Machines, cp: Machine) -> None:
     await cp.succeed(f"kubectl apply --filename - <<'EOF'\n{pod('loaded')}EOF")
     await state(cp, "loaded", "phase", "Running")
     print(f"[k8s-kept] loaded {IMAGE} into {sorted(loaded)}; its pod runs", flush=True)
+    await same_tag(vms, cp, copy)
+
+
+async def held(cp: Machine) -> str | None:
+    return held_images((await cp.succeed("crictl images -o json")).stdout).get(IMAGE)
+
+
+async def same_tag(vms: Machines, cp: Machine, first: Path) -> None:
+    """A load skips an image the node holds with the same ID, and replaces
+    one a rebuild gave the same tag."""
+    second = Path(vms.settings["rebuilt"])
+    original, rebuilt = image_ids(first)[IMAGE], image_ids(second)[IMAGE]
+    if original is None or rebuilt is None or original == rebuilt:
+        raise RuntimeError(f"the two builds of {IMAGE} need two known IDs: {original}, {rebuilt}")
+    for tarball, wanted in [(first, original), (second, rebuilt), (first, original)]:
+        await load_images(vms, [tarball], [cp.name])
+        if (found := await held(cp)) != wanted:
+            raise RuntimeError(f"after loading {tarball.name}, {cp.name} holds {IMAGE} as {found}, not {wanted}")
+    print(f"[k8s-kept] a rebuild of {IMAGE} under the same tag replaced it, and back", flush=True)
 
 
 async def test(vms: Machines) -> None:

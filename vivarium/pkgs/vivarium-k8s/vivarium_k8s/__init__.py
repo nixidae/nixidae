@@ -36,7 +36,7 @@ import anyio
 from vivarium_runner.machine import Machine, MachineError
 from vivarium_runner.machines import Issuer, Machines
 
-from .images import ImageError as ImageError, image_refs, latest, listed_as, store_path
+from .images import ImageError as ImageError, already_held, held_images, image_ids, latest, listed_as, store_path
 
 
 class NodeFacts(TypedDict):
@@ -979,7 +979,9 @@ IMPORT_TIMEOUT = 10 * 60
 async def load_images(vms: Machines, tarballs: Sequence[str | Path], on: Sequence[str] = ()) -> dict[str, list[str]]:
     """Import *tarballs* into the container runtime of the nodes *on*, by
     default every node: `docker save` or OCI archives, gzipped or not, each
-    image whole. Returns the images each node now has, by node.
+    image whole. Returns the images each node now has, by node. A node
+    whose runtime holds every image of a tarball under the same ID skips
+    that tarball.
 
     A tarball in the host's store reaches a node through its store view;
     one outside it is linked into the node's `/artifacts` and removed after
@@ -994,16 +996,26 @@ async def load_images(vms: Machines, tarballs: Sequence[str | Path], on: Sequenc
         raise MachineError(f"no node {absent} in this run")
     sources = [Path(tarball).resolve() for tarball in tarballs]
     try:
-        refs = {source: await anyio.to_thread.run_sync(image_refs, source) for source in sources}
+        images = {source: await anyio.to_thread.run_sync(image_ids, source) for source in sources}
     except ImageError as error:
         raise MachineError(str(error)) from error
+    refs = {source: sorted(found) for source, found in images.items()}
+    wanted = sorted({ref for found in refs.values() for ref in found})
     loaded: dict[str, list[str]] = {}
 
     async def one(vm: Machine) -> None:
         staged: list[Path] = []
         inside: list[str] = []
+        # A runtime that does not answer holds nothing: import everything.
+        listing = await vm.execute("crictl images -o json", timeout=60)
+        held = held_images(listing.stdout) if listing.returncode == 0 else {}
+        todo = [source for source in sources if not already_held(images[source], held)]
+        if not todo:
+            vm.say(f"[k8s] {vm.name}: already holds {', '.join(source.name for source in sources)}")
+            loaded[vm.name] = wanted
+            return
         try:
-            for source in sources:
+            for source in todo:
                 kept = store_path(source)
                 if kept is not None:
                     await vm.add_paths([str(kept)])
@@ -1014,13 +1026,12 @@ async def load_images(vms: Machines, tarballs: Sequence[str | Path], on: Sequenc
                 await anyio.to_thread.run_sync(_stage, source, target)
                 staged.append(target)
                 inside.append(f"/artifacts/{LOADS}/{target.name}")
-            vm.say(f"[k8s] {vm.name}: importing {', '.join(source.name for source in sources)}")
+            vm.say(f"[k8s] {vm.name}: importing {', '.join(source.name for source in todo)}")
             listed = await vm.succeed("vivarium-k8s-import " + shlex.join(inside), timeout=IMPORT_TIMEOUT)
         finally:
             for target in staged:
                 target.unlink(missing_ok=True)
-        present = set(listed.stdout.split())
-        wanted = sorted({ref for found in refs.values() for ref in found})
+        present = set(listed.stdout.split()) | held.keys()
         missing = [ref for ref in wanted if not listed_as(ref) & present]
         if missing:
             raise MachineError(f"[{vm.name}] the runtime lists no {missing} after the import:\n{listed.stdout}")

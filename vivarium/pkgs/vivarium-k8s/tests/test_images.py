@@ -7,7 +7,17 @@ import tarfile
 from pathlib import Path
 
 import pytest
-from vivarium_k8s.images import ImageError, image_refs, latest, listed_as, normalized, store_path
+from vivarium_k8s.images import (
+    ImageError,
+    already_held,
+    held_images,
+    image_ids,
+    image_refs,
+    latest,
+    listed_as,
+    normalized,
+    store_path,
+)
 
 
 def archive(path: Path, files: dict[str, object], *, gzipped: bool = False) -> Path:
@@ -79,6 +89,63 @@ def test_podman_lists_a_hub_image_under_localhost() -> None:
 )
 def test_latest(ref: str, pulled: bool) -> None:
     assert latest(ref) is pulled
+
+
+A: str = "a" * 64
+B: str = "b" * 64
+
+
+def test_a_docker_save_archive_names_its_config(tmp_path: Path) -> None:
+    tarball = archive(tmp_path / "x.tar", {"manifest.json": [{"Config": f"{A}.json", "RepoTags": ["ghcr.io/a/b:3"]}]})
+    assert image_ids(tarball) == {"ghcr.io/a/b:3": A}
+
+
+def test_an_oci_archive_names_its_config_through_the_manifest(tmp_path: Path) -> None:
+    tarball = archive(
+        tmp_path / "x.tar",
+        {
+            "index.json": {
+                "manifests": [
+                    {"digest": f"sha256:{B}", "annotations": {"org.opencontainers.image.ref.name": "ghcr.io/a/b:3"}},
+                    {"digest": "sha256:" + "c" * 64, "annotations": {"io.containerd.image.name": "ghcr.io/a/c:1"}},
+                ]
+            },
+            f"blobs/sha256/{B}": {"config": {"digest": f"sha256:{A}"}},
+        },
+    )
+    # The second manifest's blob is not in the archive: no ID, so never held.
+    assert image_ids(tarball) == {"ghcr.io/a/b:3": A, "ghcr.io/a/c:1": None}
+
+
+CRICTL = json.dumps(
+    {
+        "images": [
+            {"id": f"sha256:{A}", "repoTags": ["ghcr.io/a/b:3"]},
+            {"id": B, "repoTags": ["localhost/app:1"]},
+            {"id": "sha256:" + "d" * 64, "repoTags": None},
+        ]
+    }
+)
+
+
+def test_held_images_reads_crictl() -> None:
+    assert held_images(CRICTL) == {"ghcr.io/a/b:3": A, "localhost/app:1": B}
+
+
+@pytest.mark.parametrize(
+    ("images", "held"),
+    [
+        ({"ghcr.io/a/b:3": A}, True),
+        # podman's name for a Docker Hub image.
+        ({"docker.io/library/app:1": B}, True),
+        # The same tag, rebuilt: it has to replace the old one.
+        ({"ghcr.io/a/b:3": B}, False),
+        ({"ghcr.io/a/b:3": None}, False),
+        ({"ghcr.io/a/b:3": A, "ghcr.io/a/b:4": A}, False),
+    ],
+)
+def test_already_held(images: dict[str, str | None], held: bool) -> None:
+    assert already_held(images, held_images(CRICTL)) is held
 
 
 def test_store_path() -> None:

@@ -30,15 +30,22 @@ let
     };
   };
   # Self-contained: its layers hold busybox, not links into the store.
-  loaded = pkgs.dockerTools.buildLayeredImage {
-    name = "vivarium.test/loaded";
-    tag = "1";
-    contents = [ pkgs.pkgsStatic.busybox ];
-  };
+  image =
+    extraCommands:
+    pkgs.dockerTools.buildLayeredImage {
+      name = "vivarium.test/loaded";
+      tag = "1";
+      contents = [ pkgs.pkgsStatic.busybox ];
+      inherit extraCommands;
+    };
+  loaded = image "";
+  # The same tag, other content: a load has to replace it, not skip it.
+  rebuilt = image "echo rebuilt > rebuilt";
   run = mkTest {
     name = "k8s-kept";
     vivarium.recipes.kubernetes.enable = true;
     settings.loaded = "${loaded}";
+    settings.rebuilt = "${rebuilt}";
     phases.up = {
       script = ../k8s-kept.py;
       after = [ "boot" ];

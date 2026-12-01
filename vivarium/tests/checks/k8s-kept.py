@@ -17,6 +17,7 @@ from pathlib import Path
 from harness import Driven
 
 RESUMED = "[k8s] cp: resumes the kept cluster"
+SKIPPED = "[k8s] cp: already holds"
 
 
 def main() -> None:
@@ -34,6 +35,9 @@ def main() -> None:
         # of it that leaves the sandbox.
         if (RESUMED in log) != (run == 2):
             driven.fail(f"run {run}: {'no' if run == 2 else 'a'} resume of the kept cluster")
+        # tests/k8s-kept.py loads an image cp already holds.
+        if run == 1 and SKIPPED not in log:
+            driven.fail("run 1: a load of an image cp holds imported it again")
         kept = json.loads((environment / "state.json").read_text())
         if "probe" not in kept["keys"] or kept["outcomes"].get("up") != "passed":
             driven.fail(f"after run {run}, state.json is {kept}")
