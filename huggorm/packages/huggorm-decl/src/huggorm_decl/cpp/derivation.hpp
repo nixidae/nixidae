@@ -58,6 +58,28 @@ inline nix::StorePathSet input_srcs(const nix::Derivation & drv)
 #endif
 }
 
+/** A `BasicDerivation`'s inputs: 2.36 names the set `inputs`. */
+inline const nix::StorePathSet & input_srcs(const nix::BasicDerivation & drv)
+{
+#ifdef HUGGORM_FULL_INPUTS
+    return drv.inputs;
+#else
+    return drv.inputSrcs;
+#endif
+}
+
+/** A derivation as a daemon reads one from a `BuildDerivation` request. */
+inline nix::BasicDerivation read_derivation(nix::Source & in, const nix::StoreDirConfig & store, std::string_view name)
+{
+    nix::BasicDerivation drv;
+#ifdef HUGGORM_ATERM_FREE
+    nix::derivation::read(in, store, drv, name);
+#else
+    nix::readDerivation(in, store, drv, name);
+#endif
+    return drv;
+}
+
 /** The derivations the build needs, and which of their outputs. */
 inline auto input_drvs(const nix::Derivation & drv)
 {

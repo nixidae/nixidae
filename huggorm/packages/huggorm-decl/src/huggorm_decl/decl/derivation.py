@@ -253,3 +253,57 @@ class Derivation:
         One entry of what `nix derivation show` prints, and what
         `Store.add_derivation` takes back."""
         Cxx("return nlohmann::json(self).dump();")
+
+
+@produced
+@header(Local("nix/store/derivations.hh"))
+@binding(
+    cxx="nix::BasicDerivation",
+    threading="pool",
+    blocking=False,
+)
+class BasicDerivation:
+    """A derivation with no input derivations: what a `BuildDerivation`
+    request carries. Its inputs are store paths only.
+
+    Not a base of `Derivation` on every lane: 2.36 makes the two
+    separate instantiations of one template."""
+
+    @reads("name")
+    def name(self) -> Str:
+        """The name, without `.drv`."""
+
+    @reads("platform")
+    def system(self) -> Str:
+        """The system it builds on, such as `x86_64-linux`."""
+
+    @reads("builder")
+    def builder(self) -> Str:
+        """The program the build runs."""
+
+    @reads("args")
+    def args(self) -> Vec[Str]:
+        """The builder's arguments, in order."""
+
+    @reads("env")
+    def env(self) -> Map[Str]:
+        """The builder's environment, without `__json`."""
+
+    @needs(Local("huggorm_decl/cpp/derivation.hpp"))
+    def input_srcs(self) -> Vec[StorePath]:
+        """Store paths the build reads."""
+        Cxx("return as_list(huggorm::input_srcs(self));")
+
+    @reads("outputs")
+    def outputs(self) -> Map[DerivationOutput]:
+        """Each output by name, and how it is addressed."""
+
+    @needs(Local("nlohmann/json.hpp"))
+    def structured_attrs(self) -> Opt[Str]:
+        """The structured attributes as JSON text, or None when the
+        derivation passes its attributes as environment variables."""
+        Cxx("""
+            if (!self.structuredAttrs)
+                return std::nullopt;
+            return nlohmann::json(self.structuredAttrs->structuredAttrs).dump();
+        """)

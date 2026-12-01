@@ -12,7 +12,7 @@ what makes this testable in a build sandbox.
 # import - nothing here runs, so this costs a parse.
 from huggorm_decl.decl.build_result import KeyedBuildResult
 from huggorm_decl.decl.content_address import ContentAddress
-from huggorm_decl.decl.derivation import Derivation
+from huggorm_decl.decl.derivation import BasicDerivation, Derivation
 from huggorm_decl.decl.derived_path import DerivedPath
 from huggorm_decl.decl.gc import GCOptions, GCResults
 from huggorm_decl.decl.hash import Hash
@@ -827,6 +827,18 @@ class Store:
             return nix::WorkerProto::Serialise<nix::ValidPathInfo>::read(
                 self.config, {.from = source, .version = negotiated});
         """)
+
+    @needs(Local("huggorm_decl/cpp/serialise.hpp"), Local("huggorm_decl/cpp/derivation.hpp"))
+    def read_derivation_wire(self, source: Source, name: StrView) -> BasicDerivation:
+        """Read one derivation from `source` as a daemon reads it from
+        a `BuildDerivation` request: `readDerivation(Source &, ...)`,
+        after the request's `.drv` path.
+
+        `name` is the derivation's name without `.drv`, which a fixed
+        output's path is checked against on 2.36. Each output needs
+        the experimental features of this process, as the daemon's
+        do. Reads nothing after the derivation."""
+        Cxx("return huggorm::read_derivation(source, self.config, name);")
 
     # Pure string work: no daemon, no lock, no file. Releasing
     # the GIL around it costs two thread-state transitions to
