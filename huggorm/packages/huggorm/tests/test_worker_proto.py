@@ -4,12 +4,14 @@ import struct
 
 import pytest
 
-from huggorm_bindings import Source, Store
+from huggorm_bindings import BuildMode, GCAction, Source, Store
 from huggorm_bindings.errors import NixError
 
 PATH = "/nix/store/" + "a" * 32 + "-x"
 REF = "/nix/store/" + "b" * 32 + "-y"
+DRV = "/nix/store/" + "c" * 32 + "-z.drv"
 NAR_HASH = "0" * 63 + "1"
+V38 = (1 << 8) | 38
 
 
 def number(n: int) -> bytes:
@@ -54,4 +56,50 @@ def test_a_path_info_reads_as_the_daemon_reads_it(version: int, newer: bool) -> 
 def test_a_path_info_is_refused_in_nix_words() -> None:
     data = path_info(newer=True).replace(string(NAR_HASH), string("nope"))
     with pytest.raises(NixError, match="nope"):
-        Store("dummy://").read_path_info_wire(Give(data), (1 << 8) | 38, [])
+        Store("dummy://").read_path_info_wire(Give(data), V38, [])
+
+
+def test_derived_paths_read_as_the_daemon_reads_them() -> None:
+    store = Store("dummy://")
+    source = Give(number(2) + string(PATH) + string(DRV + "!out,dev") + b"after")
+    paths = store.read_derived_paths_wire(source, V38, [])
+    assert [store.print_derived_path(p) for p in paths] == [PATH, DRV + "^dev,out"]
+    assert source.data == b"after"
+
+
+def test_a_derived_path_is_refused_in_nix_words() -> None:
+    with pytest.raises(NixError, match="not in the Nix store"):
+        Store("dummy://").read_derived_paths_wire(Give(number(1) + string("/elsewhere/x")), V38, [])
+
+
+@pytest.mark.parametrize(
+    ("number_", "mode"), [(0, BuildMode.NORMAL), (1, BuildMode.REPAIR), (2, BuildMode.CHECK)]
+)
+def test_a_build_mode_reads_as_the_daemon_reads_it(number_: int, mode: BuildMode) -> None:
+    source = Give(number(number_) + b"after")
+    assert Store("dummy://").read_build_mode_wire(source, V38, []) == mode
+    assert source.data == b"after"
+
+
+@pytest.mark.parametrize(
+    ("number_", "words"), [(3, "^error: Invalid build mode$"), (256, "^error: serialised integer 256 is too large for type 'h'$")]
+)
+def test_a_build_mode_is_refused_in_nix_words(number_: int, words: str) -> None:
+    with pytest.raises(NixError, match=words):
+        Store("dummy://").read_build_mode_wire(Give(number(number_)), V38, [])
+
+
+@pytest.mark.parametrize(("number_", "action"), [(0, GCAction.RETURN_LIVE), (3, GCAction.DELETE_SPECIFIC)])
+def test_a_gc_action_reads_as_the_daemon_reads_it(number_: int, action: GCAction) -> None:
+    source = Give(number(number_) + b"after")
+    assert Store("dummy://").read_gc_action_wire(source, V38, []) == action
+    assert source.data == b"after"
+
+
+@pytest.mark.parametrize(
+    ("number_", "words"),
+    [(4, "^error: Invalid GC action$"), (1 << 32, "^error: serialised integer 4294967296 is too large for type 'j'$")],
+)
+def test_a_gc_action_is_refused_in_nix_words(number_: int, words: str) -> None:
+    with pytest.raises(NixError, match=words):
+        Store("dummy://").read_gc_action_wire(Give(number(number_)), V38, [])

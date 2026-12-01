@@ -27,6 +27,7 @@ from huggorm_decl.decl.words import (
     BuildMode,
     ContentAddressMethod,
     FileSerialisationMethod,
+    GCAction,
     HashAlgorithm,
     TrustedFlag,
 )
@@ -823,6 +824,46 @@ class Store:
         Cxx("""
             return nix::WorkerProto::Serialise<nix::ValidPathInfo>::read(
                 self.config, {.from = source, .version = huggorm::negotiated(version, features)});
+        """)
+
+    # `worker-protocol-impl.hh` defines the length-prefixed reader of a
+    # `std::vector`; libstore exports no instance of it for `DerivedPaths`.
+    @needs(
+        Local("huggorm_decl/cpp/serialise.hpp"),
+        Local("huggorm_decl/cpp/store.hpp"),
+        Local("nix/store/worker-protocol-impl.hh"),
+    )
+    def read_derived_paths_wire(self, source: Source, version: U64, features: Vec[Str]) -> Vec[DerivedPath]:
+        """Read the targets of a `BuildPaths` request from `source`:
+        `WorkerProto::Serialise<DerivedPaths>::read`, a count and then
+        each path as a string.
+
+        `version` and `features` as `read_path_info_wire` takes them.
+        From 1.30 on a path is `DerivedPath::parseLegacy`'s `!` form.
+        Reads nothing after the last path."""
+        Cxx("""
+            return nix::WorkerProto::Serialise<nix::DerivedPaths>::read(
+                self.config, {.from = source, .version = huggorm::negotiated(version, features)});
+        """)
+
+    @needs(Local("huggorm_decl/cpp/serialise.hpp"), Local("huggorm_decl/cpp/store.hpp"))
+    def read_build_mode_wire(self, source: Source, version: U64, features: Vec[Str]) -> BuildMode:
+        """Read a build request's mode from `source`:
+        `WorkerProto::Serialise<BuildMode>::read`, one number that
+        must fit a `uint8_t` and name a mode."""
+        Cxx("""
+            return huggorm::as_word(nix::WorkerProto::Serialise<nix::BuildMode>::read(
+                self.config, {.from = source, .version = huggorm::negotiated(version, features)}));
+        """)
+
+    @needs(Local("huggorm_decl/cpp/serialise.hpp"), Local("huggorm_decl/cpp/store.hpp"))
+    def read_gc_action_wire(self, source: Source, version: U64, features: Vec[Str]) -> GCAction:
+        """Read a `CollectGarbage` request's action from `source`:
+        `WorkerProto::Serialise<GCAction>::read`, one number that must
+        fit an `unsigned int` and name an action."""
+        Cxx("""
+            return huggorm::as_word(nix::WorkerProto::Serialise<nix::GCAction>::read(
+                self.config, {.from = source, .version = huggorm::negotiated(version, features)}));
         """)
 
     @needs(Local("huggorm_decl/cpp/serialise.hpp"), Local("huggorm_decl/cpp/derivation.hpp"))
