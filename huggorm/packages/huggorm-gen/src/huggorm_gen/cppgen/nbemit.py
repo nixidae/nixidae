@@ -55,7 +55,7 @@ goes in a helper the declaration names.
 from collections.abc import Iterator, Sequence
 from typing import assert_never
 
-from huggorm_dsl.declare import OPT, Crossing, Cxx, Holder, Include, Local, Std, Threading
+from huggorm_dsl.declare import OPT, Caster, Crossing, Cxx, Holder, Include, Local, Std, Threading, caster_line
 from huggorm_dsl.read import Body
 from huggorm_gen import ir
 from huggorm_gen.cxx import NAMESPACE, fact
@@ -925,7 +925,7 @@ class Emitter:
         first version only walked the parameters - which held while the
         only return was a string_view and stopped the moment one was a
         vector."""
-        casters: set[str] = set()
+        casters: set[Caster] = set()
         declared: set[Include] = set()
 
         def note(t: ir.TypeRef | None) -> None:
@@ -974,7 +974,7 @@ class Emitter:
         out = ["#include <nanobind/nanobind.h>"]
         if any(_virtuals(cls) for cls in classes):
             out.append("#include <nanobind/trampoline.h>")
-        out += [f"#include <nanobind/stl/{c}.h>" for c in sorted(casters)]
+        out += sorted({caster_line(c) for c in casters})
         if any(cls.wire is Crossing.VALUE and cls.semantics.text for cls in classes):
             # std::hash lives in <functional>, and the value hash uses it.
             out.append("#include <functional>")

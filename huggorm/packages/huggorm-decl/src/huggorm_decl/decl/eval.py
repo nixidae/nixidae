@@ -1226,25 +1226,23 @@ class LogField:
     def integer(self) -> I64:
         """The number, when `is_int`. Zero otherwise."""
 
-    # The wire reads `text_bytes`: a log line is bytes Nix raised, and
-    # `text` decodes strict UTF-8, so the crossing would fail on the
-    # first line no decoder accepts (nixidae/nixidae#664).
+    # The wire reads `text_bytes`: a log line is bytes Nix raised
+    # (nixidae/nixidae#664).
     @reads("text")
     @wire_read("text_bytes")
     def text(self) -> Str:
         """The string, when not `is_int`. Empty otherwise.
 
-        Strict UTF-8, so a line in any other encoding raises here
-        and reads through `text_bytes`."""
+        A byte that is no UTF-8 reads as a lone surrogate
+        (`cpp/strings.hpp`); `text_bytes` gives the bytes."""
 
     @local
     @reads("text")
     def text_bytes(self) -> Bytes:
         """The bytes of `text`, exactly as Nix raised them.
 
-        `text` decodes strict UTF-8, so a builder that prints anything
-        else fails that call. A log carries bytes and not text, and the
-        decoder belongs to the caller."""
+        A log carries bytes and not text, and the decoder belongs to
+        the caller."""
         # nixidae/nixidae#664
 
 
@@ -1335,7 +1333,7 @@ class LogRecord:
         call."""
 
     # Like the field's: the wire reads `text_bytes`, because a message
-    # is bytes Nix raised and `text` decodes strict UTF-8.
+    # is bytes Nix raised.
     @reads("text")
     @wire_read("text_bytes")
     def text(self) -> Str:
@@ -1344,8 +1342,8 @@ class LogRecord:
         An error arrives RENDERED, the way `JSONLogger` renders one,
         and `info` holds its parts.
 
-        Strict UTF-8, like the field's: a message Nix raised as other
-        bytes raises here and reads through `text_bytes`."""
+        A byte that is no UTF-8 reads as a lone surrogate, like the
+        field's; `text_bytes` gives the bytes."""
         # logging.cc:283
 
     @local

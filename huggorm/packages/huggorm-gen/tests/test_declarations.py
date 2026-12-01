@@ -20,6 +20,7 @@ from typing import Any
 import pytest
 
 from huggorm_decl import PRELUDE
+from huggorm_dsl.declare import STRINGS, Caster
 
 BRANCHED = '''"""Two exception classes, one behind a version."""
 
@@ -2624,7 +2625,8 @@ def test_a_vocabulary_converts_with_no_body(tmp_path: pathlib.Path) -> None:
 
 def test_a_vocabulary_crosses_with_the_string_caster(tmp_path: pathlib.Path) -> None:
     """A member is the string a parser takes, so its caster is the
-    string one, decided by the class and not by its spelling."""
+    string one, huggorm's own (`STRINGS`), decided by the class and not
+    by its spelling."""
     from huggorm_dsl.corpus import Corpus
     from huggorm_gen import ir
 
@@ -2633,7 +2635,7 @@ def test_a_vocabulary_crosses_with_the_string_caster(tmp_path: pathlib.Path) -> 
     store = next(c for c in unit.classes if c.name == "Store")
     answer = next(m for m in store.bound if m.name == "answer").returns
     assert answer is not None
-    assert (answer.cxx, answer.caster) == ("std::string", "string")
+    assert (answer.cxx, answer.caster) == ("std::string", STRINGS)
 
 
 @pytest.mark.parametrize(
@@ -3017,8 +3019,8 @@ class Store:
 @pytest.mark.parametrize(
     ("alias", "param", "value", "caster"),
     [
-        ("Str", "const std::string &", "std::string", "string"),
-        ("StrView", "std::string_view", "std::string_view", "string_view"),
+        ("Str", "const std::string &", "std::string", STRINGS),
+        ("StrView", "std::string_view", "std::string_view", STRINGS),
         ("Bint", "bool", "bool", None),
         ("Bytes", "const nb::bytes &", "nb::bytes", None),
         ("U64", "std::uint64_t", "std::uint64_t", None),
@@ -3030,7 +3032,7 @@ class Store:
     ],
 )
 def test_a_leaf_is_spelled_by_the_cxx_its_alias_carries(
-    tmp_path: pathlib.Path, alias: str, param: str, value: str, caster: str | None
+    tmp_path: pathlib.Path, alias: str, param: str, value: str, caster: Caster | None
 ) -> None:
     """The alias states the whole C++ fact - spelling, caster and
     whether a parameter takes it by reference - so no emitter table

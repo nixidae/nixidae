@@ -121,6 +121,14 @@ class Local:
 
 type Include = Std | Local
 
+type Caster = str | Include
+"""The header that casts a type: nanobind's `<nanobind/stl/{name}.h>` by its name, or one of huggorm's."""
+
+
+def caster_line(caster: Caster) -> str:
+    """The `#include` that brings `caster` in."""
+    return f"#include <nanobind/stl/{caster}.h>" if isinstance(caster, str) else caster.line
+
 
 def require_includes(said: str, headers: tuple[object, ...]) -> tuple[Include, ...]:
     """`headers`, refused unless each is an `Include`. The kind says
@@ -141,9 +149,9 @@ class Cxx:
 
     `spelling` is the C++ type by value, and `includes` the headers
     that declare it. A container's spelling is a template: `{}` is
-    what it holds. `caster` names the nanobind caster header it
-    needs, `<nanobind/stl/{caster}.h>`, or None when nanobind casts it
-    with no extra header. `by_ref` makes a parameter take it by const
+    what it holds. `caster` is the header that casts it: a name for
+    nanobind's own, `<nanobind/stl/{caster}.h>`, an `Include` for one
+    of huggorm's, or None when nanobind casts it with no extra header. `by_ref` makes a parameter take it by const
     reference.
 
     `width` is the wire scalar for an integer a sint64 cannot hold:
@@ -151,7 +159,7 @@ class Cxx:
     needs it, and a service parameter cannot say it (nixidae/nixidae#616)."""
 
     spelling: str
-    caster: str | None = None
+    caster: Caster | None = None
     by_ref: bool = False
     width: Scalar | None = None
     includes: tuple[Include, ...] = ()
@@ -161,7 +169,7 @@ class Cxx:
         return self.spelling.format(held)
 
     @property
-    def param(self) -> tuple[str, str | None]:
+    def param(self) -> tuple[str, Caster | None]:
         """The parameter spelling and its caster."""
         return (f"const {self.spelling} &" if self.by_ref else self.spelling, self.caster)
 
@@ -259,11 +267,14 @@ DETERMINATE: bool = NIX_FORK == "determinate"
 #
 # Each carries its whole C++ fact. No emitter keeps a table that maps a
 # Python type to C++, so the alias is the only place to say it.
-STRING = Cxx("std::string", "string", by_ref=True, includes=(Std("string"),))
+# Text is bytes in Nix, so huggorm casts it with `surrogateescape` and
+# never with nanobind's strict casters: `cpp/strings.hpp` says why.
+STRINGS = Local("huggorm_decl/cpp/strings.hpp")
+STRING = Cxx("std::string", STRINGS, by_ref=True, includes=(Std("string"),))
 Str = Annotated[str, STRING]
 # nanobind's string_view caster copies the text into a Python str, so
 # a view that outlives its owner never reaches Python.
-StrView = Annotated[str, Cxx("std::string_view", "string_view", includes=(Std("string_view"),))]
+StrView = Annotated[str, Cxx("std::string_view", STRINGS, includes=(Std("string_view"),))]
 Bint = Annotated[bool, Cxx("bool")]
 # Bytes, not text. The difference is above the boundary: a store holds
 # FILES, and the hash that names a store path is a hash of exactly
@@ -352,7 +363,8 @@ type Vec[T] = Annotated[list[T], VEC]
 # `std::map`, which is what libstore keeps every map in - `OutputPathMap`
 # and `SingleDrvOutputs` are both one. Keyed by a name only: the codec
 # unpacks with `strict_map_key`, and a Nix attribute name is a string.
-MAP = Cxx("std::map<std::string, {}>", "map", includes=(Std("map"), Std("string")))
+# The key is a `std::string`, cast by `STRINGS` as every other one is.
+MAP = Cxx("std::map<std::string, {}>", "map", includes=(Std("map"), Std("string"), STRINGS))
 type Map[V] = Annotated[dict[str, V], MAP]
 OPT = Cxx("std::optional<{}>", "optional", includes=(Std("optional"),))
 type Opt[T] = Annotated[T | None, OPT]

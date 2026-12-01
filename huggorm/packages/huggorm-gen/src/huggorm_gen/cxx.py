@@ -11,7 +11,7 @@ import json
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Protocol
 
-from huggorm_dsl.declare import STRING, Crossing, Cxx, Decl, DeclKind
+from huggorm_dsl.declare import STRING, Caster, Crossing, Cxx, Decl, DeclKind
 from huggorm_dsl.read import Class, Param
 
 if TYPE_CHECKING:
@@ -114,7 +114,7 @@ def fact(python: str, said: Cxx | None) -> Cxx:
     return said
 
 
-def value(t: TypeRef, known: Mapping[str, Class]) -> tuple[str, str | None]:
+def value(t: TypeRef, known: Mapping[str, Class]) -> tuple[str, Caster | None]:
     """A declared type as C++ carries it BY VALUE, and its caster.
 
     The value form, not the parameter form. A return is a value, a
@@ -163,7 +163,7 @@ def value(t: TypeRef, known: Mapping[str, Class]) -> tuple[str, str | None]:
     return entry.spelling, entry.caster
 
 
-def param(t: TypeRef, known: Mapping[str, Class]) -> tuple[str, str | None]:
+def param(t: TypeRef, known: Mapping[str, Class]) -> tuple[str, Caster | None]:
     """The C++ spelling of a declared type, and the caster it needs.
 
     A BOUND type - one naming another declared class - is spelled

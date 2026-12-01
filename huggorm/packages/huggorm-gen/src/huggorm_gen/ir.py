@@ -25,6 +25,7 @@ from huggorm_dsl.declare import (
     MAP,
     OPT,
     VEC,
+    Caster,
     Compare,
     Crossing,
     Cxx,
@@ -179,7 +180,7 @@ class TypeRef:
     # How nanobind spells it by value, and the caster that needs.
     # Empty on a hand-built shape.
     cxx: str = ""
-    caster: str | None = None
+    caster: Caster | None = None
     # How an async surface spells this leaf: "anyio.Path".
     twin: str = ""
     # The declaration a leaf names, resolved once. Not compared: a
@@ -555,7 +556,7 @@ class ParamModel:
     # fact about the parameter, not the type: a by-value type is often
     # passed by reference.
     cxx: str = ""
-    caster: str | None = None
+    caster: Caster | None = None
     # A container whose absence is spelled None: it arrives as an
     # optional and the binding opens it to an empty container.
     absent: bool = False

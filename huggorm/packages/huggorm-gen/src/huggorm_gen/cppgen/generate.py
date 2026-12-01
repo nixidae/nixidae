@@ -24,7 +24,7 @@ import functools
 import pathlib
 import re
 import sys
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from typing import Any
 
 from huggorm_decl import CPP, PRELUDE, corpus
@@ -359,6 +359,25 @@ def census_cpp(claimed: set[str]) -> None:
         )
 
 
+# nanobind's own string casters, which `cpp/strings.hpp` replaces.
+_STRICT_STRINGS = re.compile(r"#\s*include\s*<nanobind/stl/(?:string|string_view)\.h>")
+
+
+def strict_string_includes(sources: Iterable[pathlib.Path]) -> list[str]:
+    """Each line of `sources` that includes nanobind's strict string casters.
+
+    `cpp/strings.hpp` specialises the same casters. Both in one unit fail
+    to compile; nanobind's in one unit and huggorm's in another compile,
+    and the two units then cast text differently, which nothing reports.
+    So a build with one is refused."""
+    return [
+        f"{source.name}:{number}: {line.strip()}"
+        for source in sources
+        for number, line in enumerate(source.read_text().splitlines(), 1)
+        if _STRICT_STRINGS.search(line)
+    ]
+
+
 def census_markers(have: Any) -> None:
     """Every declared marker, and which of them nothing uses.
 
@@ -536,7 +555,10 @@ def main(out_dir: str) -> int:
     census_cpp(set(have.module_names))
     census_markers(have)
     census_gc_slots(have)
-    return 0
+    strays = strict_string_includes([*sorted(out.glob("*.[ch]pp")), *sorted(CPP.glob("*.hpp"))])
+    for stray in strays:
+        print(f"refused: nanobind's strict string caster, where cpp/strings.hpp casts text: {stray}", file=sys.stderr)
+    return 1 if strays else 0
 
 
 if __name__ == "__main__":

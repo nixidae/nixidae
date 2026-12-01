@@ -108,8 +108,9 @@ def test_a_thrown_message_in_no_encoding_survives_translation(state: Any, tmp_pa
     `throw` carries whatever string it was given, and a file holds
     whatever bytes it holds. Strict decoding would fail the
     translation on the first such byte and lose the error to a
-    `UnicodeDecodeError` - so the message reads with U+FFFD, and the
-    exact bytes stay on the info.
+    `UnicodeDecodeError` - so the message reads with U+FFFD. The info
+    keeps the exact bytes: `msg` escapes them (nixidae/nixidae#1711),
+    and `msg_bytes` is them.
     """
     from huggorm_bindings.errors import ThrownError
 
@@ -120,8 +121,7 @@ def test_a_thrown_message_in_no_encoding_survives_translation(state: Any, tmp_pa
     assert "\ufffd" in str(caught.value)
     info = caught.value.info
     assert info is not None
-    with pytest.raises(UnicodeDecodeError):
-        info.msg()
+    assert info.msg() == "\udcff\udcfe"
     assert info.msg_bytes() == b"\xff\xfe"
 
 
@@ -129,8 +129,8 @@ def test_a_suggestion_in_no_encoding_reads_as_bytes(state: Any, tmp_path: pathli
     """A suggestion is an attr name, and names are bytes too.
 
     The set holds a quoted name no decoder accepts, so looking up a
-    near miss suggests it raw. `suggestions` fails the strict read;
-    `suggestions_bytes` answers it.
+    near miss suggests it raw. `suggestions` escapes the byte
+    (nixidae/nixidae#1711); `suggestions_bytes` answers it raw.
     """
     from huggorm_bindings.errors import MissingAttribute
 
@@ -141,8 +141,7 @@ def test_a_suggestion_in_no_encoding_reads_as_bytes(state: Any, tmp_path: pathli
         value.get("caf")
     info = caught.value.info
     assert info is not None
-    with pytest.raises(UnicodeDecodeError):
-        info.suggestions()
+    assert info.suggestions() == ["caf\udce9"]
     assert info.suggestions_bytes() == [b"caf\xe9"]
 
 
@@ -151,7 +150,8 @@ def test_a_position_in_no_encoding_reads_as_bytes(state: Any, tmp_path: pathlib.
 
     The path cannot cross into `eval_file` as text, so a wrapper
     imports it: the raw name is built inside Nix, never decoded. The
-    error positioned there fails both strict reads.
+    error positioned there names it escaped (nixidae/nixidae#1711), and
+    raw through the `_bytes` reads.
     """
     import os
 
@@ -174,8 +174,7 @@ def test_a_position_in_no_encoding_reads_as_bytes(state: Any, tmp_path: pathlib.
     assert info is not None
     pos = info.pos()
     assert pos is not None
-    with pytest.raises(UnicodeDecodeError):
-        pos.file()
+    assert pos.file().endswith("caf\udce9.nix")
     assert pos.file_bytes().endswith(b"caf\xe9.nix")
     assert any(b"caf\xe9.nix" in t.hint_bytes() for t in info.traces())
 

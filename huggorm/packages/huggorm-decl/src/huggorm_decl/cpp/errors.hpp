@@ -15,7 +15,7 @@
 
 #include <Python.h>
 #include <nanobind/nanobind.h>
-#include <nanobind/stl/string.h>
+#include "huggorm_decl/cpp/strings.hpp"
 
 #include <exception>
 #include <string>

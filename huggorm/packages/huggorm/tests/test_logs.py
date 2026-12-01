@@ -125,8 +125,7 @@ def test_a_warning_in_no_encoding_reads_as_bytes(subscribed: tuple[Any, Any], tm
     assert [r.action() for r in records] == ["msg"]
     info = records[0].info()
     assert info is not None
-    with pytest.raises(UnicodeDecodeError):
-        info.msg()
+    assert info.msg() == "\udcff\udcfe"
     assert info.msg_bytes() == b"\xff\xfe"
 
 
@@ -326,13 +325,13 @@ def test_a_record_carries_its_fields_as_a_list(subscribed: tuple[Any, Any]) -> N
     assert isinstance(record.fields(), list)
 
 
-def test_a_message_in_no_encoding_fails_text_and_reads_as_bytes(tmp_path: pathlib.Path) -> None:
+def test_a_message_in_no_encoding_escapes_text_and_reads_as_bytes(tmp_path: pathlib.Path) -> None:
     """A log carries bytes, and `text` is only one decoder.
 
     `builtins.trace` of bytes Nix read from a file evaluates fine:
-    the record holds what `printError` was given. Reading it as text
-    fails - strict UTF-8, byte 0xff - and `text_bytes` answers the
-    bytes, prefix and all. nixidae/nixidae#664.
+    the record holds what `printError` was given. `text` escapes each
+    byte that is no UTF-8 (nixidae/nixidae#1711), and `text_bytes`
+    answers the bytes, prefix and all. nixidae/nixidae#664.
     """
     from huggorm_bindings import EvalState, Store
 
@@ -346,12 +345,11 @@ def test_a_message_in_no_encoding_fails_text_and_reads_as_bytes(tmp_path: pathli
     finally:
         state.unsubscribe_logs()
     assert [r.action() for r in records] == ["msg"]
-    with pytest.raises(UnicodeDecodeError):
-        records[0].text()
+    assert records[0].text() == "trace: \udcff\udcfe"
     assert records[0].text_bytes() == b"trace: \xff\xfe"
 
 
-def test_a_field_in_no_encoding_fails_text_and_reads_as_bytes() -> None:
+def test_a_field_in_no_encoding_escapes_text_and_reads_as_bytes() -> None:
     """The build-log-line shape, without a builder.
 
     A `resBuildLogLine` carries the line in its first field, and a
@@ -363,8 +361,7 @@ def test_a_field_in_no_encoding_fails_text_and_reads_as_bytes() -> None:
 
     kind: Any = LogField
     field = kind._from_parts(False, 0, b"\xff\xfe")
-    with pytest.raises(UnicodeDecodeError):
-        field.text()
+    assert field.text() == "\udcff\udcfe"
     assert field.text_bytes() == b"\xff\xfe"
 
 

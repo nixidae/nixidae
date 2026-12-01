@@ -124,13 +124,13 @@ class Position:
     """A place in Nix source: a file, a line and a column."""
 
     # The wire reads `file_bytes`: a path is bytes the filesystem
-    # raised, and `file` decodes strict UTF-8.
+    # raised, and the wire carries them as they are.
     @wire_read("file_bytes")
     def file(self) -> Str:
         """The file, or Nix's name for a string or stdin.
 
-        Strict UTF-8, so a path in any other encoding raises here
-        and reads through `file_bytes`."""
+        A byte that is no UTF-8 reads as a lone surrogate
+        (`cpp/strings.hpp`); `file_bytes` gives the bytes."""
 
     def line(self) -> I64:
         """The line."""
@@ -156,8 +156,8 @@ class Trace:
         """What Nix was doing, such as "while evaluating the attribute
         'x'". It carries Nix's escape sequences.
 
-        Strict UTF-8, so a hint quoting other bytes raises here and
-        reads through `hint_bytes`."""
+        A byte that is no UTF-8 reads as a lone surrogate
+        (`cpp/strings.hpp`); `hint_bytes` gives the bytes."""
 
     def pos(self) -> Opt[Position]:
         """Where, or None when the frame has no position."""
@@ -180,16 +180,15 @@ class ErrorInfo:
     def level(self) -> I64:
         """`nix::Verbosity`: 0 error, 1 warn, and upward."""
 
-    # A message is bytes Nix raised, and every text here decodes
-    # strict UTF-8, so the wire reads the bytes.
+    # A message is bytes Nix raised, so the wire reads the bytes.
     @wire_read("msg_bytes")
     def msg(self) -> Str:
         """The message alone, with no position and no trace. It
         carries Nix's escape sequences.
 
-        Strict UTF-8, so a message of other bytes - `throw` carries
-        whatever string it was given - raises here and reads through
-        `msg_bytes`."""
+        `throw` carries whatever string it was given, and a byte
+        that is no UTF-8 reads as a lone surrogate (`cpp/strings.hpp`);
+        `msg_bytes` gives the bytes."""
 
     @local
     @reads("msg")
@@ -218,8 +217,8 @@ class ErrorInfo:
     def suggestions(self) -> Vec[Str]:
         """Nix's "did you mean" names, the best match first.
 
-        Strict UTF-8 like the rest, so a suggestion of other bytes
-        raises here and reads through `suggestions_bytes`."""
+        A byte that is no UTF-8 reads as a lone surrogate
+        (`cpp/strings.hpp`); `suggestions_bytes` gives the bytes."""
 
     @local
     @reads("suggestions")

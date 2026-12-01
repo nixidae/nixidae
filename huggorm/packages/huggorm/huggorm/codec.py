@@ -80,16 +80,22 @@ _packb: Callable[..., bytes] = msgpack.packb
 _unpackb: Callable[..., Any] = msgpack.loads
 
 
+# A str from Nix holds its bytes with `surrogateescape`
+# (`cpp/strings.hpp`), so the wire encodes it the same way, and an
+# escaped byte crosses as itself.
+_TEXT_ERRORS = "surrogateescape"
+
+
 def pack(obj: Any) -> bytes:
     """An encoded value as bytes. `use_bin_type` keeps bytes apart
     from str."""
-    return _packb(obj, use_bin_type=True)
+    return _packb(obj, use_bin_type=True, unicode_errors=_TEXT_ERRORS)
 
 
 def unpack(data: bytes) -> Any:
     """`pack` reversed. A map key must be a str, as every encoded map
     key is."""
-    return _unpackb(data, raw=False, strict_map_key=True, use_list=True)
+    return _unpackb(data, raw=False, strict_map_key=True, use_list=True, unicode_errors=_TEXT_ERRORS)
 
 
 def leaf(node: tree.Leaf) -> Any:
