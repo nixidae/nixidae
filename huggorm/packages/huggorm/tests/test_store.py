@@ -94,6 +94,7 @@ from huggorm_bindings import (
     TrustedFlag,
     UnkeyedRealisation,
     generate_secret_key,
+    parse_machines,
 )
 from huggorm_bindings.errors import (
     BadStorePath,
@@ -2031,6 +2032,8 @@ def wire_samples(chroot: Store) -> dict[str, tuple[Any, list[tuple[Any, ...]]]]:
     }
 
     samples["UnkeyedRealisation"] = (_rebuild(UnkeyedRealisation, held, []), [(other, [Signature("k", bytes(64))])])
+    (machine,) = parse_machines([], "ssh://h aarch64-linux /k 4 2.5 kvm big c3NoLWVkMjU1MTkgQUFBQQ==")
+    samples["Machine"] = (machine, [("ssh-ng://u@g", ["i686-linux"], None, 2, 3.0, ["a"], ["b"], "")])
     if NIX_2_35:
         # What 2.35 declares and 2.34 does not: a fetcher attribute computed when it is read.
         samples["LazyAttr"] = (_rebuild(LazyAttr, 7), [(8,), ("7",), (True,)])

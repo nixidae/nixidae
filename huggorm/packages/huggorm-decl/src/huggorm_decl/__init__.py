@@ -56,6 +56,7 @@ NANOBIND = (
     "derivation.py",
     "gc.py",
     "store_reference.py",
+    "machines.py",
     "serialise.py",
     "source_accessor.py",
     "store.py",
