@@ -735,7 +735,8 @@ def answering(obj: Any, hook: Hook) -> Callable[..., Any]:
     order."""
     name = hook.call.name
     if not hook.batch_of or hasattr(obj, name):
-        return getattr(obj, name)
+        method: Callable[..., Any] = getattr(obj, name)
+        return method
     item = getattr(obj, hook.batch_of)
 
     async def batch(items: list[Any]) -> list[Any]:
