@@ -4,8 +4,9 @@ import struct
 
 import pytest
 
-from huggorm_bindings import BuildMode, GCAction, Source, Store, read_bool, read_int, read_string
+from huggorm_bindings import BuildMode, GCAction, Source, Store, Verbosity, read_bool, read_int, read_string
 from huggorm_bindings.errors import NixError
+from huggorm_dsl.declare import NIX_2_36
 
 PATH = "/nix/store/" + "a" * 32 + "-x"
 REF = "/nix/store/" + "b" * 32 + "-y"
@@ -150,3 +151,20 @@ def test_an_int_reads_as_the_daemon_reads_it() -> None:
 def test_an_int_above_32_bits_is_refused_in_nix_words() -> None:
     with pytest.raises(NixError, match=r"^error: serialised integer 4294967296 is too large for type 'j'$"):
         read_int(Give(number(1 << 32)))
+
+
+
+if NIX_2_36:
+
+    @pytest.mark.parametrize(
+        ("number_", "level"),
+        [(0, Verbosity.ERROR), (7, Verbosity.VOMIT), (8, Verbosity.VOMIT), ((1 << 32) - 1, Verbosity.VOMIT)],
+    )
+    def test_a_verbosity_reads_as_the_daemon_reads_it(number_: int, level: Verbosity) -> None:
+        source = Give(number(number_) + b"after")
+        assert Store("dummy://").read_verbosity_wire(source, V38, []) == level
+        assert source.data == b"after"
+
+    def test_a_verbosity_above_32_bits_is_refused_in_nix_words() -> None:
+        with pytest.raises(NixError, match=r"^error: serialised integer 4294967296 is too large for type 'j'$"):
+            Store("dummy://").read_verbosity_wire(Give(number(1 << 32)), V38, [])

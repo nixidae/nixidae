@@ -32,6 +32,7 @@ from huggorm_decl.decl.words import (
     TrustedFlag,
 )
 from huggorm_dsl.declare import (
+    I64,
     NIX_2_36,
     U64,
     Bint,
@@ -870,6 +871,20 @@ class Store:
             return huggorm::as_word(nix::WorkerProto::Serialise<nix::BuildMode>::read(
                 self.config, {.from = source, .version = huggorm::negotiated(version, features)}));
         """)
+
+    if NIX_2_36:
+
+        @needs(Local("huggorm_decl/cpp/serialise.hpp"), Local("huggorm_decl/cpp/store.hpp"))
+        def read_verbosity_wire(self, source: Source, version: U64, features: Vec[Str]) -> I64:
+            """Read a `SetOptions` request's verbosity from `source`:
+            `WorkerProto::Serialise<Verbosity>::read`, one number that
+            must fit an `unsigned int`. A number above `Verbosity.VOMIT`
+            reads as `VOMIT`. Nix 2.35 and Determinate 3.24 have no such
+            reader: their daemon casts `readInt` to a level with no clamp."""
+            Cxx("""
+                return static_cast<std::int64_t>(nix::WorkerProto::Serialise<nix::Verbosity>::read(
+                    self.config, {.from = source, .version = huggorm::negotiated(version, features)}));
+            """)
 
     @needs(Local("huggorm_decl/cpp/serialise.hpp"), Local("huggorm_decl/cpp/store.hpp"))
     def read_gc_action_wire(self, source: Source, version: U64, features: Vec[Str]) -> GCAction:
