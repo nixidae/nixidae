@@ -218,3 +218,31 @@ def parse_build_trace_value(text: StrView) -> UnkeyedRealisation:
     text that is no JSON, and `NixError` in Nix's words for a field Nix
     refuses."""
     Cxx("return nlohmann::json::parse(text).get<nix::UnkeyedRealisation>();")
+
+
+@needs(Local("nix/store/realisation.hh"), Local("nlohmann/json.hpp"))
+@threading("pool")
+def parse_realisation(text: StrView) -> Realisation:
+    """Read `text` as the JSON of a keyed realisation: `nlohmann::json::parse`,
+    then the `Realisation` it holds.
+
+    On 2.34 the object is `{"id": "<hash>!<output>", "outPath", "signatures"}`,
+    the shape the daemon protocol carries as one string
+    (`CommonProto::Serialise<Realisation>::read`). From 2.35 it is
+    `{"key": {"drvPath", "outputName"}, "value": {"outPath", "signatures"}}`.
+    Raises `JSONError` for text that is no JSON, and `NixError` in Nix's
+    words for a field Nix refuses, without the trace the protocol reader
+    adds."""
+    Cxx("return nlohmann::json::parse(text).get<nix::Realisation>();")
+
+
+if not NIX_2_35:
+
+    @needs(Local("nix/store/realisation.hh"))
+    @threading("pool")
+    def parse_drv_output(text: StrView) -> DrvOutput:
+        """Read `<hash>!<output>` as `DrvOutput::parse` does, the reader of
+        the daemon protocol: the hash as `Hash::parseAnyPrefixed` reads it,
+        and everything after the first `!` as the output name. 2.35 names
+        the derivation by its store path, and its parser needs a store."""
+        Cxx("return nix::DrvOutput::parse(std::string{text});")
