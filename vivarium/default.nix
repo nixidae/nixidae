@@ -258,6 +258,11 @@ lib.fix (self: {
       incr
       ;
     inherit (tests.internal.demo.config.system.build) vivariumRootImage toplevel;
+    # `vivarium give` from the run's own phase; tests/default.nix says why
+    # the CLI comes in here.
+    give = tests.internal.give.extend {
+      modules = [ { settings.vivarium = lib.getExe vivarium-eval; } ];
+    };
 
     /*
       The same kernel, compiled through ccache into `/ccache`, for a patch

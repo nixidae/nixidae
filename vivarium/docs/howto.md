@@ -479,6 +479,28 @@ Each image must hold its own files. An image whose layers link into
 With `persist`, a node keeps what was loaded: after `down` and `up` the
 pods run again with no new load (`checks.k8s-kept`).
 
+### Give a live guest store paths
+
+`vivarium give` puts store paths the host has, with their closure, into
+a live run's guests, valid in each guest's Nix database. No system
+changes and no switch: the way to run something the host built after
+the guests booted, such as the programs of a manifest applied again.
+
+```console
+$ vivarium give k8s-host /nix/store/...-my-tool   # or: --out DIR; `-` reads paths from stdin
+{
+  "cp": [
+    "/nix/store/...-my-tool"
+  ]
+}
+```
+
+stdout is the paths new to each guest. `--node N` (repeatable) gives to
+those guests only; the default is every guest with a Nix database. It
+reads the host's store through the Nix daemon, so it runs on the host,
+not in a build (`internal.give`). The paths stay until the guest stops:
+the next boot sees its system's closure again.
+
 ### Run several control planes
 
 Give more than one node `services.vivarium-k8s.role = "control-plane"`

@@ -621,11 +621,13 @@ let
 
   /*
     What a job runs as a driver and not as a build, by job id: each
-    reaches the network, which a sandbox has not. Not in `internal.ci`.
+    reaches the network or the host's Nix daemon, which a sandbox has
+    not. Not in `internal.ci`.
   */
   driven = {
     test-k8s-pull = "internal.k8s-pull";
     test-uplink-offline = "internal.uplink";
+    test-give = "internal.give";
   };
 
   # Building the kernel once and letting the cache hand it to the test
@@ -862,6 +864,25 @@ let
   };
 
   /*
+    `vivarium give` reads the host's store through its daemon, which a
+    build has not. UML, so the kernel.
+  */
+  giveJob = job {
+    id = "test-give";
+    needs = [ "kernel" ];
+    timeoutMinutes = 30;
+    cond = selectable "test-give";
+    ghanix = sandboxBootstrap;
+    steps = [
+      {
+        name = "Run give: store paths into a live guest, with no switch";
+        timeout-minutes = 20;
+        run = "nix run --print-build-logs --file . ${driven.test-give}.driver -- --out ./out";
+      }
+    ];
+  };
+
+  /*
     The checks that need no guest.
 
     First, and on their own: each is a small derivation, so a stale
@@ -1029,6 +1050,7 @@ in
       direct-kernel = directKernelJob;
       test-k8s-pull = pullJob;
       test-uplink-offline = offlineJob;
+      test-give = giveJob;
       test-container = containerJob;
     }
     // testJobs;

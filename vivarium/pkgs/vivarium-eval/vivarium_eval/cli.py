@@ -34,6 +34,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from contextlib import asynccontextmanager
@@ -257,6 +258,22 @@ def parser() -> argparse.ArgumentParser:
     )
     closing.add_argument("paths", nargs="+", help="store paths")
     closing.set_defaults(handler=lambda args: anyio.run(closure, args.paths))
+    giving = sub.add_parser(
+        "give",
+        help=(
+            "`give NAME PATH...` or `give --out DIR PATH...`: put store paths the host has, with their closure,"
+            " into a live run's guests, valid in each guest's Nix database. `-` reads paths from stdin"
+        ),
+    )
+    giving.add_argument("words", nargs="+", metavar="[NAME] PATH", help="the environment, then store paths")
+    giving.add_argument("--out", type=Path, help="the run's --out, for a run that is no named environment")
+    giving.add_argument(
+        "--node",
+        action="append",
+        default=[],
+        help="this guest only; repeatable. Default: every guest with a Nix database",
+    )
+    giving.set_defaults(handler=give)
     add_switch(sub)
     add_reload(sub)
     runner_cli.add_ctl(sub)
@@ -728,6 +745,67 @@ async def closure(paths: list[str]) -> int:
         for path in await store.compute_fs_closure(roots):
             print(await store.print_store_path(path))
     return 0
+
+
+async def registration(paths: list[str]) -> str:
+    """A closureInfo of *paths*, made from the host's store with no
+    evaluation: `store-paths` and `registration`, as `Machine.add_closure`
+    reads them. It references the closure, so it keeps it alive as long as
+    it is itself."""
+    huggorm.load_config()
+    async with huggorm.AsyncSession() as session:
+        store = session.store()
+        roots = [await store.parse_store_path(path) for path in paths]
+        closure = await store.compute_fs_closure(roots)
+        printed = [await store.print_store_path(path) for path in closure]
+        missing = sorted(set(paths) - set(printed))
+        if missing:
+            raise ValueError(f"not in this machine's store: {', '.join(missing)}")
+        text = await store.make_validity_registration(closure)
+        with tempfile.TemporaryDirectory(prefix="vivarium-give-") as tmp:
+            info = Path(tmp) / "closure"
+            info.mkdir()
+            (info / "store-paths").write_text("".join(f"{path}\n" for path in printed))
+            (info / "registration").write_text(text)
+            added = await store.add_path_to_store("vivarium-closure", str(info), references=closure)
+        return await store.print_store_path(added)
+
+
+def give(args: argparse.Namespace) -> int:
+    """`give`: `Machine.add_closure` in the live run. stdout is the paths
+    new to each guest, as JSON."""
+    words: list[str] = list(args.words)
+    if len(words) < (1 if args.out is not None else 2):
+        print("vivarium give: name the store paths, or `-` to read them from stdin", file=sys.stderr)
+        return Exit.USAGE
+    out = live_run("give", words, args.out)
+    if isinstance(out, Exit):
+        return out
+    paths = [path for word in words for path in (sys.stdin.read().split() if word == "-" else [word])]
+    if not paths:
+        print("vivarium give: no store paths", file=sys.stderr)
+        return Exit.USAGE
+    try:
+        info = anyio.run(registration, paths)
+    except (NixError, ValueError) as error:
+        print(f"vivarium give: {error}", file=sys.stderr)
+        return Exit.FAILED
+    request = json.dumps([info, args.node])
+    code = (
+        "import json as _json\n"
+        f"_info, _nodes = _json.loads({request!r})\n"
+        "_unknown = sorted(set(_nodes) - set(vms))\n"
+        "if _unknown:\n"
+        "    raise ValueError(f'no guest {_unknown}; this run has {sorted(vms)}')\n"
+        "_nodes = _nodes or [_n for _n in vms if vms[_n].spec.nix_store is not None]\n"
+        "_added = {_n: await vms[_n].add_closure(_info) for _n in _nodes}\n"
+        f"print({LOADED!r} + _json.dumps(_added))\n"
+    )
+    result = in_run("give", out, code, "add_closure")
+    if result is None:
+        return Exit.FAILED
+    print(json.dumps(result, indent=2, sort_keys=True))
+    return Exit.PASSED
 
 
 async def down(out: Path) -> Exit:

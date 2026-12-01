@@ -58,6 +58,7 @@ vivarium env N [--json]             # the same as `export` lines
 vivarium browser N [--url U]        # the default browser, own profile, into the lab: proxy + lab CA; waits for it to close
 vivarium logs N [-g GUEST] [-u UNIT] [-k KIND] [--grep T] [-n N] [-f]   # events as `log` shows them; any run, live or not
 vivarium load N IMAGE.tar... [--node G]   # docker save / OCI tarball into every node's runtime (kind load); JSON of images per node
+vivarium give N PATH... [--node G]        # host store paths + closure into live guests, valid in their Nix db; no switch; `-` reads stdin
 vivarium node add N NODE [--template T] / node rm N NODE   # a worker from a Kubernetes template, joined and routed; JSON {name, ip}
 vivarium ps                         # live runs (state: ready|paused|running|unanswered, environment, test, dir), then environments that are down
 vivarium down N                     # 0 if every phase passed; the directory stays

@@ -422,6 +422,22 @@ let
     };
   };
 
+  /*
+    Can a live guest take a store path the host built after its boot?
+    `vivarium give`, run by this run's own phase. Not sandboxed: `give`
+    reads the host's store through its daemon. `settings.vivarium` is the
+    CLI, which ../default.nix adds: no test here depends on it.
+  */
+  give = mkTest {
+    name = "give";
+    nodes.one = { };
+    settings.path = "${hostPkgs.hello}";
+    phases.give = {
+      script = ./phases/give.py;
+      after = [ "boot" ];
+    };
+  };
+
   # One script of `checks/` with the `harness.py` it imports. Not the whole
   # directory: an edit to one script would rebuild every check that runs one.
   checkScript =
@@ -498,6 +514,7 @@ in
       speedtest
       uplink
       incr
+      give
       ;
   };
   inherit k8sConfig;
