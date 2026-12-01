@@ -157,6 +157,8 @@ def test_an_empty_string_is_refused_and_does_not_end_the_process(store: Store) -
         store.parse_store_path("")
     with pytest.raises(BadStorePath, match="must not be empty"):
         store.parse_derived_path("")
+    with pytest.raises(BadStorePath, match="must not be empty"):
+        store.parse_derived_path_legacy("")
 
 
 def test_a_store_names_its_directory_and_its_reference(tmp_path: pathlib.Path) -> None:
@@ -1362,6 +1364,23 @@ def test_a_derived_path_is_printed_and_parsed_BY_THE_STORE(chroot: Store) -> Non
         back = chroot.parse_derived_path(chroot.print_derived_path(target))
         assert back == target
         assert isinstance(back, DerivedPathBuilt)
+
+
+def test_a_derived_path_round_trips_in_the_spelling_of_the_daemon(chroot: Store) -> None:
+    """The daemon protocol spells a derived path with `!`; each arm reads back as itself."""
+    drv = chroot.add_to_store("drv", b"x", CA.NAR, HashAlgorithm.SHA256)
+    printed = chroot.print_store_path(drv)
+    named = DerivedPathBuilt(drv, OutputsSpec(names=["dev", "out"]))
+    every = DerivedPathBuilt(drv, OutputsSpec(all=True))
+
+    assert chroot.print_derived_path_legacy(drv) == printed
+    assert chroot.print_derived_path_legacy(named) == f"{printed}!dev,out"
+    assert chroot.print_derived_path_legacy(every) == f"{printed}!*"
+    for target in (drv, named, every):
+        assert chroot.parse_derived_path_legacy(chroot.print_derived_path_legacy(target)) == target
+    # `^` is no separator in this spelling, so the text is one store path with a bad name.
+    with pytest.raises(BadStorePath):
+        chroot.parse_derived_path_legacy(f"{printed}^out")
 
 
 def test_a_store_says_what_building_these_would_have_to_do(chroot: Store) -> None:

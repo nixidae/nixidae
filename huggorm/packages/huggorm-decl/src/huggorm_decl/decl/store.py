@@ -1472,6 +1472,28 @@ class Store:
             return nix::DerivedPath::parse(self.config, target);
         """)
 
+    # Pure string work: no daemon, no lock, no file.
+    @instant
+    def print_derived_path_legacy(self, target: DerivedPath) -> Str:
+        """This target in the `!` spelling: `<drv>!out,dev`.
+
+        The daemon protocol carries this form (`WorkerProto::Serialise<DerivedPath>`),
+        so it is what a client sends and a daemon reads."""
+        Cxx("return target.to_string_legacy(self.config);")
+
+    # Pure string work: no daemon, no lock, no file.
+    @instant
+    def parse_derived_path_legacy(self, target: StrView) -> DerivedPath:
+        """Read back what `print_derived_path_legacy` wrote: the parser of the daemon protocol.
+
+        The grammar of `parse_derived_path` with `!` between the parts, and the same refusals.
+        The empty string raises `BadStorePath` here, for the reason `parse_store_path` gives."""
+        Cxx("""
+            if (target.empty())
+                throw nix::BadStorePath("a derived path must not be empty");
+            return nix::DerivedPath::parseLegacy(self.config, target);
+        """)
+
     @instant
     def parse_store_path(self, path: StrView) -> StorePath:
         """This string as a store path of THIS store.
