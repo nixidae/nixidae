@@ -476,6 +476,49 @@ class Value:
         """)
 
     @blocks
+    @needs(
+        Local("nix/expr/value-to-json.hh"),
+        Local("nlohmann/json.hpp"),
+        Local("nix/store/downstream-placeholder.hh"),
+        Local("huggorm_decl/cpp/build.hpp"),
+    )
+    def to_json_with_outputs_built(self) -> Str:
+        """`to_json`, with every derivation output its strings name
+        built in the build store, and a content-addressed placeholder
+        rewritten to the path it became.
+
+        Unlike `realise_json`, it copies nothing back to the eval
+        store: the outputs stay where they were built, as `nix build
+        --eval-store` leaves them. For a caller that sends the paths on
+        and reads none of them here.
+
+        BLOCKS: it forces every value it reaches, and it may build."""
+        Cxx("""
+            huggorm::gc_register_thread();
+            auto & state = self.state();
+            nix::NixStringContext context;
+            auto text = nix::printValueAsJSON(state, true, *self.get(), nix::noPos, context, false).dump();
+            std::vector<nix::DerivedPath::Built> built;
+            for (auto & element : context)
+                if (auto * b = std::get_if<nix::NixStringContextElem::Built>(&element.raw))
+                    built.push_back({.drvPath = b->drvPath, .outputs = nix::OutputsSpec::Names{b->output}});
+            if (built.empty())
+                return text;
+            std::vector<nix::DerivedPath> targets(built.begin(), built.end());
+            huggorm::build_paths(*state.buildStore, targets, nix::bmNormal, state.store.get_ptr());
+            nix::StringMap rewrites;
+            if (nix::experimentalFeatureSettings.isEnabled(nix::Xp::CaDerivations))
+                for (auto & drv : built)
+                    for (auto & [name, path] : nix::resolveDerivedPath(*state.buildStore, drv, &*state.store))
+                        rewrites.insert_or_assign(
+                            nix::DownstreamPlaceholder::fromSingleDerivedPathBuilt(
+                                nix::SingleDerivedPath::Built{.drvPath = drv.drvPath, .output = name})
+                                .render(),
+                            state.buildStore->printStorePath(path));
+            return nix::rewriteStrings(text, rewrites);
+        """)
+
+    @blocks
     @needs(Std("functional"))
     def string_context(self) -> Vec[Str]:
         """The string context of every string this value holds, each
