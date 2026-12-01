@@ -847,6 +847,21 @@ class Store:
         """)
 
     @needs(Local("huggorm_decl/cpp/serialise.hpp"), Local("huggorm_decl/cpp/store.hpp"))
+    def read_store_paths_wire(self, source: Source, version: U64, features: Vec[Str]) -> Vec[StorePath]:
+        """Read a set of store paths from `source`:
+        `WorkerProto::Serialise<StorePathSet>::read`, a count and then
+        each path as a string. The references of an `AddToStore`
+        request, for one.
+
+        `version` and `features` as `read_path_info_wire` takes them.
+        Sorted, and a repeated path once: libstore reads a set. Reads
+        nothing after the last path."""
+        Cxx("""
+            return as_list(nix::WorkerProto::Serialise<nix::StorePathSet>::read(
+                self.config, {.from = source, .version = huggorm::negotiated(version, features)}));
+        """)
+
+    @needs(Local("huggorm_decl/cpp/serialise.hpp"), Local("huggorm_decl/cpp/store.hpp"))
     def read_build_mode_wire(self, source: Source, version: U64, features: Vec[Str]) -> BuildMode:
         """Read a build request's mode from `source`:
         `WorkerProto::Serialise<BuildMode>::read`, one number that

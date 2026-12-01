@@ -4,7 +4,7 @@ import struct
 
 import pytest
 
-from huggorm_bindings import BuildMode, GCAction, Source, Store
+from huggorm_bindings import BuildMode, GCAction, Source, Store, read_bool, read_string
 from huggorm_bindings.errors import NixError
 
 PATH = "/nix/store/" + "a" * 32 + "-x"
@@ -103,3 +103,39 @@ def test_a_gc_action_reads_as_the_daemon_reads_it(number_: int, action: GCAction
 def test_a_gc_action_is_refused_in_nix_words(number_: int, words: str) -> None:
     with pytest.raises(NixError, match=words):
         Store("dummy://").read_gc_action_wire(Give(number(number_)), V38, [])
+
+
+def test_store_paths_read_as_a_set() -> None:
+    source = Give(number(3) + string(REF) + string(PATH) + string(REF) + b"after")
+    store = Store("dummy://")
+    paths = store.read_store_paths_wire(source, V38, [])
+    assert [store.print_store_path(p) for p in paths] == [PATH, REF]
+    assert source.data == b"after"
+
+
+def test_a_store_path_in_a_set_is_refused_in_nix_words() -> None:
+    with pytest.raises(NixError, match=r'^error: path "/other/x" is not in the Nix store$'):
+        Store("dummy://").read_store_paths_wire(Give(number(1) + string("/other/x")), V38, [])
+
+
+def test_a_string_reads_as_bytes() -> None:
+    source = Give(number(3) + b"\xff\x00a" + b"\0" * 5 + b"after")
+    assert read_string(source) == b"\xff\x00a"
+    assert source.data == b"after"
+
+
+def test_a_string_with_padding_that_is_not_zero_is_refused() -> None:
+    with pytest.raises(NixError, match=r"^error: non-zero padding$"):
+        read_string(Give(number(1) + b"a" + b"\0" * 6 + b"x"))
+
+
+@pytest.mark.parametrize(("number_", "flag"), [(0, False), (1, True)])
+def test_a_flag_reads_as_the_daemon_reads_it(number_: int, flag: bool) -> None:
+    source = Give(number(number_) + b"after")
+    assert read_bool(source) is flag
+    assert source.data == b"after"
+
+
+def test_a_flag_above_one_is_refused_in_nix_words() -> None:
+    with pytest.raises(NixError, match=r"^error: serialised integer 2 is too large for type 'b'$"):
+        read_bool(Give(number(2)))

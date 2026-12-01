@@ -25,6 +25,7 @@ the method runs on the loop of the call that reads it (nixidae/nixidae#740).
 
 from huggorm_dsl.declare import (
     U64,
+    Bint,
     Bytes,
     Cxx,
     Local,
@@ -92,6 +93,24 @@ def restore_path(path: Path, source: Source) -> None:
     in Nix's words, and what was unpacked before the refusal stays.
     Reads nothing after the NAR's end."""
     Cxx("nix::restorePath(path, source);")
+
+
+@needs(Local("huggorm_decl/cpp/serialise.hpp"))
+def read_string(source: Source) -> Bytes:
+    """Read one string from `source` as the wire carries it: `readString`,
+    a length, the bytes, and zero padding to a multiple of eight. Nix
+    refuses padding that is not zero. Reads nothing after the padding."""
+    Cxx("""
+        auto s = nix::readString(source);
+        return nb::bytes(s.data(), s.size());
+    """)
+
+
+@needs(Local("huggorm_decl/cpp/serialise.hpp"))
+def read_bool(source: Source) -> Bint:
+    """Read one flag from `source`: `readNum<bool>`, the reader of
+    `source >> flag`. A number above 1 raises in Nix's words."""
+    Cxx("return nix::readNum<bool>(source);")
 
 
 @needs(Local("huggorm_decl/cpp/serialise.hpp"), Local("nix/util/archive.hh"))
