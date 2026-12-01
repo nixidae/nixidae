@@ -85,6 +85,14 @@ class Counted(SourceAccessor):
         self.trace.append(("read_file", path, len(data)))
         return data
 
+    def read_files(self, paths: list[str]) -> list[bytes]:
+        """One call, as the server sees it: the files come from below,
+        not through `read_file`."""
+        self.calls["read_files"] += 1
+        contents = [SourceAccessor.read_file(self, path) for path in paths]
+        self.trace += [("read_files", path, len(data)) for path, data in zip(paths, contents, strict=True)]
+        return contents
+
 
 class Tracked(SourceAccessor):
     """`filesystem_accessor(root)` cut down to `shown`, or all of it when
@@ -124,6 +132,13 @@ class Tracked(SourceAccessor):
         if not self._shows(path):
             raise FileNotFoundError(path)
         return super().read_file(path)
+
+    def read_files(self, paths: list[str]) -> list[bytes]:
+        self.calls["read_files"] += 1
+        for path in paths:
+            if not self._shows(path):
+                raise FileNotFoundError(path)
+        return [SourceAccessor.read_file(self, path) for path in paths]
 
 
 @dataclass(frozen=True, slots=True)
