@@ -1648,6 +1648,7 @@ def test_a_catch_brings_the_header_that_declares_it() -> None:
         "nix/store/store-dir-config.hh",
         "nix/util/error.hh",
         "nix/util/signals.hh",
+        "nlohmann/json.hpp",
     ], headers
 
     unit = declared_model().module("path")

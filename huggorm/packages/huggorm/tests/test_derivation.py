@@ -12,6 +12,7 @@ from typing import Any
 import pytest
 from nixversion import FLOATING_OUTPUT
 
+from huggorm_bindings.errors import JSONError
 from huggorm_generated import AsyncEvalState, AsyncStore
 
 LEAF = (
@@ -190,6 +191,12 @@ def test_json_round_trips_to_the_same_path(store: Any, tmp_path: pathlib.Path) -
     path = instantiate(tmp_path, ROOT)
     document = store.read_derivation(path).to_json()
     assert store.add_derivation(document) == path
+
+
+def test_text_that_is_no_json_raises_a_json_error(store: Any) -> None:
+    """`nlohmann::json::parse` throws its own exception, not a `nix::Error`: it arrives typed, not as RuntimeError."""
+    with pytest.raises(JSONError, match="parse_error"):
+        store.add_derivation("{")
 
 
 def drv_text(tmp_path: pathlib.Path, path: Any) -> str:

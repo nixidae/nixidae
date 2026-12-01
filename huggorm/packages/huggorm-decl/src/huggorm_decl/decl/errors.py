@@ -319,6 +319,33 @@ class Interrupted(BaseException):
         return {"code": self.code, **parts}
 
 
+@throws("nlohmann::json::exception", Local("nlohmann/json.hpp"))
+class JSONError(Exception):
+    """nlohmann::json::exception - text that is no JSON, before Nix reads any field of it.
+
+    Not a NixError, because upstream's class is not a `nix::Error`: Nix
+    calls `nlohmann::json::parse` and lets its exception through, and only
+    a field it reads after the parse raises a `nix::Error`. Without this
+    class the parse error raised a bare RuntimeError."""
+
+    _wire_fields = (("message", str), ("colored", str))
+
+    def __init__(self, message: str, colored: str | None = None) -> None:
+        super().__init__(message)
+        self.message = message
+        self.colored = message if colored is None else colored
+
+    @property
+    def code(self) -> str:
+        """The label this error's class travels under, as NixError's."""
+        return type(self).__name__
+
+    def to_dict(self) -> dict[str, str]:
+        """This error as its declared parts, as NixError's."""
+        parts = {name: str(getattr(self, name)) for name, _ in self._wire_fields}
+        return {"code": self.code, **parts}
+
+
 class BuildError(NixError):
     """nix::BuildError - a build that did not produce its outputs.
 
