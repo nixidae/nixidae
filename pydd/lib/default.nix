@@ -61,6 +61,7 @@ let
         }
         // args
       );
+    venv = args: planner.venv ({ inherit writer huggorm; } // args);
     python = callPackage ./python { pydd = self; };
     rust = callPackage ./rust { pydd = self; };
     node = callPackage ./node { pydd = self; };

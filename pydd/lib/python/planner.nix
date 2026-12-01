@@ -418,7 +418,9 @@ let
 
   # **Every planner of this graph, the outer one and one for each source
   # distribution.** `packaging` and `pydd.python` reach the planner and never
-  # the environment that comes out.
+  # the environment that comes out. They all run in one venv, bound here
+  # once: made per planner, it was a third of a dynatron evaluation
+  # (nixidae/nixidae#1553).
   mkPythonPlanner =
     {
       name,
@@ -430,26 +432,35 @@ let
       env = env // {
         PYDD_RENDER = render;
       };
-      plan = pkgs.writeText "plan.py" "import sys\nfrom pydd.python.${main} import main\nsys.exit(main())\n";
-      pythonPath = [ pkgs.python3Packages.packaging ];
-      # The ecosystem, and the one mode that turns this planner's plan into
-      # derivations (`pydd.modes`).
-      modules = [
-        (pkgs.lib.fileset.difference (pkgs.lib.fileset.fileFilter (
-          file: file.hasExt "py"
-        ) ../../src/pydd/python) scriptDir)
-        # `_hook.py` makes the backend's venv with it.
-        (scriptDir + "/make-venv.py")
-        ../../src/pydd/modes/__init__.py
-        {
-          nix = ../../src/pydd/modes/evaluate;
-          nix-cli = ../../src/pydd/modes/nix_cli;
-          python = ../../src/pydd/modes/render;
-        }
-        .${render}
-      ]
-      ++ pkgs.lib.optional (protocol == "out") ../../src/pydd/modes/out;
+      plan = plans.${main};
+      venv = plannerVenv;
     };
+
+  plans = pkgs.lib.genAttrs [ "_environment" "_sdist_planner" ] (
+    main:
+    pkgs.writeText "plan.py" "import sys\nfrom pydd.python.${main} import main\nsys.exit(main())\n"
+  );
+
+  plannerVenv = pydd.venv {
+    pythonPath = [ pkgs.python3Packages.packaging ];
+    # The ecosystem, and the one mode that turns this planner's plan into
+    # derivations (`pydd.modes`).
+    modules = [
+      (pkgs.lib.fileset.difference (pkgs.lib.fileset.fileFilter (
+        file: file.hasExt "py"
+      ) ../../src/pydd/python) scriptDir)
+      # `_hook.py` makes the backend's venv with it.
+      (scriptDir + "/make-venv.py")
+      ../../src/pydd/modes/__init__.py
+      {
+        nix = ../../src/pydd/modes/evaluate;
+        nix-cli = ../../src/pydd/modes/nix_cli;
+        python = ../../src/pydd/modes/render;
+      }
+      .${render}
+    ]
+    ++ pkgs.lib.optional (protocol == "out") ../../src/pydd/modes/out;
+  };
 
   #: How many levels of planner a chain of source distributions may use. A
   #: planner of a distribution resolves a backend, and that backend may be a

@@ -37,8 +37,42 @@ let
         ln -s ${pyddSrc modules}/pydd $out/${python.sitePackages}/pydd
       ''
     );
+
+  defaultPython = writer: huggorm: if writer == "huggorm" then huggorm.pythonModule else python3;
+
+  mkVenv =
+    {
+      writer ? "cli",
+      huggorm ? null,
+      python ? defaultPython writer huggorm,
+      pythonPath ? [ ],
+      modules ? [ ],
+    }:
+    # A venv, not PYTHONPATH: `sys.executable` then imports what the plan
+    # imports, in the planner and in what it starts.
+    nixvenv {
+      inherit python;
+      packages =
+        _: [ (pyddPackage python modules) ] ++ lib.optional (writer == "huggorm") huggorm ++ pythonPath;
+    };
 in
 {
+  /**
+    The venv a planner runs in: pydd's source, the writer's huggorm, and
+    `pythonPath`.
+
+    Nix does not memoise a call. A caller that makes many planners with the
+    same venv binds this once and passes it to `mkPlanner` as `venv`;
+    otherwise every planner runs `requiredPythonModules` and
+    `fileset.toSource` again (nixidae/nixidae#1553).
+
+    # Inputs
+
+    As `mkPlanner` takes them: `writer`, `huggorm`, `python`,
+    `pythonPath` and `modules`.
+  */
+  venv = mkVenv;
+
   /**
     Discard every dependency a menu would carry, but keep the `.drv`.
 
@@ -133,9 +167,12 @@ in
       huggorm ? null,
       nix ? nixVersions.git,
       pyddDrv ? null,
-      python ? if writer == "huggorm" then huggorm.pythonModule else python3,
+      python ? defaultPython writer huggorm,
       pythonPath ? [ ],
       modules ? [ ],
+      # `venv { ... }` of the same writer, huggorm, python, pythonPath and
+      # modules, bound once by the caller; null makes it here.
+      venv ? null,
       env ? { },
       system ? python.stdenv.hostPlatform.system,
       protocol ? "rpc",
@@ -161,13 +198,19 @@ in
       writer == "huggorm" -> huggorm != null
     ) "mkPlanner: writer = \"huggorm\" needs huggorm";
     let
-      # A venv, not PYTHONPATH: `sys.executable` then imports what the plan
-      # imports, in the planner and in what it starts.
-      venv = nixvenv {
-        inherit python;
-        packages =
-          _: [ (pyddPackage python modules) ] ++ lib.optional (writer == "huggorm") huggorm ++ pythonPath;
-      };
+      plannerVenv =
+        if venv != null then
+          venv
+        else
+          mkVenv {
+            inherit
+              writer
+              huggorm
+              python
+              pythonPath
+              modules
+              ;
+          };
       attributes =
         env
         // {
@@ -179,7 +222,7 @@ in
           # builder with only the basename there.
           args = [
             "-c"
-            "exec ${venv}/bin/python ${plan}"
+            "exec ${plannerVenv}/bin/python ${plan}"
           ];
 
           requiredSystemFeatures =
@@ -241,7 +284,7 @@ in
           # What the planner runs on, as one derivation, for copying to a store.
           closure = linkFarmFromDrvs "${name}-planner-closure" [
             bash
-            venv
+            plannerVenv
             (if writer == "drv" then pyddDrv else nix)
           ];
         };
