@@ -1,7 +1,8 @@
 #pragma once
 
 /**
- * Store calls whose shape differs between lanes.
+ * Store calls whose shape differs between lanes, and the worker
+ * protocol's negotiated version as the `_wire` readers take it.
  *
  * `parseJsonAndValidate` is a static of `nix::Derivation` in 2.35 and a
  * free function in `nix::derivation` in 2.36. 2.35 has no such
@@ -11,7 +12,12 @@
  * its arguments are dependent, so lookup waits for the arm that runs.
  */
 
+#include <cstdint>
+#include <string>
+#include <vector>
+
 #include "nix/store/derivations.hh"
+#include "nix/store/worker-protocol.hh"
 
 namespace nix::derivation {}
 
@@ -27,6 +33,17 @@ auto derivation_from_json(S & store, const J & json)
         using namespace nix::derivation;
         return parseJsonAndValidate(store, json);
     }
+}
+
+/**
+ * The version a `WorkerProto::ReadConn` reads with. `version` is the
+ * number as the wire carries it, `(major << 8) | minor`.
+ */
+inline nix::WorkerProto::Version negotiated(std::uint64_t version, const std::vector<std::string> & features)
+{
+    return {
+        .number = nix::WorkerProto::Version::Number::fromWire(static_cast<unsigned int>(version)),
+        .features = {features.begin(), features.end()}};
 }
 
 }  // namespace huggorm

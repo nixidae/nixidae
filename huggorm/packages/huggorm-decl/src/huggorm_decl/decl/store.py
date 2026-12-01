@@ -811,7 +811,7 @@ class Store:
                 check_sigs ? nix::CheckSigs : nix::NoCheckSigs);
         """)
 
-    @needs(Local("huggorm_decl/cpp/serialise.hpp"), Local("nix/store/worker-protocol.hh"))
+    @needs(Local("huggorm_decl/cpp/serialise.hpp"), Local("huggorm_decl/cpp/store.hpp"))
     def read_path_info_wire(self, source: Source, version: U64, features: Vec[Str]) -> PathInfo:
         """Read one path info from `source` as a daemon reads it from a
         client: `WorkerProto::Serialise<ValidPathInfo>::read`, which
@@ -821,11 +821,8 @@ class Store:
         (`(major << 8) | minor`), and `features` the negotiated
         features. Reads nothing after the path info."""
         Cxx("""
-            const nix::WorkerProto::Version negotiated{
-                .number = nix::WorkerProto::Version::Number::fromWire(static_cast<unsigned int>(version)),
-                .features = {features.begin(), features.end()}};
             return nix::WorkerProto::Serialise<nix::ValidPathInfo>::read(
-                self.config, {.from = source, .version = negotiated});
+                self.config, {.from = source, .version = huggorm::negotiated(version, features)});
         """)
 
     @needs(Local("huggorm_decl/cpp/serialise.hpp"), Local("huggorm_decl/cpp/derivation.hpp"))
