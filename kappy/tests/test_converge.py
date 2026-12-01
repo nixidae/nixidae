@@ -29,6 +29,7 @@ from structlog.testing import capture_logs
 from kappy.apply import KindNotServedError, ObjectKey, wait_before_retrying
 from kappy.converge import (
     AFTER_ANNOTATION,
+    RECREATE_ANNOTATION,
     RECREATE_OPT_OUT_ANNOTATION,
     AfterRef,
     Disposition,
@@ -51,6 +52,7 @@ if TYPE_CHECKING:
     from kr8s.asyncio.objects import APIObject
 
     from kappy.apply import JsonValue, Manifest
+    from kappy.converge import Failure
 
 
 @pytest.fixture(scope="module")
@@ -365,6 +367,45 @@ class TestRecreate:
     def test_the_opt_out_annotation_keeps_recreate_away(self) -> None:
         assert may_recreate(manifest(kind="Job"))
         assert not may_recreate(manifest(kind="Job", annotations={RECREATE_OPT_OUT_ANNOTATION: "true"}))
+
+    async def recreated(self, spec: Manifest) -> tuple[list[str], list[Failure]]:
+        """What a run without `allow_recreate` deletes of *spec*, and its failures."""
+        deleted: list[str] = []
+        calls = [0]
+
+        async def apply(_spec: Manifest) -> APIObject:
+            calls[0] += 1
+            if calls[0] == 1:
+                raise server_error(422, causes=[self.IMMUTABLE])
+            return applied_object()
+
+        async def delete(spec: Manifest) -> None:
+            deleted.append(object_key(spec)[2])
+
+        failures = await converge_barrier([spec], apply=apply, delete=delete, settle_seconds=1.0)
+        return deleted, failures
+
+    async def test_the_opt_in_annotation_recreates_without_the_flag(self) -> None:
+        deleted, failures = await self.recreated(
+            manifest(kind="Job", name="init", annotations={RECREATE_ANNOTATION: "true"})
+        )
+        assert deleted == ["init"]
+        assert failures == []
+
+    async def test_the_opt_in_annotation_does_not_reach_a_denied_kind(self) -> None:
+        """Negative control: the opt-in names an object, not an exception
+        to the kinds whose delete loses data."""
+        deleted, failures = await self.recreated(
+            manifest(kind="Secret", name="precious", annotations={RECREATE_ANNOTATION: "true"})
+        )
+        assert deleted == []
+        assert "never recreated" in failures[0].error
+
+    async def test_the_opt_out_annotation_wins_over_the_opt_in(self) -> None:
+        both: dict[str, JsonValue] = {RECREATE_ANNOTATION: "true", RECREATE_OPT_OUT_ANNOTATION: "true"}
+        deleted, failures = await self.recreated(manifest(kind="Job", name="init", annotations=both))
+        assert deleted == []
+        assert RECREATE_OPT_OUT_ANNOTATION in failures[0].error
 
 
 class TestBarrierWalking:

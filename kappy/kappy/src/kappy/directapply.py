@@ -289,7 +289,9 @@ async def converge_direct(  # noqa: PLR0913 -- one caller, and each argument is 
         else None,
         gate=_gater(api),
         dry_run=dry_runner(api, field_manager=field_manager),
-        delete=_deleter(api) if allow_recreate else None,
+        # Always: an object may opt in to a recreate (RECREATE_ANNOTATION)
+        # where the run does not; `_recreate` decides.
+        delete=_deleter(api),
         resource_priority=resource_priority,
         concurrency=concurrency,
         settle_seconds=settle_seconds,

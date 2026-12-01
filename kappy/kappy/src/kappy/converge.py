@@ -93,6 +93,12 @@ report, not a delete to perform.
 RECREATE_OPT_OUT_ANNOTATION = "kappy.dev/no-recreate"
 """Set on an object to keep `--allow-recreate` away from it by name."""
 
+RECREATE_ANNOTATION = "kappy.dev/recreate"
+"""`"true"` on an object: recreate it on an immutable-field change without
+`--allow-recreate`. For an object whose author knows a delete costs nothing,
+such as a Job whose template moves with every release. `may_recreate` still
+decides, so it reaches no denied kind and loses to the opt-out."""
+
 AFTER_ANNOTATION = "kappy.dev/after"
 """Objects that must exist before this one is created, as a JSON list.
 
@@ -552,18 +558,25 @@ def _why_not_recreated(spec: Manifest) -> str:
     return "immutable, and this object carries " + RECREATE_OPT_OUT_ANNOTATION
 
 
+def _annotations(spec: Manifest) -> Mapping[str, object]:
+    metadata_value = spec.get("metadata") or {}
+    metadata = metadata_value if isinstance(metadata_value, dict) else {}
+    annotations_value = metadata.get("annotations") or {}
+    return annotations_value if isinstance(annotations_value, dict) else {}
+
+
+def _opts_in(spec: Manifest) -> bool:
+    return _annotations(spec).get(RECREATE_ANNOTATION) == "true"
+
+
 def may_recreate(spec: Manifest) -> bool:
-    """True when `--allow-recreate` is allowed to delete this object first."""
+    """True when a recreate is allowed to delete this object first."""
     _, kind, _ = object_key(spec)
     if kind in RECREATE_DENY_KINDS:
         return False
     if kind == "StatefulSet" and not _keeps_its_volumes(spec):
         return False
-    metadata_value = spec.get("metadata") or {}
-    metadata = metadata_value if isinstance(metadata_value, dict) else {}
-    annotations_value = metadata.get("annotations") or {}
-    annotations = annotations_value if isinstance(annotations_value, dict) else {}
-    return RECREATE_OPT_OUT_ANNOTATION not in annotations
+    return RECREATE_OPT_OUT_ANNOTATION not in _annotations(spec)
 
 
 @dataclass(frozen=True)
@@ -1291,12 +1304,16 @@ async def _recreate(  # noqa: PLR0913 -- one caller, and every argument is state
 
     Refusing is the default. A recreate is a delete, and a delete of the
     wrong object is the one failure in this module that no later run can
-    undo -- so it happens only when the operator asked for it, only for a
-    kind that `RECREATE_DENY_KINDS` allows, and only when the object does
-    not carry the opt-out annotation.
+    undo -- so it happens only when the operator or the object's author
+    asked for it (`RECREATE_ANNOTATION`), only for a kind that
+    `RECREATE_DENY_KINDS` allows, and only when the object does not carry
+    the opt-out annotation.
     """
-    if not allow_recreate or delete is None:
-        last_error[key] = f"{last_error[key]} (immutable; pass --allow-recreate to delete and re-apply)"
+    if not (allow_recreate or _opts_in(spec)) or delete is None:
+        last_error[key] = (
+            f"{last_error[key]} (immutable; pass --allow-recreate, or set {RECREATE_ANNOTATION}: "
+            '"true" on the object, to delete and re-apply)'
+        )
         return Disposition.TERMINAL
     if not may_recreate(spec):
         last_error[key] = f"{last_error[key]} ({_why_not_recreated(spec)})"
@@ -1337,6 +1354,7 @@ __all__ = [
     "AFTER_ANNOTATION",
     "DEFAULT_SETTLE_SECONDS",
     "DEFAULT_WAIT_SECONDS",
+    "RECREATE_ANNOTATION",
     "RECREATE_DENY_KINDS",
     "RECREATE_OPT_OUT_ANNOTATION",
     "AfterRef",
