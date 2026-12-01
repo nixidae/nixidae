@@ -83,3 +83,24 @@ def dump_path(path: Path, sink: Sink) -> None:
         nix::dumpPath(path, buffered);
         buffered.flush();
     """)
+
+
+@needs(Local("huggorm_decl/cpp/serialise.hpp"), Local("nix/util/archive.hh"))
+def restore_path(path: Path, source: Source) -> None:
+    """Unpack the NAR that `source` gives at `path`, which must not
+    exist, as `nix-store --restore` does. A stream Nix refuses raises
+    in Nix's words, and what was unpacked before the refusal stays.
+    Reads nothing after the NAR's end."""
+    Cxx("nix::restorePath(path, source);")
+
+
+@needs(Local("huggorm_decl/cpp/serialise.hpp"), Local("nix/util/archive.hh"))
+def copy_nar(source: Source, sink: Sink) -> None:
+    """Copy one NAR from `source` into `sink`, as `copyNAR` does. Nix
+    checks the bytes as `restore_path` checks them, and stops at the
+    NAR's end, so what follows stays in `source`."""
+    Cxx("""
+        huggorm::SinkBuffer buffered{sink};
+        nix::copyNAR(source, buffered);
+        buffered.flush();
+    """)
