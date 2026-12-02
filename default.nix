@@ -139,6 +139,12 @@ rec {
     };
   };
   ci-workflow-update = ci.update;
+  # The workflows that run once a day: `pins` runs each of them on the moved
+  # pins before it lands them.
+  ciDailyWorkflows = map (name: "${name}.yml") (
+    builtins.attrNames (pkgs.lib.filterAttrs (_: workflow: workflow.on ? schedule) ci.workflows)
+  );
+  pins = pkgs.callPackage ./pkgs/pins { inherit lock-subtrees; };
 
   # The files every source shares. nix/shared-config.nix.
   sharedConfig = import ./nix/shared-config.nix {

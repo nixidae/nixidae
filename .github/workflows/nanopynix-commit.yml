@@ -63,7 +63,7 @@ jobs:
           experimental-features = nix-command flakes
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
-      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl"]'), github.actor)
+      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl","github-actions[bot]"]'), github.actor)
       name: Build and substitute on ssh-ng://gha@37.27.129.237:2234
       run: |
         if [ -z "$REMOTE_BUILDER_KEY" ]; then echo "no PYNIXD_BUILDER_KEY: building on the runner"; exit 0; fi
@@ -112,7 +112,7 @@ jobs:
           experimental-features = nix-command flakes
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
-      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl"]'), github.actor)
+      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl","github-actions[bot]"]'), github.actor)
       name: Build and substitute on ssh-ng://gha@37.27.129.237:2234
       run: |
         if [ -z "$REMOTE_BUILDER_KEY" ]; then echo "no PYNIXD_BUILDER_KEY: building on the runner"; exit 0; fi
@@ -174,7 +174,7 @@ jobs:
           experimental-features = nix-command flakes
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
-      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl"]'), github.actor)
+      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl","github-actions[bot]"]'), github.actor)
       name: Build and substitute on ssh-ng://gha@37.27.129.237:2234
       run: |
         if [ -z "$REMOTE_BUILDER_KEY" ]; then echo "no PYNIXD_BUILDER_KEY: building on the runner"; exit 0; fi
@@ -236,7 +236,7 @@ jobs:
           experimental-features = nix-command flakes
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
-      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl"]'), github.actor)
+      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl","github-actions[bot]"]'), github.actor)
       name: Build and substitute on ssh-ng://gha@37.27.129.237:2234
       run: |
         if [ -z "$REMOTE_BUILDER_KEY" ]; then echo "no PYNIXD_BUILDER_KEY: building on the runner"; exit 0; fi
@@ -298,7 +298,7 @@ jobs:
           experimental-features = nix-command flakes
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
-      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl"]'), github.actor)
+      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl","github-actions[bot]"]'), github.actor)
       name: Build and substitute on ssh-ng://gha@37.27.129.237:2234
       run: |
         if [ -z "$REMOTE_BUILDER_KEY" ]; then echo "no PYNIXD_BUILDER_KEY: building on the runner"; exit 0; fi
@@ -362,7 +362,7 @@ jobs:
           experimental-features = flakes nix-command ca-derivations dynamic-derivations recursive-nix
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
-      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl"]'), github.actor)
+      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl","github-actions[bot]"]'), github.actor)
       name: Build and substitute on ssh-ng://gha@37.27.129.237:2234
       run: |
         if [ -z "$REMOTE_BUILDER_KEY" ]; then echo "no PYNIXD_BUILDER_KEY: building on the runner"; exit 0; fi
@@ -431,7 +431,7 @@ jobs:
           experimental-features = nix-command flakes
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
-      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl"]'), github.actor)
+      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl","github-actions[bot]"]'), github.actor)
       name: Build and substitute on ssh-ng://gha@37.27.129.237:2234
       run: |
         if [ -z "$REMOTE_BUILDER_KEY" ]; then echo "no PYNIXD_BUILDER_KEY: building on the runner"; exit 0; fi
@@ -530,7 +530,7 @@ jobs:
           experimental-features = nix-command flakes
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
-      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl"]'), github.actor)
+      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl","github-actions[bot]"]'), github.actor)
       name: Build and substitute on ssh-ng://gha@37.27.129.237:2234
       run: |
         if [ -z "$REMOTE_BUILDER_KEY" ]; then echo "no PYNIXD_BUILDER_KEY: building on the runner"; exit 0; fi
@@ -629,7 +629,7 @@ jobs:
           experimental-features = nix-command flakes
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
-      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl"]'), github.actor)
+      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl","github-actions[bot]"]'), github.actor)
       name: Build and substitute on ssh-ng://gha@37.27.129.237:2234
       run: |
         if [ -z "$REMOTE_BUILDER_KEY" ]; then echo "no PYNIXD_BUILDER_KEY: building on the runner"; exit 0; fi
@@ -728,7 +728,7 @@ jobs:
           experimental-features = nix-command flakes
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
-      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl"]'), github.actor)
+      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl","github-actions[bot]"]'), github.actor)
       name: Build and substitute on ssh-ng://gha@37.27.129.237:2234
       run: |
         if [ -z "$REMOTE_BUILDER_KEY" ]; then echo "no PYNIXD_BUILDER_KEY: building on the runner"; exit 0; fi
@@ -827,7 +827,7 @@ jobs:
           experimental-features = nix-command flakes
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
-      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl"]'), github.actor)
+      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl","github-actions[bot]"]'), github.actor)
       name: Build and substitute on ssh-ng://gha@37.27.129.237:2234
       run: |
         if [ -z "$REMOTE_BUILDER_KEY" ]; then echo "no PYNIXD_BUILDER_KEY: building on the runner"; exit 0; fi
@@ -882,7 +882,7 @@ jobs:
           experimental-features = nix-command flakes
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
-      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl"]'), github.actor)
+      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl","github-actions[bot]"]'), github.actor)
       name: Build and substitute on ssh-ng://gha@37.27.129.237:2234
       run: |
         if [ -z "$REMOTE_BUILDER_KEY" ]; then echo "no PYNIXD_BUILDER_KEY: building on the runner"; exit 0; fi
@@ -937,7 +937,7 @@ jobs:
           experimental-features = nix-command flakes
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
-      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl"]'), github.actor)
+      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl","github-actions[bot]"]'), github.actor)
       name: Build and substitute on ssh-ng://gha@37.27.129.237:2234
       run: |
         if [ -z "$REMOTE_BUILDER_KEY" ]; then echo "no PYNIXD_BUILDER_KEY: building on the runner"; exit 0; fi
@@ -992,7 +992,7 @@ jobs:
           experimental-features = nix-command flakes
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
-      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl"]'), github.actor)
+      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl","github-actions[bot]"]'), github.actor)
       name: Build and substitute on ssh-ng://gha@37.27.129.237:2234
       run: |
         if [ -z "$REMOTE_BUILDER_KEY" ]; then echo "no PYNIXD_BUILDER_KEY: building on the runner"; exit 0; fi
@@ -1047,7 +1047,7 @@ jobs:
           experimental-features = nix-command flakes
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
-      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl"]'), github.actor)
+      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl","github-actions[bot]"]'), github.actor)
       name: Build and substitute on ssh-ng://gha@37.27.129.237:2234
       run: |
         if [ -z "$REMOTE_BUILDER_KEY" ]; then echo "no PYNIXD_BUILDER_KEY: building on the runner"; exit 0; fi
@@ -1109,7 +1109,7 @@ jobs:
           experimental-features = nix-command flakes
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
-      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl"]'), github.actor)
+      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl","github-actions[bot]"]'), github.actor)
       name: Build and substitute on ssh-ng://gha@37.27.129.237:2234
       run: |
         if [ -z "$REMOTE_BUILDER_KEY" ]; then echo "no PYNIXD_BUILDER_KEY: building on the runner"; exit 0; fi
@@ -1171,7 +1171,7 @@ jobs:
           experimental-features = nix-command flakes
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
-      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl"]'), github.actor)
+      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl","github-actions[bot]"]'), github.actor)
       name: Build and substitute on ssh-ng://gha@37.27.129.237:2234
       run: |
         if [ -z "$REMOTE_BUILDER_KEY" ]; then echo "no PYNIXD_BUILDER_KEY: building on the runner"; exit 0; fi
@@ -1233,7 +1233,7 @@ jobs:
           experimental-features = nix-command flakes
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
-      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl"]'), github.actor)
+      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl","github-actions[bot]"]'), github.actor)
       name: Build and substitute on ssh-ng://gha@37.27.129.237:2234
       run: |
         if [ -z "$REMOTE_BUILDER_KEY" ]; then echo "no PYNIXD_BUILDER_KEY: building on the runner"; exit 0; fi
@@ -1295,7 +1295,7 @@ jobs:
           experimental-features = nix-command flakes
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
-      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl"]'), github.actor)
+      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl","github-actions[bot]"]'), github.actor)
       name: Build and substitute on ssh-ng://gha@37.27.129.237:2234
       run: |
         if [ -z "$REMOTE_BUILDER_KEY" ]; then echo "no PYNIXD_BUILDER_KEY: building on the runner"; exit 0; fi
@@ -1357,7 +1357,7 @@ jobs:
           experimental-features = nix-command flakes
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
-      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl"]'), github.actor)
+      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl","github-actions[bot]"]'), github.actor)
       name: Build and substitute on ssh-ng://gha@37.27.129.237:2234
       run: |
         if [ -z "$REMOTE_BUILDER_KEY" ]; then echo "no PYNIXD_BUILDER_KEY: building on the runner"; exit 0; fi
@@ -1419,7 +1419,7 @@ jobs:
           experimental-features = nix-command flakes
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
-      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl"]'), github.actor)
+      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl","github-actions[bot]"]'), github.actor)
       name: Build and substitute on ssh-ng://gha@37.27.129.237:2234
       run: |
         if [ -z "$REMOTE_BUILDER_KEY" ]; then echo "no PYNIXD_BUILDER_KEY: building on the runner"; exit 0; fi
@@ -1481,7 +1481,7 @@ jobs:
           experimental-features = nix-command flakes
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
-      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl"]'), github.actor)
+      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl","github-actions[bot]"]'), github.actor)
       name: Build and substitute on ssh-ng://gha@37.27.129.237:2234
       run: |
         if [ -z "$REMOTE_BUILDER_KEY" ]; then echo "no PYNIXD_BUILDER_KEY: building on the runner"; exit 0; fi

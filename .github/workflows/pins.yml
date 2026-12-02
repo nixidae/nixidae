@@ -1,0 +1,58 @@
+# Move the nixpkgs and Nix master pins once a day, run every daily workflow on
+# them, and land them on main when all of those pass. pkgs/pins/pins.py says
+# how; `nix run --file . pins -- bump --no-push` runs the bump in a git clone.
+#
+# - 01:17 `pins bump`: update the two pins on main, lock the sources,
+#   force-push `pins/daily`, dispatch each daily workflow there. A publish step
+#   in those runs is gated on main or a tag, so it skips on the branch.
+# - every three hours `pins land`: when every daily workflow passed on the
+#   head of `pins/daily`, set main's two pins to it, lock the sources and push
+#   main. A push with the run's own token starts no workflow, so it dispatches
+#   `josh export` and `checks` itself.
+name: pins
+
+on:
+  schedule:
+    - cron: "17 1 * * *"
+    - cron: "47 */3 * * *"
+  workflow_dispatch:
+    inputs:
+      command:
+        description: "bump or land"
+        type: choice
+        options: [bump, land]
+        default: land
+
+permissions:
+  # Push `pins/daily` and main.
+  contents: write
+  # Dispatch workflows and read their runs.
+  actions: write
+
+concurrency:
+  group: pins
+  cancel-in-progress: false
+
+jobs:
+  pins:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      # lock-subtrees reads the history of each source.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+        timeout-minutes: 10
+      - uses: cachix/install-nix-action@master
+        with:
+          extra_nix_config: |
+            access-tokens = github.com=${{ github.token }}
+        timeout-minutes: 15
+      - name: Commit as the Actions bot
+        run: git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      - name: pins ${{ env.COMMAND }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMAND: ${{ inputs.command || (github.event.schedule == '17 1 * * *' && 'bump' || 'land') }}
+        run: nix run --file . pins -- "$COMMAND"
+        timeout-minutes: 40
