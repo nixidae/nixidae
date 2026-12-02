@@ -153,6 +153,31 @@ def test_an_int_above_32_bits_is_refused_in_nix_words() -> None:
         read_int(Give(number(1 << 32)))
 
 
+def test_a_store_path_reads_as_the_daemon_reads_it() -> None:
+    source = Give(string(PATH) + b"after")
+    store = Store("dummy://")
+    assert store.print_store_path(store.read_store_path_wire(source, V38, [])) == PATH
+    assert source.data == b"after"
+
+
+def test_a_store_path_is_refused_in_nix_words() -> None:
+    with pytest.raises(NixError, match=r'^error: path "/other/x" is not in the Nix store$'):
+        Store("dummy://").read_store_path_wire(Give(string("/other/x")), V38, [])
+
+
+def test_signatures_read_as_a_set() -> None:
+    later, earlier = "m:" + "A" * 88, "k:" + "A" * 88
+    source = Give(number(3) + string(later) + string(earlier) + string(later) + b"after")
+    sigs = Store("dummy://").read_signatures_wire(source, V38, [])
+    assert [sig.key_name() for sig in sigs] == ["k", "m"]
+    assert source.data == b"after"
+
+
+def test_a_signature_is_refused_in_nix_words() -> None:
+    with pytest.raises(NixError, match="is corrupt"):
+        Store("dummy://").read_signatures_wire(Give(number(1) + string("nocolon")), V38, [])
+
+
 SIG = "k:" + "A" * 88
 WITH_PATH = ["realisation-with-path-not-hash"]
 

@@ -863,6 +863,36 @@ class Store:
         """)
 
     @needs(Local("huggorm_decl/cpp/serialise.hpp"), Local("huggorm_decl/cpp/store.hpp"))
+    def read_store_path_wire(self, source: Source, version: U64, features: Vec[Str]) -> StorePath:
+        """Read one store path from `source`:
+        `WorkerProto::Serialise<StorePath>::read`, a string that
+        `parseStorePath` reads. What `IsValidPath`, `QueryPathInfo`
+        and most single-path requests carry."""
+        Cxx("""
+            return nix::WorkerProto::Serialise<nix::StorePath>::read(
+                self.config, {.from = source, .version = huggorm::negotiated(version, features)});
+        """)
+
+    # As for `read_derived_paths_wire`: the length-prefixed reader of a
+    # `std::set` is a template in `worker-protocol-impl.hh`.
+    @needs(
+        Local("huggorm_decl/cpp/serialise.hpp"),
+        Local("huggorm_decl/cpp/store.hpp"),
+        Local("nix/store/worker-protocol-impl.hh"),
+    )
+    def read_signatures_wire(self, source: Source, version: U64, features: Vec[Str]) -> Vec[Signature]:
+        """Read a set of signatures from `source`:
+        `WorkerProto::Serialise<std::set<Signature>>::read`, a count and
+        then each signature as `Signature::parse` reads it. What
+        `AddSignatures` carries after its path.
+
+        Sorted, and a repeated signature once: libstore reads a set."""
+        Cxx("""
+            return as_list(nix::WorkerProto::Serialise<std::set<nix::Signature>>::read(
+                self.config, {.from = source, .version = huggorm::negotiated(version, features)}));
+        """)
+
+    @needs(Local("huggorm_decl/cpp/serialise.hpp"), Local("huggorm_decl/cpp/store.hpp"))
     def read_build_mode_wire(self, source: Source, version: U64, features: Vec[Str]) -> BuildMode:
         """Read a build request's mode from `source`:
         `WorkerProto::Serialise<BuildMode>::read`, one number that
