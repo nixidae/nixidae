@@ -15,14 +15,14 @@
     "Lillecarl"
     "github-actions[bot]"
   ];
-  # What dynhetz's local store declares. `kvm`, `nixos-test` and `uid-range`
-  # send a sandboxed guest test (vivarium's `featuresFor`) there too: the
-  # runner's CPU, not its memory, is what slows a guest run.
+  # What dynhetz's local store declares, less `nixos-test`: builds go to
+  # dynhetz's CPU, and tests stay on the runner's memory. A vivarium guest
+  # run prefers a local build anyway (vivarium/lib.nix, `attempt`); `kvm`
+  # and `uid-range` send the builds that need them, such as disk images.
   supportedFeatures = [
     "benchmark"
     "big-parallel"
     "kvm"
-    "nixos-test"
     "recursive-nix"
     "uid-range"
   ];
