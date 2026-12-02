@@ -10,7 +10,7 @@ from collections.abc import Iterator
 from typing import Any
 
 import pytest
-from nixversion import FLOATING_OUTPUT
+from nixversion import FLOATING_OUTPUT, NOT_A_DERIVATION
 
 from huggorm_bindings.errors import JSONError
 from huggorm_generated import AsyncEvalState, AsyncStore
@@ -223,7 +223,7 @@ def test_the_name_is_the_one_given(store: Any, tmp_path: pathlib.Path) -> None:
 def test_text_that_is_no_derivation_is_refused(store: Any) -> None:
     from huggorm_bindings.errors import NixError
 
-    with pytest.raises(NixError, match="expected string 'D'"):
+    with pytest.raises(NixError, match=NOT_A_DERIVATION):
         store.parse_derivation("Nope(", "x")
 
 

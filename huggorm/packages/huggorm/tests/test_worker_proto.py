@@ -3,6 +3,7 @@
 import struct
 
 import pytest
+from nixversion import WIRE_PATH_QUOTE
 
 from huggorm_bindings import (
     BuildMode,
@@ -125,7 +126,9 @@ def test_store_paths_read_as_a_set() -> None:
 
 
 def test_a_store_path_in_a_set_is_refused_in_nix_words() -> None:
-    with pytest.raises(NixError, match=r'^error: path "/other/x" is not in the Nix store$'):
+    with pytest.raises(
+        NixError, match=rf"^error: path {WIRE_PATH_QUOTE}/other/x{WIRE_PATH_QUOTE} is not in the Nix store$"
+    ):
         Store("dummy://").read_store_paths_wire(Give(number(1) + string("/other/x")), V38, [])
 
 
@@ -171,7 +174,9 @@ def test_a_store_path_reads_as_the_daemon_reads_it() -> None:
 
 
 def test_a_store_path_is_refused_in_nix_words() -> None:
-    with pytest.raises(NixError, match=r'^error: path "/other/x" is not in the Nix store$'):
+    with pytest.raises(
+        NixError, match=rf"^error: path {WIRE_PATH_QUOTE}/other/x{WIRE_PATH_QUOTE} is not in the Nix store$"
+    ):
         Store("dummy://").read_store_path_wire(Give(string("/other/x")), V38, [])
 
 

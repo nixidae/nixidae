@@ -8,6 +8,9 @@ import subprocess
 import sys
 
 import pytest
+from nixversion import CANNOT_EXEC, UNDER_ASAN
+
+from huggorm_dsl.declare import NIX_2_37
 
 # `pthread_atfork` handlers run on `fork()`, and on neither `vfork()` nor
 # `posix_spawn`: the count is the number of times the process was copied.
@@ -31,6 +34,11 @@ print(forks)
 # so the fork count there is the runtime's, not Nix's.
 COUNTS_FORKS = os.environ.get("HUGGORM_SANITIZER") != "thread"
 
+# Nix 2.37 spawns with fork() under ASan, by design: ASan's vfork()
+# interceptor crashes on a coroutine stack (`linux/processes.cc:34`). The
+# exec failure then reaches the caller without its cause.
+FORKS_BY_DESIGN = NIX_2_37 and UNDER_ASAN
+
 FAKE_SSH = """#!/bin/sh
 printf '%s\\n' "$@" >> "$SSH_ARGV"
 exit 1
@@ -43,6 +51,7 @@ exit 1
     "uri", ["ssh-ng://user@no-such-host", "ssh-ng://user@no-such-host?max-connections=1"], ids=["master", "command"]
 )
 @pytest.mark.skipif(not COUNTS_FORKS, reason="TSAN intercepts vfork()")
+@pytest.mark.skipif(FORKS_BY_DESIGN, reason="Nix 2.37 forks under ASan")
 def test_an_ssh_ng_connection_does_not_fork_the_process(tmp_path: pathlib.Path, uri: str) -> None:
     """`fork()` copies the page tables, so its cost grows with the heap.
 
@@ -114,7 +123,7 @@ def test_the_ssh_child_speaks_over_its_pipes(tmp_path: pathlib.Path) -> None:
     assert out.returncode == 0, out.stderr
     assert files["SSH_STDIN"].read_bytes() == WORKER_MAGIC_1
     assert "SHELL=/bin/sh" in files["SSH_ENV"].read_text().splitlines()
-    if COUNTS_FORKS:
+    if COUNTS_FORKS and not FORKS_BY_DESIGN:
         assert out.stdout.strip() == "0", out.stdout
 
 
@@ -153,4 +162,7 @@ def test_an_ssh_that_cannot_exec_raises_in_the_caller(tmp_path: pathlib.Path, ur
         env={**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}"},
     )
     assert out.returncode == 0, out.stderr
-    assert "unable to execute" in out.stdout, out.stdout
+    if FORKS_BY_DESIGN:
+        assert "failed to start SSH connection" in out.stdout, out.stdout
+    else:
+        assert CANNOT_EXEC in out.stdout, out.stdout

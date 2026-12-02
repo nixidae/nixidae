@@ -104,7 +104,7 @@ from huggorm_bindings.errors import (
     Unsupported,
     UsageError,
 )
-from huggorm_dsl.declare import DETERMINATE, NIX_2_35, NIX_2_36
+from huggorm_dsl.declare import DETERMINATE, NIX_2_35, NIX_2_36, NIX_2_37
 
 if NIX_2_35:
     from huggorm_bindings import LazyAttr
@@ -454,12 +454,16 @@ def test_a_store_answers_for_a_path_it_holds(chroot: Store, source: pathlib.Path
     assert info.deriver() is None
     assert info.ultimate() is False
 
-    # None: an added path gets no registration time stamped on it.
-    # Upstream keeps a time_t and spells "unknown" as 0, which is
-    # also a real Unix time - so the binding reads that as None and
-    # the two answers stop sharing a spelling (nixidae/nixidae#593). The live
-    # test below is where a real time shows up.
-    assert info.registration_time() is None
+    # Upstream keeps a time_t and spells "unknown" as 0, which is also a
+    # real Unix time - so the binding reads that as None and the two
+    # answers stop sharing a spelling (nixidae/nixidae#593). The database
+    # stamps the time of registration. Until 2.37 the path-info cache held
+    # the caller's info, which has none; 2.37 caches the database's row
+    # (`local-store.cc`, "Cache what's in the database").
+    if NIX_2_37:
+        assert info.registration_time() is not None
+    else:
+        assert info.registration_time() is None
 
     # The store directory this object belongs to. On the wire because
     # nix::UnkeyedValidPathInfo cannot be built without one, and a

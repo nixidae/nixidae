@@ -15,7 +15,7 @@ import pytest
 
 from huggorm_bindings import CompressionAlgorithm, DrvOutput, Hash, HashAlgorithm, StorePath
 from huggorm_bindings.errors import NixError, SysError
-from huggorm_dsl.declare import DETERMINATE, NIX_2_35
+from huggorm_dsl.declare import DETERMINATE, NIX_2_35, NIX_2_37
 
 if NIX_2_35:
     from huggorm_bindings import UnkeyedRealisation
@@ -110,6 +110,13 @@ SUGGESTION = "Did you mean"
 UNDEFINED_VARIABLE = "undefined variable"
 UNKNOWN_HASH = "unknown hash algorithm"
 WORKER_OP = "performing daemon worker op"
+
+# Nix 2.37 rewords three messages (`store-dir-config.cc:40`,
+# `derivation/aterm.cc:228`, `linux/processes.cc:386`). The quote is per
+# message: 2.37 quotes some paths with `PathFmt`, some with `'%s'`.
+WIRE_PATH_QUOTE = "'" if NIX_2_37 else '"'
+NOT_A_DERIVATION = "expected 'D' character" if NIX_2_37 else "expected string 'D'"
+CANNOT_EXEC = "could not start program" if NIX_2_37 else "unable to execute"
 
 # Determinate Nix rewords a refused deletion and a floating output, and
 # its flakes are stable rather than an experimental feature.
