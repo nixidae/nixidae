@@ -10,6 +10,7 @@ import json
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING, cast
 
+import anyio
 import httpx
 import kr8s
 from kr8s.asyncio.objects import APIObject, new_class
@@ -78,11 +79,17 @@ class FakeApi:
         extra_metadata: dict[str, Metadata] | None = None,
         deny: dict[str, int] | None = None,
         refusals: dict[str, list[kr8s.ServerError]] | None = None,
+        list_seconds: float = 0.0,
     ) -> None:
         self.namespaced = namespaced
-        # Kinds whose LIST answers an error rather than a list, by status:
-        # 403 for RBAC that covers writing a kind but not listing it, 405 for
-        # the built-in kinds that have no list verb at all.
+        # How long each LIST takes. A test of how many run at once needs them to overlap.
+        self._list_seconds = list_seconds
+        self.in_flight = 0
+        self.most_in_flight = 0
+        # Kinds whose LIST answers an error rather than a list, by status, for
+        # the sweep and the prune alike: 403 for RBAC that covers writing a
+        # kind but not listing it, 405 for the built-in kinds that have no list
+        # verb at all.
         self._deny = deny or {}
         # Errors a kind's metadata LIST raises, one per request, before it
         # answers: a 429 "storage is (re)initializing" that passes.
@@ -144,7 +151,9 @@ class FakeApi:
         params: dict[str, str] | None = None,
     ) -> AsyncIterator[_FakeResponse]:
         if method == "GET":
-            yield _FakeResponse(self._metadata_list(version, url, params or {}, headers or {}))
+            async with self._one_list():
+                listed = self._metadata_list(version, url, params or {}, headers or {})
+            yield _FakeResponse(listed)
             return
         if method != "PATCH":
             raise AssertionError(f"FakeApi serves GET and PATCH, not {method}")
@@ -170,6 +179,17 @@ class FakeApi:
         stored["labels"] = body["metadata"].get("labels", {})
         stored["managedFields"] = [{"manager": self.managers[body["metadata"]["name"]] or "ekn"}]
         yield _FakeResponse(body | {"metadata": body["metadata"] | {"resourceVersion": stored["resourceVersion"]}})
+
+    @asynccontextmanager
+    async def _one_list(self) -> AsyncIterator[None]:
+        self.in_flight += 1
+        self.most_in_flight = max(self.most_in_flight, self.in_flight)
+        try:
+            if self._list_seconds:
+                await anyio.sleep(self._list_seconds)
+            yield
+        finally:
+            self.in_flight -= 1
 
     def as_api(self) -> Api:
         """This double where an `Api` is wanted. It implements the surface the engine touches, not all of `Api`."""
@@ -234,9 +254,18 @@ class FakeApi:
         async def _gen() -> AsyncIterator[APIObject]:
             record = self._record_delete
             reported_kind = wanted.lower() if wanted[0].isupper() else wanted
-            for ns, listed_kind, name in self._listed:
-                if listed_kind.lower() != reported_kind.lower():
-                    continue
+            async with self._one_list():
+                if wanted in self._deny:
+                    raise kr8s.ServerError(
+                        f"cannot list {wanted}",
+                        response=httpx.Response(self._deny[wanted], request=httpx.Request("GET", wanted)),
+                    )
+                matching = [
+                    (ns, listed_kind, name)
+                    for ns, listed_kind, name in self._listed
+                    if listed_kind.lower() == reported_kind.lower()
+                ]
+            for ns, listed_kind, name in matching:
                 base = new_class(listed_kind, "example.com/v1", namespaced=True)
 
                 class Listed(base):  # type: ignore[valid-type,misc]  # `new_class` builds the base at runtime

@@ -11,7 +11,7 @@ from kr8s.asyncio.objects import APIObject, get_class, new_class
 from .readiness import PROBE_ANNOTATION, UnusableProbeError, probe_of, wait_effective
 
 if TYPE_CHECKING:
-    from collections.abc import Awaitable, Callable, Collection, Mapping
+    from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
 
     from kr8s.asyncio import Api  # kr8s.asyncio.api() returns this, not kr8s.Api
 
@@ -868,6 +868,44 @@ apply runs; each listed on the second try. nixidae/nixidae#1176.
 PRUNE_LIST_RETRY_SECONDS = 60.0
 """How long one kind's prune scan keeps retrying a `_LIST_NOT_YET` answer."""
 
+LIST_CONCURRENCY: Final = 8
+"""LISTs a prune scan or a sweep has in flight at once.
+
+One LIST against sg1 costs two round trips, 18 ms, and the server work is
+small: 345 kinds one at a time took 8.1 s of an unchanged deploy
+(nixidae/nixidae#1755).
+"""
+
+
+async def each_bounded[K, T](
+    keys: Sequence[K],
+    fetch: Callable[[K], Awaitable[T]],
+    *,
+    limit: int = LIST_CONCURRENCY,
+) -> list[T]:
+    """*fetch* of every key, at most *limit* at once, the answers in key order.
+
+    The first failure cancels the rest and is raised as itself, not inside an
+    `ExceptionGroup`: callers catch `kr8s.ServerError`, and a group passes
+    through every such handler.
+    """
+    answers: dict[int, T] = {}
+    limiter = anyio.CapacityLimiter(limit)
+
+    async def one(index: int, key: K) -> None:
+        async with limiter:
+            answers[index] = await fetch(key)
+
+    try:
+        async with anyio.create_task_group() as group:
+            for index, key in enumerate(keys):
+                group.start_soon(one, index, key)
+    except ExceptionGroup as failed:
+        first = failed.exceptions[0]
+        raise first from first.__cause__
+    return [answers[index] for index in range(len(keys))]
+
+
 INITIAL_BACKOFF_SECONDS = 1.0
 MAX_BACKOFF_SECONDS = 15.0
 
@@ -1016,9 +1054,13 @@ async def _prune(  # noqa: PLR0913 -- one caller, and every argument is state th
     one line of config away from deleting ArgoCD and the CNI, and before the
     set-based selector the not-exists clause hid that case entirely. `None`
     means the caller holds no such registry, and warns about nothing.
+
+    Every kind is listed, `LIST_CONCURRENCY` at once, before anything is
+    deleted: a LIST that fails deletes nothing.
     """
     _log.info("pruning", kinds=len(scan_kinds), selector=selector)
-    for kind in scan_kinds:
+
+    async def scan(kind: str) -> list[APIObject]:
         # The class, when this apply built one. `async_get` takes either, and
         # a name sends it through `async_lookup_kind` -- the lowercasing lookup
         # `discover` above exists to avoid, which fails outright on a CRD whose
@@ -1029,8 +1071,11 @@ async def _prune(  # noqa: PLR0913 -- one caller, and every argument is state th
         # `_extra_classes` resolves the `prune_kinds` entries through the same
         # path, so in practice every kind here has one. The string fallback
         # stays as the safe default for a caller that built `classes` itself.
-        target: str | type[APIObject] = classes.get(kind, kind)
-        for obj in await _list_for_prune(api, target, selector=selector, kind=kind):
+        return await _list_for_prune(api, classes.get(kind, kind), selector=selector, kind=kind)
+
+    kinds = sorted(scan_kinds)
+    for kind, listed in zip(kinds, await each_bounded(kinds, scan), strict=True):
+        for obj in listed:
             # Not `api_object_key(obj)`. Passing the class above keeps `.kind`
             # right for every kind this apply touched, but a `prune_kinds`
             # name still goes through `async_lookup_kind`, which reassigns its
@@ -1076,6 +1121,7 @@ async def _prune(  # noqa: PLR0913 -- one caller, and every argument is state th
 
 __all__ = [
     "DEFAULT_BARRIER_PRIORITY",
+    "LIST_CONCURRENCY",
     "ApplyCache",
     "Manifest",
     "Resource",
@@ -1085,6 +1131,7 @@ __all__ = [
     "barriers",
     "build_object",
     "discover",
+    "each_bounded",
     "field_manager_for",
     "list_when_ready",
     "prune_generation",
