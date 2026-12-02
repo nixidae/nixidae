@@ -277,6 +277,14 @@ Str = Annotated[str, STRING]
 # nanobind's string_view caster copies the text into a Python str, so
 # a view that outlives its owner never reaches Python.
 StrView = Annotated[str, Cxx("std::string_view", STRINGS, includes=(Std("string_view"),))]
+# One directory entry's name (Nix 2.37). A name `nix::Filename` refuses
+# does not load: `cpp/filename.hpp`.
+Filename = Annotated[
+    str,
+    Cxx(
+        "nix::Filename", Local("huggorm_decl/cpp/filename.hpp"), by_ref=True, includes=(Local("nix/util/filename.hh"),)
+    ),
+]
 Bint = Annotated[bool, Cxx("bool")]
 # Bytes, not text. The difference is above the boundary: a store holds
 # FILES, and the hash that names a store path is a hash of exactly
@@ -368,6 +376,10 @@ type Vec[T] = Annotated[list[T], VEC]
 # `std::string` that `STRINGS` casts, as every other one is.
 MAP = Cxx("std::map<{}, {}>", "map", includes=(Std("map"),))
 type Map[K, V] = Annotated[dict[K, V], MAP]
+# A map that compares with `std::less<>`. A comparator is part of the
+# type, so this is not `Map`: Nix 2.37's `SourceAccessor::DirEntries` is one.
+LOOKUP_MAP = Cxx("std::map<{}, {}, std::less<>>", "map", includes=(Std("map"), Std("functional")))
+type LookupMap[K, V] = Annotated[dict[K, V], LOOKUP_MAP]
 OPT = Cxx("std::optional<{}>", "optional", includes=(Std("optional"),))
 type Opt[T] = Annotated[T | None, OPT]
 

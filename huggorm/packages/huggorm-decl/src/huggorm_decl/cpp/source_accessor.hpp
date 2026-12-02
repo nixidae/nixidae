@@ -24,6 +24,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -109,6 +110,20 @@ using AccessorBase = std::conditional_t<
     HasProvenance<nix::SourceAccessor>,
     ProvenanceForwarder<nix::SourceAccessor, AnchorBase>,
     Forwarder<AnchorBase>>;
+
+/**
+ * A directory entry's name as `DirEntries` keys it: a `std::string`, and
+ * a `nix::Filename` from Nix 2.37. A template, so a lane never compiles
+ * the arm its key type lacks.
+ */
+template<typename Key = nix::SourceAccessor::DirEntries::key_type>
+Key entry_name(std::string_view name)
+{
+    if constexpr (std::is_same_v<Key, std::string>)
+        return std::string{name};
+    else
+        return Key::fromStringThrowing(std::string{name});
+}
 
 class SourceAccessor : public AccessorBase
 {
@@ -605,7 +620,7 @@ private:
             entry.path, Stat{.type = entry.type, .fileSize = entry.size, .isExecutable = entry.executable});
         if (entry.path != "/") {
             nix::CanonPath at{entry.path};
-            directories_[at.parent()->abs()].insert_or_assign(std::string{*at.baseName()}, entry.type);
+            directories_[at.parent()->abs()].insert_or_assign(entry_name(*at.baseName()), entry.type);
         }
         switch (entry.type) {
         case tDirectory:

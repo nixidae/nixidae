@@ -29,11 +29,14 @@ connection for every read (nixidae/nixidae#738).
 from huggorm_decl.decl.path import StorePath
 from huggorm_decl.decl.words import FileType
 from huggorm_dsl.declare import (
+    NIX_2_37,
     U64,
     Bint,
     Bytes,
     Cxx,
+    Filename,
     Local,
+    LookupMap,
     Map,
     Opt,
     Path,
@@ -99,11 +102,21 @@ class SourceAccessor:
     def maybe_lstat(self, path: Str) -> Opt[Stat]:
         """What is at `path`, or None when nothing is."""
 
-    @virtual
-    def read_directory(self, path: Str) -> Map[Str, Opt[FileType]]:
-        """The entries of the directory at `path`, each with its type.
-        None for a type the accessor does not know: Nix asks
-        `maybe_lstat` for it when it needs it."""
+    if NIX_2_37:
+
+        @virtual
+        def read_directory(self, path: Str) -> LookupMap[Filename, Opt[FileType]]:
+            """The entries of the directory at `path`, each with its type.
+            None for a type the accessor does not know: Nix asks
+            `maybe_lstat` for it when it needs it. A name Nix refuses
+            as a directory entry (empty, `.`, `..`, a `/`) raises."""
+    else:
+
+        @virtual
+        def read_directory(self, path: Str) -> Map[Str, Opt[FileType]]:
+            """The entries of the directory at `path`, each with its type.
+            None for a type the accessor does not know: Nix asks
+            `maybe_lstat` for it when it needs it."""
 
     @virtual
     def read_link(self, path: Str) -> Str:
