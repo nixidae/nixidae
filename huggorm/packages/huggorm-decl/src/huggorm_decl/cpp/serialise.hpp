@@ -18,7 +18,9 @@
 #include <memory>
 #include <string>
 
+#include "nix/util/archive.hh"
 #include "nix/util/error.hh"
+#include "nix/util/fs-sink.hh"
 #include "nix/util/serialise.hh"
 
 namespace huggorm {
@@ -185,5 +187,21 @@ public:
 private:
     Stream & stream_;
 };
+
+/**
+ * Unpacks the NAR in `source` at `path`, as `nix-store --restore` does.
+ * Nix 2.37 has no `restorePath(path, source)`: it parses into a
+ * `RestoreSink::forPath`. A template, so a lane compiles only the
+ * spelling it has.
+ */
+template<typename Sink = nix::RestoreSink, typename P>
+void restore_path(const P & path, nix::Source & source)
+{
+    if constexpr (requires { Sink::forPath(path, false); }) {
+        auto sink = Sink::forPath(path, false);
+        nix::parseDump(sink, source);
+    } else
+        nix::restorePath(path, source);
+}
 
 } // namespace huggorm

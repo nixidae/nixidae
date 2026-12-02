@@ -92,7 +92,7 @@ def restore_path(path: Path, source: Source) -> None:
     exist, as `nix-store --restore` does. A stream Nix refuses raises
     in Nix's words, and what was unpacked before the refusal stays.
     Reads nothing after the NAR's end."""
-    Cxx("nix::restorePath(path, source);")
+    Cxx("huggorm::restore_path(path, source);")
 
 
 @needs(Local("huggorm_decl/cpp/serialise.hpp"))
