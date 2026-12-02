@@ -229,7 +229,7 @@ class Derivation:
         Cxx("""
             std::map<std::string, nix::DerivedPathMap<std::set<nix::OutputName, std::less<>>>::ChildNode> out;
             for (auto & [path, node] : huggorm::input_drvs(self).map)
-                out.emplace(std::string(path.to_string()), node);
+                out.emplace(std::string(huggorm::drv_key_path(path).to_string()), node);
             return out;
         """)
 

@@ -90,4 +90,17 @@ inline auto input_drvs(const nix::Derivation & drv)
 #endif
 }
 
+/**
+ * The store path a `DerivedPathMap` keys a derivation by. Nix 2.37 keys
+ * it by `DerivationPath`, which holds the path; earlier Nix by the path.
+ */
+template<typename Key>
+const nix::StorePath & drv_key_path(const Key & key)
+{
+    if constexpr (requires { key.path; })
+        return key.path;
+    else
+        return key;
+}
+
 }  // namespace huggorm

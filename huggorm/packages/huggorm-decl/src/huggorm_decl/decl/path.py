@@ -93,7 +93,9 @@ class StorePath:
     # exception.
     def to_string(self) -> StrView:
         """The full base name, '<hash>-<name>'."""
-        ...
+        # A body, not a member pointer: Nix 2.37 overloads `to_string` on
+        # `const &` and `&&`, so `&StorePath::to_string` names no one function.
+        Cxx("return self.to_string();")
 
     def name(self) -> StrView:
         """The part after the hash."""
