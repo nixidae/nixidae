@@ -892,6 +892,27 @@ class Store:
                 self.config, {.from = source, .version = huggorm::negotiated(version, features)}));
         """)
 
+    # The length-prefixed reader of a `std::map` is a template there too.
+    @needs(
+        Local("huggorm_decl/cpp/serialise.hpp"),
+        Local("huggorm_decl/cpp/store.hpp"),
+        Local("nix/store/worker-protocol-impl.hh"),
+    )
+    def read_store_path_ca_map_wire(
+        self, source: Source, version: U64, features: Vec[Str]
+    ) -> Map[StorePath, Opt[ContentAddress]]:
+        """Read a `StorePathCAMap` from `source`:
+        `WorkerProto::Serialise<StorePathCAMap>::read`, a count and then
+        each store path with a content address, empty for none. What
+        `QuerySubstitutablePathInfos` carries.
+
+        A path sent twice is kept once, with the content address sent
+        last: libstore reads into a `std::map` with `insert_or_assign`."""
+        Cxx("""
+            return nix::WorkerProto::Serialise<nix::StorePathCAMap>::read(
+                self.config, {.from = source, .version = huggorm::negotiated(version, features)});
+        """)
+
     @needs(Local("huggorm_decl/cpp/serialise.hpp"), Local("huggorm_decl/cpp/store.hpp"))
     def read_build_mode_wire(self, source: Source, version: U64, features: Vec[Str]) -> BuildMode:
         """Read a build request's mode from `source`:

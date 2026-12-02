@@ -189,6 +189,26 @@ def test_a_signature_is_refused_in_nix_words() -> None:
         Store("dummy://").read_signatures_wire(Give(number(1) + string("nocolon")), V38, [])
 
 
+CA = "fixed:r:sha256:" + "1" * 52
+
+
+def test_a_path_ca_map_reads_as_the_daemon_reads_it() -> None:
+    """A path sent twice keeps the content address sent last, and an
+    empty one is none (nixidae/nixidae#1709)."""
+    path, ref = StorePath(PATH.removeprefix("/nix/store/")), StorePath(REF.removeprefix("/nix/store/"))
+    data = string(PATH) + string(CA) + string(REF) + string("") + string(PATH) + string("")
+    source = Give(number(3) + data + b"after")
+    assert Store("dummy://").read_store_path_ca_map_wire(source, V38, []) == {path: None, ref: None}
+    assert source.data == b"after"
+    once = Store("dummy://").read_store_path_ca_map_wire(Give(number(1) + string(REF) + string(CA)), V38, [])
+    assert [(k, v.render()) for k, v in once.items() if v is not None] == [(ref, CA)]
+
+
+def test_a_path_ca_map_is_refused_in_nix_words() -> None:
+    with pytest.raises(NixError, match="not a content address because"):
+        Store("dummy://").read_store_path_ca_map_wire(Give(number(1) + string(PATH) + string("nonsense")), V38, [])
+
+
 def test_a_derivation_is_named_after_its_path() -> None:
     assert derivation_name_from_path(StorePath(DRV.removeprefix("/nix/store/"))) == "z"
 
