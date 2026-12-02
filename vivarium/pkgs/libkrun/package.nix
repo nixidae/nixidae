@@ -10,9 +10,10 @@
   align the initrd, show the guest only an allowlist of the store (on a
   writable share too, for pynixd's build VM), cache a lookup that finds
   nothing for a host-set time, skip open, flush and readlink round trips on
-  an unchanging read-only share, and on macOS add TSO, Rosetta, a
-  read-only DAX window and 16-bit MMIO writes (Linux's PL011 driver makes
-  them). Upstream's 925c003e is picked too: without "arm,primecell" an
+  an unchanging read-only share, give a Linux host the LinuxSimplified
+  ownership that macOS and Windows have (nixidae/nixidae#1064), and on
+  macOS add TSO, Rosetta, a read-only DAX window and 16-bit MMIO writes
+  (Linux's PL011 driver makes them). Upstream's 925c003e is picked too: without "arm,primecell" an
   aarch64 guest gets no ttyAMA0.
 
   The branch carries `include/libkrun.h` regenerated after each API change,
@@ -35,13 +36,13 @@ let
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "libkrun";
-  version = "2.0.0-unstable-2026-11-03";
+  version = "2.0.0-unstable-2026-12-02";
 
   src = fetchFromGitHub {
     owner = "nixidae";
     repo = "libkrun";
-    rev = "5751da9538345cb0080482892018b981914c593c";
-    hash = "sha256-1wvXo0XPj1DFto5h2IMhu+6RHriF17evnPBzmxEPdLs=";
+    rev = "687187c42d72831396c01d6c512dc088767e5b10";
+    hash = "sha256-k84vYoc5+/RrHeIvCf6pUfPNhsdu2xBHyxgjTyYopI8=";
   };
 
   cargoDeps = rustPlatform.fetchCargoVendor {

@@ -251,6 +251,9 @@ int main(int argc, char *argv[])
     }
     if (artifacts != NULL) {
         CHECK(KrunFsDevice fs = krun_fs_device_new(KRUN_STR("artifacts"), KRUN_STR(artifacts), &err));
+        /* Each file is the caller's on the host, whichever guest user wrote it, and the
+         * guest sees the asking user as its owner (nixidae/nixidae#1064). */
+        CHECK(krun_fs_device_set_permission_semantics(fs, KRUN_PERMISSION_SEMANTICS_LINUX_SIMPLIFIED, &err));
         krun_mmio_device_manager_add(devices, fs);
     }
 
