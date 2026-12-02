@@ -46,12 +46,12 @@ inline std::vector<typename T::value_type> as_list(const T & items)
 }
 
 /**
- * A libstore map as the `std::map<std::string, V>` a caller reads.
+ * A libstore map as the `std::map<K, V>` a caller reads.
  * libstore keys many maps with a transparent `std::less<>`, such as
  * `StringPairs`, and nanobind casts only the plain comparator.
  */
 template <typename T>
-inline std::map<std::string, typename T::mapped_type> as_map(const T & items)
+inline std::map<typename T::key_type, typename T::mapped_type> as_map(const T & items)
 {
     return {items.begin(), items.end()};
 }

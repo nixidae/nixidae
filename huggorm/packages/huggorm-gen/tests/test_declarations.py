@@ -2386,6 +2386,78 @@ def test_an_optional_container_return_is_refused(tmp_path: pathlib.Path, returns
         nbemit.Emitter(model, unit).bind_function(unit.classes[0])
 
 
+KEYED = '''"""A store that answers a map keyed by a value."""
+
+from huggorm_dsl.declare import Local, Map, Opt, Cxx, Str, binding, header, wire_value
+
+
+@header(Local("nix/store/path.hh"))
+@binding(cxx="nix::StorePath", threading="pool", blocking=False)
+@wire_value(SEMANTICS)
+class Key:
+    """A value."""
+
+    def __init__(self, name: Str) -> None:
+        """."""
+        Cxx("new (self) nix::StorePath{name};")
+
+    def name(self) -> Str:
+        """."""
+        Cxx("return std::string{self.name()};")
+
+
+@header(Local("nix/store/store-api.hh"))
+@binding(cxx="nix::Store", threading="pool", blocking=False)
+class Store:
+    """A store."""
+
+    def paths(self) -> Map[KEY, Opt[Str]]:
+        """Some paths."""
+        Cxx("return {};")
+'''
+
+ORDERED = 'compare="cxx", order=True'
+
+
+def _keyed(tmp_path: pathlib.Path, semantics: str, key: str) -> Any:
+    from huggorm_dsl.read import read
+    from huggorm_gen import ir
+
+    return ir.ModuleModel.of(read(_declaration(tmp_path, KEYED.replace("SEMANTICS", semantics).replace("KEY", key))), "")
+
+
+def test_a_map_keyed_by_an_ordered_value_names_its_key(tmp_path: pathlib.Path) -> None:
+    """The key's own C++, its Python class and its wire, all from the
+    one declaration (nixidae/nixidae#1709)."""
+    from huggorm_gen.payload._callspec import Wire, WireKind
+    from huggorm_gen.pygen import emitter
+
+    unit = _keyed(tmp_path, ORDERED, "Key")
+    returns = next(c for c in unit.classes if c.name == "Store").methods[0].returns
+    assert returns.cxx == "std::map<nix::StorePath, std::optional<std::string>>"
+    assert returns.spelling == "dict[Key, str | None]"
+    wire = emitter._wire(returns)
+    assert wire is not None and wire.key == Wire(WireKind.VALUE, "Key")
+
+
+@pytest.mark.parametrize(
+    ("semantics", "key"),
+    [("", "Key"), ('compare="cxx"', "Key"), ("order=True", "Key"), (ORDERED, "Store")],
+)
+def test_a_map_key_with_no_cxx_order_is_refused(tmp_path: pathlib.Path, semantics: str, key: str) -> None:
+    """`std::map` orders the key with the C++ `<`, and a Python dict
+    hashes it by `==`. Both must be the C++ type's own."""
+    with pytest.raises(TypeError, match="a map is keyed by str or by a wire value"):
+        _keyed(tmp_path, semantics, key)
+
+
+def test_a_map_keyed_by_a_container_is_refused(tmp_path: pathlib.Path) -> None:
+    from huggorm_dsl.read import DeclarationError
+
+    with pytest.raises(DeclarationError, match="a map is keyed by Str or by a declared class"):
+        _keyed(tmp_path, ORDERED, "Opt[Str]")
+
+
 ABSENT_CONTAINER = '''"""A container parameter that may be omitted."""
 
 from huggorm_dsl.declare import Local, Map, Opt, Vec, Cxx, Str, binding, header

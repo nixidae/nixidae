@@ -263,7 +263,9 @@ def _wire(t: ir.TypeRef | None) -> cs.Wire | None:
         case ir.Origin.LIST:
             return cs.Wire(cs.WireKind.LIST, item=_wire(t.args[0]), optional=optional)
         case ir.Origin.DICT:
-            return cs.Wire(cs.WireKind.MAP, item=_wire(t.args[0]), optional=optional)
+            # `ir._keyable` lets a scalar key be a string and nothing else.
+            key = None if t.key.kind is ir.Kind.SCALAR else _wire(t.key)
+            return cs.Wire(cs.WireKind.MAP, item=_wire(t.inner), optional=optional, key=key)
         case ir.Origin.OPTIONAL:
             raise TypeError(f"{t.spelling}: `| None` under `| None`")
         case None:

@@ -57,7 +57,8 @@ class WireKind(StrEnum):
     # An object the server passes for the connection's principal, and a
     # client never sends: it crosses as nil. `name` is the class.
     SUPPLIED = "supplied"
-    # A repeated field or a `map<string, V>`. `item` is what it holds.
+    # A repeated field or a map. `item` is what it holds, and `key`
+    # what a map is keyed by when that is not a string.
     LIST = "list"
     MAP = "map"
 
@@ -67,12 +68,18 @@ class Wire:
     """How one declared type crosses, decided at build time.
 
     `optional` is presence: the field may be unset, and an unset one
-    reads back as None."""
+    reads back as None.
+
+    `key` is None for a map keyed by a string, which crosses as a
+    msgpack map. Any other key crosses as a list of key and value
+    pairs, because the codec unpacks with `strict_map_key`, which
+    takes only a string or bytes key."""
 
     kind: WireKind
     name: str = ""
     item: Wire | None = None
     optional: bool = False
+    key: Wire | None = None
 
 
 @dataclass(frozen=True, slots=True)

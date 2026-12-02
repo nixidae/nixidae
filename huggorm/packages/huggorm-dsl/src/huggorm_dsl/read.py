@@ -917,9 +917,13 @@ def type_of(ann: object, node: ast.AST, home: Mapping[str, Any]) -> Type:
         return Type(python=f"list[{inner.python}]", origin=Origin.LIST, args=(inner,))
     if origin is dict:
         key, value = (type_of(a, node, home) for a in get_args(ann))
-        if key.python != "str":
+        # Only the structure here: whether a bound key orders and
+        # hashes is its declaration's fact, and `ir.type_ref` reads it.
+        if key.origin is not None or not (key.python == "str" or key.bound):
             raise DeclarationError(
-                node, f"'{ann}': a map is keyed by str. The wire has no other key, and a Nix attribute name is one."
+                node,
+                f"'{ann}': a map is keyed by Str or by a declared class. "
+                f"A container or an optional has no order a std::map can use.",
             )
         return Type(python=f"dict[{key.python}, {value.python}]", origin=Origin.DICT, args=(value, key))
     if origin is not None:

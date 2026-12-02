@@ -12,7 +12,7 @@ from test_store import chroot, wire_samples  # noqa: F401  (a fixture)
 
 from huggorm import tree
 from huggorm.codec import Codec, Node, pack, unpack
-from huggorm_bindings import Store
+from huggorm_bindings import Store, StorePath
 from huggorm_generated._callspec import Wire, WireKind
 from huggorm_generated._policy import UNION_ARMS
 
@@ -88,6 +88,26 @@ def test_absence() -> None:
     assert _across(codec, Wire(WireKind.LIST, item=item, optional=True), None) is None
     assert _across(codec, Wire(WireKind.LIST, item=item), None) == []
     assert _across(codec, Wire(WireKind.MAP, item=item), None) == {}
+
+
+def test_a_map_keyed_by_a_value_crosses_as_pairs() -> None:
+    """msgpack keys a map by a string only here, so a store path key
+    crosses in a pair beside its value."""
+    codec = Codec()
+    key = Wire(WireKind.VALUE, "StorePath")
+    w = Wire(WireKind.MAP, item=Wire(WireKind.SCALAR, "int", optional=True), key=key)
+    a, b = StorePath(f"{'0' * 32}-a"), StorePath(f"{'1' * 32}-b")
+    raw = unpack(pack(codec.encode(w, {a: 1, b: None}, _no_proxy)))
+    assert isinstance(raw, list) and len(raw) == 2
+    back = codec.decode(w, raw, _no_proxy)
+    assert back == {a: 1, b: None}
+    assert all(type(k) is StorePath for k in back)
+    with pytest.raises(TypeError, match="arrived twice"):
+        codec.decode(w, [*raw, raw[0]], _no_proxy)
+    with pytest.raises(TypeError, match="has 3 parts"):
+        codec.decode(w, [[*raw[0], 2]], _no_proxy)
+    with pytest.raises(TypeError, match="a list of key and value pairs arrived as dict"):
+        codec.decode(w, {"k": 1}, _no_proxy)
 
 
 def test_a_proxy_crosses_as_its_handle() -> None:

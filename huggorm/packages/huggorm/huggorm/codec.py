@@ -237,7 +237,12 @@ class Codec:
                 return [self.encode(item, v, proxy_id, depth, client_id) for v in value]
             case WireKind.MAP:
                 item = _item(w)
-                return {k: self.encode(item, v, proxy_id, depth, client_id) for k, v in value.items()}
+                if w.key is None:
+                    return {k: self.encode(item, v, proxy_id, depth, client_id) for k, v in value.items()}
+                return [
+                    [self.encode(w.key, k, proxy_id, depth, client_id), self.encode(item, v, proxy_id, depth, client_id)]
+                    for k, v in value.items()
+                ]
             case WireKind.VALUE:
                 return self._parts_out(w.name, value, depth)
             case WireKind.UNION:
@@ -295,8 +300,22 @@ class Codec:
                 return [self.decode(item, v, proxy_obj, depth, client_obj) for v in raw]
             case WireKind.MAP:
                 item = _item(w)
-                _expect(raw, dict, "a map")
-                return {k: self.decode(item, v, proxy_obj, depth, client_obj) for k, v in raw.items()}
+                if w.key is None:
+                    _expect(raw, dict, "a map")
+                    return {k: self.decode(item, v, proxy_obj, depth, client_obj) for k, v in raw.items()}
+                _expect(raw, list, "a list of key and value pairs")
+                out: dict[Any, Any] = {}
+                for pair in raw:
+                    _expect(pair, list, "a key and value pair")
+                    if len(pair) != 2:
+                        raise TypeError(f"a key and value pair has {len(pair)} parts")
+                    k = self.decode(w.key, pair[0], proxy_obj, depth, client_obj)
+                    # The encoder writes each key once. A peer that sends
+                    # one twice gets a refusal, not whichever came last.
+                    if k in out:
+                        raise TypeError(f"the key {k!r} arrived twice")
+                    out[k] = self.decode(item, pair[1], proxy_obj, depth, client_obj)
+                return out
             case WireKind.VALUE:
                 return getattr(self.bindings, w.name)._from_parts(
                     *self._parts_in(w.name, self.fields[w.name], raw, depth)

@@ -446,10 +446,34 @@ def type_ref(t: Type, resolver: Resolver, *, spelled: bool = True) -> TypeRef:
         declared=None if t.origin else resolver.known.get(name),
         spelled=t.cxx,
     )
+    if ref.origin is Origin.DICT:
+        _keyable(ref)
     if not spelled:
         return ref
     value, caster = cxx.value(ref, resolver.known)
     return replace(ref, cxx=value, caster=caster)
+
+
+def _keyable(t: TypeRef) -> None:
+    """Refuse a map key that one of its three readers cannot use.
+
+    `std::map` needs `<`, a Python dict needs a hash, and the wire
+    crosses each key as a value. A string has all three. A declared
+    class has them when it is a wire value whose `==` and `<` are the
+    C++ type's own (`@wire_value(compare="cxx", order=True)`): then
+    C++ and Python order and compare it by the same operators, and
+    the hash follows `==`."""
+    key = t.key
+    if key.kind is Kind.SCALAR and key.name == "str":
+        return
+    if key.declared is not None and key.kind is Kind.VALUE and Semantics.of(key.declared.decl).cxx_order:
+        return
+    raise TypeError(
+        f"'{t.spelling}': a map is keyed by str or by a wire value "
+        f'declared with @wire_value(compare="cxx", order=True), and '
+        f"{key.spelling} is neither. std::map orders the key with the "
+        f"C++ type's `<`, and Python hashes it by the same `==`."
+    )
 
 
 @dataclass(frozen=True)
@@ -1814,21 +1838,26 @@ class Model:
         sorted. A set's question: `Store.query_path_info` makes a
         `PathInfo`, and `pathinfo.py` does not import `Store`.
 
-        A call makes the class at the leaf of its return type, inside
+        A call makes the class at each leaf of its return type, inside
         any container: `X | None`, `list[X]` and `dict[str, X]` all
-        make an `X`. Read off the return types so no declaration names
-        it twice.
+        make an `X`, and `dict[K, X]` makes a `K` too. Read off the
+        return types so no declaration names it twice.
 
         A union at the leaf makes each of its arms too: `to_attrs`
         answers `dict[str, Attr]`, and on Nix 2.35 that makes a
         `LazyAttr`."""
 
+        def leaves(t: TypeRef) -> list[TypeRef]:
+            return [t] if not t.origin else [leaf for a in t.args for leaf in leaves(a)]
+
         def made(t: TypeRef | None) -> list[str]:
             if t is None:
                 return []
-            name = t.leaf.name
-            union = self.unions.get(name)
-            return [name, *(a.name for a in union.arms)] if union else [name]
+            out: list[str] = []
+            for leaf in leaves(t):
+                union = self.unions.get(leaf.name)
+                out += [leaf.name, *(a.name for a in union.arms)] if union else [leaf.name]
+            return out
 
         out: dict[str, list[str]] = {}
         for unit in self.modules:
