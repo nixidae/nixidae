@@ -32,6 +32,19 @@ def dummy() -> Any:
     return Store("dummy://?read-only=false")
 
 
+def _dirs(tree: dict[str, Any]) -> frozenset[str]:
+    """Each directory of *tree*: the root, every empty one, every parent."""
+    dirs = {"/"}
+    for path, node in tree.items():
+        if isinstance(node, dict):
+            dirs.add(path)
+        parent = os.path.dirname(path)
+        while parent not in dirs:
+            dirs.add(parent)
+            parent = os.path.dirname(parent)
+    return frozenset(dirs)
+
+
 class Memory(SourceAccessor):
     """A tree in a dict: bytes, (bytes, executable), a symlink target as
     a str, or a dict for an empty directory."""
@@ -39,20 +52,13 @@ class Memory(SourceAccessor):
     def __init__(self, tree: dict[str, Any]) -> None:
         super().__init__()
         self.tree = tree
-
-    def _dirs(self) -> set[str]:
-        dirs = {"/"}
-        for path, node in self.tree.items():
-            if isinstance(node, dict):
-                dirs.add(path)
-            parent = os.path.dirname(path)
-            while parent not in dirs:
-                dirs.add(parent)
-                parent = os.path.dirname(parent)
-        return dirs
+        # Once, not per hook call: a walk lstats every path, and a pass
+        # over the tree for each made 4,000 files take 354 s under ASan
+        # (nixidae/nixidae#1751). No test changes a tree it has handed over.
+        self.dirs = _dirs(tree)
 
     def maybe_lstat(self, path: str) -> Stat | None:
-        if path in self._dirs():
+        if path in self.dirs:
             return Stat(FileType.DIRECTORY)
         node = self.tree.get(path)
         if node is None:
@@ -65,7 +71,7 @@ class Memory(SourceAccessor):
     def read_directory(self, path: str) -> dict[str, FileType | None]:
         prefix = path.rstrip("/") + "/"
         names = {
-            p[len(prefix) :].split("/")[0] for p in [*self.tree, *self._dirs()] if p.startswith(prefix) and p != prefix
+            p[len(prefix) :].split("/")[0] for p in [*self.tree, *self.dirs] if p.startswith(prefix) and p != prefix
         }
         entries: dict[str, FileType | None] = {}
         for name in sorted(names):
