@@ -116,6 +116,13 @@ let
   # An IFD whose outputs the eval store holds does not go to the build
   # store: 203 round-trip builds cost sg1's render 16 s (nixidae/nixidae#1755).
   ifdEvalStore = patch "nix-ifd-reads-the-eval-store";
+  # ssh starts from a vfork()ed child that only makes system calls: a fork()
+  # copied the page tables of a large process for each ssh-ng connection
+  # (nixidae/nixidae#1755). Each lane's libutil differs; each applies last.
+  sshWithoutFork234 = patch "nix-2.34-ssh-starts-without-fork";
+  sshWithoutFork235 = patch "nix-2.35-ssh-starts-without-fork";
+  sshWithoutFork236 = patch "nix-2.36-ssh-starts-without-fork";
+  sshWithoutForkDeterminate = patch "nix-determinate-ssh-starts-without-fork";
 
   determinate = import ./determinate.nix { inherit pkgs sources; };
 in
@@ -149,6 +156,7 @@ in
       dumpPath234
       filteredSource
       ifdEvalStore
+      sshWithoutFork234
     ];
   };
   nix_2_35 = {
@@ -177,6 +185,7 @@ in
       dumpPath
       filteredSource
       ifdEvalStore
+      sshWithoutFork235
     ];
   };
   # Unpinned on purpose: it follows nixpkgs' `nixComponents_git`, so a
@@ -209,6 +218,7 @@ in
       dumpPath
       filteredSource
       ifdEvalStore
+      sshWithoutFork236
     ];
     # Nix master uses `#embed`, which needs GCC 15. Every PyPA image
     # ships gcc-toolset-14 (nixidae/nixidae#660).
@@ -261,6 +271,7 @@ in
       setOptionsByName235
       filteredSource
       ifdEvalStore
+      sshWithoutForkDeterminate
     ];
     # The fork's collector is newer bdwgc: the same five changes as
     # `boehmgcPatches` below, where its code moved.
