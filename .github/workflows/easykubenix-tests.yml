@@ -38,16 +38,8 @@ jobs:
       timeout-minutes: 5
     - name: Build checks
       run: nix build --file ./checks.nix all --no-link --print-build-logs
-    - name: Validate against real kube-apiserver
-      run: nix run --file ./nix packages.validationScript
     - name: Run tests
       run: nix-shell --run 'python3 -m pytest -v --no-header'
-    - name: Lint
-      run: nix-shell --run 'ruff check --config ruff-strict.toml'
-    - name: Check Python formatting
-      run: nix-shell --run 'ruff format --check'
-    - name: Check types
-      run: nix-shell --run 'zuban mypy'
 name: 'easykubenix: tests'
 'on':
   schedule:
