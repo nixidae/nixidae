@@ -42,3 +42,29 @@ thread:Curl_thread_create
 # huggorm's `nix/sanitizer.nix` instruments sqlite at all.
 race:^wal
 race:^sqlite3Wal
+
+# glibc frees a thread's TLS after the thread exited, and TSAN sees no
+# happens-before edge for it when the thread was detached, not joined
+# (nixidae/nixidae#1772). An evaluation thread has a 60 MiB stack
+# (`EVAL_STACK`), more than glibc's 40 MiB stack cache
+# (`nptl/nptl-stack.c`, `__nptl_stack_cache_maxsize`), so releasing its
+# stack runs `_dl_deallocate_tls` at once. When Python drops a finished
+# thread it never joined, `ThreadHandle_decref` detaches it, and the
+# dropping thread frees the TLS, and TSAN reports the dead thread's last
+# access to it. The one caught was the TLS destructor of
+# `nix/patches/nix-thread-local-root-cells.patch`:
+#
+#   Write ... free <- _dl_deallocate_tls <- ThreadHandle_decref (main thread)
+#   Previous write ... spillRootCells (eval.cc:173) <- ~RootCellsFlush
+#     <- __call_tls_dtors (the exited thread)
+#
+# glibc orders the exit before the free with an atomic in uninstrumented
+# code. TSAN's `pthread_join` acquires the thread's clock (`ThreadJoin`
+# in compiler-rt's `tsan_rtl_thread.cpp`); its `pthread_detach`
+# (`ThreadDetach`) acquires nothing. The same thread joined reports
+# nothing: `tests/test_root_cells.py` runs both.
+#
+# Scoped to the free of a dead thread's TLS block. A real use of another
+# thread's TLS after that thread exited is a use after free, which the
+# ASAN lanes report.
+race:_dl_deallocate_tls
