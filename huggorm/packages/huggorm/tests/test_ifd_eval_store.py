@@ -12,11 +12,20 @@ from __future__ import annotations
 
 import itertools
 import pathlib
+from collections.abc import Iterator
 from typing import Any
 
 import pytest
 
-from huggorm_bindings import EvalState, LayeredStore, LayeredStoreConfig, Store, register_store_implementation
+from huggorm_bindings import (
+    EvalState,
+    LayeredStore,
+    LayeredStoreConfig,
+    Store,
+    get_setting,
+    register_store_implementation,
+    set_setting,
+)
 
 _names = itertools.count()
 
@@ -46,6 +55,18 @@ def _counting(under: Store, builds: list[int]) -> Store:
     return Store(f"{name}://")
 
 
+@pytest.fixture(params=[False, True], ids=["input-addressed", "ca-derivations"])
+def ca_derivations(request: pytest.FixtureRequest) -> Iterator[None]:
+    """sg1's evaluator runs with `ca-derivations` on. The setting belongs to the process."""
+    before = get_setting("experimental-features") or ""
+    if request.param:
+        set_setting("extra-experimental-features", "ca-derivations")
+    try:
+        yield
+    finally:
+        set_setting("experimental-features", before)
+
+
 def _state(tmp_path: pathlib.Path, builds: list[int]) -> EvalState:
     """An eval store and a counted build store; a dummy store refuses derivations."""
     build = _counting(Store(f"local?root={tmp_path / 'build'}"), builds)
@@ -63,6 +84,7 @@ def _flat_copy(file: pathlib.Path) -> str:
     return f'builtins.path {{ path = {file}; name = "out"; recursive = false; }}'
 
 
+@pytest.mark.usefixtures("ca_derivations")
 def test_an_output_the_eval_store_holds_is_not_built(tmp_path: pathlib.Path) -> None:
     file = tmp_path / "file"
     file.write_text("held\n")
@@ -78,6 +100,7 @@ def test_an_output_the_eval_store_holds_is_not_built(tmp_path: pathlib.Path) -> 
     assert builds == [], "the eval store held the output, so the build store was not asked"
 
 
+@pytest.mark.usefixtures("ca_derivations")
 def test_an_output_the_eval_store_lacks_goes_to_the_build_store(tmp_path: pathlib.Path) -> None:
     file = tmp_path / "file"
     file.write_text("missing\n")
