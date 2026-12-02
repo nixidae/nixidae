@@ -1,14 +1,15 @@
 """
-Move nixidae's moving pins, test them, and land them on main when every test passes.
+Move nixidae's moving pins, test them, and land them on main when no test regresses.
 
     pins bump [--branch B] [--no-push]
         `nix flake update` the moving pins on the commit checked out, commit
         the root lock, lock the sources, force-push the result to B and
         dispatch every daily workflow on B.
     pins land [--branch B] [--dry-run]
-        When every daily workflow passed on B's head, set main's moving pins
-        to B's, lock the sources, push main, and dispatch the workflows a
-        push of main starts: a push with the run's own token starts none.
+        When every daily workflow that passes on main also passed on B's
+        head, set main's moving pins to B's, lock the sources, push main,
+        and dispatch the workflows a push of main starts: a push with the
+        run's own token starts none.
 
 A git checkout, as CI's: lock-subtrees commits with git there. `gh` reads
 GH_TOKEN. stdout is one JSON document; stderr carries what failed.
@@ -127,12 +128,30 @@ def latest_run(workflow: str, sha: str) -> Run:
     return Run(workflow, newest["status"], newest["conclusion"], newest["html_url"])
 
 
-def verdict(runs: list[Run]) -> Verdict:
+def baseline(workflow: str) -> Run:
+    out = run(
+        "gh", "api", "--method", "GET", f"repos/{repo()}/actions/workflows/{workflow}/runs",
+        "-f", "branch=main", "-f", "status=completed", "-f", "per_page=1",
+    )
+    runs = json.loads(out)["workflow_runs"]
+    if not runs:
+        return Run(workflow, "missing", None, None)
+    newest = runs[0]
+    return Run(workflow, newest["status"], newest["conclusion"], newest["html_url"])
+
+
+def regressed(tested: Run, base: Run) -> bool:
+    # A workflow with no completed run on main counts as green there.
+    return tested.conclusion != "success" and base.conclusion in ("success", None)
+
+
+def verdict(runs: list[Run], baselines: list[Run]) -> Verdict:
+    # Not "every run passed": a workflow red on main would hold the pins forever.
     if any(r.status != "completed" for r in runs):
         return Verdict.WAITING
-    if all(r.conclusion == "success" for r in runs):
-        return Verdict.PASSED
-    return Verdict.FAILED
+    if any(regressed(r, b) for r, b in zip(runs, baselines, strict=True)):
+        return Verdict.FAILED
+    return Verdict.PASSED
 
 
 def land(root: Path, branch: str, *, dry_run: bool) -> int:
@@ -149,10 +168,13 @@ def land(root: Path, branch: str, *, dry_run: bool) -> int:
         result["reason"] = "main holds these pins"
         print(json.dumps(result))
         return 0
-    runs = [latest_run(w, head) for w in daily(root)]
-    state = verdict(runs)
+    workflows = daily(root)
+    runs = [latest_run(w, head) for w in workflows]
+    baselines = [baseline(w) for w in workflows]
+    state = verdict(runs, baselines)
     result["verdict"] = state
-    result["runs"] = [asdict(r) for r in runs if r.conclusion != "success"]
+    result["regressions"] = [asdict(r) for r, b in zip(runs, baselines, strict=True) if regressed(r, b)]
+    result["red_on_main"] = [asdict(b) for b in baselines if b.conclusion not in ("success", None)]
     # A failed verdict exits 0: its runs on the branch are red already, and
     # this job runs every three hours until the next bump.
     if state is not Verdict.PASSED or dry_run:
