@@ -359,10 +359,10 @@ class Store:
         same thing, which is what lets the wire carry absence as a
         repeated field with nothing in it."""
         Cxx("""
-            // The root filesystem's accessor, which every Nix from 2.34 has;
-            // 2.35 removed `PosixSourceAccessor::createAtRoot`.
+            // The root filesystem's accessor, spelled as every lane spells it:
+            // 2.37 removed `getFSSourceAccessor`, which was this, cached.
             nix::SourcePath source{
-                nix::getFSSourceAccessor(),
+                nix::makeFSSourceAccessor("/"),
                 nix::CanonPath{std::filesystem::weakly_canonical(std::filesystem::path{path}).string()}};
             return self.addToStore(
                 name,
@@ -387,10 +387,10 @@ class Store:
         file is hashed where the store is, and the store is not
         written. What `nix store add --dry-run` answers."""
         Cxx("""
-            // The root filesystem's accessor, which every Nix from 2.34 has;
-            // 2.35 removed `PosixSourceAccessor::createAtRoot`.
+            // The root filesystem's accessor, spelled as every lane spells it:
+            // 2.37 removed `getFSSourceAccessor`, which was this, cached.
             nix::SourcePath source{
-                nix::getFSSourceAccessor(),
+                nix::makeFSSourceAccessor("/"),
                 nix::CanonPath{std::filesystem::weakly_canonical(std::filesystem::path{path}).string()}};
             return self.computeStorePath(
                 name,
@@ -421,7 +421,7 @@ class Store:
         binding. The added path has no references."""
         Cxx("""
             nix::SourcePath source{
-                nix::getFSSourceAccessor(),
+                nix::makeFSSourceAccessor("/"),
                 nix::CanonPath{std::filesystem::weakly_canonical(std::filesystem::path{path}).string()}};
             return self.addToStoreSlow(name, source, method, hash_algo, {}, expected_hash);
         """)

@@ -252,7 +252,7 @@ def registry_add(
         auto to = huggorm::flake_ref_of(*fetch, target, dir);
         auto registry = nix::fetchers::Registry::read(
             *fetch,
-            nix::SourcePath{nix::getFSSourceAccessor(), nix::CanonPath{file.string()}}.resolveSymlinks(),
+            nix::SourcePath{nix::makeFSSourceAccessor("/"), nix::CanonPath{file.string()}}.resolveSymlinks(),
             nix::fetchers::Registry::User);
         nix::fetchers::Attrs extra;
         if (!to.subdir.empty())
@@ -290,7 +290,7 @@ def registry_remove(
         auto from = huggorm::flake_ref_of(*fetch, source, dir);
         auto registry = nix::fetchers::Registry::read(
             *fetch,
-            nix::SourcePath{nix::getFSSourceAccessor(), nix::CanonPath{file.string()}}.resolveSymlinks(),
+            nix::SourcePath{nix::makeFSSourceAccessor("/"), nix::CanonPath{file.string()}}.resolveSymlinks(),
             nix::fetchers::Registry::User);
         auto before = registry->entries.size();
         registry->remove(from.input);
@@ -332,7 +332,7 @@ def registry_pin(
         auto resolved = to.resolve(*fetch, *store).input.getAccessor(*fetch, *store).second;
         auto registry = nix::fetchers::Registry::read(
             *fetch,
-            nix::SourcePath{nix::getFSSourceAccessor(), nix::CanonPath{file.string()}}.resolveSymlinks(),
+            nix::SourcePath{nix::makeFSSourceAccessor("/"), nix::CanonPath{file.string()}}.resolveSymlinks(),
             nix::fetchers::Registry::User);
         nix::fetchers::Attrs extra;
         if (!from.subdir.empty())
