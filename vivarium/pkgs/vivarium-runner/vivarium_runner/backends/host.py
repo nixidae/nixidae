@@ -142,6 +142,93 @@ PULSE = 0.05
 """How long a helper that fails at startup takes to fail. virtiofsd and
 swtpm fail at once or not at all."""
 
+MOUNT_WAIT = 10.0
+"""Seconds bindfs gets to mount its view."""
+
+
+def separate_ids() -> bool:
+    """Whether the run's namespace maps its other ids apart from root.
+
+    A by-hand run maps root to the caller and the rest to the caller's
+    subordinate ids, so a file a guest user writes belongs to an id the
+    caller does not own. A `uid-range` build maps one range, and a Nix
+    build's output has no owner to keep."""
+    try:
+        lines = Path("/proc/self/uid_map").read_text().splitlines()
+    except OSError:
+        return False
+    return len(lines) > 1
+
+
+def fuse_opens() -> bool:
+    try:
+        os.close(os.open("/dev/fuse", os.O_RDWR))
+    except OSError:
+        return False
+    return True
+
+
+async def artifacts_share(
+    bindfs: Path | None,
+    machine: Machine,
+    rundir: Path,
+    helpers: list[subprocess.Popen[bytes]],
+    notes: list[str],
+) -> Path | None:
+    """The directory to serve as the guest's ``/artifacts``.
+
+    On disk every file belongs to the caller, whichever guest user wrote it,
+    so the caller reads and removes them while the run goes on
+    (nixidae/nixidae#1064). A bindfs view does it: bindfs writes as root
+    of the run's namespace, and shows each file as owned by whoever asks,
+    so a guest user still enters the 0700 directory it made. An idmapped
+    mount cannot do it, as a mapping is one-to-one, and the kernel refuses
+    one in a user namespace.
+    """
+    source = machine.artifacts
+    if source is None or bindfs is None or not separate_ids():
+        return source
+    if not fuse_opens():
+        notes.append(
+            "/dev/fuse does not open, so a file a guest user writes to /artifacts"
+            " belongs to a subordinate id: `vivarium rm` or `unshare` removes it"
+        )
+        return source
+    source.mkdir(parents=True, exist_ok=True)
+    view = Path(tempfile.mkdtemp(prefix="artifacts-", dir=rundir))
+    log = rundir / f"{view.name}.log"
+    with log.open("wb") as output:
+        proc = subprocess.Popen(
+            [
+                str(bindfs),
+                "-f",
+                "-o",
+                "allow_other",
+                "--mirror=*",
+                "--create-for-user=0",
+                "--create-for-group=0",
+                "--chown-ignore",
+                "--chgrp-ignore",
+                str(source),
+                str(view),
+            ],
+            stdin=subprocess.DEVNULL,
+            stdout=output,
+            stderr=subprocess.STDOUT,
+            start_new_session=True,
+            preexec_fn=die_with_parent,
+        )
+    helpers.append(proc)
+    parent = view.parent.stat().st_dev
+    # bindfs says nothing when its mount is up, and a daemonised one would
+    # outlive the runner: so poll for the mount, which shows as a new device.
+    with anyio.move_on_after(MOUNT_WAIT):
+        while proc.poll() is None and view.stat().st_dev == parent:
+            await anyio.sleep(PULSE)
+    if proc.poll() is not None or view.stat().st_dev == parent:
+        raise BackendError(f"bindfs did not mount a view of {source}:\n{log_tail(log)}")
+    return view
+
 
 async def alive(proc: subprocess.Popen[bytes]) -> bool:
     """Whether *proc* still runs a `PULSE` after its start: the readiness

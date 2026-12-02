@@ -17,6 +17,7 @@ from ..store import ContainerStore
 from .base import BackendError, Launch, Stop, config_maybe_path, config_path, launch_config
 from .host import (
     abandon,
+    artifacts_share,
     egress_adds,
     egress_args,
     kept_store,
@@ -44,16 +45,19 @@ class ContainerConfig:
     setpriv: Path
     egress: Path | None = None
     """The relay's host half, for a `vsock` uplink."""
+    bindfs: Path | None = None
+    """The view of /artifacts that keeps every file the caller's: `artifacts_share`."""
 
     @classmethod
     def of(cls, spec: MachineSpec) -> ContainerConfig:
-        config = launch_config(spec, "container", frozenset({"crun", "setpriv"}), frozenset({"egress"}))
+        config = launch_config(spec, "container", frozenset({"crun", "setpriv"}), frozenset({"egress", "bindfs"}))
         if spec.vsock and "egress" not in config:
             raise BackendError(f"{spec.name}: a vsock uplink needs egress in vivarium.launch.config")
         return cls(
             crun=config_path(config, "crun"),
             setpriv=config_path(config, "setpriv"),
             egress=config_maybe_path(config, "egress"),
+            bindfs=config_maybe_path(config, "bindfs"),
         )
 
 
@@ -165,6 +169,14 @@ class Container:
             if subuid is None or subgid is None:
                 raise BackendError(f"{spec.name}: {user} has no subordinate ids in /etc/subuid and /etc/subgid")
 
+        helpers: list[subprocess.Popen[bytes]] = []
+        notes: list[str] = []
+        try:
+            share = await artifacts_share(config.bindfs, machine, rundir, helpers, notes)
+        except BaseException:
+            abandon(helpers, ())
+            raise
+
         bundle = rundir / "bundle"
         bundle.mkdir()
         (bundle / "config.json").write_text(
@@ -176,7 +188,7 @@ class Container:
                     rootfs=rootfs,
                     store=spec.store,
                     agent_dir=agent_dir,
-                    artifacts=machine.artifacts,
+                    artifacts=share,
                     uid=uid,
                     gid=gid,
                     subuid=subuid,
@@ -200,8 +212,6 @@ class Container:
         # from every other guest's, and `vivarium.memory` as its limit.
         # Otherwise the cgroup this runs in, which is every uid-range build.
         prefix = await self.host.scope(memory_bytes(spec.memory)) or []
-        helpers: list[subprocess.Popen[bytes]] = []
-        notes: list[str] = []
         if spec.vsock:
             listen, relay = agent_dir / EGRESS_SOCKET, agent_dir / RELAY_SOCKET
             try:
@@ -219,7 +229,7 @@ class Container:
             except BaseException:
                 abandon(helpers, ())
                 raise
-            notes = forward.egress_notes(machine.spec.uplink_network, machine.offline)
+            notes += forward.egress_notes(machine.spec.uplink_network, machine.offline)
         return Launch(
             argv=[
                 *prefix,

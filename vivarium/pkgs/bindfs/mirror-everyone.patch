@@ -1,0 +1,64 @@
+`--mirror='*'`: every user sees itself as the owner of every file.
+
+vivarium serves a guest's /artifacts through bindfs, so that every file on
+the host belongs to the user who runs the run, whatever guest user wrote it
+(nixidae/nixidae#1064). The guest must still see a file it made as its own,
+or a 0700 directory shuts its maker out. `--mirror` does that per uid, and a
+guest may write with any of 65536 uids: a list of them is past the kernel's
+128 KiB limit on one argument.
+
+--- a/src/bindfs.c
++++ b/src/bindfs.c
+@@ -177,6 +177,7 @@
+     int rename_deny;
+
+     int mirrored_users_only;
++    int mirror_everyone;
+     uid_t *mirrored_users;
+     int num_mirrored_users;
+     gid_t *mirrored_members;
+@@ -361,12 +362,15 @@
+
+ static int is_mirroring_enabled(void)
+ {
+-    return settings.num_mirrored_users + settings.num_mirrored_members > 0;
++    return settings.mirror_everyone || settings.num_mirrored_users + settings.num_mirrored_members > 0;
+ }
+
+ static int is_mirrored_user(uid_t uid)
+ {
+     int i;
++    if (settings.mirror_everyone) {
++        return 1;
++    }
+     for (i = 0; i < settings.num_mirrored_users; ++i) {
+         if (settings.mirrored_users[i] == uid) {
+             return 1;
+@@ -1815,6 +1819,7 @@
+            "  -g      --force-group=... Set file group.\n"
+            "  -m      --mirror=...      Comma-separated list of users who will see\n"
+            "                            themselves as the owners of all files.\n"
++           "                            '*' mirrors every user.\n"
+            "  -M      --mirror-only=... Like --mirror but disallow access for\n"
+            "                            all other users.\n"
+            " --map=user1/user2:...      Let user2 see files of user1 as his own.\n"
+@@ -2085,6 +2090,11 @@
+     int j;
+     char *p, *tmpstr;
+
++    if (strcmp(mirror, "*") == 0) {
++        settings.mirror_everyone = 1;
++        return 1;
++    }
++
+     settings.num_mirrored_users = count_chars(mirror, ',') +
+                                   count_chars(mirror, ':') + 1;
+     settings.num_mirrored_members = ((*mirror == '@') ? 1 : 0) +
+@@ -2591,6 +2601,7 @@
+     settings.delete_deny = 0;
+     settings.rename_deny = 0;
+     settings.mirrored_users_only = 0;
++    settings.mirror_everyone = 0;
+     settings.mirrored_users = NULL;
+     settings.num_mirrored_users = 0;
+     settings.mirrored_members = NULL;
