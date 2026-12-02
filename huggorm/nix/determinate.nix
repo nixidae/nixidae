@@ -39,6 +39,7 @@ in
   # Every component states the fork's version (`.version-determinate`).
   # `.version` holds the NixOS/nix release it builds on.
   upstreamVersion = lib.fileContents "${src}/.version";
-  # The fork's bdwgc, with the fork's configuration.
-  inherit (dependencies) boehmgc;
+  # The fork's bdwgc, with the fork's configuration, and the boost its
+  # components link.
+  inherit (dependencies) boehmgc boost;
 }

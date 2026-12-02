@@ -140,6 +140,10 @@ let
       : The collector libexpr and the bindings link, and huggorm's patches
         for it. A fork that pins its own collector states both.
 
+      `boost`
+      : The boost `components` link. A sanitizer lane rebuilds this one, so
+        a scope with its own boost (master, a fork) states it.
+
       `freeThreaded`
       : Builds on `freeThreadedPythons.python`. A TSAN lane then needs
         `sanitizers.tsanFreeThreaded`, whose suite runs on the instrumented
@@ -155,6 +159,7 @@ let
         fork ? null,
         boehmgc ? pkgs.nixDependencies.boehmgc,
         boehmgcPatches ? versions.boehmgcPatches,
+        boost ? pkgs.nixDependencies.boost,
         gc ? true,
         sanitizer ? null,
         wheels ? true,
@@ -191,7 +196,7 @@ let
         # One boost for every component that takes it: the ASAN boost
         # changes the layout of a type they share.
         ucontextBoost = lib.optionalAttrs (sanitizer.needsUcontextBoost or false) {
-          boost = sanitizer.sanitizeBoost pkgs.boost;
+          boost = sanitizer.sanitizeBoost boost;
         };
       in
       lib.makeScope pkgs.newScope (

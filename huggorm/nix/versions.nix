@@ -13,7 +13,8 @@
   A lane on a fork of Nix states `upstreamVersion`, the NixOS/nix release
   the fork builds on. The minor and every declaration gate read it, not
   the fork's own version. It states its `boehmgc` too, when the fork pins
-  its own collector, and the `boehmgcPatches` for that collector.
+  its own collector, and the `boehmgcPatches` for that collector. A lane
+  whose components link their own boost states `boost`.
 */
 { pkgs, sources }:
 let
@@ -207,6 +208,7 @@ in
     minor = pkgs.lib.versions.majorMinor pkgs.nixVersions.nixComponents_git.version;
     master = true;
     components = pkgs.nixVersions.nixComponents_git;
+    inherit (pkgs.nixVersions.nixComponents_git) boost;
     patches = [
       baseEnvSize
       gmtimeMaster
@@ -242,7 +244,12 @@ in
   determinate = {
     minor = "2.35";
     fork = "determinate";
-    inherit (determinate) components upstreamVersion boehmgc;
+    inherit (determinate)
+      components
+      upstreamVersion
+      boehmgc
+      boost
+      ;
     patches = [
       # No initial-exec TLS, or Python cannot dlopen libnixexpr.
       (patch "nix-determinate-dynamic-tls")
