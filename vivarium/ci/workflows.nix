@@ -412,9 +412,9 @@ let
       timeoutMinutes = 15;
     };
     # The guest half alone: a `uid-range` build maps no ids apart from
-    # root, so the host half runs by hand (nixidae/nixidae#1064).
+    # root, so the host half runs by hand (nixidae/nixidae#1064). Not on
+    # UML: hostfs shows root as the owner of each file (nixidae/nixidae#1810).
     artifacts-owner = {
-      backend = "container";
       description = "a guest user keeps its own 0700 directory in /artifacts";
       timeoutMinutes = 15;
     };
@@ -780,6 +780,10 @@ let
     fuse = [
       "uml"
       "krun"
+    ];
+    artifacts-owner = [
+      "krun"
+      "container"
     ];
   };
 
