@@ -26,16 +26,6 @@ namespace huggorm {
 template <typename... T>
 std::integral_constant<std::size_t, sizeof...(T)> arm_count(const std::variant<T...> & v);
 
-/**
- * Refuses a word a vocabulary does not hold, as upstream's own parsers
- * refuse one: `parseHashAlgo` throws `UsageError` listing the words.
- */
-template <typename... Args>
-[[noreturn]] inline void refuse_word(const std::string & fs, const Args &... args)
-{
-    throw nix::UsageError(fs, args...);
-}
-
 /** An enumerator no word names: unreachable once a switch is exhaustive. */
 [[noreturn]] inline void unknown_enumerator(const std::string & type)
 {

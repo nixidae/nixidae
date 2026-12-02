@@ -270,10 +270,14 @@ def words_checked(cls: ir.EnumModel) -> list[str]:
 
 
 def _refuse_word(cls: ir.EnumModel) -> list[str]:
-    """The end of a word check: the refusal, and the closing brace."""
+    """The end of a word check: the refusal, and the closing brace.
+
+    The format is a literal at the throw: Nix 2.37 checks it at compile
+    time (`FormatString`, consteval), which a literal passed on through
+    a helper's parameter is not."""
     listed = ", ".join(f"'{w.value}'" for w in cls.members)
     return [
-        f"{INDENT}huggorm::refuse_word(",
+        f"{INDENT}throw nix::UsageError(",
         f"{INDENT * 2}\"unknown {cls.name} '%1%', expect {listed}\","
         if listed
         else f"{INDENT * 2}\"unknown {cls.name} '%1%'\",",
