@@ -12,7 +12,11 @@ in
   qemu = "${qemu}/bin/qemu-system-x86_64";
   # A macOS host needs qemu-img alone, for a krun guest's scratch disk.
   qemuImg = "${if pkgs.stdenv.hostPlatform.isDarwin then pkgs.qemu-utils else qemu}/bin/qemu-img";
-  virtiofsd = "${pkgs.virtiofsd}/bin/virtiofsd";
+  virtiofsd = "${
+    pkgs.virtiofsd.overrideAttrs (old: {
+      patches = (old.patches or [ ]) ++ [ ../pkgs/virtiofsd/requester-owns.patch ];
+    })
+  }/bin/virtiofsd";
   bindfs = "${
     pkgs.bindfs.overrideAttrs (old: {
       patches = (old.patches or [ ]) ++ [ ../pkgs/bindfs/mirror-everyone.patch ];

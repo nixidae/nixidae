@@ -1,0 +1,270 @@
+`--requester-owns`: every process sees itself as the owner of every file.
+
+vivarium serves a guest's /artifacts through this virtiofsd, so that every
+file on the host belongs to the user who runs the run, whatever guest user
+wrote it (nixidae/nixidae#1064). virtiofsd creates each file as itself, and
+shows the asking guest user as its owner, so a 0700 directory does not shut
+its maker out. `--translate-uid squash-guest` gets the first half only: the
+guest then sees the squashed owner.
+
+Attributes are not cached under it, because what the guest sees depends on
+who asks. It refuses ALLOW_IDMAP: with that, the guest kernel sends no
+caller ids on a getattr (u32::MAX), and the guest shows 65534 as the owner
+and refuses root's writes (measured on Linux 7.2).
+
+--- a/src/filesystem.rs
++++ b/src/filesystem.rs
+@@ -270,6 +270,11 @@
+         Ok(FsOptions::empty())
+     }
+ 
++    /// Options the server must not enable, even those it supports by default.
++    fn refused(&self) -> FsOptions {
++        FsOptions::empty()
++    }
++
+     /// Clean up the file system.
+     ///
+     /// Called when the filesystem exits. All open `Handle`s should be closed and the lookup count
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -337,6 +337,12 @@
+     #[arg(long)]
+     translate_gid: Vec<soft_idmap::cmdline::IdMap>,
+ 
++    /// Show each file to the guest as owned by the process that asks, create every file as
++    /// virtiofsd's own user, and ignore ownership changes. Attributes are never cached, because
++    /// what the guest sees depends on who asks.
++    #[arg(long)]
++    requester_owns: bool,
++
+     /// Preserve O_NOATIME behavior, otherwise automatically clean up O_NOATIME flag to prevent
+     /// potential permission errors when running in unprivileged mode (e.g., when accessing files
+     /// without having ownership/capability to use O_NOATIME).
+@@ -840,7 +846,11 @@
+ 
+     let fs_cfg = passthrough::Config {
+         entry_timeout: timeout,
+-        attr_timeout: timeout,
++        attr_timeout: if opt.requester_owns {
++            Duration::ZERO
++        } else {
++            timeout
++        },
+         cache_policy: opt.cache,
+         root_dir: sandbox.get_root_dir(),
+         mountinfo_prefix,
+@@ -864,6 +874,7 @@
+         migration_mode: opt.migration_mode,
+         uid_map: Some(opt.translate_uid),
+         gid_map: Some(opt.translate_gid),
++        requester_owns: opt.requester_owns,
+         guest_fd_limit,
+         ..Default::default()
+     };
+--- a/src/passthrough/mod.rs
++++ b/src/passthrough/mod.rs
+@@ -444,6 +444,10 @@
+      */
+     pub gid_map: Option<Vec<soft_idmap::cmdline::IdMap>>,
+ 
++    /// Show each file as owned by the process that asks, create every file as virtiofsd's own
++    /// user, and ignore ownership changes.
++    pub requester_owns: bool,
++
+     /// Number of file descriptors we can allocate for guest use.  Limiting this ensures there is
+     /// always some room for file descriptors used and needed by virtiofsd internally.
+     ///
+@@ -480,6 +484,7 @@
+             migration_mode: MigrationMode::FindPaths,
+             uid_map: None,
+             gid_map: None,
++            requester_owns: false,
+             guest_fd_limit: u64::MAX,
+         }
+     }
+@@ -1539,6 +1544,9 @@
+         ctx: &Context,
+         extensions: &Extensions,
+     ) -> io::Result<Option<UnixCredentialsGuard>> {
++        if self.cfg.requester_owns {
++            return Ok(None);
++        }
+         let host_uid = self.map_guest_uid(ctx.uid)?;
+         let host_gid = self.map_guest_gid(ctx.gid)?;
+         let supp_gids = extensions
+@@ -1552,6 +1560,20 @@
+             .set()
+     }
+ 
++    /// What the guest sees of `attr`: under `requester_owns`, owned by whoever asks.
++    fn shown(&self, ctx: &Context, mut attr: fuse::Attr) -> fuse::Attr {
++        if self.cfg.requester_owns {
++            attr.uid = ctx.uid;
++            attr.gid = ctx.gid;
++        }
++        attr
++    }
++
++    fn shown_entry(&self, ctx: &Context, mut entry: Entry) -> Entry {
++        entry.attr = self.shown(ctx, entry.attr);
++        entry
++    }
++
+     /// Translate `guest_uid` to a host UID using [`self.uid_map`](`Self#structfield.uid_map`).
+     fn map_guest_uid(&self, guest_uid: GuestUid) -> io::Result<HostUid> {
+         self.uid_map.map_guest(guest_uid).map_err(Into::into)
+@@ -1578,6 +1600,16 @@
+     type Handle = Handle;
+     type DirIter = ReadDir<Vec<u8>>;
+ 
++    // With idmap allowed, the guest kernel sends no caller ids on a getattr, so nobody would be
++    // shown as the owner.
++    fn refused(&self) -> FsOptions {
++        if self.cfg.requester_owns {
++            FsOptions::ALLOW_IDMAP
++        } else {
++            FsOptions::empty()
++        }
++    }
++
+     fn init(&self, capable: FsOptions) -> io::Result<FsOptions> {
+         // Force-wipe prior state in case someone "forgot" to send a DESTROY
+         self.destroy();
+@@ -1676,8 +1708,8 @@
+         }
+     }
+ 
+-    fn lookup(&self, _ctx: Context, parent: Inode, name: &CStr) -> io::Result<Entry> {
+-        self.do_lookup(parent, name)
++    fn lookup(&self, ctx: Context, parent: Inode, name: &CStr) -> io::Result<Entry> {
++        self.do_lookup(parent, name).map(|e| self.shown_entry(&ctx, e))
+     }
+ 
+     fn forget(&self, _ctx: Context, inode: Inode, count: u64) {
+@@ -1747,7 +1779,7 @@
+             }
+         }
+ 
+-        self.do_lookup(parent, name)
++        self.do_lookup(parent, name).map(|e| self.shown_entry(&ctx, e))
+     }
+ 
+     fn rmdir(&self, _ctx: Context, parent: Inode, name: &CStr) -> io::Result<()> {
+@@ -1841,7 +1873,7 @@
+                     _ => return Err(last_error),
+                 }
+ 
+-                let entry = self.do_lookup(parent, name)?;
++                let entry = self.do_lookup(parent, name).map(|e| self.shown_entry(&ctx, e))?;
+                 let (handle, _) = self.do_open(entry.inode, kill_priv, flags)?;
+                 let handle = handle.ok_or_else(ebadf)?;
+ 
+@@ -1851,7 +1883,7 @@
+                 // Safe because we just opened this fd.
+                 let file = unsafe { File::from_raw_fd(fd) };
+ 
+-                let entry = self.do_lookup(parent, name)?;
++                let entry = self.do_lookup(parent, name).map(|e| self.shown_entry(&ctx, e))?;
+ 
+                 let handle = self.next_handle.fetch_add(1, Ordering::Relaxed);
+                 let data = HandleData {
+@@ -1946,16 +1978,16 @@
+ 
+     fn getattr(
+         &self,
+-        _ctx: Context,
++        ctx: Context,
+         inode: Inode,
+         _handle: Option<Handle>,
+     ) -> io::Result<(fuse::Attr, Duration)> {
+-        self.do_getattr(inode)
++        self.do_getattr(inode).map(|(a, t)| (self.shown(&ctx, a), t))
+     }
+ 
+     fn setattr(
+         &self,
+-        _ctx: Context,
++        ctx: Context,
+         inode: Inode,
+         attr: fuse::SetattrIn,
+         handle: Option<Handle>,
+@@ -2006,7 +2038,7 @@
+             }
+         }
+ 
+-        if valid.intersects(SetattrValid::UID | SetattrValid::GID) {
++        if valid.intersects(SetattrValid::UID | SetattrValid::GID) && !self.cfg.requester_owns {
+             let uid = if valid.contains(SetattrValid::UID) {
+                 self.map_guest_uid(attr.uid)?.into_inner()
+             } else {
+@@ -2104,7 +2136,7 @@
+             }
+         }
+ 
+-        self.do_getattr(inode)
++        self.do_getattr(inode).map(|(a, t)| (self.shown(&ctx, a), t))
+     }
+ 
+     fn rename(
+@@ -2201,12 +2233,12 @@
+                 return Err(e);
+             }
+         }
+-        self.do_lookup(parent, name)
++        self.do_lookup(parent, name).map(|e| self.shown_entry(&ctx, e))
+     }
+ 
+     fn link(
+         &self,
+-        _ctx: Context,
++        ctx: Context,
+         inode: Inode,
+         newparent: Inode,
+         newname: &CStr,
+@@ -2235,7 +2267,7 @@
+             self.after_invalidating_path(invalidated_inode, "Overwrote (via link)");
+         }
+         if res == 0 {
+-            self.do_lookup(newparent, newname)
++            self.do_lookup(newparent, newname).map(|e| self.shown_entry(&ctx, e))
+         } else {
+             Err(io::Error::last_os_error())
+         }
+@@ -2277,7 +2309,7 @@
+             }
+         }
+ 
+-        self.do_lookup(parent, name)
++        self.do_lookup(parent, name).map(|e| self.shown_entry(&ctx, e))
+     }
+ 
+     fn readlink(&self, _ctx: Context, inode: Inode) -> io::Result<Vec<u8>> {
+@@ -2381,8 +2413,14 @@
+         // ("fs/fuse: warn if fuse_access is called when idmapped mounts are allowed").
+         // In case when idmapped mounts are not enabled we are good to rely on ctx.uid/ctx.gid values.
+ 
+-        let st_uid = self.map_host_uid(HostUid::from(st.st_uid))?;
+-        let st_gid = self.map_host_gid(HostGid::from(st.st_gid))?;
++        let (st_uid, st_gid) = if self.cfg.requester_owns {
++            (ctx.uid, ctx.gid)
++        } else {
++            (
++                self.map_host_uid(HostUid::from(st.st_uid))?,
++                self.map_host_gid(HostGid::from(st.st_gid))?,
++            )
++        };
+ 
+         if (mode & libc::R_OK) != 0
+             && !ctx.uid.is_root()
+--- a/src/server.rs
++++ b/src/server.rs
+@@ -945,7 +945,7 @@
+ 
+         match self.fs.init(capable) {
+             Ok(want) => {
+-                let enabled = (capable & (want | supported)).bits();
++                let enabled = (capable & (want | supported) & !self.fs.refused()).bits();
+                 self.options.store(enabled, Ordering::Relaxed);
+ 
+                 let out = InitOut {

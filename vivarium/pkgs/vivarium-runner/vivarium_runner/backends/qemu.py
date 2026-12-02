@@ -311,7 +311,9 @@ class Qemu:
 
         art_fd: int | None = None
         if machine.artifacts is not None:
-            art_fd = await self._virtiofsd(config.virtiofsd, sockets, "art", str(machine.artifacts), helpers, opened)
+            art_fd = await self._virtiofsd(
+                config.virtiofsd, sockets, "art", str(machine.artifacts), helpers, opened, requester_owns=True
+            )
 
         # A reboot keeps the disk the guest wrote, and the runner owns it:
         # see `_reopen`.
@@ -625,6 +627,8 @@ class Qemu:
         shared: str,
         helpers: list[subprocess.Popen[bytes]],
         opened: list[int],
+        *,
+        requester_owns: bool = False,
     ) -> int:
         """Serve a host directory, and leave no socket behind; return QEMU's end.
 
@@ -638,6 +642,10 @@ class Qemu:
         Bind, listen, connect, unlink, and hand one end to virtiofsd and
         the other to QEMU: nothing is left in the filesystem even while the
         guest is running, so nothing can be left after it.
+
+        *requester_owns*: every file on the host is the caller's, and the
+        guest sees the asking user as its owner (nixidae/nixidae#1064,
+        ``pkgs/virtiofsd/requester-owns.patch``).
 
 
         ``--no-announce-submounts`` is load-bearing, and the failure it
@@ -687,6 +695,7 @@ class Qemu:
                     "--cache",
                     "auto",
                     "--no-announce-submounts",
+                    *(["--requester-owns"] if requester_owns else []),
                 ],
                 stdin=subprocess.DEVNULL,
                 pass_fds=(listener.fileno(),),
