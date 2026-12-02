@@ -112,6 +112,45 @@ using AccessorBase = std::conditional_t<
     Forwarder<AnchorBase>>;
 
 /**
+ * Nix 2.37 dumps a NAR through a virtual `dumpPath` that also takes
+ * `useCaseHack`, and its three-argument one only forwards. Earlier Nix
+ * has the three-argument one alone, and virtual. A subclass that hooks
+ * the dump implements `beforeDump` on the layer its lane has.
+ */
+template<typename Accessor>
+concept DumpsWithCaseHack = requires(Accessor & a, const nix::CanonPath & p, nix::Sink & s, nix::PathFilter & f) {
+    a.dumpPath(p, s, f, true);
+};
+
+template<typename Base>
+struct DumpHook : Base
+{
+    void dumpPath(const nix::CanonPath & path, nix::Sink & sink, nix::PathFilter & filter) override
+    {
+        beforeDump(path, filter);
+        Base::dumpPath(path, sink, filter);
+    }
+
+protected:
+    virtual void beforeDump(const nix::CanonPath & path, nix::PathFilter & filter) = 0;
+};
+
+template<typename Base>
+struct CaseHackDumpHook : Base
+{
+    using Base::dumpPath;
+
+    void dumpPath(const nix::CanonPath & path, nix::Sink & sink, nix::PathFilter & filter, bool useCaseHack) override
+    {
+        beforeDump(path, filter);
+        Base::dumpPath(path, sink, filter, useCaseHack);
+    }
+
+protected:
+    virtual void beforeDump(const nix::CanonPath & path, nix::PathFilter & filter) = 0;
+};
+
+/**
  * A directory entry's name as `DirEntries` keys it: a `std::string`, and
  * a `nix::Filename` from Nix 2.37. A template, so a lane never compiles
  * the arm its key type lacks.
@@ -124,6 +163,11 @@ Key entry_name(std::string_view name)
     else
         return Key::fromStringThrowing(std::string{name});
 }
+
+using DumpHookBase = std::conditional_t<
+    DumpsWithCaseHack<nix::SourceAccessor>,
+    CaseHackDumpHook<AccessorBase>,
+    DumpHook<AccessorBase>>;
 
 class SourceAccessor : public AccessorBase
 {
@@ -262,7 +306,7 @@ private:
  * `FileContents`, which every mount on the state shares; the mount keeps
  * each file's hash.
  */
-class Mount : public AccessorBase
+class Mount : public DumpHookBase
 {
 public:
     Mount(
@@ -459,10 +503,9 @@ public:
      * one call each. The filter runs here as the dump runs it, so a file
      * it leaves out is not read; a Nix filter so runs twice for a path.
      */
-    void dumpPath(const nix::CanonPath & path, nix::Sink & sink, nix::PathFilter & filter) override
+    void beforeDump(const nix::CanonPath & path, nix::PathFilter & filter) override
     {
         readAllUnder(path, filter);
-        AccessorBase::dumpPath(path, sink, filter);
     }
 
 private:
