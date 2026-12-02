@@ -855,6 +855,15 @@ let
     nixosModules = { };
     easykubenixModules = { };
     checks = {
+      # `check` over a writable copy of the tree, so it builds in the
+      # sandbox and its inputs (clang, every pin) build where builds go.
+      lint-types = pkgs.runCommand "huggorm-lint-types" { } ''
+        cp -r ${./.} tree
+        chmod -R u+w tree
+        export HOME=$TMPDIR
+        ${lib.getExe check} tree
+        touch $out
+      '';
       inherit
         suite
         every-suite

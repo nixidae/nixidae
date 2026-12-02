@@ -63,7 +63,7 @@ in
     steps = setup ++ [
       {
         name = "Lint, typecheck, clang -Werror";
-        run = "nix run --file . internal.check";
+        run = "nix build --file . checks.lint-types --no-link --print-build-logs";
       }
     ];
   };

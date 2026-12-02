@@ -39,7 +39,7 @@ jobs:
         name: lillecarl
         useDaemon: false
     - name: Lint, typecheck, clang -Werror
-      run: nix run --file . internal.check
+      run: nix build --file . checks.lint-types --no-link --print-build-logs
     timeout-minutes: 120
   free-threaded:
     env:
