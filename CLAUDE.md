@@ -19,6 +19,8 @@ This is the only shared instruction file. Shared rules first, then one section p
 - Nix is linted with statix (`nix/statix.toml`): `checks.statix`. `nix run --file . statix-fix` applies its fixes, and drops comments inside parentheses it removes: diff the comments after it.
 - A source's test workflows are `ciTestWorkflows` in its `default.nix`. Edit those, then `nix run --file . ci-workflow-update`. Never edit `.github/workflows/<source>-*.yml` by hand.
 - A push starts no source's tests (`triggers` in `nix/ci.nix`): each runs once a day and by hand. A pushed tag still starts its workflow. Only the root's `checks` and `josh export` run on every push. To test a change on a runner, dispatch it: `gh workflow run <file>.yml --repo nixidae/nixidae --ref main`.
+- Moving pins: `nixpkgs` and `nix-master` (NixOS/nix master; `nix/shared/nix-master.nix` points `nixVersions.git` at it, applied wherever a source imports nixpkgs). `.github/workflows/pins.yml` runs `pkgs/pins`: `pins bump` daily updates both, force-pushes `pins/daily` and dispatches every daily workflow (`ciDailyWorkflows`) there; `pins land`, every three hours, pushes main with the tested pins once all of those passed. Never push `pins/daily` by hand.
+- Every test that can run in a build sandbox is a derivation the workflow builds (`checks.*`), so it builds on dynhetz (`nix/remote-builder.nix`, guest features included). A workflow step that runs a test outside `nix build` states why, or names its issue.
 - A sibling import passes `sources`: `import sources.<name> { inherit pkgs sources; }`. Without it the sibling reads its own `nix/sources.nix` from its store copy and fetches the nixidae commit its lock names: a second, older set of sources.
 - No source is a flake build. `<source>/nix/sources.nix` asks nixidae where every dependency lives; `nix build --file <source> <attr>` is the way in. A source's `flake.nix` is a surface that calls `default.nix`; lock-subtrees writes its `flake.lock`.
 - The pins live in the root `flake.lock`. A dependency moves when that file moves, so CI and a local run build the same derivation.
@@ -44,7 +46,7 @@ pyjj config set --repo revsets.log 'builtin_log() ~ locks()'
 
 The default log hides lock commits. `pyjj log -r 'locks()'` lists them; add `| locks()` to a revset to see them in place.
 
-The push starts the `josh export` run: `lock-subtrees --check` and `josh-export --verify --push`. Landing ends at the push; do not wait for that run. josh runs in CI only: its vendored libgit2 refuses the `relativeworktrees` extension that a colocated jj workspace sets.
+The push starts the `josh export` run: `lock-subtrees --check` and `josh-export --verify --push`. Landing ends at the push; do not wait for that run. `pins land` pushes main from CI and `wf land` does not fetch: a refused push of main means `pyjj git fetch`, then `pyjj wf land` again. josh runs in CI only: its vendored libgit2 refuses the `relativeworktrees` extension that a colocated jj workspace sets.
 
 ### Git hooks
 
@@ -156,7 +158,7 @@ The setting table is dinit's source, not mirrored here (`nix build --file /etc/n
 
 Run from `easykubenix/`, in its dev shell: `pytest`, `zuban mypy`, `ruff check --fix`, `ruff check --config ruff-strict.toml`, `ruff format --check`, `nixfmt` over every tracked `.nix`.
 
-- `nix build --file ./checks.nix all`: the doc-example gates plus `ekn-sandbox`, `nixfmt`, `validation-e2e`, `bootstrap-validation-e2e`, `tofu-render`, `tofu-schema`. What CI builds. `nix build --file`, `nix run --file` and `nix-shell --run` must always work; nothing is gated behind a flake command.
+- `nix build --file ./checks.nix all`: the doc-example gates plus `ekn-sandbox`, `nixfmt`, `validation-e2e`, `bootstrap-validation-e2e`, `tofu-render`, `tofu-schema`, and `lint`, `format`, `types` (ruff strict and zuban over every tracked `.py`). What CI builds; pytest still runs in `nix-shell` (nixidae/nixidae#1776). `nix build --file`, `nix run --file` and `nix-shell --run` must always work; nothing is gated behind a flake command.
 - `validation-e2e`: a real etcd and kube-apiserver on 127.0.0.1 apply the full manifest set in the sandbox (nixidae/nixidae#358), ~10 s. Debug run: `nix run --file ./nix packages.validationScript`, with `validation.debug = true` in the module to see the control plane's output.
 - `bootstrap-validation-e2e`: the same harness over `docs/examples/bootstrap`'s nested instance (ArgoCD's CRDs, then the `Application` that needs them). Separate because `kubernetes.generated` excludes a GitOps target's submodule objects by design.
 - `tofu-render`: renders a `class = "tf"` unit, diffs `config.tf.json` against a literal, runs `tofu init` and `tofu validate` in the sandbox. No network there, so `tofu.providers` must pin the provider through the store. See `nix/tofu`.
@@ -211,6 +213,7 @@ Milestone: a second client claims a live `EvalState`, and re-evaluating unchange
 
 ### Building
 
+- `nix build --file . checks.lint-types`: `internal.check` (ruff, zuban, clang -Werror, every pin) in the sandbox; CI's `check` job.
 - Cheap first: `nix build --file . internal.bindings-src` (seconds, 124 KB) before `packages.huggorm-bindings` (minutes, 3.3 MB). Prove most emitter changes by diffing the emitted C++ against the previous store path; compile only when the C++ changed shape. Exception: what nanobind resolves at compile or run time; a missing type_caster emits and compiles fine and fails a gate later (nixidae/nixidae#604). Dead outputs filled the disk before (nixidae/nixidae#599, #605).
 - The build's reports (`hand-written C++ in cpp/: N lines`, the orphan list) are in the derivation log, not the terminal; a cached build prints nothing. `nix build --file . internal.bindings-src --no-link --json`, then `nix log <drvPath>`. `--json` with `--print-out-paths` prints two documents. Claimed absent three times and present every time (nixidae/nixidae#628).
 - `nix/versions.nix` lists the Nix lanes and every patch; each patch file starts with its reason and measurement.
