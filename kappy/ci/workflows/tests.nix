@@ -24,20 +24,8 @@
         '';
       }
       {
-        name = "Run tests";
-        run = "nix-shell --run 'python3 -m pytest -v --no-header'";
-      }
-      {
-        name = "Lint";
-        run = "nix-shell --run 'ruff check'";
-      }
-      {
-        name = "Check Python formatting";
-        run = "nix-shell --run 'ruff format --check'";
-      }
-      {
-        name = "Check types";
-        run = "nix-shell --run 'zuban mypy'";
+        name = "Run the checks";
+        run = "nix build --file . --no-link --print-build-logs --keep-going checks.pytest checks.lint checks.format checks.types";
       }
     ];
   };

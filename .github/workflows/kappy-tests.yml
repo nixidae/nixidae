@@ -36,14 +36,8 @@ jobs:
         # As root, the user the daemon dials the remote as: the key is root's alone.
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
-    - name: Run tests
-      run: nix-shell --run 'python3 -m pytest -v --no-header'
-    - name: Lint
-      run: nix-shell --run 'ruff check'
-    - name: Check Python formatting
-      run: nix-shell --run 'ruff format --check'
-    - name: Check types
-      run: nix-shell --run 'zuban mypy'
+    - name: Run the checks
+      run: nix build --file . --no-link --print-build-logs --keep-going checks.pytest checks.lint checks.format checks.types
 name: 'kappy: tests'
 'on':
   schedule:
