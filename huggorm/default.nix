@@ -39,8 +39,9 @@ let
       "nix_"
       + lib.replaceStrings [ "." ] [ "_" ] (lib.versions.majorMinor pkgs.nixVersions.latest.version);
 
-    # Each Nix's `major.minor`, oldest first, from `nix/versions.nix` and
-    # not from the pin, so every pin shares the declarations' gates.
+    # Each release Nix's `major.minor`, oldest first, from `nix/versions.nix`
+    # and not from the pin, so every pin shares the declarations' gates. The
+    # master lane states none: it moves, and a gate is a name in declare.py.
     #
     # The oldest is the BASE: the version a reader with no
     # `HUGGORM_NIX_VERSION` sees. Every later one is a GATE, a
@@ -53,12 +54,15 @@ let
           lib.mapAttrsToList (lane: v: {
             inherit lane;
             inherit (v) minor;
-          }) (lib.filterAttrs (_: v: v ? components) versions)
+          }) (lib.filterAttrs (_: v: v ? components && !(v.master or false)) versions)
         );
       in
       {
         base = lib.head sorted;
-        gates = lib.remove (lib.head sorted).minor (lib.unique (map (v: v.minor) sorted));
+        newest = (lib.last sorted).minor;
+        gates = lib.sort lib.versionOlder (
+          lib.remove (lib.head sorted).minor (lib.unique (map (v: v.minor) sorted ++ versions.masterGates))
+        );
       };
     gateName = at: "NIX_${lib.replaceStrings [ "." ] [ "_" ] at}";
 
@@ -117,10 +121,12 @@ let
         `manylinux` wheels only with this, the collector and no sanitizer.
 
       `minor`
-      : The `major.minor` the lane states in `nix/versions.nix`.
+      : The `major.minor` the lane states in `nix/versions.nix`. The master
+        lane reads it from master's `.version`.
 
       `master`
-      : True for the lane that follows Nix master. `nixes` reads it.
+      : True for the lane that follows Nix master. `nixes` reads it, and its
+        minor may be any at or after the newest release lane's.
 
       `upstreamVersion`
       : The NixOS/nix release `components` is. A fork states its base here,
@@ -156,12 +162,21 @@ let
       }:
       # `majorMinor`, because `2.36pre...` sorts BEFORE `2.36` in
       # `versionAtLeast` (nixidae/nixidae#592).
-      assert lib.assertMsg (lib.versions.majorMinor upstreamVersion == minor) ''
-        nix/versions.nix states ${minor}, and this nixpkgs gives
-        ${upstreamVersion}. A master that moved to a new minor needs
-        its `NIX_2_3x` name in declare.py and mypy.ini, and a new minor
-        here.
-      '';
+      assert lib.assertMsg
+        (
+          if master then
+            lib.versionAtLeast minor minors.newest
+          else
+            lib.versions.majorMinor upstreamVersion == minor
+        )
+        ''
+          ${
+            if master then
+              "Nix master is ${upstreamVersion}, older than the newest release lane, ${minors.newest}."
+            else
+              "nix/versions.nix states ${minor}, and this nixpkgs gives ${upstreamVersion}."
+          }
+        '';
       assert lib.assertMsg (!(sanitizer.requiresNoGC or false) || !gc) ''
         The ${sanitizer.name} sanitizer needs `gc = false`: libexpr's meson
         refuses the collector with it, after a rebuild of the whole closure.
