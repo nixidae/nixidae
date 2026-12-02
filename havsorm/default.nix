@@ -4,7 +4,10 @@
   system ? builtins.currentSystem,
   # The same nixpkgs huggorm takes, so the bindings and havsorm share one
   # interpreter.
-  pkgs ? import sources.nixpkgs { inherit system; },
+  pkgs ? import sources.nixpkgs {
+    inherit system;
+    overlays = [ (import ./nix/shared/nix-master.nix sources.nix-master) ];
+  },
   huggorm ? import sources.huggorm { inherit pkgs sources; },
   # The huggorm package havsorm links: one lane's, such as
   # `huggorm.lanes.determinate.huggorm`. nixidae's `lanes.<lane>.havsorm`

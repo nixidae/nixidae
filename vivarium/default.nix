@@ -24,7 +24,10 @@
   sources ? import ./nix/sources.nix,
   # Another system's derivations build on a builder of it.
   system ? builtins.currentSystem,
-  pkgs ? import sources.nixpkgs { inherit system; },
+  pkgs ? import sources.nixpkgs {
+    inherit system;
+    overlays = [ (import ./nix/shared/nix-master.nix sources.nix-master) ];
+  },
 }:
 let
   inherit (pkgs) lib;

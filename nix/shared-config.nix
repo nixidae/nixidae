@@ -7,13 +7,14 @@
 # - the tool configuration, byte for byte, at `<source>/nix/shared/<file>`;
 # - the Sphinx settings, the site builder and the option-reference builder,
 #   the same way, for a source with a docs site;
-# - `<source>/nix/sources.nix`, from `sources.nix.in` with the source's name.
+# - `<source>/nix/sources.nix`, from `sources.nix.in` with the source's name,
+#   and the nixpkgs overlay `nix-master.nix` that every wired source applies.
 {
   lib,
   pkgs,
   # The sources that get the tool configuration.
   sources,
-  # The sources that get `nix/sources.nix`.
+  # The sources that get `nix/sources.nix` and `nix/shared/nix-master.nix`.
   wired,
   # The sources that build a Sphinx site.
   documented,
@@ -51,6 +52,7 @@ let
   copies =
     sharedCopies toolFiles sources
     ++ sharedCopies docsFiles documented
+    ++ sharedCopies [ "nix-master.nix" ] wired
     ++ map (source: {
       path = "${source}/nix/sources.nix";
       original = sourcesNix source;

@@ -76,6 +76,12 @@
       url = "github:DeterminateSystems/bdwgc/d569c29c479acb44bcf4e992acfc776fb88fb857";
       flake = false;
     };
+    # Nix master, for every `nixVersions.git` here (huggorm/nix/nix-master.nix).
+    # nixpkgs' own master pin lags by weeks; the daily pin bump moves this one.
+    nix-master = {
+      url = "github:NixOS/nix/master";
+      flake = false;
+    };
   };
 
   outputs =

@@ -132,6 +132,23 @@
         "type": "github"
       }
     },
+    "nix-master": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1789175856,
+        "narHash": "sha256-ahm58Y+ASv19VGVzC2IwNsQpkVR8rgEwwHDYwnMadkI=",
+        "owner": "NixOS",
+        "repo": "nix",
+        "rev": "203f85b2e851fc52e253e8e33eff5fb92936736a",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "master",
+        "repo": "nix",
+        "type": "github"
+      }
+    },
     "nix2container": {
       "flake": false,
       "locked": {
@@ -224,6 +241,7 @@
         "flake-compatish": "flake-compatish",
         "kr8s": "kr8s",
         "nix-determinate": "nix-determinate",
+        "nix-master": "nix-master",
         "nix2container": "nix2container",
         "nixpkgs": "nixpkgs",
         "nixpkgs-release": "nixpkgs-release",

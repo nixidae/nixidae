@@ -6,7 +6,10 @@
   system ? builtins.currentSystem,
   # The nixpkgs huggorm takes too, so the bindings and the planners share one
   # Python.
-  pkgs ? import sources.nixpkgs { inherit system; },
+  pkgs ? import sources.nixpkgs {
+    inherit system;
+    overlays = [ (import ./nix/shared/nix-master.nix sources.nix-master) ];
+  },
   huggormSet ? import sources.huggorm { inherit pkgs sources; },
 }:
 let

@@ -4,7 +4,10 @@
   sources ? import ./nix/sources.nix,
   # Another system's derivations build on a builder of it.
   system ? builtins.currentSystem,
-  pkgs ? import sources.nixpkgs { inherit system; },
+  pkgs ? import sources.nixpkgs {
+    inherit system;
+    overlays = [ (import ./nix/shared/nix-master.nix sources.nix-master) ];
+  },
   # The interpreter everything here builds for. The generator needs
   # 3.14, and a release nixpkgs can default to an older one.
   python3 ? pkgs.python3,

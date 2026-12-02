@@ -5,7 +5,7 @@
   pkgs ? import sources.nixpkgs {
     inherit system;
     config = { };
-    overlays = [ ];
+    overlays = [ (import ./nix/shared/nix-master.nix sources.nix-master) ];
   },
 }:
 let
@@ -66,8 +66,7 @@ in
   lib = { inherit projectRoot overlay; };
   nixosModules = { };
   easykubenixModules = { };
-  # The tests run in `shell`; see ci/workflows/tests.nix.
-  checks = { };
+  checks = pkgs.callPackages ./nix/checks.nix { inherit devEnv; };
   docs.default = pkgs.python3Packages.callPackage ./nix/docs.nix { inherit nixvenv; };
   shell = pkgs.mkShell {
     packages = [

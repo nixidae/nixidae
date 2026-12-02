@@ -31,7 +31,7 @@
           pkgs = import sources.nixpkgs {
             inherit system;
             config = { };
-            overlays = [ ];
+            overlays = [ (import ./nix/shared/nix-master.nix sources.nix-master) ];
           };
         }
       );

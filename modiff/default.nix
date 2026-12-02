@@ -5,7 +5,7 @@
   pkgs ? import sources.nixpkgs {
     inherit system;
     config = { };
-    overlays = [ ];
+    overlays = [ (import ./nix/shared/nix-master.nix sources.nix-master) ];
   },
   # The Nix that modiff evaluates with: a nanopynix lane, such as
   # `determinate`.

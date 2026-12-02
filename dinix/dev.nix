@@ -19,7 +19,10 @@
 #
 {
   sources ? import ./nix/sources.nix,
-  pkgs ? import sources.nixpkgs { config.allowUnfree = true; },
+  pkgs ? import sources.nixpkgs {
+    config.allowUnfree = true;
+    overlays = [ (import ./nix/shared/nix-master.nix sources.nix-master) ];
+  },
   modules ? [ ./demo.nix ],
 }:
 

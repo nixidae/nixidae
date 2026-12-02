@@ -10,6 +10,7 @@ in
     # everybody means the root has to ask for it too, or those two would each
     # need a set of their own and the sharing would be gone.
     config.allowUnfree = true;
+    overlays = [ (import ./nix/shared/nix-master.nix inputs.nix-master) ];
   },
 }:
 rec {
@@ -66,7 +67,7 @@ rec {
   huggormPkgs = import inputs.nixpkgs {
     inherit system;
     config = { };
-    overlays = [ ];
+    overlays = [ (import ./nix/shared/nix-master.nix inputs.nix-master) ];
   };
   huggorm = import sources.huggorm {
     inherit sources;

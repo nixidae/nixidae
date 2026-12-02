@@ -190,7 +190,8 @@ in
       sshWithoutFork235
     ];
   };
-  # Unpinned on purpose: it follows nixpkgs' `nixComponents_git`, so a
+  # nixpkgs' `nixComponents_git` on the `nix-master` pin
+  # (`nix/shared/nix-master.nix`). The daily pin bump moves that pin, so a
   # patch that stops applying fails here first. A release nixpkgs holds
   # an older master, so a pin in `byNixpkgs` has no git lane.
   git = {
