@@ -19,6 +19,7 @@ from huggorm_dsl.declare import (
 
 
 @needs(
+    Local("huggorm_decl/cpp/filetransfer.hpp"),
     Local("nix/store/filetransfer.hh"),
     Local("nix/util/file-system.hh"),
     Local("nix/util/serialise.hh"),
@@ -37,9 +38,7 @@ def download_file(url: Str, path: Path, executable: Bint = False) -> None:
     `path` names a file on the filesystem of the process that runs
     the binding. Over RPC that is the server's."""
     Cxx("""
-        auto fd = nix::openNewFileForWrite(path, executable ? 0700 : 0600, {.truncateExisting = false});
-        if (!fd)
-            throw nix::SysError("creating temporary file %s", nix::PathFmt(path));
+        auto fd = huggorm::open_new_file(path, executable ? 0700 : 0600);
         nix::FdSink sink(fd.get());
         nix::FileTransferRequest request(nix::VerbatimURL{url});
         request.decompress = false;
