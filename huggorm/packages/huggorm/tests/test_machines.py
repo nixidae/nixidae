@@ -47,7 +47,12 @@ def test_comments_separators_and_files_name_machines(tmp_path: pathlib.Path) -> 
 
 @pytest.mark.parametrize(
     ("line", "words"),
-    [("host - - x", "unsigned int"), ("host - - - x", "float"), ("host - - - -1", "speed factor"), ("host - - - - - - !", "Base64")],
+    [
+        ("host - - x", "unsigned int"),
+        ("host - - - x", "float"),
+        ("host - - - -1", "speed factor"),
+        ("host - - - - - - !", "Base64"),
+    ],
 )
 def test_a_line_nix_refuses_is_refused_in_its_words(line: str, words: str) -> None:
     with pytest.raises(NixError, match=words):

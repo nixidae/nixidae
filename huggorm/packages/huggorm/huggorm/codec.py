@@ -240,7 +240,10 @@ class Codec:
                 if w.key is None:
                     return {k: self.encode(item, v, proxy_id, depth, client_id) for k, v in value.items()}
                 return [
-                    [self.encode(w.key, k, proxy_id, depth, client_id), self.encode(item, v, proxy_id, depth, client_id)]
+                    [
+                        self.encode(w.key, k, proxy_id, depth, client_id),
+                        self.encode(item, v, proxy_id, depth, client_id),
+                    ]
                     for k, v in value.items()
                 ]
             case WireKind.VALUE:

@@ -1368,7 +1368,11 @@ def _overridable(m: MethodModel, where: str) -> None:
                 f"{where}({pr.name}): a @virtual takes each parameter as "
                 f"the C++ virtual does, and this one arrives converted."
             )
-    if m.returns is not None and m.returns.required.kind == Kind.ENUM and m.answer not in (Answer.WORD, Answer.WORD_MAP):
+    if (
+        m.returns is not None
+        and m.returns.required.kind == Kind.ENUM
+        and m.answer not in (Answer.WORD, Answer.WORD_MAP)
+    ):
         raise TypeError(f"{where}: a @virtual cannot answer a vocabulary with no C++ enum.")
 
 

@@ -2036,10 +2036,9 @@ def test_a_virtual_crosses_bytes_as_a_string(tmp_path: pathlib.Path) -> None:
 
 def test_a_virtual_answers_a_list_of_bytes_as_strings(tmp_path: pathlib.Path) -> None:
     """Each item converts as a single `Bytes` answer does."""
-    from huggorm_gen.cppgen import nbemit
-
     from huggorm_dsl.read import read
     from huggorm_gen import ir
+    from huggorm_gen.cppgen import nbemit
 
     text = "\n".join(nbemit.trampoline(_stream(tmp_path, "give(self) -> Vec[Bytes]")))
     assert "std::vector<std::string> give() override" in text
@@ -2423,7 +2422,9 @@ def _keyed(tmp_path: pathlib.Path, semantics: str, key: str) -> Any:
     from huggorm_dsl.read import read
     from huggorm_gen import ir
 
-    return ir.ModuleModel.of(read(_declaration(tmp_path, KEYED.replace("SEMANTICS", semantics).replace("KEY", key))), "")
+    return ir.ModuleModel.of(
+        read(_declaration(tmp_path, KEYED.replace("SEMANTICS", semantics).replace("KEY", key))), ""
+    )
 
 
 def test_a_map_keyed_by_an_ordered_value_names_its_key(tmp_path: pathlib.Path) -> None:
@@ -2475,7 +2476,8 @@ class Store:
 
 
 @pytest.mark.parametrize(
-    ("param", "held"), [("Vec[Str]", "std::vector<std::string>"), ("Map[Str, Str]", "std::map<std::string, std::string>")]
+    ("param", "held"),
+    [("Vec[Str]", "std::vector<std::string>"), ("Map[Str, Str]", "std::map<std::string, std::string>")],
 )
 def test_an_absent_container_parameter_is_an_empty_one(tmp_path: pathlib.Path, param: str, held: str) -> None:
     """nanobind's container casters refuse None, so the binding takes

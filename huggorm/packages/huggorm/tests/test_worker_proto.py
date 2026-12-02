@@ -84,9 +84,7 @@ def test_a_derived_path_is_refused_in_nix_words() -> None:
         Store("dummy://").read_derived_paths_wire(Give(number(1) + string("/elsewhere/x")), V38, [])
 
 
-@pytest.mark.parametrize(
-    ("number_", "mode"), [(0, BuildMode.NORMAL), (1, BuildMode.REPAIR), (2, BuildMode.CHECK)]
-)
+@pytest.mark.parametrize(("number_", "mode"), [(0, BuildMode.NORMAL), (1, BuildMode.REPAIR), (2, BuildMode.CHECK)])
 def test_a_build_mode_reads_as_the_daemon_reads_it(number_: int, mode: BuildMode) -> None:
     source = Give(number(number_) + b"after")
     assert Store("dummy://").read_build_mode_wire(source, V38, []) == mode
@@ -94,7 +92,8 @@ def test_a_build_mode_reads_as_the_daemon_reads_it(number_: int, mode: BuildMode
 
 
 @pytest.mark.parametrize(
-    ("number_", "words"), [(3, "^error: Invalid build mode$"), (256, "^error: serialised integer 256 is too large for type 'h'$")]
+    ("number_", "words"),
+    [(3, "^error: Invalid build mode$"), (256, "^error: serialised integer 256 is too large for type 'h'$")],
 )
 def test_a_build_mode_is_refused_in_nix_words(number_: int, words: str) -> None:
     with pytest.raises(NixError, match=words):
