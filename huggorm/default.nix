@@ -612,6 +612,24 @@ let
       }) nixes
     );
 
+    # nix build --file . checks.master-next-minor
+    #
+    # The master lane has no version ceiling: a minor that no declaration
+    # names holds every gate true. So the git lane's emitted C++, emitted
+    # as if master were one minor on, is the same text, and a master
+    # release fails only where a patch or a test does.
+    master-next-minor =
+      let
+        lane = lanes.git;
+        parts = lib.splitVersion lane.version;
+        next = "${lib.head parts}.${toString (lib.toInt (lib.elemAt parts 1) + 1)}.0";
+        ahead = lane.bindings-src.overrideAttrs { HUGGORM_NIX_VERSION = next; };
+      in
+      pkgs.runCommand "huggorm-master-next-minor" { } ''
+        diff --recursive ${lane.bindings-src} ${ahead}
+        echo "${lane.version} and ${next} emit the same C++" > $out
+      '';
+
     # nix build --file . checks.every-suite
     #
     # Every lane's suite: the set CI's test workflow builds, one job per lane.
@@ -883,6 +901,7 @@ let
         suite
         every-suite
         every-nix-src
+        master-next-minor
         generator-tests
         every-pin
         huggorm-bindings-clang
