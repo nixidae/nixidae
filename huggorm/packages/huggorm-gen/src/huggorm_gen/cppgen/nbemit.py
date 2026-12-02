@@ -798,7 +798,12 @@ def rethrow_as_nix(errors: ir.Errors) -> list[str]:
     A class whose C++ type cannot be built from a message is skipped,
     and the check is the compiler's, not a list: `EvalError` needs an
     evaluator. Its Python instance then matches a base further down.
-    Anything else rethrows as the Python error it is."""
+    Anything else rethrows as the Python error it is.
+
+    The check is the throw's own expression. Not `is_constructible_v<E,
+    const char *, std::string>`: Nix 2.37 takes the format as a consteval
+    `FormatString`, which a literal builds and a `const char *` does not,
+    so that trait skipped every class and no error reached Nix."""
     out = [
         "#include <type_traits>",
         "",
@@ -808,7 +813,7 @@ def rethrow_as_nix(errors: ir.Errors) -> list[str]:
         "template<typename E>",
         "void throw_as(const std::string & what)",
         "{",
-        f"{INDENT}if constexpr (std::is_constructible_v<E, const char *, std::string>)",
+        f'{INDENT}if constexpr (requires {{ E("%s", what); }})',
         f'{INDENT * 2}throw E("%s", what);',
         "}",
         "",
