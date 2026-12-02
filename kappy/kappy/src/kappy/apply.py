@@ -791,27 +791,27 @@ async def _extra_classes(
     return resolved
 
 
-def _delivered_by(obj: APIObject, delivery_managers: Collection[str]) -> bool:
+def _delivered_by(metadata: Mapping[str, JsonValue], delivery_managers: Collection[str]) -> bool:
     """True when something that delivers configuration applied this object.
 
     An object no delivery manager has ever touched was not put there by us,
     whatever labels it carries, so removing it from the configuration cannot
     be what its presence means.
     """
-    entries = raw_metadata(obj).get("managedFields")
+    entries = metadata.get("managedFields")
     if not isinstance(entries, list):
         return False
     return any(isinstance(entry, dict) and entry.get("manager") in delivery_managers for entry in entries)
 
 
-def _unit_of(obj: APIObject, unit_label: str) -> str | None:
-    labels = raw_metadata(obj).get("labels")
+def _unit_of(metadata: Mapping[str, JsonValue], unit_label: str) -> str | None:
+    labels = metadata.get("labels")
     unit = labels.get(unit_label) if isinstance(labels, dict) else None
     return unit if isinstance(unit, str) else None
 
 
-def _owner(obj: APIObject) -> str | None:
-    """The controller that owns `obj`, if any -- and therefore why not to
+def _owner(metadata: Mapping[str, JsonValue]) -> str | None:
+    """The controller that owns the object, if any -- and therefore why not to
     delete it.
 
     An object with `ownerReferences` was created by something that is still
@@ -833,7 +833,7 @@ def _owner(obj: APIObject) -> str | None:
     delivery manager, that a controller later adopted with an
     ownerReference. Plausible; that cluster does not contain one.
     """
-    refs = raw_metadata(obj).get("ownerReferences")
+    refs = metadata.get("ownerReferences")
     if not isinstance(refs, list) or not refs:
         return None
     first = refs[0]
@@ -867,6 +867,15 @@ apply runs; each listed on the second try. nixidae/nixidae#1176.
 
 PRUNE_LIST_RETRY_SECONDS = 60.0
 """How long one kind's prune scan keeps retrying a `_LIST_NOT_YET` answer."""
+
+PRUNE_ACCEPT: Final = "application/json;as=PartialObjectMetadataList;g=meta.k8s.io;v=v1,application/json"
+"""What the prune's LIST asks for: metadata, which is all its guards read.
+
+On sg1 the 275 CRDs are 17 MB as objects and 470 KB as metadata, and kr8s
+took 2.1 s to build objects from the former (nixidae/nixidae#1755). A server
+that cannot answer the metadata form sends whole objects, whose `metadata`
+reads the same.
+"""
 
 LIST_CONCURRENCY: Final = 8
 """LISTs a prune scan or a sweep has in flight at once.
@@ -987,30 +996,39 @@ async def list_when_ready[T](  # noqa: PLR0913 -- the request, its budget, and t
 
 async def _list_for_prune(  # noqa: PLR0913 -- the listing, plus the three seams `list_when_ready` takes
     api: Api,
-    target: str | type[APIObject],
+    cls: type[APIObject],
     *,
     selector: str,
     kind: str,
     sleep: Callable[[float], Awaitable[None]] = anyio.sleep,
     clock: Callable[[], float] = anyio.current_time,
     jitter: Callable[[], float] = random.random,
-) -> list[APIObject]:
-    """Everything of one kind inside the prune scope.
+) -> list[dict[str, JsonValue]]:
+    """The metadata of everything of one kind inside the prune scope.
 
     Wraps only the listing, never the deletes that follow it: a kind that
     cannot be listed is ordinary, and a delete that fails is not. A
     `_LIST_NOT_YET` answer is retried for up to `PRUNE_LIST_RETRY_SECONDS`.
+
+    Metadata and no kr8s objects: building one takes 0.55 ms, and sg1's
+    prune lists 2769 (`PRUNE_ACCEPT`). The read is a quorum read, never the
+    cache's `resourceVersion=0`: a delete is decided on it.
     """
 
-    async def listed() -> list[APIObject]:
+    async def listed() -> list[dict[str, JsonValue]]:
+        async with api.call_api(
+            method="GET",
+            version=cls.version,
+            url=cls.endpoint,
+            params={"labelSelector": selector},
+            headers={"Accept": PRUNE_ACCEPT},
+        ) as response:
+            payload: JsonValue = response.json()
+        items = payload.get("items") if isinstance(payload, dict) else None
         return [
-            obj
-            async for obj in api.async_get(
-                target,
-                namespace=kr8s.ALL,
-                label_selector=selector,
-            )
-            if isinstance(obj, APIObject)
+            metadata
+            for item in (items if isinstance(items, list) else [])
+            if isinstance(item, dict) and isinstance(metadata := item.get("metadata"), dict)
         ]
 
     try:
@@ -1060,63 +1078,52 @@ async def _prune(  # noqa: PLR0913 -- one caller, and every argument is state th
     """
     _log.info("pruning", kinds=len(scan_kinds), selector=selector)
 
-    async def scan(kind: str) -> list[APIObject]:
-        # The class, when this apply built one. `async_get` takes either, and
-        # a name sends it through `async_lookup_kind` -- the lowercasing lookup
-        # `discover` above exists to avoid, which fails outright on a CRD whose
-        # singular is not the lowercased Kind, and which otherwise hands back a
-        # `"singular.group/version"` string that `new_class` mis-splits so that
-        # every listed object reports a lowercase `.kind`.
-        #
-        # `_extra_classes` resolves the `prune_kinds` entries through the same
-        # path, so in practice every kind here has one. The string fallback
-        # stays as the safe default for a caller that built `classes` itself.
-        return await _list_for_prune(api, classes.get(kind, kind), selector=selector, kind=kind)
+    async def scan(kind: str) -> list[dict[str, JsonValue]]:
+        return await _list_for_prune(api, classes[kind], selector=selector, kind=kind)
 
     kinds = sorted(scan_kinds)
     for kind, listed in zip(kinds, await each_bounded(kinds, scan), strict=True):
-        for obj in listed:
-            # Not `api_object_key(obj)`. Passing the class above keeps `.kind`
-            # right for every kind this apply touched, but a `prune_kinds`
-            # name still goes through `async_lookup_kind`, which reassigns its
-            # `kind` param to a `"singular.group/version"` string that
-            # `new_class` mis-splits on the first "." -- the listed object's
-            # `.kind` ends up as the lowercase singular name (e.g.
-            # "verticalpodautoscaler"), not the PascalCase Kind (e.g.
-            # "VerticalPodAutoscaler") `desired_keys` was built from
-            # while applying. Use the loop's own `kind` (identical to what
-            # `api_object_key` used at apply time) instead of trusting the
-            # listed object's mangled one -- otherwise every CRD-based
-            # object's key mismatches and everything gets "pruned".
-            key = ObjectKey(obj.namespace or CLUSTER_SCOPED, kind, obj.name)
+        for metadata in listed:
+            namespace, name = metadata.get("namespace"), metadata.get("name")
+            if not isinstance(name, str):
+                continue
+            namespace = namespace if isinstance(namespace, str) else None
+            # The loop's `kind`, never the item's: a metadata LIST reports
+            # `PartialObjectMetadata` for every item, and a key that differs
+            # from the one `desired_keys` holds prunes the object.
+            key = ObjectKey(namespace or CLUSTER_SCOPED, kind, name)
             if key in desired_keys:
                 continue
             if key in protected:
                 # Absent from `desired_keys` and still not ours to delete.
                 # See `protect` on `apply_and_prune`.
-                _log.info("keeping protected object", kind=kind, namespace=obj.namespace, name=obj.name)
+                _log.info("keeping protected object", kind=kind, namespace=namespace, name=name)
                 continue
-            owner = _owner(obj)
+            owner = _owner(metadata)
             if owner is not None:
-                _log.info("keeping owned object", kind=kind, namespace=obj.namespace, name=obj.name, owner=owner)
+                _log.info("keeping owned object", kind=kind, namespace=namespace, name=name, owner=owner)
                 continue
-            if not _delivered_by(obj, delivery_managers):
+            if not _delivered_by(metadata, delivery_managers):
                 # Carries our labels and was never applied by us: a
                 # controller-generated child that inherited them from its
                 # parent. See the note on `delivery_managers` above.
-                _log.info("keeping object we never applied", kind=kind, namespace=obj.namespace, name=obj.name)
+                _log.info("keeping object we never applied", kind=kind, namespace=namespace, name=name)
                 continue
-            unit = _unit_of(obj, unit_label)
+            unit = _unit_of(metadata, unit_label)
             if declared_units is not None and unit is not None and unit not in declared_units:
                 _log.warning(
                     "pruning an object of a unit this configuration no longer declares",
                     kind=kind,
-                    namespace=obj.namespace,
-                    name=obj.name,
+                    namespace=namespace,
+                    name=name,
                     unit=unit,
                 )
-            _log.info("pruning", kind=kind, namespace=obj.namespace, name=obj.name)
-            await obj.delete()
+            _log.info("pruning", kind=kind, namespace=namespace, name=name)
+            cls = classes[kind]
+            await cls(
+                {"apiVersion": cls.version, "kind": cls.kind, "metadata": {"name": name, "namespace": namespace}},
+                api=api,
+            ).delete()
 
 
 __all__ = [

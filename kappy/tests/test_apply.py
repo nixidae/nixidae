@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING, ClassVar, cast
 
 import anyio
 import pytest
-from conventions import apply_and_prune, converge_direct, field_manager_for, prune_selector
+from conventions import ENVIRONMENT_LABEL, apply_and_prune, converge_direct, field_manager_for, prune_selector
 
 from kappy.apply import (
     JsonValue,
@@ -108,20 +108,25 @@ class TestDiscover:
         assert api.patched == [ObjectKey("kube-system", "NetworkAttachmentDefinition", "dynhetz")]
 
 
+FULL = {ENVIRONMENT_LABEL: "full"}
+"""The label every listed object carries: the prune of environment `full` lists only those."""
+
+
 class TestApplyAndPrune:
     async def test_does_not_prune_object_it_just_applied(self) -> None:
-        """Regression test for the exact bug this fixes: kr8s reports a
-        just-applied CRD object's kind in a different case when listing it
-        back for the prune scan -- that must not cause it to be pruned."""
+        """The scan keys a listed object by the kind it listed. Every item of
+        a metadata LIST reports `kind: PartialObjectMetadata`, and kr8s once
+        reported a CRD's kind in lowercase: neither may make it look stale."""
         spec: Manifest = {
             "apiVersion": "autoscaling.k8s.io/v1",
             "kind": "VerticalPodAutoscaler",
             "metadata": {"name": "argocd-server", "namespace": "argocd"},
         }
-        api = FakeApi(listed=[ObjectKey("argocd", "verticalpodautoscaler", "argocd-server")])
+        api = FakeApi(listed=[ObjectKey("argocd", "VerticalPodAutoscaler", "argocd-server")], labels=FULL)
 
         await apply_and_prune([spec], api=api.as_api(), environment="full")
 
+        assert api.swept == ["VerticalPodAutoscaler"]
         assert api.deleted == []
 
     async def test_prunes_genuinely_stale_object(self) -> None:
@@ -132,14 +137,15 @@ class TestApplyAndPrune:
         }
         api = FakeApi(
             listed=[
-                ObjectKey("argocd", "verticalpodautoscaler", "argocd-server"),
-                ObjectKey("argocd", "verticalpodautoscaler", "long-gone"),
-            ]
+                ObjectKey("argocd", "VerticalPodAutoscaler", "argocd-server"),
+                ObjectKey("argocd", "VerticalPodAutoscaler", "long-gone"),
+            ],
+            labels=FULL,
         )
 
         await apply_and_prune([spec], api=api.as_api(), environment="full")
 
-        assert api.deleted == [ObjectKey("argocd", "verticalpodautoscaler", "long-gone")]
+        assert api.deleted == [ObjectKey("argocd", "VerticalPodAutoscaler", "long-gone")]
 
 
 class TestPruneLeavesOwnedObjects:
@@ -162,9 +168,11 @@ class TestPruneLeavesOwnedObjects:
     async def test_an_owned_object_survives_a_prune_that_would_take_it(self) -> None:
         api = FakeApi(
             listed=[
-                ObjectKey("argocd", "verticalpodautoscaler", "argocd-server"),
-                ObjectKey("argocd", "verticalpodautoscaler", "materialised"),
+                ObjectKey("argocd", "VerticalPodAutoscaler", "argocd-server"),
+                ObjectKey("argocd", "VerticalPodAutoscaler", "materialised"),
+                ObjectKey("argocd", "VerticalPodAutoscaler", "long-gone"),
             ],
+            labels=FULL,
             extra_metadata={
                 "materialised": {"ownerReferences": [{"kind": "ExternalSecret", "name": "harbor-admin"}]},
             },
@@ -172,7 +180,7 @@ class TestPruneLeavesOwnedObjects:
 
         await apply_and_prune([self.SPEC], api=api.as_api(), environment="full")
 
-        assert api.deleted == []
+        assert api.deleted == [ObjectKey("argocd", "VerticalPodAutoscaler", "long-gone")]
 
     async def test_an_empty_owner_reference_list_is_not_an_owner(self) -> None:
         """The API server drops the key when the last owner goes, but a
@@ -180,15 +188,16 @@ class TestPruneLeavesOwnedObjects:
         guard silently unprunable-by-default."""
         api = FakeApi(
             listed=[
-                ObjectKey("argocd", "verticalpodautoscaler", "argocd-server"),
-                ObjectKey("argocd", "verticalpodautoscaler", "long-gone"),
+                ObjectKey("argocd", "VerticalPodAutoscaler", "argocd-server"),
+                ObjectKey("argocd", "VerticalPodAutoscaler", "long-gone"),
             ],
+            labels=FULL,
             extra_metadata={"long-gone": {"ownerReferences": []}},
         )
 
         await apply_and_prune([self.SPEC], api=api.as_api(), environment="full")
 
-        assert api.deleted == [ObjectKey("argocd", "verticalpodautoscaler", "long-gone")]
+        assert api.deleted == [ObjectKey("argocd", "VerticalPodAutoscaler", "long-gone")]
 
 
 class TestPruneLeavesObjectsItNeverApplied:
@@ -212,9 +221,11 @@ class TestPruneLeavesObjectsItNeverApplied:
     async def test_a_controller_generated_child_is_not_pruned(self) -> None:
         api = FakeApi(
             listed=[
-                ObjectKey("argocd", "verticalpodautoscaler", "argocd-server"),
-                ObjectKey("argocd", "verticalpodautoscaler", "inherited"),
+                ObjectKey("argocd", "VerticalPodAutoscaler", "argocd-server"),
+                ObjectKey("argocd", "VerticalPodAutoscaler", "inherited"),
+                ObjectKey("argocd", "VerticalPodAutoscaler", "long-gone"),
             ],
+            labels=FULL,
             extra_metadata={
                 # No ownerReferences, exactly like a legacy Endpoints object.
                 # `_owner` cannot save this one; only the manager check can.
@@ -224,7 +235,7 @@ class TestPruneLeavesObjectsItNeverApplied:
 
         await apply_and_prune([self.SPEC], api=api.as_api(), environment="full")
 
-        assert api.deleted == []
+        assert api.deleted == [ObjectKey("argocd", "VerticalPodAutoscaler", "long-gone")]
 
     async def test_an_object_we_applied_is_still_pruned(self) -> None:
         """The control, and without it the guards could be made to pass by
@@ -232,9 +243,10 @@ class TestPruneLeavesObjectsItNeverApplied:
         labels and absent from this generation, is what a prune is for."""
         api = FakeApi(
             listed=[
-                ObjectKey("argocd", "verticalpodautoscaler", "argocd-server"),
-                ObjectKey("argocd", "verticalpodautoscaler", "removed-from-config"),
+                ObjectKey("argocd", "VerticalPodAutoscaler", "argocd-server"),
+                ObjectKey("argocd", "VerticalPodAutoscaler", "removed-from-config"),
             ],
+            labels=FULL,
             extra_metadata={
                 "removed-from-config": {"managedFields": [{"manager": "ekn"}]},
             },
@@ -242,7 +254,7 @@ class TestPruneLeavesObjectsItNeverApplied:
 
         await apply_and_prune([self.SPEC], api=api.as_api(), environment="full")
 
-        assert api.deleted == [ObjectKey("argocd", "verticalpodautoscaler", "removed-from-config")]
+        assert api.deleted == [ObjectKey("argocd", "VerticalPodAutoscaler", "removed-from-config")]
 
     async def test_the_units_own_field_manager_counts_as_delivery(self) -> None:
         """A unit applies as the controller that takes its objects over, so a
@@ -259,10 +271,16 @@ class TestPruneLeavesObjectsItNeverApplied:
         }
         api = FakeApi(
             listed=[
-                ObjectKey("argocd", "verticalpodautoscaler", "argocd-server"),
-                ObjectKey("argocd", "verticalpodautoscaler", "gone"),
+                ObjectKey("argocd", "VerticalPodAutoscaler", "argocd-server"),
+                ObjectKey("argocd", "VerticalPodAutoscaler", "gone"),
             ],
-            extra_metadata={"gone": {"managedFields": [{"manager": "argocd-controller"}]}},
+            labels=FULL,
+            extra_metadata={
+                "gone": {
+                    "managedFields": [{"manager": "argocd-controller"}],
+                    "labels": {"ekn.dev/deployment-unit": "bootstrap"},
+                }
+            },
         )
 
         await apply_and_prune(
@@ -273,7 +291,7 @@ class TestPruneLeavesObjectsItNeverApplied:
             field_manager="argocd-controller",
         )
 
-        assert api.deleted == [ObjectKey("argocd", "verticalpodautoscaler", "gone")]
+        assert api.deleted == [ObjectKey("argocd", "VerticalPodAutoscaler", "gone")]
 
 
 class TestPruneWarnsAboutUndeclaredUnits:
@@ -291,9 +309,10 @@ class TestPruneWarnsAboutUndeclaredUnits:
     async def test_it_still_deletes_and_it_says_which_unit(self, capsys: pytest.CaptureFixture[str]) -> None:
         api = FakeApi(
             listed=[
-                ObjectKey("argocd", "verticalpodautoscaler", "argocd-server"),
-                ObjectKey("argocd", "verticalpodautoscaler", "orphan"),
+                ObjectKey("argocd", "VerticalPodAutoscaler", "argocd-server"),
+                ObjectKey("argocd", "VerticalPodAutoscaler", "orphan"),
             ],
+            labels=FULL,
             extra_metadata={"orphan": {"labels": {"ekn.dev/deployment-unit": "retired"}}},
         )
 
@@ -304,7 +323,7 @@ class TestPruneWarnsAboutUndeclaredUnits:
             declared_units=["bootstrap"],
         )
 
-        assert api.deleted == [ObjectKey("argocd", "verticalpodautoscaler", "orphan")]
+        assert api.deleted == [ObjectKey("argocd", "VerticalPodAutoscaler", "orphan")]
         # structlog writes to stdout rather than through `logging`, so
         # `caplog` stays empty here however loudly the warning fires.
         assert "retired" in capsys.readouterr().out
@@ -312,9 +331,10 @@ class TestPruneWarnsAboutUndeclaredUnits:
     async def test_a_declared_unit_is_pruned_without_the_warning(self, capsys: pytest.CaptureFixture[str]) -> None:
         api = FakeApi(
             listed=[
-                ObjectKey("argocd", "verticalpodautoscaler", "argocd-server"),
-                ObjectKey("argocd", "verticalpodautoscaler", "orphan"),
+                ObjectKey("argocd", "VerticalPodAutoscaler", "argocd-server"),
+                ObjectKey("argocd", "VerticalPodAutoscaler", "orphan"),
             ],
+            labels=FULL,
             extra_metadata={"orphan": {"labels": {"ekn.dev/deployment-unit": "routed"}}},
         )
 
@@ -325,7 +345,7 @@ class TestPruneWarnsAboutUndeclaredUnits:
             declared_units=["routed"],
         )
 
-        assert api.deleted == [ObjectKey("argocd", "verticalpodautoscaler", "orphan")]
+        assert api.deleted == [ObjectKey("argocd", "VerticalPodAutoscaler", "orphan")]
         assert "no longer declares" not in capsys.readouterr().out
 
 

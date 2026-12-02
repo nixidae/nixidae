@@ -11,8 +11,10 @@ import pytest
 from conventions import ENVIRONMENT_LABEL, FIELD_MANAGER, UNIT_LABEL
 from kr8s.asyncio.objects import APIObject, new_class
 
-from kappy.apply import LIST_CONCURRENCY, ObjectKey, prune_generation
+from kappy.apply import LIST_CONCURRENCY, ObjectKey, Resource, prune_generation
 from kappy.testing import FakeApi
+
+IN_SCOPE = {ENVIRONMENT_LABEL: "env"}
 
 
 @pytest.fixture(scope="module")
@@ -23,6 +25,20 @@ def anyio_backend() -> str:
 def _desired(kinds: list[str]) -> dict[ObjectKey, type[APIObject]]:
     """One kept object per kind, so the prune scans each of them."""
     return {ObjectKey("ns", kind, "kept"): new_class(kind, "example.com/v1", namespaced=True) for kind in kinds}
+
+
+def _served(kinds: list[str]) -> list[Resource]:
+    """Each kind where `new_class` puts it: the lowercased Kind plus "s"."""
+    return [
+        {
+            "version": "example.com/v1",
+            "kind": kind,
+            "name": f"{kind.lower()}s",
+            "singularName": kind.lower(),
+            "namespaced": True,
+        }
+        for kind in kinds
+    ]
 
 
 async def _prune(api: FakeApi, kinds: list[str]) -> None:
@@ -38,7 +54,7 @@ async def _prune(api: FakeApi, kinds: list[str]) -> None:
 
 async def test_the_kinds_are_listed_at_once_up_to_the_bound() -> None:
     kinds = [f"Widget{n}" for n in range(3 * LIST_CONCURRENCY)]
-    api = FakeApi(list_seconds=0.01)
+    api = FakeApi(resources=_served(kinds), list_seconds=0.01)
 
     await _prune(api, kinds)
 
@@ -51,7 +67,12 @@ async def test_a_failed_list_raises_itself_and_deletes_nothing() -> None:
     The error is the `kr8s.ServerError` and not an `ExceptionGroup`: every caller catches the former.
     """
     kinds = [f"Widget{n}" for n in range(LIST_CONCURRENCY)]
-    api = FakeApi(listed=[ObjectKey("ns", kind, "stale") for kind in kinds[:-1]], deny={kinds[-1]: 500})
+    api = FakeApi(
+        resources=_served(kinds),
+        listed=[ObjectKey("ns", kind, "stale") for kind in kinds[:-1]],
+        labels=IN_SCOPE,
+        deny={kinds[-1]: 500},
+    )
 
     with pytest.raises(kr8s.ServerError):
         await _prune(api, kinds)
@@ -61,7 +82,12 @@ async def test_a_failed_list_raises_itself_and_deletes_nothing() -> None:
 
 async def test_what_was_listed_is_still_pruned() -> None:
     kinds = [f"Widget{n}" for n in range(2 * LIST_CONCURRENCY)]
-    api = FakeApi(listed=[ObjectKey("ns", kind, "stale") for kind in kinds], list_seconds=0.001)
+    api = FakeApi(
+        resources=_served(kinds),
+        listed=[ObjectKey("ns", kind, "stale") for kind in kinds],
+        labels=IN_SCOPE,
+        list_seconds=0.001,
+    )
 
     await _prune(api, kinds)
 

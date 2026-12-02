@@ -7,13 +7,13 @@ test against the same double.
 from __future__ import annotations
 
 import json
+import re
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING, cast
 
 import anyio
 import httpx
 import kr8s
-from kr8s.asyncio.objects import APIObject, new_class
 
 from .apply import CLUSTER_SCOPED, ObjectKey
 
@@ -39,12 +39,24 @@ class _FakeResponse:
 
 
 def _selected(metadata: Metadata, selector: str | None) -> bool:
-    """One `key=value` clause, which is all the sweep sends."""
-    if not selector:
-        return True
-    key, _, value = selector.partition("=")
+    """Comma-joined `key=value`, `key in (...)` and `key notin (...)` clauses: what the sweep and the prune send.
+
+    `notin` matches an object without the label, as the API server's does.
+    """
     labels = metadata.get("labels")
-    return isinstance(labels, dict) and labels.get(key) == value
+    present = labels if isinstance(labels, dict) else {}
+    for clause in re.split(r",(?![^(]*\))", selector or ""):
+        if not clause.strip():
+            continue
+        if found := re.fullmatch(r"\s*(\S+)\s+(in|notin)\s+\((.*)\)\s*", clause):
+            key, op, values = found.groups()
+            if (present.get(key) in {v.strip() for v in values.split(",")}) != (op == "in"):
+                return False
+            continue
+        key, _, value = clause.partition("=")
+        if present.get(key.strip()) != value.strip():
+            return False
+    return True
 
 
 class FakeApi:
@@ -57,15 +69,10 @@ class FakeApi:
     singular is not the lowercased Kind, which is the case kr8s' own lookup
     cannot resolve at all.
 
-    `async_get` is implemented directly rather than going through kr8s's list
-    machinery, so a test controls exactly what kind string comes back on a
-    listed object. That reproduces kr8s' other quirk (see apply.py's comment
-    on the prune loop): asked for a kind *by name*, `async_get_kind` reassigns
-    its argument to `async_lookup_kind`'s `"singular.group/version"` string,
-    which `new_class` mis-splits on the first ".", so listed objects report a
-    lowercase `.kind` that differs from the PascalCase Kind used when
-    applying. `apply_and_prune` passes the class instead, which is why the
-    double accepts either.
+    `call_api` answers what the engine sends: a GET is a metadata LIST of the
+    kind `_resources` serves at that url, filtered by its label selector, a
+    PATCH an apply, a DELETE a prune. A url `_resources` does not serve is an
+    `AssertionError`, so a test cannot pass by listing nothing.
     """
 
     namespace = "default"
@@ -80,6 +87,7 @@ class FakeApi:
         deny: dict[str, int] | None = None,
         refusals: dict[str, list[kr8s.ServerError]] | None = None,
         list_seconds: float = 0.0,
+        labels: dict[str, str] | None = None,
     ) -> None:
         self.namespaced = namespaced
         # How long each LIST takes. A test of how many run at once needs them to overlap.
@@ -96,10 +104,10 @@ class FakeApi:
         self._refusals = {kind: list(errors) for kind, errors in (refusals or {}).items()}
         # Merged into a listed object's `metadata`, keyed by its name. What
         # the prune guards read -- `ownerReferences` and the unit label --
-        # lives there and nowhere else.
+        # lives there and nowhere else. Its `labels` merge into *labels*.
         self._extra_metadata = extra_metadata or {}
-        # (namespace, kind-as-reported-by-list, name) triples "already on
-        # the cluster" under the environment label before this apply.
+        # (namespace, kind, name) triples "already on the cluster" before this
+        # apply, each carrying *labels*: a prune lists only what its selector names.
         self._listed = listed or []
         # What the API server serves, in the shape `kappy.apply.discover` reads:
         # one entry per (Kind, groupVersion), carrying the plural and whether
@@ -130,13 +138,18 @@ class FakeApi:
         # `listed` objects were there before this run.
         self.live: dict[ObjectKey, Metadata] = {}
         for ns, kind, name in self._listed:
+            extra = dict(self._extra_metadata.get(name, {}))
+            extra_labels = extra.pop("labels", {})
             seen: Metadata = {
                 "name": name,
                 "namespace": ns,
                 "resourceVersion": "1",
+                # A listed object stands for one a previous run applied, the
+                # only kind a prune may delete. A test of the manager guard overrides it.
                 "managedFields": [{"manager": "ekn"}],
+                "labels": {**(labels or {}), **(extra_labels if isinstance(extra_labels, dict) else {})},
             }
-            self.live[ObjectKey(ns or CLUSTER_SCOPED, kind, name)] = seen | self._extra_metadata.get(name, {})
+            self.live[ObjectKey(ns or CLUSTER_SCOPED, kind, name)] = seen | extra
 
     @asynccontextmanager
     async def call_api(
@@ -155,8 +168,15 @@ class FakeApi:
                 listed = self._metadata_list(version, url, params or {}, headers or {})
             yield _FakeResponse(listed)
             return
+        if method == "DELETE":
+            endpoint, _, name = (url or "").rpartition("/")
+            key = ObjectKey(namespace or CLUSTER_SCOPED, self._kind_at(version, endpoint), name)
+            self.deleted.append(key)
+            self.live.pop(key, None)
+            yield _FakeResponse({})
+            return
         if method != "PATCH":
-            raise AssertionError(f"FakeApi serves GET and PATCH, not {method}")
+            raise AssertionError(f"FakeApi serves GET, PATCH and DELETE, not {method}")
         body = json.loads(content or "{}")
         key = ObjectKey(namespace or CLUSTER_SCOPED, body["kind"], body["metadata"]["name"])
         self.patched.append(key)
@@ -212,17 +232,14 @@ class FakeApi:
     ) -> dict[str, JsonValue]:
         """One kind's `ObjectMeta` list, recording the request for a caller to check."""
         self.list_requests.append((dict(params), dict(headers)))
-        kind = next(
-            (r["kind"] for r in self._resources if r["name"] == url and r["version"] == version),
-            None,
-        )
-        self.swept.append(str(kind))
+        kind = self._kind_at(version, url)
+        self.swept.append(kind)
         if kind in self._deny:
             raise kr8s.ServerError(
                 f"cannot list {kind}",
-                response=httpx.Response(self._deny[str(kind)], request=httpx.Request("GET", str(url))),
+                response=httpx.Response(self._deny[kind], request=httpx.Request("GET", str(url))),
             )
-        if refusals := self._refusals.get(str(kind)):
+        if refusals := self._refusals.get(kind):
             raise refusals.pop(0)
         selector = params.get("labelSelector")
         items: list[JsonValue] = [
@@ -232,65 +249,15 @@ class FakeApi:
         ]
         return {"kind": "PartialObjectMetadataList", "items": items}
 
+    def _kind_at(self, version: str | None, endpoint: str | None) -> str:
+        kind = next((r["kind"] for r in self._resources if r["name"] == endpoint and r["version"] == version), None)
+        if kind is None:
+            raise AssertionError(f"FakeApi serves nothing at {version} {endpoint}: pass it in `resources`")
+        return kind
+
     async def async_api_resources(self) -> list[Resource]:
         return self._resources
 
     async def async_api_resources_uncached(self) -> list[Resource]:
         self.uncached_reads += 1
         return self._resources
-
-    def async_get(
-        self,
-        kind: str | type[APIObject],
-        *,
-        namespace: str | None,
-        label_selector: str | dict[str, str] | None,
-    ) -> AsyncIterator[APIObject]:
-        # `apply_and_prune` passes a class for every kind: the ones it applied,
-        # and the `prune_kinds` entries `_extra_classes` resolved. A string
-        # would go through `async_lookup_kind` and mangle `.kind`.
-        wanted = kind.kind if isinstance(kind, type) else kind
-
-        async def _gen() -> AsyncIterator[APIObject]:
-            record = self._record_delete
-            reported_kind = wanted.lower() if wanted[0].isupper() else wanted
-            async with self._one_list():
-                if wanted in self._deny:
-                    raise kr8s.ServerError(
-                        f"cannot list {wanted}",
-                        response=httpx.Response(self._deny[wanted], request=httpx.Request("GET", wanted)),
-                    )
-                matching = [
-                    (ns, listed_kind, name)
-                    for ns, listed_kind, name in self._listed
-                    if listed_kind.lower() == reported_kind.lower()
-                ]
-            for ns, listed_kind, name in matching:
-                base = new_class(listed_kind, "example.com/v1", namespaced=True)
-
-                class Listed(base):  # type: ignore[valid-type,misc]  # `new_class` builds the base at runtime
-                    async def delete(self, *args: object, **kwargs: object) -> None:
-                        record(self.namespace, self.kind, self.name)
-
-                obj = Listed(
-                    {
-                        "kind": listed_kind,
-                        # `managedFields` naming `ekn` by default: a listed
-                        # object stands for one a previous run applied, which
-                        # is the only kind a prune is entitled to delete. A
-                        # test about the manager guard overrides it.
-                        "metadata": {
-                            "name": name,
-                            "namespace": ns,
-                            "managedFields": [{"manager": "ekn"}],
-                        }
-                        | self._extra_metadata.get(name, {}),
-                    },
-                    api=cast("Api", self),
-                )
-                yield obj
-
-        return _gen()
-
-    def _record_delete(self, namespace: str | None, kind: str, name: str) -> None:
-        self.deleted.append(ObjectKey(namespace or CLUSTER_SCOPED, kind, name))
