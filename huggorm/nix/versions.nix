@@ -114,6 +114,7 @@ let
   dumpPath234 = patch "nix-2.34-dump-path-forwards";
   # Master's virtual `dumpPath` takes `useCaseHack`.
   dumpPathMaster = patch "nix-master-dump-path-forwards";
+  registryReadMaster = patch "nix-master-registry-read";
   # A filtered source is sent to the store only when the store lacks it:
   # sg1's render sent 453 MiB of valid paths per evaluation
   # (nixidae/nixidae#1763).
@@ -228,6 +229,7 @@ in
       dumpPathMaster
       filteredSource
       ifdEvalStore
+      registryReadMaster
     ];
     # Nix master uses `#embed`, which needs GCC 15. Every PyPA image
     # ships gcc-toolset-14 (nixidae/nixidae#660).

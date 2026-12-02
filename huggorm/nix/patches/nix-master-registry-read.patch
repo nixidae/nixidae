@@ -1,0 +1,41 @@
+`Registry::read` reads a registry file with no cache, as on 2.35.
+
+Nix 2.37 made the reader `static` in registry.cc. What it exports,
+`getUserRegistry` and `getCustomRegistry`, keeps its first answer in a
+function-local static for the life of the process, and
+`getCustomRegistry` keeps the first path it was ever given. huggorm's
+`registry_add`, `registry_remove` and `registry_pin` read, change and
+write a file a long-lived process names per call, so a cached registry
+writes back stale entries, or another file's. This keeps the 2.35
+member, a call of the static reader.
+
+--- a/src/libfetchers/include/nix/fetchers/registry.hh
++++ b/src/libfetchers/include/nix/fetchers/registry.hh
+@@ -37,6 +37,13 @@
+     {
+     }
+ 
++    /**
++     * Read the registry in @p path, with no cache: a missing file is an
++     * empty registry. `getUserRegistry` and `getCustomRegistry` keep the
++     * first answer for the life of the process.
++     */
++    static std::shared_ptr<Registry> read(const Settings & settings, const SourcePath & path, RegistryType type);
++
+     void write(const std::filesystem::path & path);
+ 
+     void add(const Input & from, const Input & to, const Attrs & extraAttrs);
+--- a/src/libfetchers/registry.cc
++++ b/src/libfetchers/registry.cc
+@@ -58,6 +58,11 @@
+     return registry;
+ }
+ 
++std::shared_ptr<Registry> Registry::read(const Settings & settings, const SourcePath & path, RegistryType type)
++{
++    return readRegistry(settings, path, type);
++}
++
+ void Registry::write(const std::filesystem::path & path)
+ {
+     nlohmann::json arr;
