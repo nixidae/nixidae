@@ -4,7 +4,18 @@ import struct
 
 import pytest
 
-from huggorm_bindings import BuildMode, GCAction, Source, Store, Verbosity, read_bool, read_int, read_string
+from huggorm_bindings import (
+    BuildMode,
+    GCAction,
+    Source,
+    Store,
+    StorePath,
+    Verbosity,
+    derivation_name_from_path,
+    read_bool,
+    read_int,
+    read_string,
+)
 from huggorm_bindings.errors import NixError
 from huggorm_dsl.declare import NIX_2_35, NIX_2_36
 
@@ -176,6 +187,15 @@ def test_signatures_read_as_a_set() -> None:
 def test_a_signature_is_refused_in_nix_words() -> None:
     with pytest.raises(NixError, match="is corrupt"):
         Store("dummy://").read_signatures_wire(Give(number(1) + string("nocolon")), V38, [])
+
+
+def test_a_derivation_is_named_after_its_path() -> None:
+    assert derivation_name_from_path(StorePath(DRV.removeprefix("/nix/store/"))) == "z"
+
+
+def test_a_path_that_names_no_derivation_has_no_derivation_name() -> None:
+    with pytest.raises(NixError, match="is not a valid derivation path"):
+        derivation_name_from_path(StorePath(PATH.removeprefix("/nix/store/")))
 
 
 SIG = "k:" + "A" * 88

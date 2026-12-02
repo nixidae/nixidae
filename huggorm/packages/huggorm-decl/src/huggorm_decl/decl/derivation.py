@@ -35,6 +35,7 @@ from huggorm_dsl.declare import (
     needs,
     produced,
     reads,
+    threading,
     wire_value,
 )
 
@@ -307,3 +308,13 @@ class BasicDerivation:
                 return std::nullopt;
             return nlohmann::json(self.structuredAttrs->structuredAttrs).dump();
         """)
+
+
+@needs(Local("nix/store/derivations.hh"))
+@threading("pool")
+def derivation_name_from_path(path: StorePath) -> Str:
+    """The name of the derivation at `path`, without `.drv`:
+    `BasicDerivation::nameFromPath`, which a `BuildDerivation` request
+    reads its derivation under. Raises `NixError` for a path that names
+    no derivation."""
+    Cxx("return std::string{nix::BasicDerivation::nameFromPath(path)};")
