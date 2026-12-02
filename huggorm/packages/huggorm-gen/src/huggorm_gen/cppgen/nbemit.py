@@ -625,11 +625,11 @@ def _enum(t: ir.TypeRef) -> tuple[str, str]:
 
 
 def _word_map_cxx(t: ir.TypeRef) -> str:
-    """The C++ map a `dict[str, W]` answer is: the enum, maybe absent."""
+    """The C++ map a `dict[K, W]` answer is: the enum, maybe absent."""
     held, _ = _enum(t.inner)
     if t.inner.optional:
         held = _container(t.inner).of(held)
-    return _container(t).of(held)
+    return _container(t).of(t.key.cxx, held)
 
 
 def _container(t: ir.TypeRef) -> Cxx:
@@ -695,7 +695,7 @@ def _taken(m: ir.MethodModel) -> list[str]:
             return [
                 f"{_word_map_cxx(t)} out;",
                 "for (auto item : nb::cast<nb::dict>(answer))",
-                f"{INDENT}out.emplace(nb::cast<std::string>(item.first), {word});",
+                f"{INDENT}out.emplace(nb::cast<{t.key.cxx}>(item.first), {word});",
                 "return out;",
             ]
         case ir.Answer.WORD:

@@ -64,7 +64,7 @@ class FlakeRef:
     def subdir(self) -> Str:
         """The flake's directory inside the input, empty at the top."""
 
-    def to_attrs(self) -> Map[Attr]:
+    def to_attrs(self) -> Map[Str, Attr]:
         """The input's attributes, with the subdirectory as `dir`."""
         Cxx("return self.toAttrs();")
 

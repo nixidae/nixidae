@@ -38,6 +38,7 @@ from huggorm_dsl.declare import (
     Local,
     Map,
     Opt,
+    Str,
     binding,
     header,
     needs,
@@ -81,7 +82,7 @@ class BuildSuccess:
         Cxx("return huggorm::as_word(self.status);")
 
     @reads("builtOutputs")
-    def built_outputs(self) -> Map[BuiltRealisation]:
+    def built_outputs(self) -> Map[Str, BuiltRealisation]:
         """Each wanted output's name, and what it turned out to be.
 
         Empty unless the target was a derivation whose outputs are

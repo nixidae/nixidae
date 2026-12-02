@@ -321,8 +321,10 @@ class Type:
     # declaration, so neither file repeats it.
     bound: bool = False
     # The STRUCTURE, which `python` only renders. None for a leaf; a
-    # list, a dict or an optional is a node whose one argument is the
-    # element, the map's value, or the type that may be absent. An
+    # list, a dict or an optional is a node whose first argument is the
+    # element, the map's value, or the type that may be absent. A map
+    # holds its key second, so every walk that follows `inner` reads
+    # the value and every walk over `args` sees the key too. An
     # emitter walks these and never reads `python` to find them.
     origin: Origin | None = None
     args: tuple[Type, ...] = ()
@@ -352,6 +354,13 @@ class Type:
                 return self.args[0]
             case _:
                 typing.assert_never(self.origin)
+
+    @property
+    def key(self) -> Type:
+        """What a map is keyed by."""
+        if self.origin is not Origin.DICT:
+            raise TypeError(f"'{self.python}' is not a map")
+        return self.args[1]
 
     @property
     def required(self) -> Type:
@@ -907,13 +916,12 @@ def type_of(ann: object, node: ast.AST, home: Mapping[str, Any]) -> Type:
         inner = type_of(item, node, home)
         return Type(python=f"list[{inner.python}]", origin=Origin.LIST, args=(inner,))
     if origin is dict:
-        key, value = get_args(ann)
-        if key is not str:
+        key, value = (type_of(a, node, home) for a in get_args(ann))
+        if key.python != "str":
             raise DeclarationError(
                 node, f"'{ann}': a map is keyed by str. The wire has no other key, and a Nix attribute name is one."
             )
-        inner = type_of(value, node, home)
-        return Type(python=f"dict[str, {inner.python}]", origin=Origin.DICT, args=(inner,))
+        return Type(python=f"dict[{key.python}, {value.python}]", origin=Origin.DICT, args=(value, key))
     if origin is not None:
         raise DeclarationError(
             node, f"'{ann}': no binding carries a {origin.__name__}. A declaration holds Vec, Map and Opt."

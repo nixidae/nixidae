@@ -778,7 +778,7 @@ class Value:
     @guard("attrs")
     @blocks
     @needs(Local("nix/expr/get-drvs.hh"))
-    def output_paths(self) -> Map[Opt[StorePath]]:
+    def output_paths(self) -> Map[Str, Opt[StorePath]]:
         """Each output this derivation value names, and its path.
 
         `PackageInfo::queryOutputs`, every output rather than only
@@ -1738,7 +1738,7 @@ class EvalState:
     def __init__(
         self,
         store: Store,
-        settings: Opt[Map[Str]] = None,
+        settings: Opt[Map[Str, Str]] = None,
         build_store: Opt[Store] = None,
         contents: Opt[FileContents] = None,
     ) -> None:
@@ -2480,7 +2480,7 @@ class EvalState:
         write_lock_file: Bint = True,
         fail_on_unlocked: Bint = False,
         apply_nix_config: Bint = False,
-        settings: Opt[Map[Str]] = None,
+        settings: Opt[Map[Str, Str]] = None,
     ) -> LockedFlake:
         """Lock a flake, as `nix flake lock` does.
 
@@ -2646,7 +2646,7 @@ class EvalState:
 
 @needs(Local("huggorm_decl/cpp/gc.hpp"), Local("huggorm_decl/cpp/eval.hpp"))
 @threading("pool")
-def gc_stats() -> Map[I64]:
+def gc_stats() -> Map[Str, I64]:
     """Live collector counters, bound straight from gc.h.
 
     These prove the collector is ACTIVE: a no-op integration cannot
@@ -3155,7 +3155,7 @@ def read_only_mode() -> Bint:
 
 
 @needs(Local("huggorm_decl/cpp/settings.hpp"))
-def list_settings(overridden_only: Bint = False) -> Map[Str]:
+def list_settings(overridden_only: Bint = False) -> Map[Str, Str]:
     """Every registered setting and its effective value.
 
     `overridden_only` keeps the ones something set: nix.conf,

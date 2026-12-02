@@ -1061,7 +1061,7 @@ class Store:
     # emitter could spell one the only dict the DSL had was a
     # hard-coded `dict[str, int]` serving one free function.
     @cxx_name("queryDerivationOutputMap")
-    def query_derivation_output_map(self, path: StorePath) -> Map[StorePath]:
+    def query_derivation_output_map(self, path: StorePath) -> Map[Str, StorePath]:
         """Which path each of this derivation's outputs has.
 
         Keyed by output NAME - `out`, `dev`, `man` - because that is

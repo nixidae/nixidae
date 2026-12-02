@@ -164,9 +164,10 @@ class Cxx:
     width: Scalar | None = None
     includes: tuple[Include, ...] = ()
 
-    def of(self, held: str) -> str:
-        """A container's C++, holding `held`."""
-        return self.spelling.format(held)
+    def of(self, *held: str) -> str:
+        """A container's C++, holding `held`: one type for a vector or
+        an optional, the key and then the value for a map."""
+        return self.spelling.format(*held)
 
     @property
     def param(self) -> tuple[str, Caster | None]:
@@ -361,11 +362,11 @@ PyFunc = Annotated[object, PY_OBJECT]
 VEC = Cxx("std::vector<{}>", "vector", includes=(Std("vector"),))
 type Vec[T] = Annotated[list[T], VEC]
 # `std::map`, which is what libstore keeps every map in - `OutputPathMap`
-# and `SingleDrvOutputs` are both one. Keyed by a name only: the codec
-# unpacks with `strict_map_key`, and a Nix attribute name is a string.
-# The key is a `std::string`, cast by `STRINGS` as every other one is.
-MAP = Cxx("std::map<std::string, {}>", "map", includes=(Std("map"), Std("string"), STRINGS))
-type Map[V] = Annotated[dict[str, V], MAP]
+# and `SingleDrvOutputs` are both one. The key comes first, as in C++,
+# and carries its own spelling and caster: `Map[Str, V]` is keyed by a
+# `std::string` that `STRINGS` casts, as every other one is.
+MAP = Cxx("std::map<{}, {}>", "map", includes=(Std("map"),))
+type Map[K, V] = Annotated[dict[K, V], MAP]
 OPT = Cxx("std::optional<{}>", "optional", includes=(Std("optional"),))
 type Opt[T] = Annotated[T | None, OPT]
 

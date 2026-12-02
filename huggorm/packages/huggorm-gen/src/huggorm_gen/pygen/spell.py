@@ -98,7 +98,7 @@ class Spelling:
             case Origin.DICT:
                 return ast.Subscript(
                     value=ast.Name(id="dict"),
-                    slice=ast.Tuple(elts=[ast.Name(id="str"), self(t.args[0], proxy, twin, client)]),
+                    slice=ast.Tuple(elts=[self(t.key, proxy, twin, client), self(t.inner, proxy, twin, client)]),
                 )
             case None:
                 pass

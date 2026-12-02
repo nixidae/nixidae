@@ -23,7 +23,7 @@ class TreeShape:
         each store names its own path."""
 
     @reads("hashes")
-    def hashes(self) -> Map[Str]:
+    def hashes(self) -> Map[Str, Str]:
         """Each regular file's SHA-256, in hex, by its path in the tree."""
 
     @reads("chunks")

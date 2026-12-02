@@ -179,7 +179,7 @@ class InputDrvNode:
         """The outputs needed directly, sorted."""
 
     @reads("childMap")
-    def dynamic_outputs(self) -> Map[InputDrvNode]:
+    def dynamic_outputs(self) -> Map[Str, InputDrvNode]:
         """Per output that is itself a derivation, the outputs of that
         derivation the build needs."""
 
@@ -211,7 +211,7 @@ class Derivation:
         """The builder's arguments, in order."""
 
     @reads("env")
-    def env(self) -> Map[Str]:
+    def env(self) -> Map[Str, Str]:
         """The builder's environment."""
 
     @needs(Local("huggorm_decl/cpp/derivation.hpp"))
@@ -220,7 +220,7 @@ class Derivation:
         Cxx("return as_list(huggorm::input_srcs(self));")
 
     @needs(Local("huggorm_decl/cpp/derivation.hpp"))
-    def input_drvs(self) -> Map[InputDrvNode]:
+    def input_drvs(self) -> Map[Str, InputDrvNode]:
         """The derivations the build needs, by `.drv` base name, and
         which of their outputs.
 
@@ -234,7 +234,7 @@ class Derivation:
         """)
 
     @reads("outputs")
-    def outputs(self) -> Map[DerivationOutput]:
+    def outputs(self) -> Map[Str, DerivationOutput]:
         """Each output by name, and how it is addressed."""
 
     @needs(Local("nlohmann/json.hpp"))
@@ -287,7 +287,7 @@ class BasicDerivation:
         """The builder's arguments, in order."""
 
     @reads("env")
-    def env(self) -> Map[Str]:
+    def env(self) -> Map[Str, Str]:
         """The builder's environment, without `__json`."""
 
     @needs(Local("huggorm_decl/cpp/derivation.hpp"))
@@ -296,7 +296,7 @@ class BasicDerivation:
         Cxx("return as_list(huggorm::input_srcs(self));")
 
     @reads("outputs")
-    def outputs(self) -> Map[DerivationOutput]:
+    def outputs(self) -> Map[Str, DerivationOutput]:
         """Each output by name, and how it is addressed."""
 
     @needs(Local("nlohmann/json.hpp"))

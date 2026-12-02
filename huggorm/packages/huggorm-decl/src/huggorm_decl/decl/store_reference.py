@@ -130,7 +130,7 @@ class StoreReference:
         """Which kind of store it names."""
 
     @reads("params")
-    def params(self) -> Map[Str]:
+    def params(self) -> Map[Str, Str]:
         """The query parameters, decoded."""
 
     def render(self, with_params: Bint = True) -> Str:

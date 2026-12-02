@@ -100,7 +100,7 @@ class SourceAccessor:
         """What is at `path`, or None when nothing is."""
 
     @virtual
-    def read_directory(self, path: Str) -> Map[Opt[FileType]]:
+    def read_directory(self, path: Str) -> Map[Str, Opt[FileType]]:
         """The entries of the directory at `path`, each with its type.
         None for a type the accessor does not know: Nix asks
         `maybe_lstat` for it when it needs it."""

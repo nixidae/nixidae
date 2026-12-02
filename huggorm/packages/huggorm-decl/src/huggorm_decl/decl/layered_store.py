@@ -82,7 +82,7 @@ class LayeredStoreConfig:
         """What follows `scheme://`, before any `?`."""
 
     @reads("params")
-    def params(self) -> Map[Str]:
+    def params(self) -> Map[Str, Str]:
         """The URI parameters no Nix store setting takes: the Python
         store's own."""
 

@@ -60,7 +60,7 @@ class Input:
         where the scheme has no place of its own for it."""
         Cxx("return self.toURLString();")
 
-    def to_attrs(self) -> Map[Attr]:
+    def to_attrs(self) -> Map[Str, Attr]:
         """The input's attributes, what `builtins.fetchTree` takes."""
         Cxx("return self.toAttrs();")
 
@@ -114,7 +114,7 @@ def input_from_url(url: Str) -> Input:
     Local("nix/fetchers/fetchers.hh"),
 )
 @threading("pool")
-def input_from_attrs(attrs: Map[Attr]) -> Input:
+def input_from_attrs(attrs: Map[Str, Attr]) -> Input:
     """Build an input from its attributes, as `builtins.fetchTree` does
     from an attribute set. Refuses an attribute the input's scheme
     does not take. No fetcher setting takes part, as in

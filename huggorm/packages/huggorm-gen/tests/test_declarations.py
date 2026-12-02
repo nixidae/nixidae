@@ -687,7 +687,7 @@ class Sizes:
 # the dict a uint.
 HELD = '''"""One value whose field is a container of a width."""
 
-from huggorm_dsl.declare import Local, Map, Opt, Vec, U64, Cxx, binding, header, wire_value
+from huggorm_dsl.declare import Local, Map, Opt, Str, Vec, U64, Cxx, binding, header, wire_value
 
 
 @header(Local("nix/store/path-info.hh"))
@@ -696,7 +696,7 @@ from huggorm_dsl.declare import Local, Map, Opt, Vec, U64, Cxx, binding, header,
 class Sizes:
     """One number per name."""
 
-    def by_name(self) -> Map[U64]:
+    def by_name(self) -> Map[Str, U64]:
         """How many bytes each one holds."""
         Cxx("return self.by_name;")
 '''
@@ -1896,7 +1896,7 @@ from huggorm_dsl.declare import Local, Map, Opt, Vec, Cxx, Str, binding, header
 class Thing:
     """Holds a map of lists."""
 
-    def groups(self) -> Opt[Map[Vec[Str]]]:
+    def groups(self) -> Opt[Map[Str, Vec[Str]]]:
         """Each name, and what it holds."""
         Cxx("return self.groups;")
 '''
@@ -2372,7 +2372,7 @@ class Store:
 '''
 
 
-@pytest.mark.parametrize("returns", ["Opt[Vec[Str]]", "Opt[Map[Str]]"])
+@pytest.mark.parametrize("returns", ["Opt[Vec[Str]]", "Opt[Map[Str, Str]]"])
 def test_an_optional_container_return_is_refused(tmp_path: pathlib.Path, returns: str) -> None:
     """Nothing converts the payload of an optional, so nanobind would
     hand Python a set where the declaration says list (nixidae/nixidae#711)."""
@@ -2403,7 +2403,7 @@ class Store:
 
 
 @pytest.mark.parametrize(
-    ("param", "held"), [("Vec[Str]", "std::vector<std::string>"), ("Map[Str]", "std::map<std::string, std::string>")]
+    ("param", "held"), [("Vec[Str]", "std::vector<std::string>"), ("Map[Str, Str]", "std::map<std::string, std::string>")]
 )
 def test_an_absent_container_parameter_is_an_empty_one(tmp_path: pathlib.Path, param: str, held: str) -> None:
     """nanobind's container casters refuse None, so the binding takes
@@ -2523,7 +2523,7 @@ WORDS_STORE = '''"""A store that takes and answers a vocabulary."""
 
 from enum import StrEnum
 
-from huggorm_dsl.declare import Local, Map, Opt, Vec, Enumerated, binding, binds, header, words
+from huggorm_dsl.declare import Local, Map, Opt, Str, Vec, Enumerated, binding, binds, header, words
 
 
 @header(Local("nix/util/hash.hh"))
@@ -2591,9 +2591,9 @@ def test_a_constructor_emits_what_it_needs_and_spells(tmp_path: pathlib.Path, na
 
     (tmp_path / "probe.py").write_text(
         WORDS_STORE.replace(
-            "from huggorm_dsl.declare import Local, Map, Opt, Vec, Enumerated, binding, binds, header, words",
+            "from huggorm_dsl.declare import Local, Map, Opt, Str, Vec, Enumerated, binding, binds, header, words",
             "from huggorm_dsl.declare import (\n"
-            "    Local, Map, Opt, Vec, Cxx, Enumerated, binding, binds, header,\n"
+            "    Local, Map, Opt, Str, Vec, Cxx, Enumerated, binding, binds, header,\n"
             "    needs,\n"
             "    spells, words)",
         ).replace("DECLARED", MARKED.format(where=name, name=name))
@@ -2645,7 +2645,7 @@ def test_a_vocabulary_crosses_with_the_string_caster(tmp_path: pathlib.Path) -> 
             '    def many(self, algos: Vec[HashAlgorithm]) -> None:\n        """Many."""\n',
             "Store.many: parameter 'algos'",
         ),
-        ('    def answers(self) -> Map[HashAlgorithm]:\n        """Answers."""\n', "Store.answers: return"),
+        ('    def answers(self) -> Map[Str, HashAlgorithm]:\n        """Answers."""\n', "Store.answers: return"),
         (
             '\n\n@binds("nix::pick")\ndef pick(algo: HashAlgorithm) -> None:\n    """Pick."""\n',
             "pick: parameter 'algo'",
@@ -2756,7 +2756,7 @@ class Store:
 
 HANDLES = '''"""A store that takes and answers handles."""
 
-from huggorm_dsl.declare import Local, Map, Opt, Vec, binding, header
+from huggorm_dsl.declare import Local, Map, Opt, Str, Vec, binding, header
 
 
 @header(Local("nix/expr/value.hh"))
@@ -2779,7 +2779,7 @@ class Store:
     ("method", "what"),
     [
         ('take(self, values: Vec[Value]) -> None:\n        """Take."""', "Store.take: parameter 'values'"),
-        ('give(self) -> Map[Value]:\n        """Give."""', "Store.give: return"),
+        ('give(self) -> Map[Str, Value]:\n        """Give."""', "Store.give: return"),
     ],
 )
 def test_a_container_of_handles_is_refused(tmp_path: pathlib.Path, method: str, what: str) -> None:
@@ -3059,7 +3059,7 @@ def test_a_leaf_is_spelled_by_the_cxx_its_alias_carries(
         ("Duration", "#include <chrono>"),
         ("Thing", '#include "nix/util/thing.hh"'),
         ("Vec[Bint]", "#include <vector>"),
-        ("Map[Bint]", "#include <map>"),
+        ("Map[Str, Bint]", "#include <map>"),
         ("Opt[Bint]", "#include <optional>"),
     ],
 )

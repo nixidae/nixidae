@@ -150,7 +150,7 @@ class RegistryEntry:
     def target(self) -> Str:
         """The reference it resolves to."""
 
-    def extra_attrs(self) -> Map[Attr]:
+    def extra_attrs(self) -> Map[Str, Attr]:
         """What the entry adds to the target. `dir` is the subdirectory
         of a flake that is not at the top of its tree."""
 
@@ -193,7 +193,7 @@ class RegistryWrite:
 @blocks
 def registry_entries(
     store: Store,
-    settings: Opt[Map[Str]] = None,
+    settings: Opt[Map[Str, Str]] = None,
 ) -> Vec[RegistryEntry]:
     """Every entry of every layer, in the order Nix consults them.
 
@@ -236,7 +236,7 @@ def user_registry_path() -> Str:
 @threading("pool")
 @blocks
 def registry_add(
-    path: Opt[Str], source: Str, target: Str, base: Opt[Str] = None, settings: Opt[Map[Str]] = None
+    path: Opt[Str], source: Str, target: Str, base: Opt[Str] = None, settings: Opt[Map[Str, Str]] = None
 ) -> RegistryWrite:
     """`nix registry add`: resolve `source` to `target` from now on.
 
@@ -277,7 +277,7 @@ def registry_add(
 @threading("pool")
 @blocks
 def registry_remove(
-    path: Opt[Str], source: Str, base: Opt[Str] = None, settings: Opt[Map[Str]] = None
+    path: Opt[Str], source: Str, base: Opt[Str] = None, settings: Opt[Map[Str, Str]] = None
 ) -> RegistryWrite:
     """`nix registry remove`: drop every entry for `source`.
 
@@ -316,7 +316,7 @@ def registry_pin(
     source: Str,
     target: Opt[Str] = None,
     base: Opt[Str] = None,
-    settings: Opt[Map[Str]] = None,
+    settings: Opt[Map[Str, Str]] = None,
 ) -> RegistryWrite:
     """`nix registry pin`: resolve `source` to what `target` is NOW.
 

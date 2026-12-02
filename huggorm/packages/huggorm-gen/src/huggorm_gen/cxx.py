@@ -139,8 +139,7 @@ def value(t: TypeRef, known: Mapping[str, Class]) -> tuple[str, Caster | None]:
         # of what it holds. Not an `nb::dict` built by hand in a body:
         # that IS the mapping this exists to derive.
         container = fact(t.spelling, t.spelled)
-        held, _ = value(t.inner, known)
-        return container.of(held), container.caster
+        return container.of(*(value(h, known)[0] for h in t.held)), container.caster
     other = t.declared
     if other is not None:
         spelled = bare(other, known)

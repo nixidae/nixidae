@@ -24,6 +24,7 @@ from huggorm_dsl import shapes
 from huggorm_dsl.declare import (
     MAP,
     OPT,
+    STRING,
     VEC,
     Caster,
     Compare,
@@ -268,6 +269,20 @@ class TypeRef:
                 assert_never(self.origin)
 
     @property
+    def key(self) -> TypeRef:
+        """What a map is keyed by. A map holds it second, after the
+        value `inner` reads."""
+        if self.origin is not Origin.DICT:
+            raise TypeError(f"'{self.spelling}' is not a map")
+        return self.args[1]
+
+    @property
+    def held(self) -> tuple[TypeRef, ...]:
+        """What a container's C++ template takes, in C++ order: the key
+        and then the value for a map, the one type for the rest."""
+        return (self.key, self.inner) if self.origin is Origin.DICT else (self.inner,)
+
+    @property
     def required(self) -> TypeRef:
         """This type without the None, or itself."""
         return self.inner if self.optional else self
@@ -321,8 +336,10 @@ class TypeRef:
         return cls(f"list[{t.spelling}]", Origin.LIST, (t,), t.kind, t.name, spelled=VEC)
 
     @classmethod
-    def dict_of(cls, t: TypeRef) -> TypeRef:
-        return cls(f"dict[str, {t.spelling}]", Origin.DICT, (t,), t.kind, t.name, spelled=MAP)
+    def dict_of(cls, t: TypeRef, key: TypeRef | None = None) -> TypeRef:
+        """A map of `t`, keyed by `key` or by a string."""
+        key = key or cls("str", None, (), Kind.SCALAR, "str", spelled=STRING)
+        return cls(f"dict[{key.spelling}, {t.spelling}]", Origin.DICT, (t, key), t.kind, t.name, spelled=MAP)
 
     @classmethod
     def optional_of(cls, t: TypeRef) -> TypeRef:
