@@ -194,14 +194,14 @@ in
       sshWithoutFork235
     ];
   };
-  # nixpkgs' `nixComponents_git` on the `nix-master` pin
+  # Nix master's own packaging on the `nix-master` pin
   # (`nix/shared/nix-master.nix`). The daily pin bump moves that pin, so a
   # patch that stops applying fails here first. A release nixpkgs holds
   # an older master, so a pin in `byNixpkgs` has no git lane.
   #
   # No minor of its own: the lane is whatever minor master's `.version`
-  # states, and its patches are against master. It adds no gate, and holds
-  # every gate of the release lanes true.
+  # states, and its patches are against master. It holds every gate true,
+  # `masterGates` too, so a master at a later minor needs no edit here.
   git = {
     minor = pkgs.lib.versions.majorMinor pkgs.nixVersions.nixComponents_git.version;
     master = true;
@@ -298,7 +298,10 @@ in
   # Gates only the master lane holds: a declaration branches on a minor no
   # release lane has yet. Each is a `NIX_2_3x` name in declare.py and
   # mypy.ini. Master at any later minor holds them all true.
-  masterGates = [ "2.36" ];
+  masterGates = [
+    "2.36"
+    "2.37"
+  ];
 
   # On the collector a lane links when it states none of its own, after
   # nixpkgs' own `nixDependencies` configuration: the large config and a

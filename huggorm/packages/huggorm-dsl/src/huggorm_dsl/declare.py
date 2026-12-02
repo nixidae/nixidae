@@ -243,6 +243,7 @@ NIX_VERSION: tuple[int, int] = _nix_version()
 # huggorm-gen's `test_versions.py` holds them to `nix/versions.nix`.
 NIX_2_35: bool = NIX_VERSION >= (2, 35)
 NIX_2_36: bool = NIX_VERSION >= (2, 36)
+NIX_2_37: bool = NIX_VERSION >= (2, 37)
 
 
 # A build of a FORK of Nix sets `HUGGORM_NIX_FORK` to its name, and
