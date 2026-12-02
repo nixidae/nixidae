@@ -411,6 +411,13 @@ let
       description = "what a guest writes reaches the host, per guest";
       timeoutMinutes = 15;
     };
+    # The guest half alone: a `uid-range` build maps no ids apart from
+    # root, so the host half runs by hand (nixidae/nixidae#1064).
+    artifacts-owner = {
+      backend = "container";
+      description = "a guest user keeps its own 0700 directory in /artifacts";
+      timeoutMinutes = 15;
+    };
     reboot = {
       description = "a guest reboots into the system its bootloader names";
       timeoutMinutes = 15;
