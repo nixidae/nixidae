@@ -119,6 +119,8 @@ let
   # ssh starts from a vfork()ed child that only makes system calls: a fork()
   # copied the page tables of a large process for each ssh-ng connection
   # (nixidae/nixidae#1755). Each lane's libutil differs; each applies last.
+  # Upstream 116ae93b ("libstore: Use spawnProgram in SSHMaster") does the
+  # same with its own vfork() child: a lane whose Nix holds it drops this.
   sshWithoutFork234 = patch "nix-2.34-ssh-starts-without-fork";
   sshWithoutFork235 = patch "nix-2.35-ssh-starts-without-fork";
   sshWithoutFork236 = patch "nix-2.36-ssh-starts-without-fork";
