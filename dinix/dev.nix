@@ -92,17 +92,14 @@ let
       };
     };
 
-  # Made at build time and not reproducible, which is right here: the test
-  # wants a key nothing else has, and Nix caches the derivation anyway.
+  # Reproducible, because it is in the image: ./tests/client-key.py says why.
   clientKey =
     pkgs.runCommand "dinix-test-key"
       {
-        nativeBuildInputs = [ pkgs.openssh ];
+        nativeBuildInputs = [ (pkgs.python3.withPackages (ps: [ ps.cryptography ])) ];
       }
       ''
-        mkdir --parents $out
-        ssh-keygen -t ed25519 -N "" -C dinix-test -f $out/id_ed25519
-        cp $out/id_ed25519.pub $out/authorized_keys
+        python3 ${./tests/client-key.py}
       '';
 
   # The dinit control protocol client, with its own tests. A developer output:
