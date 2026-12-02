@@ -447,6 +447,12 @@ let
       # start at all.
       after = [ "test-containerd" ];
     };
+    k8s-smp = {
+      backend = "uml";
+      description = "a three-node kubeadm cluster on SMP UML guests, two processors each";
+      timeoutMinutes = 120;
+      after = [ "test-containerd" ];
+    };
     k8s-host = {
       description = "the host's kubectl reaches a one-node cluster";
       timeoutMinutes = 45;
