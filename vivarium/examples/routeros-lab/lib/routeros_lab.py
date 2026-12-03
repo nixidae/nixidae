@@ -43,12 +43,6 @@ def devices(vms: Machines) -> list[Device]:
     ]
 
 
-def vlan_network(vms: Machines, vlan: int) -> str:
-    """The first three octets of *vlan*'s network, with the dot: `192.168.10.`."""
-    network: str = vms.settings["topology"]["vlans"][str(vlan)]["network"]
-    return network.rpartition(".")[0] + "."
-
-
 def received(out: str) -> int:
     """The `received=` count of a RouterOS `/ping` or `/tool romon ping`."""
     counts = re.findall(r"received=(\d+)", out)

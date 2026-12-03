@@ -131,9 +131,9 @@ let
       timeoutMinutes = 20;
     };
     routeros-lab = {
-      # examples/routeros-lab: six CHRs, a VLAN switch and the gateway's
-      # router network. Proves the README's SSH and WinBox ports.
-      description = "the RouterOS lab's management VRF, VLANs, way out and RoMON work";
+      # examples/routeros-lab: six CHRs and the gateway, in the course's
+      # starting state. Proves the README's SSH and WinBox ports.
+      description = "the RouterOS lab starts with its management VRF, its cabling and RoMON";
       timeoutMinutes = 30;
     };
     vyos-bgp = {

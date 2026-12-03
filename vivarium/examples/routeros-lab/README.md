@@ -3,22 +3,23 @@
 Six MikroTik RouterOS devices (CHR, the virtual machine edition) behind
 a NixOS gateway, each on your own computer:
 
-- `edge`, a router: the lab's way out to the internet, with NAT, and
-  the gateway between two VLANs.
-- `switch`, a bridge with VLAN filtering: one tagged trunk to `edge`,
-  one untagged port for each device.
-- `dev1` to `dev4`, the devices: dev1 and dev2 in VLAN 10 (`users`),
-  dev3 and dev4 in VLAN 20 (`servers`). Each leases its address from
-  `edge`.
+- `edge`, to become the router: the way out to the internet.
+- `switch`, to become the switch.
+- `dev1` to `dev4`, the devices.
 
-Every device also has an out-of-band management port, `ether1`, in a
-VRF of its own named `mgmt`. SSH and WinBox listen only there, so you
-can always get in, whatever you do to the dataplane. RoMON runs on
-every device too.
+The lab starts with every cable in place and nothing else on the
+dataplane: no bridge, no address, no route. You build the network
+yourself, step by step, in
+[the course](https://github.com/nixidae/nixidae/tree/main/vivarium/examples/routeros-lab/course).
 
-`checks.routeros-lab` runs this lab in the Nix sandbox and proves each
-of these: the management VRF, SSH and WinBox from the host, the leases,
-routing between the VLANs, the way out, and RoMON.
+Every device has an out-of-band management port, `ether1`, in a VRF of
+its own named `mgmt`. SSH and WinBox listen only there, so you can get
+in from the first minute, whatever you do to the dataplane. RoMON runs
+on every device too.
+
+`checks.routeros-lab` runs this lab in the Nix sandbox and proves the
+starting state: the management VRF, SSH and WinBox from the host, each
+cable where the drawing says it is, and RoMON.
 
 ## What you need
 
@@ -50,23 +51,26 @@ the commands are `vivarium up checks.routeros-lab` and
 terminal.
 
 Each start begins from a clean lab: the devices do not keep your
-changes, or any file, after `down`. Save your work on your own computer
-before you stop the lab. For example, for `edge`:
+changes, or any file, after `down`. Keep a log of the commands you type
+(the course says how), and paste it in again after the next `up`.
+
+To keep a device's whole configuration for reference, export it and
+copy it to your own computer. For example, for `edge`:
 
 ```console
 $ ssh -p 20001 admin@127.0.0.1 /export file=mywork
 $ scp -P 20001 admin@127.0.0.1:mywork.rsc .
 ```
 
-To load it again after the next `up`, copy it back with
-`scp -P 20001 mywork.rsc admin@127.0.0.1:` and run
-`/import file-name=mywork.rsc` on the device.
+An export does not load into a fresh lab as it is: it holds the lab's
+own management lines too, and `/import` stops at the first line that
+exists already. Take your own lines from it.
 
 ## Get in
 
 Log in as `admin` with the password `vivarium` on every device.
 
-| Device | Role | VLAN | Management address | SSH | WinBox |
+| Device | Role | VLAN (planned) | Management address | SSH | WinBox |
 | --- | --- | --- | --- | --- | --- |
 | `dev1` | device | 10 | `10.0.2.15` | `ssh -p 20011 admin@127.0.0.1` | `127.0.0.1:21011` |
 | `dev2` | device | 10 | `10.0.2.16` | `ssh -p 20012 admin@127.0.0.1` | `127.0.0.1:21012` |
@@ -114,12 +118,10 @@ $ ssh -L 21001:127.0.0.1:21001 -L 21002:127.0.0.1:21002 you@labserver
        100.64.0.2/30| wan                 : every ether1, VRF "mgmt"
              +------+------+              :
              |    edge     | ether1 ......:
-             |  NAT, DHCP, |              :
-             |  VLAN 10+20 |              :
+             |  (router)   |              :
              +------+------+              :
                     | trunk               :
-                    | VLAN 10 and 20,     :
-                    | tagged              :
+                    |                     :
              +------+------+              :
              |   switch    | ether1 ......:
              +-+---+---+---+              :
@@ -141,12 +143,15 @@ $ ssh -L 21001:127.0.0.1:21001 -L 21002:127.0.0.1:21002 you@labserver
 run `nix build --file . examples.routeros-lab.drawing` and open
 `result/topology.svg`, or run `dot -Tsvg topology.dot > topology.svg`.
 
-| Network | Addresses | Where |
-| --- | --- | --- |
-| mgmt | `10.0.2.0/24`, gateway `10.0.2.2` | every `ether1`, in VRF `mgmt` |
-| wan | `100.64.0.0/30`: gateway `.1`, edge `.2` | `edge`'s `wan` port |
-| VLAN 10, `users` | `192.168.10.0/24`, gateway `192.168.10.1` | dev1, dev2 |
-| VLAN 20, `servers` | `192.168.20.0/24`, gateway `192.168.20.1` | dev3, dev4 |
+The drawing shows each device's planned VLAN. At the start only the
+management network has addresses; the course builds the rest.
+
+| Network | Addresses | Where | At the start |
+| --- | --- | --- | --- |
+| mgmt | `10.0.2.0/24`, gateway `10.0.2.2` | every `ether1`, in VRF `mgmt` | up |
+| wan | `100.64.0.0/30`: gateway `.1`, edge `.2` | `edge`'s `wan` port | the gateway's end only |
+| VLAN 10, `users` | `192.168.10.0/24`, gateway `192.168.10.1` | dev1, dev2 | planned, assignment 4 |
+| VLAN 20, `servers` | `192.168.20.0/24`, gateway `192.168.20.1` | dev3, dev4 | planned, assignment 4 |
 
 On every device, the interfaces have the names in the drawing: `ether1`
 is management, and `wan`, `trunk`, `port1` to `port4` and `lan` are the
@@ -180,16 +185,18 @@ uses four of its ideas.
   (8291) on each device.
 
 RouterOS runs its own kernel, so vivarium drives it through its serial
-console. A run applies each device's configuration, which is written in
-`default.nix` as RouterOS commands, from a small disk at first boot.
+console. A run applies each device's starting configuration, which is
+written in `default.nix` as RouterOS commands, from a small disk at
+first boot: its name, the management VRF, the services, and RoMON.
 
 ## The files
 
 | File | What it holds |
 | --- | --- |
 | `topology.nix` | Every device, cable, address and port. Change the lab here. |
-| `default.nix` | The vivarium test: the guests and each device's RouterOS configuration. |
-| `phases/` | The checks the lab runs at start: `management.py`, `dataplane.py`, `romon.py`. |
+| `default.nix` | The vivarium test: the guests and each device's starting configuration. |
+| `phases/` | The checks the lab runs at start: `management.py`, `cabling.py`, `romon.py`. |
+| `course/` | The course: prereads and assignments. |
 | `topology.dot` | The drawing. `dot.nix` writes it from `topology.nix`; `drawing.nix` makes it an SVG and a PNG. |
 | `render.nix` | The text of `topology.dot` and of the device table in "Get in". Evaluation fails when `topology.dot` or that table no longer matches `topology.nix`. The text drawing and the network table are written by hand. |
 
@@ -200,19 +207,14 @@ After a change to `topology.nix`, write the drawing again from the
 $ nix eval --raw --file examples/routeros-lab/dot.nix > examples/routeros-lab/topology.dot
 ```
 
-## Exercises
+## The course
 
-1. Log in to `dev1` and find its address on `lan` (`/ip address print`).
-   Ping `dev3`. Which device routes the packets, and why?
-2. On `edge`, look at the NAT rule (`/ip firewall nat print`). Disable
-   it. What still works from `dev1`, and what does not?
-3. On `switch`, move `port2` into VLAN 20. Which address does `dev2`
-   get after `/ip dhcp-client renew [find interface=lan]`?
-4. On `edge`, disable `trunk`. Can you still log in to `dev1`? Why?
-5. Add a VLAN 30 for a new network: on `edge` (an interface, an address,
-   a DHCP server) and on `switch` (bridge VLAN entries).
-6. Use RoMON from `edge` to reach `dev4`, then remove `dev4`'s
-   management address. Can you still reach it?
+[`course/`](https://github.com/nixidae/nixidae/tree/main/vivarium/examples/routeros-lab/course)
+holds four prereads (layer 2, layer 3,
+layer 4 with firewalls and NAT, tunnels and VRFs) and seven
+assignments. Each assignment builds on the one before: get in, the
+switch, the router and NAT, VLANs and DHCP, a stateful firewall,
+WireGuard, and a VRF.
 
 ## Limits
 
