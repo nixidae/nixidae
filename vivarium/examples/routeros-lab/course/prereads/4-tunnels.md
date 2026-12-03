@@ -62,8 +62,13 @@ at a peer's "last handshake" and its byte counters.
 Each layer of headers costs bytes of the MTU (preread 1). WireGuard over
 IPv4 adds 60 bytes: 20 IP + 8 UDP + 32 WireGuard. Over IPv6, 80. So a
 WireGuard interface has an MTU of 1420, not 1500: the inner packet must
-leave room for the outer headers. A tunnel with too big an MTU works
-for ping and breaks for big transfers.
+leave room for the outer headers.
+
+A tunnel with too big an MTU fails in one of two ways. If the outer
+packet may be fragmented, each big inner packet leaves as two
+fragments: it works, but slower, and a lost fragment loses both. If it
+may not, big packets are dropped: ping works and big transfers hang.
+Assignment 8 shows the first in the lab.
 
 ## VRF: several routing tables in one router
 

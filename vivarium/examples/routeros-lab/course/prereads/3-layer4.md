@@ -38,6 +38,12 @@ client                          server
 - Every byte has a sequence number. The receiver acknowledges what it
   got, and the sender sends again what was not acknowledged.
 - The **window** says how much the receiver can take now: flow control.
+- The SYN and the SYN+ACK each carry the **MSS** (maximum segment
+  size): the most data the sender of that SYN wants in one segment. On
+  Ethernet it is 1460: the MTU, 1500, minus 20 bytes of IP and 20 of
+  TCP. Each side sends segments no bigger than the MSS the other side
+  asked for. A router on the path may lower the MSS in a SYN it
+  forwards (assignment 8).
 - `RST` ends a connection at once: "no program listens on that port".
 
 ## A connection is five values

@@ -115,7 +115,11 @@ payload, not the 14 header bytes or the 4 FCS bytes.
   it is 1522: the tag does not reduce the MTU. A switch must accept
   the 4 extra bytes.
 - "Jumbo frames" (an MTU of 9000, for example) are faster in a data
-  centre, but every device on the path must agree.
+  centre, but every device on the path must agree. The cables in this
+  lab carry 1500 bytes, and no port takes more.
+- Many links carry less than 1500: PPPoE (1492), a provider's tunnel,
+  a VPN. You cannot always assume 1500 on the path, and you meet this
+  in practice sooner or later.
 - A tunnel puts its own headers in front of the packet, so the packet
   inside must be smaller. That is preread 4.
 

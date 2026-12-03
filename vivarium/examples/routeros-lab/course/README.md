@@ -17,6 +17,7 @@ Each assignment starts where the one before it ended. Do them in order.
 | 5 | [Layer 4](prereads/3-layer4.md) | [The firewall](assignments/5-firewall.md) | a stateful firewall on edge |
 | 6 | [Tunnels](prereads/4-tunnels.md) | [WireGuard](assignments/6-wireguard.md) | an encrypted overlay between dev1 and dev4 |
 | 7 | [Tunnels](prereads/4-tunnels.md) | [VRF](assignments/7-vrf.md) | the servers in a routing table of their own |
+| 8 | [Layer 2](prereads/1-layer2.md), [Tunnels](prereads/4-tunnels.md) | [MTU](assignments/8-mtu.md) | a smaller link, a broken and a mended path MTU discovery |
 
 ## How to work
 
@@ -42,6 +43,8 @@ Each assignment starts where the one before it ended. Do them in order.
 - To pick items in a command, use `[find ...]` and put the value in
   quotes: `remove [find comment="test"]`. An unquoted value can match
   nothing, and then `set` and `remove` change nothing and say nothing.
+  The same holds for `print where ...`: an empty list may only mean
+  a missing quote.
 - The [RouterOS manual](https://help.mikrotik.com/docs/spaces/ROS/overview)
   has a page for each menu you use.
 
