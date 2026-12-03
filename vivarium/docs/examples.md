@@ -12,3 +12,11 @@ true.
 ```{include} ../examples/k8s-devenv/README.md
 :heading-offset: 1
 ```
+
+```{include} ../examples/routeros-lab/README.md
+:heading-offset: 1
+```
+
+```{graphviz} ../examples/routeros-lab/topology.dot
+:caption: The RouterOS lab, drawn from `topology.nix`.
+```

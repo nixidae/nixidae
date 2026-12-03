@@ -251,6 +251,9 @@ lib.fix (self: {
   easykubenixModules = { };
   docs.default = docs;
 
+  # What an example builds besides its check.
+  examples.routeros-lab.drawing = pkgs.callPackage ./examples/routeros-lab/drawing.nix { };
+
   internal = {
     inherit (tests.internal)
       demo

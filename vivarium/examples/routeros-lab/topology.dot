@@ -1,0 +1,36 @@
+// The RouterOS lab, drawn from topology.nix by dot.nix. Solid lines
+// are dataplane cables, dashed lines out-of-band management.
+//   dot -Tsvg topology.dot > topology.svg
+digraph routeros_lab {
+  node [shape = box, style = rounded, fontname = "sans-serif"];
+  edge [dir = none, fontname = "sans-serif", fontsize = 10];
+
+  "host" [label = "your computer\nSSH and WinBox on 127.0.0.1", shape = plain];
+  "internet" [label = "the internet", shape = plain];
+  "gateway" [label = "gateway (NixOS, the vivarium router)\nwan 100.64.0.1/30\nmgmt 10.0.2.2"];
+  "mgmt" [label = "mgmt bridge on the gateway\n10.0.2.0/24", shape = ellipse, style = dashed];
+
+  "dev1" [label = "dev1 (device)\nVLAN 10\nether1 10.0.2.15 (mgmt)\nssh 127.0.0.1:20011\nwinbox 127.0.0.1:21011"];
+  "dev2" [label = "dev2 (device)\nVLAN 10\nether1 10.0.2.16 (mgmt)\nssh 127.0.0.1:20012\nwinbox 127.0.0.1:21012"];
+  "dev3" [label = "dev3 (device)\nVLAN 20\nether1 10.0.2.17 (mgmt)\nssh 127.0.0.1:20013\nwinbox 127.0.0.1:21013"];
+  "dev4" [label = "dev4 (device)\nVLAN 20\nether1 10.0.2.18 (mgmt)\nssh 127.0.0.1:20014\nwinbox 127.0.0.1:21014"];
+  "edge" [label = "edge (router)\nwan 100.64.0.2/30\nether1 10.0.2.19 (mgmt)\nssh 127.0.0.1:20001\nwinbox 127.0.0.1:21001"];
+  "switch" [label = "switch (switch)\nether1 10.0.2.20 (mgmt)\nssh 127.0.0.1:20002\nwinbox 127.0.0.1:21002"];
+
+  "host" -> "gateway" [label = "vivarium's egress", style = bold];
+  "gateway" -> "internet" [label = "through the host", style = bold];
+  "gateway" -> "mgmt" [style = dashed];
+  "switch" -> "dev1" [taillabel = "port1", headlabel = "lan"];
+  "switch" -> "dev2" [taillabel = "port2", headlabel = "lan"];
+  "switch" -> "dev3" [taillabel = "port3", headlabel = "lan"];
+  "switch" -> "dev4" [taillabel = "port4", headlabel = "lan"];
+  "edge" -> "switch" [taillabel = "trunk", headlabel = "trunk"];
+  "gateway" -> "edge" [taillabel = "wan", headlabel = "wan"];
+
+  "dev1" -> "mgmt" [taillabel = "ether1", style = dashed];
+  "dev2" -> "mgmt" [taillabel = "ether1", style = dashed];
+  "dev3" -> "mgmt" [taillabel = "ether1", style = dashed];
+  "dev4" -> "mgmt" [taillabel = "ether1", style = dashed];
+  "edge" -> "mgmt" [taillabel = "ether1", style = dashed];
+  "switch" -> "mgmt" [taillabel = "ether1", style = dashed];
+}

@@ -13,6 +13,8 @@ callPackage ./shared/sphinx-site.nix { inherit nixvenv; } {
   files = [
     ../examples/web-devenv/README.md
     ../examples/k8s-devenv/README.md
+    ../examples/routeros-lab/README.md
+    ../examples/routeros-lab/topology.dot
   ];
   pages = {
     "test-options.md" = testOptions;

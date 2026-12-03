@@ -130,6 +130,12 @@ let
       description = "RouterOS and FRR exchange routes over eBGP";
       timeoutMinutes = 20;
     };
+    routeros-lab = {
+      # examples/routeros-lab: six CHRs, a VLAN switch and the gateway's
+      # router network. Proves the README's SSH and WinBox ports.
+      description = "the RouterOS lab's management VRF, VLANs, way out and RoMON work";
+      timeoutMinutes = 30;
+    };
     vyos-bgp = {
       # The VyOS analogue under UML, and the only test of the ethtool
       # kernel fix: VyOS runs ethtool on a down interface at boot.
