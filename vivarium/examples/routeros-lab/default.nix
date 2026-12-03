@@ -83,9 +83,14 @@ mkTest {
     enable = true;
     name = topology.gateway;
   };
-  segments.wan.router = {
-    address = topology.wan.gateway;
-    dhcp = false;
+  segments = lib.mapAttrs (_: _: { inherit (topology) mtu; }) topology.cables // {
+    wan = {
+      inherit (topology) mtu;
+      router = {
+        address = topology.wan.gateway;
+        dhcp = false;
+      };
+    };
   };
   nodes = lib.mapAttrs node devices;
 
@@ -104,7 +109,7 @@ mkTest {
     cabling = {
       script = ./phases/cabling.py;
       after = [ "boot" ];
-      description = "each dataplane port sees the neighbour topology.nix says it is cabled to";
+      description = "each dataplane port sees the neighbour topology.nix says it is cabled to, and takes no MTU above the cable's";
     };
     romon = {
       script = ./phases/romon.py;

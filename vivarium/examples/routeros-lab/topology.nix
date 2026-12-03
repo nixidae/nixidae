@@ -73,6 +73,11 @@ in
     edge = "100.64.0.2/30";
   };
 
+  # Every cable carries what real Ethernet carries: no port takes an MTU
+  # above this. vivarium's own default is a 65000-byte MTU, and on it a
+  # 9000-byte ping crosses the switch.
+  mtu = 1500;
+
   vlans = {
     "10" = {
       name = "users";

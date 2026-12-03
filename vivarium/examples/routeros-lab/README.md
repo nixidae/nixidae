@@ -214,10 +214,13 @@ holds four prereads (layer 2, layer 3,
 layer 4 with firewalls and NAT, tunnels and VRFs) and seven
 assignments. Each assignment builds on the one before: get in, the
 switch, the router and NAT, VLANs and DHCP, a stateful firewall,
-WireGuard, and a VRF.
+WireGuard, a VRF, and MTU.
 
 ## Limits
 
+- Every dataplane cable is 1500 bytes, as real Ethernet is
+  (`mtu` in `topology.nix`): no port takes a bigger MTU. vivarium's own
+  default is 65000, and on it a 9000-byte ping crosses the switch.
 - An unlicensed CHR moves at most 1 Mbit/s on each interface. That is
   enough for SSH, WinBox and ping, not for speed tests.
 - A device reaches the internet only when your computer does.

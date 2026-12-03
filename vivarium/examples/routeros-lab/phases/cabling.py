@@ -1,4 +1,5 @@
-"""The cables: each dataplane port sees the neighbour topology.nix names.
+"""The cables: each dataplane port sees the neighbour topology.nix names,
+and takes no MTU above the cable's.
 
 RouterOS's neighbour discovery (MNDP, LLDP) runs on every port with no
 address and no configuration, so a fresh lab already shows its own
@@ -44,3 +45,12 @@ async def test(vms: Machines) -> None:
 
         await vm.until(f"{device} sees {peer} on {port}", sees, timeout=DISCOVERY)
         vm.say(f"sees {peer} on {port}")
+
+    # Measured: with vivarium's default host_mtu (65000) every port takes
+    # mtu=9000; with the cable's mtu, RouterOS answers "could not set mtu".
+    limit = topology["mtu"]
+    for device, port, _ in ends:
+        refused = await vms[device].execute(f"/interface ethernet set {port} mtu={limit + 1}")
+        if refused.returncode == 0:
+            raise AssertionError(f"{device}'s {port} took an MTU of {limit + 1}: the cable is not locked at {limit}")
+    vms[ends[0][0]].say(f"no dataplane port takes an MTU above {limit}")
