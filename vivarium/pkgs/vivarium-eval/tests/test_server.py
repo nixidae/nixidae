@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Any
 import anyio
 import pytest
 from mcp.shared.message import SessionMessage
-from mcp.types import ImageContent, JSONRPCNotification, TextContent
+from mcp.types import CallToolResult, ImageContent, JSONRPCNotification, TextContent
 from vivarium import places
 from vivarium.control import PARENT, SOCKET, Op, Origin, Reply, RunFile
 from vivarium.events import Event, Kind, Level
@@ -354,7 +354,7 @@ class Pushed:
                 message = self.receive.receive_nowait()
             except anyio.WouldBlock:
                 return found
-            notification = message.message.root
+            notification = message.message
             assert isinstance(notification, JSONRPCNotification)
             assert notification.params is not None
             found.append(f"{notification.params['meta']['event']}: {notification.params['content']}")
@@ -465,7 +465,8 @@ async def test_a_screenshot_comes_back_as_an_image(tmp_path: Path, monkeypatch: 
         result = await build([runs]).call_tool("screenshot", {"run": "r", "machine": "desk"})
         group.cancel_scope.cancel()
     assert not isinstance(result, dict)
-    blocks = list(result)
+    # 2.x returns a CallToolResult, 1.x the content blocks.
+    blocks = list(result.content) if isinstance(result, CallToolResult) else list(result)
     assert asked == ["print(await vms['desk'].screenshot(None))"]
     if ok:
         assert [block.type for block in blocks] == ["image", "text"]

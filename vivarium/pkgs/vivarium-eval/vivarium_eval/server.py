@@ -39,10 +39,24 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar, Final, Protocol, TypedDict
 
 import anyio
-from mcp.server.fastmcp import FastMCP, Image
 from mcp.server.stdio import stdio_server
 from mcp.shared.message import SessionMessage
-from mcp.types import JSONRPCMessage, JSONRPCNotification
+from mcp.types import JSONRPCNotification
+
+# MCP SDK 2.x renamed FastMCP to MCPServer, and its private low-level server
+# attribute with it. 1.x is what nixidae's nixpkgs pin carries; a consumer's
+# nixpkgs may carry 2.x (nixidae/nixidae#1848).
+try:
+    from mcp.server.mcpserver import Image, MCPServer  # type: ignore[import-not-found, unused-ignore]  # 2.x only
+
+    LOWLEVEL = "_lowlevel_server"
+except ImportError:
+    from mcp.server.fastmcp import (  # type: ignore[attr-defined, no-redef, assignment, unused-ignore]  # 1.x only
+        FastMCP as MCPServer,
+        Image,
+    )
+
+    LOWLEVEL = "_mcp_server"
 from vivarium import logs, places, registry
 from vivarium.control import PARENT, RUN_FILE, SOCKET, Op, Reply, RunFile, WatchRefused, request, watch
 from vivarium.exits import describe
@@ -54,6 +68,8 @@ from vivarium.runroot import exit_watch
 from .cli import split_attr
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from anyio.abc import TaskGroup
     from anyio.streams.memory import MemoryObjectSendStream
 
@@ -394,7 +410,9 @@ class Runs:
         if run is not None:
             run.took({**meta, "text": content})
         notification = JSONRPCNotification(jsonrpc="2.0", method=CHANNEL, params={"content": content, "meta": meta})
-        await self.push_stream.send(SessionMessage(message=JSONRPCMessage(notification)))
+        # Bare, not wrapped: 2.x's JSONRPCMessage is a union, 1.x's a RootModel.
+        # Both stdio writers call model_dump_json() on whatever model they get.
+        await self.push_stream.send(SessionMessage(message=notification))  # type: ignore[arg-type, unused-ignore]  # 1.x types the RootModel
 
     async def start(self, argv: list[str], out: Path, env: dict[str, str], source: Source | None = None) -> Started:
         log = (out / "terminal.log").open("wb")
@@ -657,11 +675,24 @@ async def evaluate_again(run: Run, verb: str, args: list[str]) -> dict[str, Any]
 # ── the server ──────────────────────────────────────────────────────
 
 
-def build(runs_holder: list[Runs]) -> FastMCP:
+class ToolServer(Protocol):
+    """What this module uses of MCPServer. A type checker sees the SDK it
+    has installed and nothing of the other, so the class itself types as
+    Any on 1.x; this protocol types the same on both."""
+
+    def tool(
+        self, name: str | None = None, *, structured_output: bool | None = None
+    ) -> Callable[[Callable[..., Any]], Callable[..., Any]]: ...
+
+    # 2.x returns a CallToolResult, 1.x the content blocks.
+    async def call_tool(self, name: str, arguments: dict[str, Any]) -> Any: ...
+
+
+def build(runs_holder: list[Runs]) -> ToolServer:
     """The tools, over whichever `Runs` the running server put in the
     holder -- it needs the task group and the write stream, which exist
     only once `serve` is running."""
-    server = FastMCP("vivarium", instructions=INSTRUCTIONS)
+    server: ToolServer = MCPServer("vivarium", instructions=INSTRUCTIONS)
 
     def runs() -> Runs:
         return runs_holder[0]
@@ -834,7 +865,7 @@ def build(runs_holder: list[Runs]) -> FastMCP:
         started by attribute."""
         return await evaluate_again(await runs().get(run), "reload", [])
 
-    # Unstructured: FastMCP would otherwise try to serialise the image
+    # Unstructured: MCPServer would otherwise try to serialise the image
     # as JSON, and fails on it.
     @server.tool(structured_output=False)
     async def screenshot(run: str, machine: str, name: str | None = None) -> list[Any]:
@@ -887,7 +918,7 @@ def build(runs_holder: list[Runs]) -> FastMCP:
         kept, dropped = budgeted(found)
         return {"events": kept, "dropped": dropped} if dropped else {"events": kept}
 
-    # Every tool returns an object. FastMCP wraps any other return type
+    # Every tool returns an object. MCPServer wraps any other return type
     # as `{"result": ...}`, and `exec`'s own reply has a `result` key, so
     # a client could not tell the two apart.
     @server.tool(name="runs")
@@ -908,7 +939,9 @@ def build(runs_holder: list[Runs]) -> FastMCP:
 async def serve() -> None:
     holder: list[Runs] = []
     server = build(holder)
-    lowlevel = server._mcp_server  # noqa: SLF001 -- FastMCP has no way to declare an experimental capability
+    # MCPServer has no way to declare an experimental capability, so this
+    # reaches its private low-level server, whose name differs per SDK.
+    lowlevel = getattr(server, LOWLEVEL)
     options = lowlevel.create_initialization_options(experimental_capabilities={"claude/channel": {}})
     async with stdio_server() as (read_stream, write_stream), anyio.create_task_group() as group:
         runs = Runs(group, write_stream.clone())
