@@ -4,7 +4,10 @@ You build the network of a small company, one step at a time. The lab
 starts with every cable in place and nothing else: each device has its
 management port and nothing on its dataplane. At the end, edge routes
 two VLANs to the internet through a firewall, a WireGuard tunnel joins
-two devices, and a VRF keeps the servers apart.
+two devices, and a VRF keeps the servers apart. Then the company gets
+its own addresses and AS number, and speaks BGP to two providers that
+come configured in the lab: `isp1`, `isp2`, and `transit`, the internet
+behind them.
 
 Each assignment starts where the one before it ended. Do them in order.
 
@@ -18,6 +21,11 @@ Each assignment starts where the one before it ended. Do them in order.
 | 6 | [Tunnels](prereads/4-tunnels.md) | [WireGuard](assignments/6-wireguard.md) | an encrypted overlay between dev1 and dev4 |
 | 7 | [Tunnels](prereads/4-tunnels.md) | [VRF](assignments/7-vrf.md) | the servers in a routing table of their own |
 | 8 | [Layer 2](prereads/1-layer2.md), [Tunnels](prereads/4-tunnels.md) | [MTU](assignments/8-mtu.md) | a smaller link, a broken and a mended path MTU discovery |
+| 9 | [BGP](prereads/5-bgp.md) | [Tell me your networks](assignments/9-bgp-tell-me.md) | your own AS and prefix, announced to isp1 |
+| 10 | [BGP](prereads/5-bgp.md) | [Two providers](assignments/10-bgp-two-providers.md) | a second provider, a route leak and its fix, failover |
+| 11 | [BGP](prereads/5-bgp.md) | [Steer the traffic](assignments/11-bgp-steering.md) | local preference out, AS path prepending in |
+| 12 | [BGP](prereads/5-bgp.md) | [Communities](assignments/12-bgp-communities.md) | a provider's communities: backup, prepending, blackholing, tags |
+| 13 | [BGP](prereads/5-bgp.md) | [Be the provider](assignments/13-bgp-be-the-isp.md) | a provider's customer filter, a community and tags of your own |
 
 ## How to work
 
