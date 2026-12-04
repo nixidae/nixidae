@@ -1,6 +1,7 @@
 # Default-deny at the top level: a new file or directory here stays
 # untracked until it is named below.
 /*
+!/.envrc
 !/.gitignore
 !/.mcp.json
 !/LICENSE
@@ -21,6 +22,7 @@
 !/pkgs/
 !/recipes/
 !/ruff.toml
+!/shell.nix
 !/skill/
 !/tests/
 
