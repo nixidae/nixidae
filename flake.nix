@@ -41,8 +41,10 @@
       url = "github:Lillecarl/deferimport";
       flake = false;
     };
+    # Upstream plus two license fixes (PEP 639 strings, nixpkgsPrebuilt's meta),
+    # until upstream merges them.
     pyproject-nix = {
-      url = "github:pyproject-nix/pyproject.nix";
+      url = "github:Lillecarl/pyproject.nix/fixes-licenses";
       flake = false;
     };
     tree-sitter-nix-numtide = {
