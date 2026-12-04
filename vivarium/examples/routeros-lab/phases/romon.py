@@ -1,4 +1,5 @@
-"""RoMON: edge reaches every other device at layer 2, on either path.
+"""RoMON: edge reaches every other device of the company at layer 2, on
+either path. The providers run no RoMON.
 
 First over the management bridge, where every device is one hop away.
 Then over the dataplane alone, with RoMON forbidden on every ether1:
@@ -12,10 +13,15 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import anyio
-from routeros_lab import devices, received
+from routeros_lab import Device, devices, received
 from vivarium_runner import Machine, Machines
 
 CONVERGE = 90
+
+
+def company(vms: Machines) -> list[Device]:
+    """The devices that run RoMON: all but the providers."""
+    return [device for device in devices(vms) if device.role != "provider"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,7 +63,7 @@ async def reaches(edge: Machine, ident: str) -> bool | None:
 async def path(vms: Machines, hops: int, via: str | None) -> None:
     """edge reaches every device over RoMON, each *hops* away through *via*."""
     edge = vms["edge"]
-    others = {device.name: await romon_id(vms[device.name]) for device in devices(vms) if device.name != "edge"}
+    others = {device.name: await romon_id(vms[device.name]) for device in company(vms) if device.name != "edge"}
     for name, ident in others.items():
         await edge.until(f"edge reaches {name} over RoMON", lambda ident=ident: reaches(edge, ident), timeout=CONVERGE)
     table = discovered((await edge.succeed("/tool romon discover duration=5", timeout=30)).stdout)
@@ -83,7 +89,7 @@ async def forbid_ether1(vms: Machines, forbid: bool) -> None:
         await vm.succeed(command)
 
     async with anyio.create_task_group() as group:
-        for device in devices(vms):
+        for device in company(vms):
             group.start_soon(one, vms[device.name])
 
 

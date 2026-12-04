@@ -1,11 +1,14 @@
 # A RouterOS lab for learning networks
 
-Six MikroTik RouterOS devices (CHR, the virtual machine edition) behind
+Nine MikroTik RouterOS devices (CHR, the virtual machine edition) behind
 a NixOS gateway, each on your own computer:
 
 - `edge`, to become the router: the way out to the internet.
 - `switch`, to become the switch.
 - `dev1` to `dev4`, the devices.
+- `isp1`, `isp2` and `transit`: two internet providers and the internet
+  behind them, for the BGP assignments. They come configured, as a
+  provider's routers do; `providers.nix` holds their configuration.
 
 The lab starts with every cable in place and nothing else on the
 dataplane: no bridge, no address, no route. You build the network
@@ -15,17 +18,18 @@ yourself, step by step, in
 Every device has an out-of-band management port, `ether1`, in a VRF of
 its own named `mgmt`. SSH and WinBox listen only there, so you can get
 in from the first minute, whatever you do to the dataplane. RoMON runs
-on every device too.
+on every device but the providers too.
 
 `checks.routeros-lab` runs this lab in the Nix sandbox and proves the
 starting state: the management VRF, SSH and WinBox from the host, each
-cable where the drawing says it is, and RoMON.
+cable where the drawing says it is, the providers' BGP sessions, and
+RoMON.
 
 ## What you need
 
 - Linux with KVM (`/dev/kvm`), and Nix.
 - A checkout of nixidae: `git clone https://github.com/nixidae/nixidae`.
-- About 1.5 GiB of free memory.
+- About 2 GiB of free memory.
 - WinBox (<https://mikrotik.com/download>) if you want a GUI. WinBox 4
   runs natively on Linux, Windows and macOS.
 
@@ -77,10 +81,14 @@ Log in as `admin` with the password `vivarium` on every device.
 | `dev3` | device | 20 | `10.0.2.17` | `ssh -p 20013 admin@127.0.0.1` | `127.0.0.1:21013` |
 | `dev4` | device | 20 | `10.0.2.18` | `ssh -p 20014 admin@127.0.0.1` | `127.0.0.1:21014` |
 | `edge` | router | - | `10.0.2.19` | `ssh -p 20001 admin@127.0.0.1` | `127.0.0.1:21001` |
-| `switch` | switch | - | `10.0.2.20` | `ssh -p 20002 admin@127.0.0.1` | `127.0.0.1:21002` |
+| `isp1` | provider | - | `10.0.2.20` | `ssh -p 20021 admin@127.0.0.1` | `127.0.0.1:21021` |
+| `isp2` | provider | - | `10.0.2.21` | `ssh -p 20022 admin@127.0.0.1` | `127.0.0.1:21022` |
+| `switch` | switch | - | `10.0.2.22` | `ssh -p 20002 admin@127.0.0.1` | `127.0.0.1:21002` |
+| `transit` | provider | - | `10.0.2.23` | `ssh -p 20020 admin@127.0.0.1` | `127.0.0.1:21020` |
 
-Each device has a number, NN: `edge` is 01, `switch` 02, and `dev1` to
-`dev4` are 11 to 14. Its SSH port is 200NN and its WinBox port 210NN.
+Each device has a number, NN: `edge` is 01, `switch` 02, `dev1` to
+`dev4` are 11 to 14, and `transit`, `isp1` and `isp2` are 20 to 22.
+Its SSH port is 200NN and its WinBox port 210NN.
 
 - **SSH**: run the command in the table, for example
   `ssh -p 20001 admin@127.0.0.1` for `edge`.
@@ -91,6 +99,7 @@ Each device has a number, NN: `edge` is 01, `switch` 02, and `dev1` to
   at layer 2, so it reaches a device that has no IP address at all. It
   runs on every port: over the management network each device is one
   hop away, and over the dataplane alone two hops, through `switch`.
+  The providers run no RoMON: a provider lets no customer in at layer 2.
 
 The ports listen on `127.0.0.1`, your own computer only. If a port is
 already taken by another program, `up` fails and names the port.
@@ -139,6 +148,32 @@ $ ssh -L 21001:127.0.0.1:21001 -L 21002:127.0.0.1:21002 you@labserver
                 ether1 of each device
 ```
 
+`edge` has two more ports, `isp1` and `isp2`, to the providers. The
+providers' `ether1` is on the management network too.
+
+```text
+                        +--------------------+
+                        |      transit       |  "the internet"
+                        |     AS 64500       |  198.51.100.0/24
+                        +--+--------------+--+  203.0.113.0/24
+                      isp1 |              | isp2
+            100.65.11.0/30 |              | 100.65.12.0/30
+                   transit |              | transit
+                    +------+-----+        +-----+------+
+     198.18.1.0/24  |    isp1    |  peer  |    isp2    |  198.18.2.0/24
+                    |  AS 64501  +--------+  AS 64502  |
+                    +------+-----+ 100.65 +-----+------+
+                           |       .3.0/30      |
+                  customer |                    | customer
+             100.65.1.0/30 |                    | 100.65.2.0/30
+                      isp1 |                    | isp2
+                           +-------+    +-------+
+                                   |    |
+                               +---+----+---+
+                               |    edge    |  the company:
+                               +------------+  AS 65010, 192.0.2.0/24
+```
+
 `topology.dot` draws the same with Graphviz. To get it as a picture,
 run `nix build --file . examples.routeros-lab.drawing` and open
 `result/topology.svg`, or run `dot -Tsvg topology.dot > topology.svg`.
@@ -152,10 +187,14 @@ management network has addresses; the course builds the rest.
 | wan | `100.64.0.0/30`: gateway `.1`, edge `.2` | `edge`'s `wan` port | the gateway's end only |
 | VLAN 10, `users` | `192.168.10.0/24`, gateway `192.168.10.1` | dev1, dev2 | planned, assignment 4 |
 | VLAN 20, `servers` | `192.168.20.0/24`, gateway `192.168.20.1` | dev3, dev4 | planned, assignment 4 |
+| the company | `192.0.2.0/24`, AS 65010 | `edge` | planned, assignment 9 |
+| edge to isp1 | `100.65.1.0/30`: isp1 `.1`, edge `.2` | `edge`'s `isp1` port | isp1's end only |
+| edge to isp2 | `100.65.2.0/30`: isp2 `.1`, edge `.2` | `edge`'s `isp2` port | isp2's end only |
+| between the providers | `100.65.3.0/30`, `100.65.11.0/30`, `100.65.12.0/30` | the providers | up, with BGP |
 
-On every device, the interfaces have the names in the drawing: `ether1`
-is management, and `wan`, `trunk`, `port1` to `port4` and `lan` are the
-dataplane.
+On every device, the interfaces have the names in the drawings: `ether1`
+is management, and `wan`, `trunk`, `port1` to `port4`, `lan`, `isp1`,
+`isp2`, `customer`, `peer` and `transit` are the dataplane.
 
 ## The vivarium parts
 
@@ -187,7 +226,9 @@ uses four of its ideas.
 RouterOS runs its own kernel, so vivarium drives it through its serial
 console. A run applies each device's starting configuration, which is
 written in `default.nix` as RouterOS commands, from a small disk at
-first boot: its name, the management VRF, the services, and RoMON.
+first boot: its name, the management VRF, the services, and RoMON. A
+provider also gets its addresses, BGP and routing policy from
+`providers.nix`.
 
 ## The files
 
@@ -195,7 +236,8 @@ first boot: its name, the management VRF, the services, and RoMON.
 | --- | --- |
 | `topology.nix` | Every device, cable, address and port. Change the lab here. |
 | `default.nix` | The vivarium test: the guests and each device's starting configuration. |
-| `phases/` | The checks the lab runs at start: `management.py`, `cabling.py`, `romon.py`. |
+| `providers.nix` | The providers' starting configuration: addresses, BGP sessions and routing policy. |
+| `phases/` | The checks the lab runs at start: `management.py`, `cabling.py`, `providers.py`, `romon.py`. |
 | `course/` | The course: prereads and assignments. |
 | `topology.dot` | The drawing. `dot.nix` writes it from `topology.nix`; `drawing.nix` makes it an SVG and a PNG. |
 | `render.nix` | The text of `topology.dot` and of the device table in "Get in". Evaluation fails when `topology.dot` or that table no longer matches `topology.nix`. The text drawing and the network table are written by hand. |

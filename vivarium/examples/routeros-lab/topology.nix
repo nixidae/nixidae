@@ -23,6 +23,29 @@ let
     switch = ports 2 // {
       role = "switch";
     };
+    # The providers: configured at start (providers.nix), as a real
+    # provider's routers are. The course's BGP assignments are the
+    # customer's side.
+    transit = ports 20 // {
+      role = "provider";
+      as = 64500;
+      # "The internet": the networks every provider reaches through it.
+      networks = [
+        "198.51.100.1/24"
+        "203.0.113.1/24"
+      ];
+    };
+    isp1 = ports 21 // {
+      role = "provider";
+      as = 64501;
+      # Its other customers.
+      networks = [ "198.18.1.1/24" ];
+    };
+    isp2 = ports 22 // {
+      role = "provider";
+      as = 64502;
+      networks = [ "198.18.2.1/24" ];
+    };
   }
   // lib.listToAttrs (
     lib.imap1 (
@@ -45,6 +68,67 @@ let
     20
     20
   ];
+
+  # The cables between the company and its providers, and between the
+  # providers: each a /30 in 100.65.0.0/16, 100.65.<net>.0/30. `a` is
+  # the upstream end and takes .1.
+  providerLinks = {
+    edge-isp1 = {
+      net = 1;
+      a = {
+        device = "isp1";
+        port = "customer";
+      };
+      b = {
+        device = "edge";
+        port = "isp1";
+      };
+    };
+    edge-isp2 = {
+      net = 2;
+      a = {
+        device = "isp2";
+        port = "customer";
+      };
+      b = {
+        device = "edge";
+        port = "isp2";
+      };
+    };
+    isp1-isp2 = {
+      net = 3;
+      a = {
+        device = "isp1";
+        port = "peer";
+      };
+      b = {
+        device = "isp2";
+        port = "peer";
+      };
+    };
+    isp1-transit = {
+      net = 11;
+      a = {
+        device = "transit";
+        port = "isp1";
+      };
+      b = {
+        device = "isp1";
+        port = "transit";
+      };
+    };
+    isp2-transit = {
+      net = 12;
+      a = {
+        device = "transit";
+        port = "isp2";
+      };
+      b = {
+        device = "isp2";
+        port = "transit";
+      };
+    };
+  };
 
   # mkTest numbers the guests in the order of their names; the router
   # is not one of them. A guest's management address is the uplink's
@@ -93,9 +177,17 @@ in
     };
   };
 
+  # The company's own address space and AS, for the BGP assignments.
+  company = {
+    as = 65010;
+    prefix = "192.0.2.0/24";
+  };
+
   /*
     Every cable: a vivarium segment of two members, by name. `a` and `b`
     are `{ device; port; }`; the port is the interface's name in RouterOS.
+    A cable to a provider also names each end's `address`: the provider
+    has its end at start, and the customer's end is the plan.
   */
   cables = {
     wan = {
@@ -119,6 +211,20 @@ in
       };
     };
   }
+  // lib.mapAttrs (
+    _: link:
+    let
+      prefix = "100.65.${toString link.net}";
+    in
+    {
+      a = link.a // {
+        address = "${prefix}.1/30";
+      };
+      b = link.b // {
+        address = "${prefix}.2/30";
+      };
+    }
+  ) providerLinks
   // lib.mapAttrs' (
     name: device:
     lib.nameValuePair name {

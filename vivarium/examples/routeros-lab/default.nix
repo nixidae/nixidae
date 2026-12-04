@@ -21,6 +21,7 @@ let
   topology = import ./topology.nix { inherit lib; };
   inherit (topology) devices;
   rendered = import ./render.nix { inherit lib; };
+  providers = import ./providers.nix { inherit lib topology; };
 
   # The interfaces a device has on the dataplane, from the cables.
   ports =
@@ -41,23 +42,28 @@ let
 
   # Every device: ether1 is management, in the `mgmt` VRF with its
   # lease from the gateway. SSH and WinBox listen there alone. RoMON
-  # runs on every port.
-  management = device: ''
-    /system identity set name=${device}
-    /ip vrf add name=mgmt interfaces=ether1
-    /ip dhcp-client set [find interface=ether1] use-peer-dns=no use-peer-ntp=no
-    /ip service set ssh vrf=mgmt
-    /ip service set winbox vrf=mgmt
-    /ip service disable telnet,ftp,www,api,api-ssl
-    /tool romon set enabled=yes
-  '';
+  # runs on every port of the company's devices.
+  management =
+    device:
+    ''
+      /system identity set name=${device}
+      /ip vrf add name=mgmt interfaces=ether1
+      /ip dhcp-client set [find interface=ether1] use-peer-dns=no use-peer-ntp=no
+      /ip service set ssh vrf=mgmt
+      /ip service set winbox vrf=mgmt
+      /ip service disable telnet,ftp,www,api,api-ssl
+    ''
+    # A provider lets no customer in at layer 2.
+    + lib.optionalString (devices.${device}.role != "provider") ''
+      /tool romon set enabled=yes
+    '';
 
   node = device: ports': {
     imports = [ vivarium.kinds.routeros ];
     # RouterOS needs little; the kind's default is 256M.
     vivarium.memory = "128M";
     vivarium.routeros = images.routeros-chr // {
-      config = management device;
+      config = management device + providers.${device} or "";
     };
     vivarium.interfaces = ports device;
     vivarium.inbound = [
@@ -110,6 +116,11 @@ mkTest {
       script = ./phases/cabling.py;
       after = [ "boot" ];
       description = "each dataplane port sees the neighbour topology.nix says it is cabled to, and takes no MTU above the cable's";
+    };
+    providers = {
+      script = ./phases/providers.py;
+      after = [ "cabling" ];
+      description = "the providers' BGP sessions between each other are up, and each has a route to the others' networks";
     };
     romon = {
       script = ./phases/romon.py;

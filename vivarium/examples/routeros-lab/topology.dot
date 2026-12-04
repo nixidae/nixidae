@@ -15,7 +15,10 @@ digraph routeros_lab {
   "dev3" [label = "dev3 (device)\nVLAN 20\nether1 10.0.2.17 (mgmt)\nssh 127.0.0.1:20013\nwinbox 127.0.0.1:21013"];
   "dev4" [label = "dev4 (device)\nVLAN 20\nether1 10.0.2.18 (mgmt)\nssh 127.0.0.1:20014\nwinbox 127.0.0.1:21014"];
   "edge" [label = "edge (router)\nwan 100.64.0.2/30\nether1 10.0.2.19 (mgmt)\nssh 127.0.0.1:20001\nwinbox 127.0.0.1:21001"];
-  "switch" [label = "switch (switch)\nether1 10.0.2.20 (mgmt)\nssh 127.0.0.1:20002\nwinbox 127.0.0.1:21002"];
+  "isp1" [label = "isp1 (provider)\nether1 10.0.2.20 (mgmt)\nssh 127.0.0.1:20021\nwinbox 127.0.0.1:21021"];
+  "isp2" [label = "isp2 (provider)\nether1 10.0.2.21 (mgmt)\nssh 127.0.0.1:20022\nwinbox 127.0.0.1:21022"];
+  "switch" [label = "switch (switch)\nether1 10.0.2.22 (mgmt)\nssh 127.0.0.1:20002\nwinbox 127.0.0.1:21002"];
+  "transit" [label = "transit (provider)\nether1 10.0.2.23 (mgmt)\nssh 127.0.0.1:20020\nwinbox 127.0.0.1:21020"];
 
   "host" -> "gateway" [label = "vivarium's egress", style = bold];
   "gateway" -> "internet" [label = "through the host", style = bold];
@@ -24,6 +27,11 @@ digraph routeros_lab {
   "switch" -> "dev2" [taillabel = "port2", headlabel = "lan"];
   "switch" -> "dev3" [taillabel = "port3", headlabel = "lan"];
   "switch" -> "dev4" [taillabel = "port4", headlabel = "lan"];
+  "isp1" -> "edge" [taillabel = "customer", headlabel = "isp1"];
+  "isp2" -> "edge" [taillabel = "customer", headlabel = "isp2"];
+  "isp1" -> "isp2" [taillabel = "peer", headlabel = "peer"];
+  "transit" -> "isp1" [taillabel = "isp1", headlabel = "transit"];
+  "transit" -> "isp2" [taillabel = "isp2", headlabel = "transit"];
   "edge" -> "switch" [taillabel = "trunk", headlabel = "trunk"];
   "gateway" -> "edge" [taillabel = "wan", headlabel = "wan"];
 
@@ -32,5 +40,8 @@ digraph routeros_lab {
   "dev3" -> "mgmt" [taillabel = "ether1", style = dashed];
   "dev4" -> "mgmt" [taillabel = "ether1", style = dashed];
   "edge" -> "mgmt" [taillabel = "ether1", style = dashed];
+  "isp1" -> "mgmt" [taillabel = "ether1", style = dashed];
+  "isp2" -> "mgmt" [taillabel = "ether1", style = dashed];
   "switch" -> "mgmt" [taillabel = "ether1", style = dashed];
+  "transit" -> "mgmt" [taillabel = "ether1", style = dashed];
 }
