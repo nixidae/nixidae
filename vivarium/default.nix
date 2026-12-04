@@ -250,6 +250,8 @@ lib.fix (self: {
   // vivarium.kinds;
   easykubenixModules = { };
   docs.default = docs;
+  # `shell.nix`, which `.envrc` loads: `vivarium` on PATH.
+  shell = pkgs.mkShell { packages = [ tools ]; };
 
   # What an example builds besides its check.
   examples.routeros-lab.drawing = pkgs.callPackage ./examples/routeros-lab/drawing.nix { };

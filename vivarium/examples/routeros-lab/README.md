@@ -48,8 +48,14 @@ The first `up` downloads the RouterOS image and builds for some minutes.
 After that a start takes about two minutes. Most of that time is the
 checks.
 
-With `vivarium` on your `PATH` (`nix profile add --file . packages.vivarium`)
-the commands are `vivarium up checks.routeros-lab` and
+There are two ways to put `vivarium` on your `PATH`:
+
+- With direnv (<https://direnv.net>), run `direnv allow` once in the
+  `vivarium` directory. `vivarium` is then on your `PATH` in that
+  directory and in every directory below it.
+- For every directory: `nix profile add --file . packages.vivarium`.
+
+Then the commands are `vivarium up checks.routeros-lab` and
 `vivarium down routeros-lab`. `vivarium ps` shows what runs. Add
 `--daemonize` to `up` to keep the lab running after you close the
 terminal.
