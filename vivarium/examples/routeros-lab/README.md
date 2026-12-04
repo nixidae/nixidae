@@ -54,6 +54,11 @@ the commands are `vivarium up checks.routeros-lab` and
 `--daemonize` to `up` to keep the lab running after you close the
 terminal.
 
+This directory's `default.nix` is a function that vivarium calls, so
+`nix repl --file .` here stops with "cannot evaluate a function". To
+read the lab in a REPL, evaluate the `vivarium` directory instead:
+`nix repl --file ../..`, then `checks.routeros-lab`.
+
 Each start begins from a clean lab: the devices do not keep your
 changes, or any file, after `down`. Keep a log of the commands you type
 (the course says how), and paste it in again after the next `up`.
