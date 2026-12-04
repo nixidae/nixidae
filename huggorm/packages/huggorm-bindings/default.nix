@@ -118,4 +118,6 @@ python3Packages.buildPythonPackage {
 
   # Don't run `pip check` that might fail
   pythonImportsCheck = [ "huggorm_bindings" ];
+
+  meta.license = lib.licenses.asl20;
 }

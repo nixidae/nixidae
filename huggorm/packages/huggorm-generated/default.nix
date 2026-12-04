@@ -56,4 +56,6 @@ python3Packages.buildPythonPackage {
 
   # The emitted package and its stubs are typechecked as a pair by the
   # lane's `suite`, against this package installed in a venv.
+
+  meta.license = lib.licenses.asl20;
 }

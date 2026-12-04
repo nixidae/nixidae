@@ -70,4 +70,6 @@ python3Packages.buildPythonPackage {
   ];
   # `huggorm.ssh` runs a server over an SSH session.
   optional-dependencies.ssh = [ python3Packages.asyncssh ];
+
+  meta.license = lib.licenses.asl20;
 }
