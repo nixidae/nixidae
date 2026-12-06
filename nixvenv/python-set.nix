@@ -191,11 +191,33 @@ let
     ++ lib.optional (project ? readme) project.readme;
 
 in
-# Five entry points, all of them used: two package-set constructors, the
+# Six entry points, all of them used: two package-set constructors, the
 # renderer wrapper each project goes through, the roots reader that seeds
-# a set, and the source filter a project builds from. Everything above is
-# internal to those.
+# a set, the source filter a project builds from, and the lift an overlay
+# uses to replace a lifted package. Everything above is internal to those.
 {
+  /**
+    A nixpkgs Python package, lifted the way `mkPythonSet` lifts its roots.
+
+    For an overlay that replaces a lifted package with a changed one, such as
+    a patched build. `overrideAttrs` on the lifted package changes only the
+    copy step, so a `patches` set there never reaches the build.
+
+    # Type
+
+    ```
+    liftNixpkgsPackage :: Derivation -> Derivation -> Derivation
+    ```
+
+    The first argument is the set's Python interpreter.
+  */
+  liftNixpkgsPackage =
+    python:
+    liftNixpkgsPackage {
+      hacks = callPackage pyproject-nix.build.hacks { };
+      inherit python;
+    };
+
   /**
     One project's directory, filtered to what its build reads, as the `src`
     of its derivation.
