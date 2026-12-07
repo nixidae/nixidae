@@ -28,16 +28,56 @@ let
     versions = import ./nix/versions.nix { inherit pkgs sources; };
     # A real venv for every interpreter here: no PYTHONPATH (nixidae/nixidae#1046).
     inherit ((import sources.nixvenv { inherit pkgs; }).lib) nixvenv;
-    # The Nixes this nixpkgs gets lanes for. A pin skips the master lane:
-    # a release holds an older master than the minor the lane states.
-    nixes = lib.filterAttrs (_: v: v ? components && !(pin && v.master or false)) versions;
+    # The Nixes this nixpkgs gets lanes for: a release lane whose minor this
+    # nixpkgs packages. A pin skips the master lane: a release holds an older
+    # master than the minor the lane states.
+    nixes = lib.filterAttrs (
+      _: v: v.components or null != null && !(pin && v.master or false)
+    ) versions;
+    laneName = minor: "nix_${lib.replaceStrings [ "." ] [ "_" ] minor}";
 
-    # The lane the top-level `nix`, bindings and `huggorm` come from: the
-    # minor of `nixVersions.latest`. Not the base, which is the oldest so the
-    # gates hold. A `latest` with no lane in `nix/versions.nix` fails below.
-    defaultLane =
-      "nix_"
-      + lib.replaceStrings [ "." ] [ "_" ] (lib.versions.majorMinor pkgs.nixVersions.latest.version);
+    # `nixVersions.stable` and `nixVersions.latest`, each as the name of its
+    # lane in `lanes`. A minor with a lane of its own names that lane. A minor
+    # with none falls up: that Nix, under the patches of the next lane up,
+    # the master lane last, as a lane named after the alias. It fails where
+    # a patch or a test does, not on its version.
+    aliases = lib.genAttrs [ "stable" "latest" ] (
+      alias:
+      let
+        inherit (pkgs.nixVersions.${alias}) version;
+        minor = lib.versions.majorMinor version;
+        up = lib.sort (a: b: lib.versionOlder a.minor b.minor) (
+          lib.filter (v: v.fork or null == null && lib.versionOlder minor v.minor) (lib.attrValues nixes)
+        );
+      in
+      if nixes ? ${laneName minor} then
+        {
+          lane = laneName minor;
+        }
+      else if lib.versionOlder minor minors.base.minor then
+        throw "huggorm: nixVersions.${alias} is ${version}, older than the oldest lane, ${minors.base.minor}"
+      else if up == [ ] then
+        throw "huggorm: nixVersions.${alias} is ${version}, and no lane is at or after ${minor}"
+      else
+        {
+          lane = alias;
+          fallen = {
+            inherit minor;
+            components = pkgs.nixVersions."nixComponents_${lib.replaceStrings [ "." ] [ "_" ] minor}";
+            inherit (lib.head up) patches;
+            wheels = (lib.head up).wheels or true;
+          };
+        }
+    );
+    # The fallen-up aliases, by alias name.
+    fallen = lib.mapAttrs' (_: a: lib.nameValuePair a.lane a.fallen) (
+      lib.filterAttrs (_: a: a ? fallen) aliases
+    );
+
+    # The lane the top-level `nix`, bindings and `huggorm` come from:
+    # `nixVersions.latest`'s. Not the base, which is the oldest so the gates
+    # hold.
+    defaultLane = aliases.latest.lane;
 
     # Each release Nix's `major.minor`, oldest first, from `nix/versions.nix`
     # and not from the pin, so every pin shares the declarations' gates. The
@@ -68,7 +108,7 @@ let
 
     # The gates the default lane holds true, and the ones it holds false:
     # what `mypy.ini` states, since the tree is checked against that lane.
-    defaultMinor = versions.${defaultLane}.minor;
+    defaultMinor = (nixes // fallen).${defaultLane}.minor;
     gatesHeldTrue = lib.filter (at: lib.versionAtLeast defaultMinor at) minors.gates;
     gatesHeldFalse = lib.filter (at: !(lib.versionAtLeast defaultMinor at)) minors.gates;
 
@@ -555,10 +595,11 @@ let
       ) nixes;
 
     # Every lane, by the name nanopynix's CI uses: each Nix in
-    # `nix/versions.nix` with each variant.
-    lanes = lanesFor variants nixes;
+    # `nix/versions.nix` with each variant, and each fallen-up alias.
+    lanes = lanesFor variants (nixes // fallen);
 
-    # Free-threaded lanes, for the default Nix and for Determinate Nix. The
+    # Free-threaded lanes, for the default Nix as `latest` and for
+    # Determinate Nix, so CI names them on any pin. The
     # Python side does not change with the Nix; Determinate's evaluator
     # threads call Python primops (`builtins.parallel`), which a GIL runs one
     # at a time and 3.14t runs at once.
@@ -576,18 +617,12 @@ let
           };
         }
         (
-          lib.filterAttrs (
-            version: _:
-            lib.elem version [
-              defaultLane
-              "determinate"
-            ]
-          ) nixes
+          {
+            latest = (nixes // fallen).${defaultLane};
+          }
+          // lib.filterAttrs (version: _: version == "determinate") nixes
         );
-    inherit
-      (lanes.${defaultLane}
-        or (throw "huggorm: nixVersions.latest is ${pkgs.nixVersions.latest.version}, and nix/versions.nix has no lane ${defaultLane}")
-      )
+    inherit (lanes.${defaultLane})
       nix
       boehmgc
       huggorm-bindings
@@ -947,5 +982,7 @@ in
   lib.tree-sitter-nix = ./nix/tree-sitter-nix.nix;
   # The name in `lanes` of the default lane, for a consumer that picks one.
   lib.defaultLane = internal.defaultLane;
+  # The names in `lanes` of `nixVersions.stable` and `nixVersions.latest`.
+  lib.aliases = internal.lib.mapAttrs (_: a: a.lane) internal.aliases;
   inherit internal;
 }
