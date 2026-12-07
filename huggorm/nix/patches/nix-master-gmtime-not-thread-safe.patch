@@ -33,8 +33,9 @@ both places already.
 This is nanopynix issue #90. The defect belongs to Nix, and this patch is the
 local repair until an upstream release carries one.
 
-This file applies to 2.36 and to git. `nix-2.34-gmtime-not-thread-safe.patch`
-is the same change for 2.34 and for 2.35. Only the call site of `attrs.alloc`
+This file applies to git. `nix-2.36-gmtime-not-thread-safe.patch` is the
+same change for 2.36, and `nix-2.34-gmtime-not-thread-safe.patch` for 2.34 and
+for 2.35. Only the call site of `attrs.alloc`
 in fetchTree.cc differs: 2.36 gives that function a second argument, the
 position of the call.
 

@@ -29,6 +29,7 @@ let
   # `gmtime_r` for `lastModified`. Master changes the line it replaces.
   gmtime234 = patch "nix-2.34-gmtime-not-thread-safe";
   gmtimeMaster = patch "nix-master-gmtime-not-thread-safe";
+  gmtime236 = patch "nix-2.36-gmtime-not-thread-safe";
   # Upstream 5c4f498d3, in 2.35 and backported to 2.34.9: an interrupted
   # thunk can be forced again (nixidae/nixidae#634). It applies after `baseEnvSize`.
   interruptedThunk234 = patch "nix-2.34-interrupted-thunk-recovers";
@@ -38,12 +39,14 @@ let
   # (nixidae/nixidae#639).
   remoteVerbosity = patch "nix-remote-verbosity";
   remoteVerbosityMaster = patch "nix-master-remote-verbosity";
+  remoteVerbosity236 = patch "nix-2.36-remote-verbosity";
   remoteVerbosityDeterminate = patch "nix-determinate-remote-verbosity";
   # ssh's `-v` follows `remoteVerbosity`, not the pin (nixidae/nixidae#1390).
   # It applies after the lane's `remoteVerbosity`.
   sshVerbosity = patch "nix-ssh-follows-remote-verbosity";
   # Master builds ssh's arguments as `OsStrings` outside a child.
   sshVerbosityMaster = patch "nix-master-ssh-follows-remote-verbosity";
+  sshVerbosity236 = patch "nix-2.36-ssh-follows-remote-verbosity";
   sshVerbosityDeterminate = patch "nix-determinate-ssh-follows-remote-verbosity";
   # `statisticsJSON`, the `count-calls` setting, and concurrent call
   # counts.
@@ -83,6 +86,7 @@ let
   # Master's `LocalStore::addSignatures` updates the cache itself; the
   # remote half remains.
   addSignaturesMaster = patch "nix-master-add-signatures-invalidates-path-info";
+  addSignatures236 = patch "nix-2.36-add-signatures-invalidates-path-info";
   # A build in another store copies the derivations from the eval store with
   # NoCheckSigs, as the build hook does; the daemon still checks an untrusted
   # client. Determinate's `RemoteStore` only: master's is `RemoteBuilder`.
@@ -92,6 +96,7 @@ let
   # Master peels in one place; the fork's `toJSON` recurses through a lambda.
   recordDerivations = patch "nix-record-derivations";
   recordDerivationsMaster = patch "nix-master-record-derivations";
+  recordDerivations236 = patch "nix-2.36-record-derivations";
   recordDerivationsDeterminate = patch "nix-determinate-record-derivations";
   # An ssh-ng client sends its settings by name to a daemon that names the
   # `set-options-by-name` feature, `pynixd-*` ones included
@@ -100,11 +105,12 @@ let
   setOptionsByName235 = patch "nix-2.35-set-options-by-name";
   # A client sends the caller's `traceparent` to a daemon that names the
   # `open-telemetry` feature, pynixd included (nixidae/nixidae#1664).
-  # Determinate's client does it already. Master also sends one with
-  # `AddTempRoots`, an op no release has.
+  # Determinate's client does it already. 2.36 and master also send one with
+  # `AddTempRoots`, an op no earlier release has.
   openTelemetryClient234 = patch "nix-2.34-open-telemetry-client";
   openTelemetryClient235 = patch "nix-2.35-open-telemetry-client";
   openTelemetryClientMaster = patch "nix-master-open-telemetry-client";
+  openTelemetryClient236 = patch "nix-2.36-open-telemetry-client";
   # Root values took the collector's global lock to allocate and to free
   # (nixidae/nixidae#1557). Last: it applies after every `eval.cc` patch.
   rootCells = patch "nix-thread-local-root-cells";
@@ -115,6 +121,7 @@ let
   dumpPath234 = patch "nix-2.34-dump-path-forwards";
   # Master's virtual `dumpPath` takes `useCaseHack`.
   dumpPathMaster = patch "nix-master-dump-path-forwards";
+  # Master makes `Registry::read` the free `readRegistry`; 2.36 keeps it.
   registryReadMaster = patch "nix-master-registry-read";
   # A filtered source is sent to the store only when the store lacks it:
   # sg1's render sent 453 MiB of valid paths per evaluation
@@ -137,7 +144,7 @@ in
 {
   nix_2_34 = {
     minor = "2.34";
-    components = pkgs.nixVersions.nixComponents_2_34;
+    components = pkgs.nixVersions.nixComponents_2_34 or null;
     patches = [
       emptyBindings
       baseEnvSize
@@ -169,7 +176,7 @@ in
   };
   nix_2_35 = {
     minor = "2.35";
-    components = pkgs.nixVersions.nixComponents_2_35;
+    components = pkgs.nixVersions.nixComponents_2_35 or null;
     patches = [
       emptyBindings
       baseEnvSize
@@ -195,6 +202,38 @@ in
       ifdEvalStore
       sshWithoutFork235
     ];
+  };
+  # Master's patches as they stood when 2.36.0 left it, as files of their
+  # own: master's move on. 2.36 starts ssh without a fork already, and its
+  # virtual `dumpPath` is 2.35's, with no `useCaseHack`.
+  nix_2_36 = {
+    minor = "2.36";
+    components = pkgs.nixVersions.nixComponents_2_36 or null;
+    patches = [
+      baseEnvSize
+      gmtime236
+      tempRoots
+      remoteVerbosity236
+      sshVerbosity236
+      countCalls236
+      atRecursive
+      exprPath
+      parseFile
+      callChecksInterrupt
+      ownsPrimOps
+      forgetSrcToStore
+      udsLocalFS
+      addSignatures236
+      recordDerivations236
+      setOptionsByName235
+      openTelemetryClient236
+      rootCells
+      dumpPath
+      filteredSource
+      ifdEvalStore
+    ];
+    # 2.36 uses `#embed`, as master does.
+    wheels = false;
   };
   # Nix master's own packaging on the `nix-master` pin
   # (`nix/shared/nix-master.nix`). The daily pin bump moves that pin, so a

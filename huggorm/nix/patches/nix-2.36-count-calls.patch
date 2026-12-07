@@ -30,9 +30,7 @@ corrected there too. All of it is gone from here.
 `nix-2.34-count-calls.patch` and `nix-2.35-count-calls.patch` are the older,
 larger change for the two pinned versions, which predate those commits.
 
-This file is selected for any version with no entry of its own, which today
-means nix git alone. It applies at or after `f7d25a76a`. A released 2.36 will
-predate that commit, so it needs a file of its own rather than this one.
+This file applies to 2.36.0 and to git: both hold `f7d25a76a`.
 
 diff --git a/src/libexpr/eval.cc b/src/libexpr/eval.cc
 index dcf41d713..09d054665 100644

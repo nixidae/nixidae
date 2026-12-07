@@ -10,7 +10,7 @@ import sys
 import pytest
 from nixversion import CANNOT_EXEC, UNDER_ASAN
 
-from huggorm_dsl.declare import NIX_2_37
+from huggorm_dsl.declare import NIX_2_36
 
 # `pthread_atfork` handlers run on `fork()`, and on neither `vfork()` nor
 # `posix_spawn`: the count is the number of times the process was copied.
@@ -34,10 +34,10 @@ print(forks)
 # so the fork count there is the runtime's, not Nix's.
 COUNTS_FORKS = os.environ.get("HUGGORM_SANITIZER") != "thread"
 
-# Nix 2.37 spawns with fork() under ASan, by design: ASan's vfork()
+# Nix 2.36 spawns with fork() under ASan, by design: ASan's vfork()
 # interceptor crashes on a coroutine stack (`linux/processes.cc:34`). The
 # exec failure then reaches the caller without its cause.
-FORKS_BY_DESIGN = NIX_2_37 and UNDER_ASAN
+FORKS_BY_DESIGN = NIX_2_36 and UNDER_ASAN
 
 FAKE_SSH = """#!/bin/sh
 printf '%s\\n' "$@" >> "$SSH_ARGV"
