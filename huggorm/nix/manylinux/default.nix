@@ -83,42 +83,61 @@ let
 
     nixpkgs builds msgpack with its C extension, for 3.14 alone, and
     PyPI publishes no pure wheel of it. So this pins the manylinux
-    wheel for each CPython this lane builds for. The pins are for an
-    offline install alone; the packages' metadata declares floors.
+    wheel for each CPython this lane builds for, by the version
+    nixpkgs has, so a moving nixpkgs pin and main's both resolve. The
+    pins are for an offline install alone; the packages' metadata
+    declares floors.
   */
   fromPyPI = {
-    msgpack = [
-      {
-        url = "https://files.pythonhosted.org/packages/03/8d/671d81534ea0e2b0e8a121be100020da09eb78861fe3aa8f3ef7dcd3bed1/msgpack-1.2.1-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl";
-        sha256 = "a28d076ca7c82b9c8728ad90b7147489449557038bed50e4241eb832395169b4";
-      }
-      {
-        url = "https://files.pythonhosted.org/packages/6a/fd/6adabd4f6d5e686f97dd02ce7fce3fe4cf672cbac36b8f67ff4040e8ad8b/msgpack-1.2.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl";
-        sha256 = "020e881a764b20d8d7ca1a54fc01b8175519d108e3c3f194fddc200bda95951a";
-      }
-      {
-        url = "https://files.pythonhosted.org/packages/79/d3/36a46a8ed992b781acbc05928bd5bee3c810cb0c3563bf81a7b0c04a1a76/msgpack-1.2.1-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl";
-        sha256 = "787c9bebb5833e8f6fc8abca3c0597683d8d87f56a8842b6b89c75a5f3176e2d";
-      }
-      {
-        url = "https://files.pythonhosted.org/packages/19/03/8c63e8cf52958534ef688625965ab04c269a6cadd8caef16758b380a821a/msgpack-1.2.1-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl";
-        sha256 = "0e2bf9280bceb5efca998435904b5d3e9fdbcc11d90dc9df30aec7973252b720";
-      }
-    ];
+    msgpack = {
+      "1.2.1" = [
+        {
+          url = "https://files.pythonhosted.org/packages/03/8d/671d81534ea0e2b0e8a121be100020da09eb78861fe3aa8f3ef7dcd3bed1/msgpack-1.2.1-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl";
+          sha256 = "a28d076ca7c82b9c8728ad90b7147489449557038bed50e4241eb832395169b4";
+        }
+        {
+          url = "https://files.pythonhosted.org/packages/6a/fd/6adabd4f6d5e686f97dd02ce7fce3fe4cf672cbac36b8f67ff4040e8ad8b/msgpack-1.2.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl";
+          sha256 = "020e881a764b20d8d7ca1a54fc01b8175519d108e3c3f194fddc200bda95951a";
+        }
+        {
+          url = "https://files.pythonhosted.org/packages/79/d3/36a46a8ed992b781acbc05928bd5bee3c810cb0c3563bf81a7b0c04a1a76/msgpack-1.2.1-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl";
+          sha256 = "787c9bebb5833e8f6fc8abca3c0597683d8d87f56a8842b6b89c75a5f3176e2d";
+        }
+        {
+          url = "https://files.pythonhosted.org/packages/19/03/8c63e8cf52958534ef688625965ab04c269a6cadd8caef16758b380a821a/msgpack-1.2.1-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl";
+          sha256 = "0e2bf9280bceb5efca998435904b5d3e9fdbcc11d90dc9df30aec7973252b720";
+        }
+      ];
+      "1.2.4" = [
+        {
+          url = "https://files.pythonhosted.org/packages/03/41/ed5517a107628f6f7f3a1f46f19de3aca979bd1fc95861cb56ce0e4bcc02/msgpack-1.2.4-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl";
+          sha256 = "a45ceb5f199d5e388f28b550ba881096a3740d4bda10e661d77f59d9a2e8187a";
+        }
+        {
+          url = "https://files.pythonhosted.org/packages/1e/d9/f59bd841fc2fd2b74dc50ce85860a6a25f58e588dd48946aeaf2862cf990/msgpack-1.2.4-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl";
+          sha256 = "c4d5bbdbea8f5669b3a734d6c226772804fb120848f99cbe63a0ddee63b049c9";
+        }
+        {
+          url = "https://files.pythonhosted.org/packages/c9/94/562e0733593a780c70b0b18994f30c205149f7f9f4efbe3e9b00b88612c5/msgpack-1.2.4-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl";
+          sha256 = "7fabd415c41e62006c6641fcdf5b3e866f581c4e11c58328c0d0f69584b9577d";
+        }
+        {
+          url = "https://files.pythonhosted.org/packages/39/8f/bf975b5d2111e4954a0f8567fc6b60bab22c8766dd4fa509af1334c91a4f/msgpack-1.2.4-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl";
+          sha256 = "5d65b791ce4283e02b6267742ad540899155e1b32887b9cbdda47f38f5a076b5";
+        }
+      ];
+    };
   };
   pinned = lib.concatLists (
     lib.mapAttrsToList (
-      name: wheels:
+      name: byVersion:
       let
         inherit (python3.pkgs.${name}) version;
       in
-      map (
-        wheel:
-        if lib.hasInfix "-${version}-" wheel.url then
-          pkgs.fetchurl wheel
-        else
-          throw "nixpkgs' ${name} is ${version}; pin its wheels from PyPI in nix/manylinux"
-      ) wheels
+      map pkgs.fetchurl (
+        byVersion.${version}
+          or (throw "nixpkgs' ${name} is ${version}; pin its wheels from PyPI in nix/manylinux")
+      )
     ) fromPyPI
   );
   # The nixpkgs `dist` of each package in the closure of `packages`,
