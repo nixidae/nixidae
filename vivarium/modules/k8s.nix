@@ -1087,6 +1087,11 @@ in
           };
         };
         nri.enable_nri = cfg.nri;
+        # The network `vivarium-k8s-cni` writes once the node's podCIDR is
+        # known. Without a name, CRI-O takes NixOS's 99-loopback.conflist as
+        # its network in the seconds before that, reports ready, and a pod
+        # started then keeps 127.0.0.1 for its life (nixidae/nixidae#1877).
+        network.cni_default_network = lib.mkIf (cfg.cni == "bridge") "uml";
         # CRI-O saves and restores the IRQ affinity mask at start, and the
         # UML kernel has no /proc/irq: CRI-O exits with "open
         # /proc/irq/default_smp_affinity: no such file or directory".
