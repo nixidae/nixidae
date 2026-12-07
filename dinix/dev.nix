@@ -416,9 +416,9 @@ let
       };
 
       loginUser =
-        lib.findFirst (account: account.uid == uid)
+        lib.findFirst (account: account.value.uid == uid)
           (throw "no account in the test configuration has uid ${toString uid}")
-          (lib.attrValues dinix.config.users.users);
+          (lib.attrsToList dinix.config.rootInit.users);
     in
     guestTest {
       inherit name;

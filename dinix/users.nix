@@ -1,3 +1,12 @@
+/**
+  dinix's user database: {option}`users.users` and {option}`users.groups`
+  over the shared root init module (`rootinit.nix`), which holds the accounts
+  and renders passwd, group, shadow and nsswitch.conf for dinix and for
+  nixkube alike.
+
+  A field left null keeps the module's value: root and nobody have theirs at
+  `mkDefault`, so `users.users.root.shell` alone changes only the shell.
+*/
 {
   config,
   pkgs,
@@ -5,149 +14,72 @@
   ...
 }:
 let
-  usertype = lib.types.submodule (
-    { name, config, ... }:
+  inherit (lib) mkOption types;
+  nullable =
+    type: description:
+    mkOption {
+      type = types.nullOr type;
+      default = null;
+      inherit description;
+    };
+
+  usertype = types.submodule (
+    { name, ... }:
     {
       options = {
-        name = lib.mkOption {
-          type = lib.types.str;
+        name = mkOption {
+          type = types.str;
           default = name;
         };
-        password = lib.mkOption {
-          type = lib.types.str;
-          default = "x";
-        };
-        uid = lib.mkOption {
-          type = lib.types.int;
-        };
-        gid = lib.mkOption {
-          type = lib.types.int;
-        };
-        comment = lib.mkOption {
-          type = lib.types.str;
-          default = "";
-        };
-        homeDir = lib.mkOption {
-          type = lib.types.path;
-          default = "/home/${name}";
-        };
-        shell = lib.mkOption {
-          type = lib.types.either lib.types.path lib.types.package;
-          default = "/bin/sh";
+        uid = nullable types.int "Numeric user id.";
+        gid = nullable types.int "Numeric primary group id.";
+        comment = nullable types.str "The GECOS field.";
+        homeDir = nullable types.str "The home directory; `/home/<name>` when null and the module has none.";
+        shell = mkOption {
+          type = types.nullOr (types.either types.path types.package);
+          default = null;
           apply = x: if lib.isDerivation x then lib.getExe x else x;
+          description = "The login shell; `/bin/sh` when null and the module has none.";
         };
-        text = lib.mkOption {
-          type = lib.types.str;
-          description = "The passwd line for this account.";
-        };
-        shadowText = lib.mkOption {
-          type = lib.types.str;
-          description = ''
-            The shadow line for this account. No password can ever match it.
-
-            There is deliberately no option to set a password hash. Everything
-            dinix renders goes into the Nix store, and the store is readable by
-            every user and every process on the host. A hash there is a hash
-            published. Mount a real shadow file over this one if an account
-            has to log in with a password.
-
-            The field is `*` rather than `!`, which is what `passwd -l` writes.
-            Both refuse every password, but OpenSSH on Linux reads a leading
-            `!` as a locked account and then refuses the account outright,
-            key login included, whenever PAM is off. Measured against OpenSSH
-            10.5p1.
-          '';
-        };
-      };
-      config = {
-        text = "${config.name}:${config.password}:${toString config.uid}:${toString config.gid}:${config.comment}:${config.homeDir}:${config.shell}";
-        # login:password:lastchange:min:max:warn:inactive:expire:reserved.
-        #
-        # "*" and not "!", although both mean no password can match. On Linux
-        # OpenSSH compiles in LOCKED_PASSWD_PREFIX = "!" and nothing else, so
-        # with UsePAM off it reads "!" as a locked account and refuses every
-        # login, key or not: "User root not allowed because account is locked".
-        # "*" matches none of its patterns and no crypt output, so a key login
-        # works and a password login still cannot. Measured against OpenSSH
-        # 10.5p1, platform.c.
-        shadowText = "${config.name}:*:1::::::";
       };
     }
   );
-  grouptype = lib.types.submodule (
-    { name, config, ... }:
+
+  grouptype = types.submodule (
+    { name, ... }:
     {
       options = {
-        name = lib.mkOption {
-          type = lib.types.str;
+        name = mkOption {
+          type = types.str;
           default = name;
         };
-        gid = lib.mkOption {
-          type = lib.types.int;
-        };
-        users = lib.mkOption {
-          type = lib.types.listOf lib.types.str;
+        gid = nullable types.int "Numeric group id.";
+        users = mkOption {
+          type = types.listOf types.str;
           default = [ ];
-        };
-        text = lib.mkOption {
-          type = lib.types.str;
+          description = "Members beside the accounts whose primary group this is.";
         };
       };
-      config.text = "${config.name}:x:${toString config.gid}:${lib.concatStringsSep "," config.users}";
     }
   );
+
+  given = lib.filterAttrs (_: v: v != null);
 in
 {
-  imports = [
-    {
-      # Defaults for root and nobody user
-      config.users = lib.mapAttrsRecursive (n: v: lib.mkDefault v) {
-        users.root = {
-          uid = 0;
-          gid = 0;
-          comment = "System administrator";
-          homeDir = "/root";
-        };
-        groups.root = {
-          name = "root";
-          gid = 0;
-        };
-        users.nobody = {
-          uid = 65534;
-          gid = 65534;
-          comment = "Unprivileged account (don't use!)";
-        };
-        groups.nobody = {
-          name = "nobody";
-          gid = 65534;
-        };
-        # The same group under the other name it goes by. Programs compiled
-        # for a distribution look up one or the other and exit when it is
-        # missing: nginx asks for `nogroup` and dies with `getgrnam("nogroup")
-        # failed`, while a Debian-built package asks for `nobody`. NixOS ships
-        # user `nobody` with group `nogroup`, so both names at one gid is what
-        # matches the world around it.
-        groups.nogroup = {
-          name = "nogroup";
-          gid = 65534;
-        };
-      };
-    }
-  ];
   options.users = {
     enable = lib.mkEnableOption "a user database for this configuration";
-    users = lib.mkOption {
-      type = lib.types.attrsOf usertype;
+    users = mkOption {
+      type = types.attrsOf usertype;
       default = { };
-      description = "Accounts to put in passwd, one attribute per account.";
+      description = "Accounts to put in passwd, one attribute per account. See {option}`rootInit.users`.";
     };
-    groups = lib.mkOption {
-      type = lib.types.attrsOf grouptype;
+    groups = mkOption {
+      type = types.attrsOf grouptype;
       default = { };
-      description = "Groups to put in group, one attribute per group.";
+      description = "Groups to put in group, one attribute per group. See {option}`rootInit.groups`.";
     };
-    installAtRuntime = lib.mkOption {
-      type = lib.types.bool;
+    installAtRuntime = mkOption {
+      type = types.bool;
       default = false;
       description = ''
         How the user database reaches the container: by copying it into the
@@ -169,8 +101,8 @@ in
         wrapper.
       '';
     };
-    files = lib.mkOption {
-      type = lib.types.package;
+    files = mkOption {
+      type = types.package;
       readOnly = true;
       description = ''
         The store path holding the user database, as `etc/passwd`, `etc/group`,
@@ -194,36 +126,31 @@ in
   };
 
   config = {
+    rootInit.users = lib.mapAttrs' (
+      _: u:
+      lib.nameValuePair u.name (given {
+        inherit (u)
+          uid
+          gid
+          comment
+          shell
+          ;
+        home = u.homeDir;
+      })
+    ) config.users.users;
+    rootInit.groups = lib.mapAttrs' (
+      _: g:
+      lib.nameValuePair g.name (
+        given { inherit (g) gid; }
+        // {
+          members = g.users;
+        }
+      )
+    ) config.users.groups;
+
     users.files = config.configDir;
 
-    # Nix normalises store permissions to r--r--r--, so shadow cannot be made
-    # unreadable. That is why it never holds a hash.
-    internal.etcFiles =
-      let
-        users = lib.pipe config.users.users [
-          lib.attrValues
-          (lib.sort (x: y: x.uid < y.uid))
-        ];
-        groups = lib.pipe config.users.groups [
-          lib.attrValues
-          (lib.sort (x: y: x.gid < y.gid))
-        ];
-      in
-      {
-        "etc/passwd" = lib.concatLines (map (user: user.text) users);
-        "etc/group" = lib.concatLines (map (group: group.text) groups);
-        "etc/shadow" = lib.concatLines (map (user: user.shadowText) users);
-        # Every database this file leaves out is a database glibc has no
-        # source for. sshd then calls a real account an "invalid user",
-        # because getpwnam found nothing to read.
-        "etc/nsswitch.conf" = lib.concatLines [
-          "passwd:    files"
-          "group:     files"
-          "shadow:    files"
-          "hosts:     files dns"
-          "services:  files"
-        ];
-      };
+    internal.etcFiles = lib.mapAttrs' (name: lib.nameValuePair "etc/${name}") config.rootInit.etc;
 
     internal.usersInstallScript = lib.mkIf config.users.installAtRuntime (
       lib.throwIf (!config.users.enable)
@@ -241,10 +168,10 @@ in
 
               rsync --archive ${config.users.files}/ /
               ${lib.concatLines (
-                map (user: ''
-                  mkdir --parents ${user.homeDir}
-                  chown -R ${user.name} ${user.homeDir}
-                '') (lib.attrValues config.users.users)
+                lib.mapAttrsToList (name: user: ''
+                  mkdir --parents ${user.home}
+                  chown -R ${name} ${user.home}
+                '') (lib.filterAttrs (_: u: u.createHome) config.rootInit.users)
               )}
             ''
         )

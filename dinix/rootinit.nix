@@ -12,9 +12,11 @@
   The steps run in a fixed order: every mustExist, the dirs with parents
   first, the copies, then the links. Ids are numeric and the container's own.
 
-  The defaults ({option}`rootInit.defaults`) give accounts root and nobody,
-  their groups, passwd, group, a locked shadow, nsswitch.conf, services and
-  protocols, /tmp and /var/tmp, a home for each account, and a CA bundle.
+  Accounts root and nobody and their groups are always there, at
+  `mkDefault`. The defaults ({option}`rootInit.defaults`) copy in passwd,
+  group, a locked shadow, nsswitch.conf, services and protocols, and a CA
+  bundle, and make /tmp, /var/tmp and a home for each account. dinix turns
+  them off: it mounts {option}`rootInit.etc`'s files instead.
 */
 {
   config,
@@ -81,44 +83,46 @@ let
 
   idField = value: if value == null then "-" else toString value;
 
-  files =
-    pkgs.runCommandLocal "root-init-etc"
-      {
-        passwd = lib.concatLines (
-          map (
-            u:
-            "${u.name}:x:${toString u.value.uid}:${toString u.value.gid}:${u.value.comment}:${u.value.home}:${u.value.shell}"
-          ) (lib.sort (a: b: a.value.uid < b.value.uid) (lib.mapAttrsToList lib.nameValuePair cfg.users))
-        );
-        group = lib.concatLines (
-          lib.mapAttrsToList (
-            name: g: "${name}:x:${toString g.gid}:${lib.concatStringsSep "," g.members}"
-          ) cfg.groups
-        );
-        # `*` refuses every password and, unlike `!`, does not lock key logins in
-        # OpenSSH without PAM. No hash ever goes here: the store is world-readable.
-        shadow = lib.concatLines (lib.mapAttrsToList (name: _: "${name}:*:1::::::") cfg.users);
-        nsswitch = lib.concatLines [
-          "passwd:    files"
-          "group:     files"
-          "shadow:    files"
-          "hosts:     files dns"
-          "services:  files"
-          "protocols: files"
-        ];
-        passAsFile = [
-          "passwd"
-          "group"
-          "shadow"
-          "nsswitch"
-        ];
-      }
-      ''
-        install -D --mode 0444 "$passwdPath" $out/etc/passwd
-            install -D --mode 0444 "$groupPath" $out/etc/group
-            install -D --mode 0444 "$shadowPath" $out/etc/shadow
-            install -D --mode 0444 "$nsswitchPath" $out/etc/nsswitch.conf
-      '';
+  byId = key: lib.sort (a: b: a.value.${key} < b.value.${key});
+  users = byId "uid" (lib.mapAttrsToList lib.nameValuePair cfg.users);
+  groups = byId "gid" (lib.mapAttrsToList lib.nameValuePair cfg.groups);
+
+  etc = {
+    passwd = lib.concatLines (
+      map (
+        u:
+        "${u.name}:x:${toString u.value.uid}:${toString u.value.gid}:${u.value.comment}:${u.value.home}:${u.value.shell}"
+      ) users
+    );
+    group = lib.concatLines (
+      map (g: "${g.name}:x:${toString g.value.gid}:${lib.concatStringsSep "," g.value.members}") groups
+    );
+    # `*` refuses every password. `!` does too, but OpenSSH on Linux reads a
+    # leading `!` as a locked account and, with PAM off, refuses key logins as
+    # well (OpenSSH 10.5p1, platform.c). No hash ever goes here: the store is
+    # world-readable.
+    shadow = lib.concatLines (map (u: "${u.name}:*:1::::::") users);
+    # A database left out has no source in glibc: sshd then calls a real
+    # account an "invalid user".
+    "nsswitch.conf" = lib.concatLines [
+      "passwd:    files"
+      "group:     files"
+      "shadow:    files"
+      "hosts:     files dns"
+      "services:  files"
+      "protocols: files"
+    ];
+  };
+
+  # Files, not links to each writeText: a copy step reads its source with no
+  # symlink followed.
+  files = pkgs.runCommandLocal "root-init-etc" { } (
+    lib.concatLines (
+      lib.mapAttrsToList (
+        name: text: "install -D --mode 0444 ${pkgs.writeText "root-init-${name}" text} $out/etc/${name}"
+      ) etc
+    )
+  );
 
   checked =
     let
@@ -230,10 +234,16 @@ in
       description = "Symlinks, keyed by path, to their target. One already there must have the same target.";
     };
 
+    etc = mkOption {
+      type = types.attrsOf types.str;
+      readOnly = true;
+      description = "The text of passwd, group, shadow and nsswitch.conf, keyed by file name.";
+    };
+
     files = mkOption {
       type = types.package;
       readOnly = true;
-      description = "The store path that holds the rendered etc/passwd, group, shadow and nsswitch.conf.";
+      description = "The store path that holds {option}`rootInit.etc` as etc/passwd, group, shadow and nsswitch.conf.";
     };
 
     init = mkOption {
@@ -250,7 +260,7 @@ in
   };
 
   config.rootInit = lib.mkMerge [
-    (lib.mkIf cfg.defaults {
+    {
       users = lib.mapAttrsRecursive (_: lib.mkDefault) {
         root = {
           uid = 0;
@@ -272,6 +282,8 @@ in
         nobody.gid = 65534;
         nogroup.gid = 65534;
       };
+    }
+    (lib.mkIf cfg.defaults {
       copies = {
         "/etc/passwd".source = "${files}/etc/passwd";
         "/etc/group".source = "${files}/etc/group";
@@ -300,7 +312,7 @@ in
         "${cfg.caCertificates}/etc/ssl/certs/ca-bundle.crt";
     })
     {
-      inherit files;
+      inherit etc files;
 
       init =
         assert checked;
