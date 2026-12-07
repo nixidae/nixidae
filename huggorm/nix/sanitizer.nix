@@ -254,6 +254,21 @@ assert lib.assertMsg (
     // lib.optionalAttrs isAddress { ASAN_OPTIONS = "detect_leaks=0"; }
     // lib.optionalAttrs (freeThreaded != null) { TSAN_OPTIONS = "report_bugs=0"; };
 
+  # Derivation attributes for that build: under TSAN, its builder runs with
+  # no ASLR, for the reason `testPrefix` gives. The preload reaches every
+  # wrapper script a phase runs; on some builders `pyproject-build` got its
+  # own path and `-e` as arguments (nixidae/nixidae#1638).
+  buildAttrs =
+    drv:
+    lib.optionalAttrs isThread {
+      realBuilder = "${util-linux}/bin/setarch";
+      args = [
+        "-R"
+        drv.drvAttrs.builder
+      ]
+      ++ drv.drvAttrs.args;
+    };
+
   # Shell words in front of a test command, or "". TSAN re-execs a
   # process whose memory layout high-entropy ASLR breaks, and that re-exec
   # gives a shebang script its own path twice: pytest then collected

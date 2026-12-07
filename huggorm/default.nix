@@ -400,16 +400,20 @@ let
             if sanitizer == null then
               plain
             else
-              plain.overrideAttrs (old: {
-                env =
-                  (old.env or { })
-                  // {
-                    NIX_CFLAGS_COMPILE = sanitizer.flags;
-                    NIX_CFLAGS_LINK = sanitizer.linkFlag;
-                  }
-                  // sanitizer.buildEnv;
-                dontStrip = true;
-              });
+              plain.overrideAttrs (
+                old:
+                {
+                  env =
+                    (old.env or { })
+                    // {
+                      NIX_CFLAGS_COMPILE = sanitizer.flags;
+                      NIX_CFLAGS_LINK = sanitizer.linkFlag;
+                    }
+                    // sanitizer.buildEnv;
+                  dontStrip = true;
+                }
+                // sanitizer.buildAttrs plain
+              );
           # The same build under clang, with every warning an error. gcc's
           # -Wall misses what clang warns about (-Wbraced-scalar-init, 30
           # of them once), and clang is what a darwin lane and clangd
