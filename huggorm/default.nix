@@ -79,6 +79,16 @@ let
     # hold.
     defaultLane = aliases.latest.lane;
 
+    # The newest release lane with wheels. PyPA's image lacks the compiler a
+    # newer Nix needs (`#embed`), so it can be older than the default lane.
+    wheelLane = lib.last (
+      lib.sort (a: b: lib.versionOlder nixes.${a}.minor nixes.${b}.minor) (
+        lib.attrNames (
+          lib.filterAttrs (_: v: v.fork or null == null && !(v.master or false) && v.wheels or true) nixes
+        )
+      )
+    );
+
     # Each release Nix's `major.minor`, oldest first, from `nix/versions.nix`
     # and not from the pin, so every pin shares the declarations' gates. The
     # master lane states none: it moves, and a gate is a name in declare.py.
@@ -644,7 +654,6 @@ let
       huggorm-bindings-clang
       huggorm
       huggorm-generated
-      manylinux
       nix-tcp-store
       nix-tcp-store-check
       uds-local-fs-check
@@ -653,6 +662,7 @@ let
       suite
       test
       ;
+    inherit (lanes.${wheelLane}) manylinux;
 
     # nix build --file . checks.every-nix-src
     #
@@ -1001,5 +1011,7 @@ in
   lib.defaultLane = internal.defaultLane;
   # The names in `lanes` of `nixVersions.stable` and `nixVersions.latest`.
   lib.aliases = internal.lib.mapAttrs (_: a: a.lane) internal.aliases;
+  # The name in `lanes` of the newest release lane that builds wheels.
+  lib.wheelLane = internal.wheelLane;
   inherit internal;
 }

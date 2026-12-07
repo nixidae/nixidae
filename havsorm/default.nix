@@ -129,7 +129,7 @@ let
     # relative import.
     bundle =
       let
-        manylinux = huggorm.lanes.${huggorm.lib.defaultLane}.manylinux;
+        manylinux = huggorm.lanes.${huggorm.lib.wheelLane}.manylinux;
         wheel = havsorm.dist;
         venv = "${venvSaltMinion}/usr/lib/venv-salt-minion";
       in
