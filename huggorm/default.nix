@@ -98,6 +98,7 @@ let
         );
       in
       {
+        inherit sorted;
         base = lib.head sorted;
         newest = (lib.last sorted).minor;
         gates = lib.sort lib.versionOlder (
@@ -106,11 +107,25 @@ let
       };
     gateName = at: "NIX_${lib.replaceStrings [ "." ] [ "_" ] at}";
 
-    # The gates the default lane holds true, and the ones it holds false:
-    # what `mypy.ini` states, since the tree is checked against that lane.
     defaultMinor = (nixes // fallen).${defaultLane}.minor;
-    gatesHeldTrue = lib.filter (at: lib.versionAtLeast defaultMinor at) minors.gates;
-    gatesHeldFalse = lib.filter (at: !(lib.versionAtLeast defaultMinor at)) minors.gates;
+
+    # The gate lines `mypy.ini` may state for an editor: one release lane's
+    # in `nix/versions.nix`. `check` passes the default lane's on the command
+    # line, which replaces them, so a pin that moves `latest` leaves
+    # `mypy.ini` true.
+    mypyIniViews = map (
+      minor:
+      let
+        held = lib.filter (at: lib.versionAtLeast minor at) minors.gates;
+        notHeld = lib.filter (at: !(lib.versionAtLeast minor at)) minors.gates;
+      in
+      {
+        inherit minor;
+        lines =
+          lib.optional (held != [ ]) "always_true = ${lib.concatMapStringsSep ", " gateName held}"
+          ++ [ "always_false = ${lib.concatMapStrings (at: "${gateName at}, ") notHeld}DETERMINATE" ];
+      }
+    ) (lib.unique (map (v: v.minor) minors.sorted));
 
     # What a type checker holds constant for the Nix `minor`. It never
     # evaluates a comparison, only a name it is told about.
@@ -788,23 +803,25 @@ let
         # and the emitted package lives in the store, so each is its
         # own run under the same configuration.
         echo "--- typecheck: every tree mypy.ini names ---"
-        zuban mypy --python-executable "${ourPython}/lib/venv/bin/python3"
-        # An editor reads `mypy.ini`, so it names the gates itself, as the
-        # default lane holds them.
-        ${lib.optionalString (gatesHeldTrue != [ ]) ''
-          grep --quiet --line-regexp --fixed-strings \
-            "always_true = ${lib.concatMapStringsSep ", " gateName gatesHeldTrue}" mypy.ini || {
-            echo "mypy.ini: always_true must name ${toString (map gateName gatesHeldTrue)}" >&2
-            exit 1
-          }
-        ''}
-        grep --quiet --line-regexp --fixed-strings \
-          "always_false = ${
-            lib.concatMapStrings (at: "${gateName at}, ") gatesHeldFalse
-          }DETERMINATE" mypy.ini || {
-          echo "mypy.ini: always_false must name ${toString (map gateName gatesHeldFalse)} DETERMINATE" >&2
+        zuban mypy --python-executable "${ourPython}/lib/venv/bin/python3" \
+          ${checkerFlags defaultMinor null}
+        # An editor reads `mypy.ini`, so it names one release lane's gates.
+        if ! { ${
+          lib.concatMapStringsSep " || " (
+            view:
+            "{ ${
+              lib.concatMapStringsSep " && " (
+                line: "grep --quiet --line-regexp --fixed-strings ${lib.escapeShellArg line} mypy.ini"
+              ) view.lines
+            }; }"
+          ) mypyIniViews
+        }; }; then
+          echo "mypy.ini: always_true and always_false must state one release lane's gates:" >&2
+          ${lib.concatMapStrings (
+            view: "echo ${lib.escapeShellArg "  ${view.minor}: ${lib.concatStringsSep "; " view.lines}"} >&2\n"
+          ) mypyIniViews}
           exit 1
-        }
+        fi
         # The declarations branch on the gates and the fork, so every
         # other Nix gets a run of its own. The suite and the generated
         # surface need no such run here: each version's own build
