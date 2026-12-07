@@ -796,6 +796,10 @@ public:
 class LogTap : public JsonResults<LogTap, TraceContext<>>
 {
 public:
+    // The `result` below hides the JSON overload `JsonResults` overrides;
+    // clang's `-Woverloaded-virtual` refuses that.
+    using JsonResults<LogTap, TraceContext<>>::result;
+
     /**
      * Every override has the same two lines: route, and forward what
      * nobody took.
