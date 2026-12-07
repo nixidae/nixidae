@@ -1,11 +1,14 @@
-//! Makes the directories a service tree needs before dinit starts it.
+//! Makes the directories, files and links a service tree needs before dinit
+//! starts it.
 //!
 //! There is deliberately no way to run a program from here. The whole point of
 //! this binary over a shell is that an image containing it gains nothing that
 //! can execute anything else. Adding an `exec` step would throw that away.
 
 use std::fs;
+use std::io::Write;
 use std::os::unix::fs::MetadataExt;
+use std::os::unix::fs::OpenOptionsExt;
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::process::ExitCode;
@@ -145,7 +148,91 @@ fn apply(step: &Step) -> Result<(), String> {
 
             Ok(())
         }
+
+        Step::Copy {
+            path,
+            source,
+            mode,
+            uid,
+            gid,
+        } => copy(path, source, *mode, *uid, *gid),
+
+        Step::Link { path, target } => {
+            let shown = path.display();
+            if let Some(parent) = path.parent() {
+                fs::create_dir_all(parent)
+                    .map_err(|error| format!("creating {}: {error}", parent.display()))?;
+            }
+            match std::os::unix::fs::symlink(target, path) {
+                Ok(()) => Ok(()),
+                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+                    let there = fs::read_link(path)
+                        .map_err(|_| format!("{shown} is there and is not a link"))?;
+                    if &there == target {
+                        Ok(())
+                    } else {
+                        Err(format!(
+                            "{shown} is there and links to {}, not {}",
+                            there.display(),
+                            target.display()
+                        ))
+                    }
+                }
+                Err(error) => Err(format!("linking {shown}: {error}")),
+            }
+        }
     }
+}
+
+/// Write the copy beside its target and rename it over: whatever is at the
+/// target, a link included, is replaced and never written through. Owner
+/// first, then mode, because chown clears the set-id bits.
+fn copy(
+    path: &Path,
+    source: &Path,
+    mode: u32,
+    uid: Option<u32>,
+    gid: Option<u32>,
+) -> Result<(), String> {
+    let shown = path.display();
+    let content =
+        fs::read(source).map_err(|error| format!("reading {}: {error}", source.display()))?;
+    let parent = path
+        .parent()
+        .ok_or_else(|| format!("{shown} has no parent directory"))?;
+    fs::create_dir_all(parent)
+        .map_err(|error| format!("creating {}: {error}", parent.display()))?;
+    let name = path
+        .file_name()
+        .ok_or_else(|| format!("{shown} names no file"))?;
+    let mut temp_name = std::ffi::OsString::from(".dinix-init-");
+    temp_name.push(name);
+    let temp = parent.join(temp_name);
+    let written = (|| {
+        let mut file = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(0o600)
+            .open(&temp)
+            .map_err(|error| format!("creating {}: {error}", temp.display()))?;
+        file.write_all(&content)
+            .map_err(|error| format!("writing {}: {error}", temp.display()))?;
+        let current = file
+            .metadata()
+            .map_err(|error| format!("checking {}: {error}", temp.display()))?;
+        if !owner_matches(current.uid(), current.gid(), uid, gid) {
+            std::os::unix::fs::fchown(&file, uid, gid).map_err(|error| {
+                format!("setting owner on {shown}: {error} (only root may do this)")
+            })?;
+        }
+        file.set_permissions(fs::Permissions::from_mode(mode))
+            .map_err(|error| format!("setting mode on {shown}: {error}"))?;
+        fs::rename(&temp, path).map_err(|error| format!("replacing {shown}: {error}"))
+    })();
+    if written.is_err() {
+        let _ = fs::remove_file(&temp);
+    }
+    written
 }
 
 #[cfg(test)]
@@ -168,6 +255,55 @@ mod tests {
     fn differing_owner_needs_chown() {
         assert!(!owner_matches(1000, 100, Some(0), Some(100)));
         assert!(!owner_matches(1000, 100, Some(1000), Some(0)));
+    }
+
+    fn scratch(name: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("dinix-init-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn copy_replaces_a_link_without_writing_through_it() {
+        let dir = scratch("copy");
+        let outside = dir.join("outside");
+        fs::write(&outside, "node file\n").unwrap();
+        let source = dir.join("source");
+        fs::write(&source, "root:x:0:0::/root:/bin/sh\n").unwrap();
+        let target = dir.join("etc/passwd");
+        fs::create_dir_all(dir.join("etc")).unwrap();
+        std::os::unix::fs::symlink(&outside, &target).unwrap();
+
+        apply(&Step::Copy {
+            path: target.clone(),
+            source,
+            mode: 0o644,
+            uid: None,
+            gid: None,
+        })
+        .unwrap();
+
+        assert_eq!(fs::read_to_string(&outside).unwrap(), "node file\n");
+        let found = fs::symlink_metadata(&target).unwrap();
+        assert!(found.is_file());
+        assert_eq!(found.permissions().mode() & 0o7777, 0o644);
+        assert_eq!(fs::read_dir(dir.join("etc")).unwrap().count(), 1);
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn link_passes_only_with_the_same_target() {
+        let dir = scratch("link");
+        let path = dir.join("bin/sh");
+        let step = |target: &str| Step::Link {
+            path: path.clone(),
+            target: target.into(),
+        };
+        apply(&step("/nix/store/x-bash/bin/bash")).unwrap();
+        apply(&step("/nix/store/x-bash/bin/bash")).unwrap();
+        assert!(apply(&step("/bin/dash")).is_err());
+        fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

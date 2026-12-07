@@ -31,6 +31,18 @@ pub enum Step {
     /// Check something is already there. Nothing is created; this is how a
     /// missing mount is caught before a service starts and fails obscurely.
     MustExist { path: PathBuf, kind: Kind },
+    /// Replace the file at `path` with a copy of `source`: one file, written
+    /// beside it and renamed over whatever is there.
+    Copy {
+        path: PathBuf,
+        source: PathBuf,
+        mode: u32,
+        uid: Option<u32>,
+        gid: Option<u32>,
+    },
+    /// A symlink at `path`. One already there with the same target passes;
+    /// anything else there is an error.
+    Link { path: PathBuf, target: PathBuf },
 }
 
 #[derive(Debug)]
@@ -57,9 +69,13 @@ impl fmt::Display for ParseError {
 /// must-exist -> /data     -> dir
 /// dir        -> /run/sshd -> 0755 -> 0 -> 0
 /// dir        -> /var/log  -> 0755 -> - -> -
+/// copy       -> /etc/passwd -> /nix/store/...-etc/passwd -> 0644 -> 0 -> 0
+/// link       -> /bin/sh   -> /nix/store/...-bash/bin/bash
 /// ```
 ///
-/// A `-` for uid or gid leaves that owner alone.
+/// A `-` for uid or gid leaves that owner alone. NRI applies the same steps
+/// from a StorePaths resource (nixkube `src/nri/rootinit.py`); a step this
+/// parser does not know fails the whole spec rather than being skipped.
 pub fn parse(input: &str) -> Result<Vec<Step>, ParseError> {
     parse_with(input, &|name| std::env::var(name).ok())
 }
@@ -132,6 +148,40 @@ pub fn parse_with(
                             return Err(fail(format!("kind {other:?} is not any, dir or file")))
                         }
                     },
+                });
+            }
+            "copy" => {
+                if fields.len() != 6 {
+                    return Err(fail(format!(
+                        "copy takes 5 fields (path, source, mode, uid, gid), got {}",
+                        fields.len() - 1
+                    )));
+                }
+                if fields[1].is_empty() || fields[2].is_empty() {
+                    return Err(fail("empty path".to_string()));
+                }
+                steps.push(Step::Copy {
+                    path: path(fields[1])?,
+                    source: path(fields[2])?,
+                    mode: u32::from_str_radix(fields[3], 8)
+                        .map_err(|_| fail(format!("mode {:?} is not octal", fields[3])))?,
+                    uid: parse_id(fields[4]).map_err(fail)?,
+                    gid: parse_id(fields[5]).map_err(fail)?,
+                });
+            }
+            "link" => {
+                if fields.len() != 3 {
+                    return Err(fail(format!(
+                        "link takes 2 fields (path, target), got {}",
+                        fields.len() - 1
+                    )));
+                }
+                if fields[1].is_empty() || fields[2].is_empty() {
+                    return Err(fail("empty path".to_string()));
+                }
+                steps.push(Step::Link {
+                    path: path(fields[1])?,
+                    target: path(fields[2])?,
                 });
             }
             other => return Err(fail(format!("unknown step {other:?}"))),
@@ -233,6 +283,38 @@ mod tests {
     #[test]
     fn rejects_a_short_line() {
         assert!(parse("dir\t/run\t0755").is_err());
+    }
+
+    #[test]
+    fn parses_a_copy() {
+        let steps = parse("copy\t/etc/passwd\t/nix/store/x-etc/passwd\t0644\t0\t-").unwrap();
+        assert_eq!(
+            steps,
+            vec![Step::Copy {
+                path: PathBuf::from("/etc/passwd"),
+                source: PathBuf::from("/nix/store/x-etc/passwd"),
+                mode: 0o644,
+                uid: Some(0),
+                gid: None,
+            }]
+        );
+    }
+
+    #[test]
+    fn parses_a_link() {
+        let steps = parse("link\t/bin/sh\t/nix/store/x-bash/bin/bash").unwrap();
+        assert_eq!(
+            steps,
+            vec![Step::Link {
+                path: PathBuf::from("/bin/sh"),
+                target: PathBuf::from("/nix/store/x-bash/bin/bash"),
+            }]
+        );
+    }
+
+    #[test]
+    fn rejects_a_copy_without_owners() {
+        assert!(parse("copy\t/etc/passwd\t/nix/store/x\t0644").is_err());
     }
 
     #[test]

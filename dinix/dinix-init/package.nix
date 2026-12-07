@@ -25,7 +25,7 @@ rustPlatform.buildRustPackage {
   stripAllList = [ "bin" ];
 
   meta = {
-    description = "Creates the directories a dinit service tree needs, and nothing else";
+    description = "Creates the directories, files and links a dinit service tree needs, and nothing else";
     mainProgram = "dinix-init";
     license = lib.licenses.asl20;
   };
