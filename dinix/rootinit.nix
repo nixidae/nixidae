@@ -5,7 +5,7 @@
   filesystem, as steps for dinix-init and for nixkube's NRI (RFC-009
   Proposal 7). The same steps render two ways:
 
-  - {option}`rootInit.init`: the shape a nixkube StorePaths resource holds in
+  - {option}`rootInit.init`: the shape a nixkube NixKubeBundle holds in
     `spec.init.<system>`.
   - {option}`rootInit.specText`: dinix-init's spec (`dinix-init/src/spec.rs`).
 
@@ -249,7 +249,7 @@ in
     init = mkOption {
       type = types.attrs;
       readOnly = true;
-      description = "The steps as a StorePaths resource holds them in `spec.init.<system>`.";
+      description = "The steps as a NixKubeBundle holds them in `spec.init.<system>`.";
     };
 
     specText = mkOption {

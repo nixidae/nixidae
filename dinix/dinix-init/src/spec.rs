@@ -74,7 +74,7 @@ impl fmt::Display for ParseError {
 /// ```
 ///
 /// A `-` for uid or gid leaves that owner alone. NRI applies the same steps
-/// from a StorePaths resource (nixkube `src/nri/rootinit.py`); a step this
+/// from a NixKubeBundle (nixkube `src/nri/rootinit.py`); a step this
 /// parser does not know fails the whole spec rather than being skipped.
 pub fn parse(input: &str) -> Result<Vec<Step>, ParseError> {
     parse_with(input, &|name| std::env::var(name).ok())
