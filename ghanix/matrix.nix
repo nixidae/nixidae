@@ -62,6 +62,10 @@ rec {
     `setup`
     : Steps that check out the tree and install Nix
 
+    `ghanix`
+    : ghanix options for the job, such as `nix.install` in place of a setup
+      step (default `{ }`)
+
     `job`
     : Name of the job (default `cases`)
 
@@ -85,13 +89,16 @@ rec {
 
     `forGroup group job`
     : `job` with `needs` on the cases job and an `if` that skips it when its
-      group is empty. GitHub fails a job whose matrix is an empty list, so
-      every job that reads a group needs this.
+      group is empty, joined with `&&` to the job's own `if`. GitHub fails a
+      job whose matrix is an empty list, so every job that reads a group
+      needs this. A job with no matrix takes it too, to run only when
+      `select` names its group.
   */
   dynamicMatrix =
     {
       cases,
       setup,
+      ghanix ? { },
       job ? "cases",
       runsOn ? "ubuntu-24.04",
     }:
@@ -103,6 +110,11 @@ rec {
       jobs.${job} = {
         runs-on = runsOn;
         timeout-minutes = 20;
+        # It evaluates and builds nothing, so it needs no room.
+        ghanix = lib.mkMerge [
+          { freeDiskSpace.enable = false; }
+          ghanix
+        ];
         outputs.cases = "\${{ steps.cases.outputs.cases }}";
         steps = setup ++ [
           {
@@ -129,10 +141,14 @@ rec {
 
       forGroup =
         group: attrs:
+        let
+          nonEmpty = "join(${groupExpr group}, '') != ''";
+        in
         attrs
         // {
           needs = lib.toList (attrs.needs or [ ]) ++ [ job ];
-          "if" = "join(${groupExpr group}, '') != ''";
+          # A job's own `if` must be a bare expression, not one in `${{ }}`.
+          "if" = if attrs ? "if" then "(${attrs."if"}) && ${nonEmpty}" else nonEmpty;
         };
     };
 }
