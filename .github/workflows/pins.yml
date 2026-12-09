@@ -9,6 +9,8 @@
 #   head of `pins/daily`, set main's two pins to it, lock the sources and push
 #   main. A push with the run's own token starts no workflow, so it dispatches
 #   `josh export` and `checks` itself.
+# - after either: `ci sweep` deletes each `ci/` branch whose runs ended over a
+#   day ago (pkgs/ci).
 name: pins
 
 on:
@@ -56,3 +58,10 @@ jobs:
           COMMAND: ${{ inputs.command || (github.event.schedule == '17 1 * * *' && 'bump' || 'land') }}
         run: nix run --file . pins -- "$COMMAND"
         timeout-minutes: 40
+      # A `ci run` branch whose run never reached its delete job.
+      - name: Sweep stale ci/ branches
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: nix run --file . ci-cli -- sweep
+        timeout-minutes: 10
