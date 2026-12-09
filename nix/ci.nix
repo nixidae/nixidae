@@ -89,6 +89,26 @@ let
       workflow_dispatch = on.workflow_dispatch or null;
     };
 
+  # A run on a `ci/` branch tests one commit by hand (`ci run`), and the
+  # branch exists only for that run. This job deletes it when the run ends,
+  # whatever the outcome. One branch per dispatch, so no other run needs it.
+  deleteScratchBranch = jobs: {
+    needs = lib.attrNames jobs;
+    "if" = "always() && startsWith(github.ref, 'refs/heads/ci/')";
+    runs-on = "ubuntu-24.04";
+    timeout-minutes = 5;
+    permissions.contents = "write";
+    steps = [
+      {
+        name = "Delete the scratch branch";
+        # No checkout, so the source's directory does not exist.
+        working-directory = ".";
+        env.GH_TOKEN = "\${{ github.token }}";
+        run = ''gh api --method DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$GITHUB_REF_NAME"'';
+      }
+    ];
+  };
+
   place =
     source: workflow:
     workflow
@@ -96,11 +116,15 @@ let
       name = "${source}: ${workflow.name or "CI"}";
       on = triggers "${source}: ${workflow.name or "CI"}" workflow.on;
       defaults = lib.recursiveUpdate (workflow.defaults or { }) { run.working-directory = source; };
-      jobs = lib.mapAttrs (
-        _: job:
-        job
-        // lib.optionalAttrs (job ? steps) { steps = afterNixInstall (map (placeStep source) job.steps); }
-      ) workflow.jobs;
+      jobs =
+        lib.mapAttrs (
+          _: job:
+          job
+          // lib.optionalAttrs (job ? steps) { steps = afterNixInstall (map (placeStep source) job.steps); }
+        ) workflow.jobs
+        // {
+          delete-scratch-branch = deleteScratchBranch workflow.jobs;
+        };
     };
 
   workflows = lib.concatMapAttrs (

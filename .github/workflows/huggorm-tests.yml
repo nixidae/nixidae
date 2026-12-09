@@ -81,6 +81,23 @@ jobs:
     - name: Lint, typecheck, clang -Werror
       run: nix build --file . checks.lint-types --no-link --print-build-logs
     timeout-minutes: 120
+  delete-scratch-branch:
+    if: always() && startsWith(github.ref, 'refs/heads/ci/')
+    needs:
+    - cases
+    - check
+    - free-threaded
+    - suite
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    steps:
+    - env:
+        GH_TOKEN: ${{ github.token }}
+      name: Delete the scratch branch
+      run: gh api --method DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$GITHUB_REF_NAME"
+      working-directory: .
+    timeout-minutes: 5
   free-threaded:
     env:
       LANE: ${{ matrix.lane }}

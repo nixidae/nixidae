@@ -27,6 +27,20 @@ jobs:
       name: Build until idle
       run: sudo /nix/.pynixd/idle-guard --wait "$IDLE_SECONDS"
     timeout-minutes: 360
+  delete-scratch-branch:
+    if: always() && startsWith(github.ref, 'refs/heads/ci/')
+    needs:
+    - builder
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    steps:
+    - env:
+        GH_TOKEN: ${{ github.token }}
+      name: Delete the scratch branch
+      run: gh api --method DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$GITHUB_REF_NAME"
+      working-directory: .
+    timeout-minutes: 5
 name: 'pynixd: builder'
 'on':
   workflow_dispatch:

@@ -4,6 +4,42 @@ defaults:
   run:
     working-directory: nanopynix
 jobs:
+  delete-scratch-branch:
+    if: always() && startsWith(github.ref, 'refs/heads/ci/')
+    needs:
+    - last-green
+    - static-checks
+    - test-asan-determinate
+    - test-asan-git
+    - test-asan-nix_2_34
+    - test-asan-nix_2_35
+    - test-darwin-nix_2_34
+    - test-determinate
+    - test-git
+    - test-nix_2_34
+    - test-nix_2_35
+    - test-nogc-determinate
+    - test-nogc-git
+    - test-nogc-nix_2_34
+    - test-nogc-nix_2_35
+    - test-tsan-determinate
+    - test-tsan-git
+    - test-tsan-nix_2_34
+    - test-tsan-nix_2_35
+    - test-ubsan-determinate
+    - test-ubsan-git
+    - test-ubsan-nix_2_34
+    - test-ubsan-nix_2_35
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    steps:
+    - env:
+        GH_TOKEN: ${{ github.token }}
+      name: Delete the scratch branch
+      run: gh api --method DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$GITHUB_REF_NAME"
+      working-directory: .
+    timeout-minutes: 5
   last-green:
     if: github.ref == 'refs/heads/main' && !cancelled()
     needs:

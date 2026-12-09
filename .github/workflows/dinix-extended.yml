@@ -51,6 +51,20 @@ jobs:
       run: nix build --file .. dinix.checksExtended --no-link --print-build-logs --keep-going
       timeout-minutes: 330
     timeout-minutes: 350
+  delete-scratch-branch:
+    if: always() && startsWith(github.ref, 'refs/heads/ci/')
+    needs:
+    - checks
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    steps:
+    - env:
+        GH_TOKEN: ${{ github.token }}
+      name: Delete the scratch branch
+      run: gh api --method DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$GITHUB_REF_NAME"
+      working-directory: .
+    timeout-minutes: 5
 name: 'dinix: extended'
 'on':
   schedule:

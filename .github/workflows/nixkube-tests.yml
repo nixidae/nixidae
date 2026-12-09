@@ -233,6 +233,32 @@ jobs:
         nix run --file . internal.treefmt
         git diff --exit-code -- .
     timeout-minutes: 30
+  delete-scratch-branch:
+    if: always() && startsWith(github.ref, 'refs/heads/ci/')
+    needs:
+    - build-amd64
+    - build-arm64
+    - build-manifests
+    - check
+    - release
+    - test-qemu
+    - test-qemu-ci
+    - test-qemu-ci-cache
+    - test-qemu-ci-pynixd
+    - test-qemu-ci-pynixd-daemonless
+    - test-qemu-ci-pynixd-daemonless-hoststore
+    - test-qemu-ci-pynixd-daemonless-hoststore-cache
+    - tested
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    steps:
+    - env:
+        GH_TOKEN: ${{ github.token }}
+      name: Delete the scratch branch
+      run: gh api --method DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$GITHUB_REF_NAME"
+      working-directory: .
+    timeout-minutes: 5
   release:
     if: startsWith(github.ref, 'refs/tags/nixkube/v')
     needs:

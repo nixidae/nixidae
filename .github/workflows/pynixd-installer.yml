@@ -144,6 +144,27 @@ jobs:
       run: pynixd gha-cache wait --socket /nix/var/nix/daemon-socket/socket
       timeout-minutes: 30
     timeout-minutes: 30
+  delete-scratch-branch:
+    if: always() && startsWith(github.ref, 'refs/heads/ci/')
+    needs:
+    - cache-read
+    - cache-write
+    - publish
+    - publish-darwin
+    - runner
+    - runner-darwin
+    - tarball
+    - tarball-darwin
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    steps:
+    - env:
+        GH_TOKEN: ${{ github.token }}
+      name: Delete the scratch branch
+      run: gh api --method DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$GITHUB_REF_NAME"
+      working-directory: .
+    timeout-minutes: 5
   publish:
     concurrency:
       cancel-in-progress: false

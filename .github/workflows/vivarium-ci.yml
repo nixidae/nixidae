@@ -113,6 +113,120 @@ jobs:
       run: nix build --no-link --print-build-logs --keep-going --file . checks.ruff checks.check-scripts checks.docs checks.docs-site checks.link-refusals checks.persist-refusals checks.check-python checks.check-k8s-images checks.check-k8s-config checks.ci-set packages.agent.tests
       timeout-minutes: 20
     timeout-minutes: 30
+  delete-scratch-branch:
+    if: always() && startsWith(github.ref, 'refs/heads/ci/')
+    needs:
+    - backends
+    - checks
+    - direct-kernel
+    - eval
+    - features
+    - kernel
+    - sessions
+    - test-agent-output
+    - test-artifacts
+    - test-artifacts-container
+    - test-artifacts-krun
+    - test-artifacts-owner
+    - test-artifacts-owner-container
+    - test-artifacts-owner-krun
+    - test-artifacts-uml
+    - test-boot-counting
+    - test-browser
+    - test-container
+    - test-containerd
+    - test-containerd-krun
+    - test-containerd-zero-layers
+    - test-crio
+    - test-dinix
+    - test-dinix-container
+    - test-forward
+    - test-forward-container
+    - test-forward-krun
+    - test-forward-router
+    - test-forward-uml
+    - test-forward-vsock
+    - test-frr-clos
+    - test-fuse
+    - test-fuse-krun
+    - test-fuse-uml
+    - test-give
+    - test-iperf
+    - test-ipsec
+    - test-k8s
+    - test-k8s-add
+    - test-k8s-add-routed
+    - test-k8s-devenv
+    - test-k8s-devenv-kept
+    - test-k8s-ha
+    - test-k8s-host
+    - test-k8s-kept
+    - test-k8s-krun
+    - test-k8s-lb
+    - test-k8s-pull
+    - test-k8s-smp
+    - test-kept-container
+    - test-kept-krun
+    - test-kept-qemu
+    - test-lab
+    - test-lan
+    - test-lan-vsock
+    - test-lan-vsock-container
+    - test-lan-vsock-krun
+    - test-link
+    - test-memory
+    - test-nix-db
+    - test-oob
+    - test-oob-gateway
+    - test-oob-routeros
+    - test-oob-sonic
+    - test-oob-uml
+    - test-pytest-coverage
+    - test-pytest-host
+    - test-pytest-pool
+    - test-pytest-pool-xdist
+    - test-pytest-worker
+    - test-pytest-worker-dinix
+    - test-pytest-worker-dinix-krun
+    - test-reboot
+    - test-reboot-krun
+    - test-reclaim-krun
+    - test-router
+    - test-router-krun
+    - test-router-network
+    - test-router-qemu
+    - test-routeros
+    - test-routeros-bgp
+    - test-routeros-lab
+    - test-routeros-router
+    - test-screen
+    - test-segment-cut
+    - test-segment-mtu
+    - test-sonic
+    - test-sonic-router
+    - test-suse-ansible
+    - test-suse-nix
+    - test-tpm-unlock
+    - test-uplink-iperf
+    - test-uplink-iperf-router
+    - test-uplink-offline
+    - test-vyos-bgp
+    - test-vyos-oob
+    - test-vyos-oob-vrf
+    - test-vyos-router
+    - test-vyos-uml
+    - test-web-devenv
+    - test-web-devenv-own
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    steps:
+    - env:
+        GH_TOKEN: ${{ github.token }}
+      name: Delete the scratch branch
+      run: gh api --method DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$GITHUB_REF_NAME"
+      working-directory: .
+    timeout-minutes: 5
   direct-kernel:
     if: (github.event_name != 'workflow_dispatch' || inputs.jobs == '' || contains(format(',{0},', inputs.jobs), ',direct-kernel,'))
     runs-on: ubuntu-24.04
