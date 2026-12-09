@@ -145,6 +145,8 @@ rec {
     builtins.attrNames (pkgs.lib.filterAttrs (_: workflow: workflow.on ? schedule) ci.workflows)
   );
   pins = pkgs.callPackage ./pkgs/pins { inherit lock-subtrees; };
+  # `ci run` and `ci sweep`; `ci` is the workflow set above.
+  ci-cli = pkgs.callPackage ./pkgs/ci { };
 
   # The files every source shares. nix/shared-config.nix.
   sharedConfig = import ./nix/shared-config.nix {
