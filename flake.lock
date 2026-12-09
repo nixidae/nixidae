@@ -33,6 +33,23 @@
         "type": "github"
       }
     },
+    "argcomplete": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796823663,
+        "narHash": "sha256-ZWlbPm1WvUszDAP8gjPv8OphUq2d5eL3xnt0rEh8vDk=",
+        "owner": "Lillecarl",
+        "repo": "argcomplete",
+        "rev": "58946157679453c47eaa452001b1ae3820e5c67c",
+        "type": "github"
+      },
+      "original": {
+        "owner": "Lillecarl",
+        "ref": "octopus",
+        "repo": "argcomplete",
+        "type": "github"
+      }
+    },
     "bdwgc-determinate": {
       "flake": false,
       "locked": {
@@ -236,6 +253,7 @@
       "inputs": {
         "adios": "adios",
         "anyio": "anyio",
+        "argcomplete": "argcomplete",
         "bdwgc-determinate": "bdwgc-determinate",
         "containerd": "containerd",
         "deferimport": "deferimport",

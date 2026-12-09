@@ -47,6 +47,7 @@ let
   # lock answers.
   checkouts = [
     "anyio"
+    "argcomplete"
     "containerd"
     "flake-compatish"
     "kr8s"

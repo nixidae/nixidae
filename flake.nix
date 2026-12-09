@@ -24,7 +24,12 @@
       flake = false;
     };
     # Forks for upstream: every patch there has to be one upstream could take.
-    # An ignored checkout at ./kr8s, ./containerd or ./anyio takes the place of the pin.
+    # An ignored checkout at ./kr8s, ./containerd, ./anyio or ./argcomplete takes the place of the pin.
+    # argcomplete: one branch per fix on upstream main, joined by the `octopus` merge.
+    argcomplete = {
+      url = "github:Lillecarl/argcomplete/octopus";
+      flake = false;
+    };
     anyio = {
       url = "github:Lillecarl/anyio/fixes-4.14.2";
       flake = false;
