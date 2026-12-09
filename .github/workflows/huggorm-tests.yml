@@ -4,7 +4,47 @@ defaults:
   run:
     working-directory: huggorm
 jobs:
+  cases:
+    outputs:
+      cases: ${{ steps.cases.outputs.cases }}
+    runs-on: ubuntu-24.04
+    steps:
+    - uses: actions/checkout@v4
+    - uses: cachix/install-nix-action@master
+      with:
+        extra_nix_config: |
+          access-tokens = github.com=${{ github.token }}
+          experimental-features = nix-command flakes
+    - env:
+        REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
+      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl","github-actions[bot]"]'), github.actor)
+      name: Build and substitute on ssh-ng://gha@37.27.129.237:2234
+      run: |
+        if [ -z "$REMOTE_BUILDER_KEY" ]; then echo "no PYNIXD_BUILDER_KEY: building on the runner"; exit 0; fi
+        printf '%s\n' "$REMOTE_BUILDER_KEY" | sudo install -m 0600 /dev/stdin /etc/nix/remote-builder-key
+        sudo mkdir -p /etc/nix-daemon /etc/systemd/system/nix-daemon.service.d
+        sudo tee /etc/nix-daemon/nix.conf <<'EOF'
+        include /etc/nix/nix.conf
+        builders = ssh-ng://gha@37.27.129.237:2234 x86_64-linux /etc/nix/remote-builder-key 16 2 benchmark,big-parallel,kvm,recursive-nix,uid-range - c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw=
+        builders-use-substitutes = true
+        extra-substituters = ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw=&trusted=1&priority=2
+        EOF
+        printf '[Service]\nEnvironment=NIX_CONF_DIR=/etc/nix-daemon\n' | sudo tee /etc/systemd/system/nix-daemon.service.d/remote-builder.conf
+        sudo systemctl daemon-reload
+        sudo systemctl restart nix-daemon
+        # As root, the user the daemon dials the remote as: the key is root's alone.
+        sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
+      timeout-minutes: 5
+    - env:
+        SELECT: ${{ inputs.select }}
+      id: cases
+      name: Evaluate the cases
+      run: 'cases=$(nix eval --json --impure --file . ciCases --apply ''f: f (builtins.getEnv "SELECT")''); echo "cases=$cases" >> "$GITHUB_OUTPUT"'
+    timeout-minutes: 20
   check:
+    if: join(fromJson(needs.cases.outputs.cases)['check'], '') != ''
+    needs:
+    - cases
     runs-on: ubuntu-24.04
     steps:
     - uses: actions/checkout@v4
@@ -44,6 +84,9 @@ jobs:
   free-threaded:
     env:
       LANE: ${{ matrix.lane }}
+    if: join(fromJson(needs.cases.outputs.cases)['free-threaded'], '') != ''
+    needs:
+    - cases
     runs-on: ubuntu-24.04
     steps:
     - uses: actions/checkout@v4
@@ -82,15 +125,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lane:
-        - determinate-ft
-        - determinate-ft-tsan
-        - latest-ft
-        - latest-ft-tsan
+        lane: ${{ fromJson(needs.cases.outputs.cases)['free-threaded'] }}
     timeout-minutes: 120
   suite:
     env:
       LANE: ${{ matrix.lane }}
+    if: join(fromJson(needs.cases.outputs.cases)['suite'], '') != ''
+    needs:
+    - cases
     runs-on: ubuntu-24.04
     steps:
     - uses: actions/checkout@v4
@@ -129,30 +171,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lane:
-        - determinate
-        - determinate-asan
-        - determinate-nogc
-        - determinate-tsan
-        - determinate-ubsan
-        - git
-        - git-asan
-        - git-nogc
-        - git-tsan
-        - git-ubsan
-        - nix_2_34
-        - nix_2_34-asan
-        - nix_2_34-nogc
-        - nix_2_34-tsan
-        - nix_2_34-ubsan
-        - nix_2_35
-        - nix_2_35-asan
-        - nix_2_35-nogc
-        - nix_2_35-tsan
-        - nix_2_35-ubsan
+        lane: ${{ fromJson(needs.cases.outputs.cases)['suite'] }}
     timeout-minutes: 120
 name: 'huggorm: tests'
 'on':
   schedule:
   - cron: 11 4 * * *
-  workflow_dispatch: null
+  workflow_dispatch:
+    inputs:
+      select:
+        default: ''
+        description: Groups or cases to run, comma-separated; empty runs everything
+        required: false
+        type: string
+run-name: '${{ inputs.select != '''' && format(''{0} [select: {1}]'', github.workflow, inputs.select) || github.workflow }}'

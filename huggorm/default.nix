@@ -939,9 +939,15 @@ let
           python3 -m huggorm_gen.cppgen.generate "$out"
         '';
 
-    ciTestWorkflows.tests = import ./ci/workflows/tests.nix {
-      lanes = lib.attrNames lanes;
-      freeThreadedLanes = lib.attrNames freeThreadedLanes;
+    ghalib = (import sources.ghanix { inherit lib; }).lib;
+
+    ciTestWorkflows.tests = import ./ci/workflows/tests.nix { inherit ghalib; };
+
+    # What `tests` runs, by job: the workflow evaluates this when it runs.
+    ciCases = ghalib.selectCases {
+      suite = lib.attrNames lanes;
+      free-threaded = lib.attrNames freeThreadedLanes;
+      check = [ "check" ];
     };
 
     packages = {
@@ -1005,6 +1011,7 @@ in
     docs
     shell
     ciTestWorkflows
+    ciCases
     lanes
     freeThreadedLanes
     ;
