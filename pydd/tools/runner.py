@@ -140,14 +140,12 @@ def nix_config() -> str:
     )
 
 
-def pynixd_config(lanes: Iterable[Lane], socket: Path, *, daemon: bool = True, vm: bool = False) -> dict[str, Any]:
+def pynixd_config(lanes: Iterable[Lane], socket: Path, *, vm: bool = False) -> dict[str, Any]:
     """A pynixd that serves one store on `socket`, with the union of the lanes' features.
 
-    **pynixd writes this store itself** (`pynixd_writes`). A deployment keeps
-    writes on the daemon; this store is the run's own and goes at the next run.
-    Without `daemon`, no Nix daemon runs under pynixd: it answers every operation
-    itself, and one it cannot answer fails (nixidae/nixidae#1155). With `vm`, each sandboxed and fixed-output
-    build runs in pynixd's libkrun microVM, a fetch on passt's network (nixidae/nixidae#1186).
+    The store is a chroot store, so pynixd manages it: no Nix daemon runs, and pynixd answers every operation
+    itself (nixidae/nixidae#1155). With `vm`, each sandboxed and fixed-output build runs in pynixd's libkrun
+    microVM, a fetch on passt's network (nixidae/nixidae#1186).
     """
     lanes = list(lanes)
     nix = {lane.nix for lane in lanes}
@@ -171,10 +169,8 @@ def pynixd_config(lanes: Iterable[Lane], socket: Path, *, daemon: bool = True, v
                 "probe": False,
                 "monitor": False,
                 "gc_enabled": False,
-                "pynixd_writes": True,
-                "daemon": daemon,
                 **({"build_vm": {"network": True}} if vm else {}),
-                # The managed daemon and pynixd's builder both read the store's settings from this.
+                # pynixd's builder reads the store's settings from this.
                 "extra_env": {"NIX_CONFIG": nix_config()},
             }
         },
@@ -183,7 +179,7 @@ def pynixd_config(lanes: Iterable[Lane], socket: Path, *, daemon: bool = True, v
 
 @asynccontextmanager
 async def served(
-    lanes: dict[str, Lane], log: Path, *, daemon: bool = True, vm: bool = False
+    lanes: dict[str, Lane], log: Path, *, vm: bool = False
 ) -> AsyncIterator[dict[str, Lane]]:
     """Run one pynixd for each store of `lanes`, and give the lanes with the URL of each."""
     binary = os.environ["PYDD_PYNIXD"]
@@ -197,7 +193,7 @@ async def served(
             socket = Path(os.environ.get("XDG_RUNTIME_DIR") or "/tmp") / f"pydd-pynixd-{os.getpid()}-{index}.sock"
             socket.unlink(missing_ok=True)
             config = log / f"pynixd-{index}.json"
-            config.write_text(json.dumps(pynixd_config(members, socket, daemon=daemon, vm=vm), indent=2))
+            config.write_text(json.dumps(pynixd_config(members, socket, vm=vm), indent=2))
             output = stack.enter_context((log / f"pynixd-{index}.log").open("w"))
             process = await stack.enter_async_context(
                 await anyio.open_process(
@@ -378,7 +374,7 @@ async def test(arguments: argparse.Namespace) -> int:
     for lane in {lane.store: lane for lane in used.values()}.values():
         await lane.nix_run(["store", "info", "--store", str(lane.store)], 300, sys.stderr)
     async with (
-        served(used, log, daemon=arguments.daemon, vm=arguments.build_vm)
+        served(used, log, vm=arguments.build_vm)
         if arguments.pynixd
         else nullcontext(used) as serving
     ):
@@ -406,7 +402,7 @@ async def run(arguments: argparse.Namespace, extra: list[str]) -> int:
     log = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "pydd" / "run"
     log.mkdir(parents=True, exist_ok=True)
     async with (
-        served(chosen, log, daemon=arguments.daemon, vm=arguments.build_vm)
+        served(chosen, log, vm=arguments.build_vm)
         if arguments.pynixd
         else nullcontext(chosen) as serving
     ):
@@ -439,12 +435,6 @@ def parser() -> argparse.ArgumentParser:
         "--pynixd", action="store_true", help="serve each store through a pynixd that builds and writes it itself"
     )
     common.add_argument(
-        "--no-daemon",
-        dest="daemon",
-        action="store_false",
-        help="with --pynixd: run no Nix daemon under pynixd, which then answers every operation itself",
-    )
-    common.add_argument(
         "--build-vm",
         action="store_true",
         help="with --pynixd: build in pynixd's microVM, fetches included",
@@ -471,8 +461,6 @@ def parser() -> argparse.ArgumentParser:
 
 def main() -> int:
     arguments, extra = parser().parse_known_args()
-    if not arguments.daemon and not arguments.pynixd:
-        parser().error("--no-daemon needs --pynixd")
     if arguments.build_vm and not arguments.pynixd:
         parser().error("--build-vm needs --pynixd")
     if arguments.command == "test":
