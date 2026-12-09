@@ -32,6 +32,8 @@ BRANCH: Final = "pins/daily"
 LOCK: Final = "flake.lock"
 # What a push of main starts, dispatched by hand after the bot's push.
 ON_PUSH: Final = ("josh-export.yml", "checks.yml")
+# The `run-name` mark of a run narrowed by `select` (ghanix/matrix.nix).
+NARROWED: Final = "[select: "
 
 # A flake.lock document; its shape is nix's.
 type Lock = dict[str, Any]
@@ -116,28 +118,26 @@ def bump(root: Path, branch: str, *, push: bool) -> int:
     return 0
 
 
-def latest_run(workflow: str, sha: str) -> Run:
+def newest_full_run(workflow: str, *filters: str) -> Run:
     out = run(
         "gh", "api", "--method", "GET", f"repos/{repo()}/actions/workflows/{workflow}/runs",
-        "-f", f"head_sha={sha}", "-f", "event=workflow_dispatch", "-f", "per_page=1",
+        *filters, "-f", "per_page=20",
     )
-    runs = json.loads(out)["workflow_runs"]
+    # A dispatch with `select` runs part of the workflow, and ghanix's
+    # `dynamicMatrix` names it so. Its verdict is not the workflow's.
+    runs = [r for r in json.loads(out)["workflow_runs"] if NARROWED not in r["display_title"]]
     if not runs:
         return Run(workflow, "missing", None, None)
     newest = runs[0]
     return Run(workflow, newest["status"], newest["conclusion"], newest["html_url"])
+
+
+def latest_run(workflow: str, sha: str) -> Run:
+    return newest_full_run(workflow, "-f", f"head_sha={sha}", "-f", "event=workflow_dispatch")
 
 
 def baseline(workflow: str) -> Run:
-    out = run(
-        "gh", "api", "--method", "GET", f"repos/{repo()}/actions/workflows/{workflow}/runs",
-        "-f", "branch=main", "-f", "status=completed", "-f", "per_page=1",
-    )
-    runs = json.loads(out)["workflow_runs"]
-    if not runs:
-        return Run(workflow, "missing", None, None)
-    newest = runs[0]
-    return Run(workflow, newest["status"], newest["conclusion"], newest["html_url"])
+    return newest_full_run(workflow, "-f", "branch=main", "-f", "status=completed")
 
 
 def regressed(tested: Run, base: Run) -> bool:
