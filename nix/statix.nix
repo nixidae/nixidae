@@ -5,8 +5,12 @@
   pkgs,
 }:
 let
-  # pynix-lsp's fixtures: two files do not parse on purpose.
-  excluded = [ "nanopynix/pynix-lsp/tests/test_lsp" ];
+  # pynix-lsp's fixtures and pynix's completion fixtures: some files do not
+  # parse on purpose.
+  excluded = [
+    "nanopynix/pynix-lsp/tests/test_lsp"
+    "nanopynix/pynix/completions/fixtures"
+  ];
 
   files = lib.fileset.difference (lib.fileset.intersection (lib.fileset.gitTracked ../.) (
     lib.fileset.fileFilter (file: file.hasExt "nix") ../.

@@ -6,7 +6,11 @@
 let
   # pynix-lsp's fixtures: carets in column-0 comments mark positions, and two
   # files do not parse on purpose. nanopynix/treefmt.toml says more.
-  excluded = [ "nanopynix/pynix-lsp/tests/test_lsp" ];
+  # pynix's completion fixtures: some files do not parse or evaluate on purpose.
+  excluded = [
+    "nanopynix/pynix-lsp/tests/test_lsp"
+    "nanopynix/pynix/completions/fixtures"
+  ];
 
   files = lib.fileset.difference (lib.fileset.intersection (lib.fileset.gitTracked ../.) (
     lib.fileset.fileFilter (file: file.hasExt "nix") ../.
