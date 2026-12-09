@@ -140,27 +140,6 @@ def nix_config() -> str:
     )
 
 
-#: The answers pynixd gives itself in a store it may write: pynixd's `TEST_OP_ROUTES`, and its builder.
-PYNIXD_ROUTES: Final = dict.fromkeys(
-    (
-        "AddToStore",
-        "AddToStoreNar",
-        "AddMultipleToStore",
-        "AddIndirectRoot",
-        "AddPermRoot",
-        "AddSignatures",
-        "RegisterDrvOutput",
-        "AddBuildLog",
-        "OptimiseStore",
-        "VerifyStore",
-        "CollectGarbage",
-        "EnsurePath",
-        "BuildDerivation",
-    ),
-    "pynixd",
-)
-
-
 def pynixd_config(lanes: Iterable[Lane], socket: Path, *, daemon: bool = True, vm: bool = False) -> dict[str, Any]:
     """A pynixd that serves one store on `socket`, with the union of the lanes' features.
 
@@ -193,7 +172,6 @@ def pynixd_config(lanes: Iterable[Lane], socket: Path, *, daemon: bool = True, v
                 "monitor": False,
                 "gc_enabled": False,
                 "pynixd_writes": True,
-                "op_routes": PYNIXD_ROUTES,
                 "daemon": daemon,
                 **({"build_vm": {"network": True}} if vm else {}),
                 # The managed daemon and pynixd's builder both read the store's settings from this.
