@@ -44,6 +44,7 @@ let
   ghalib =
     schema
     // steps
+    // import ./matrix.nix { inherit lib; }
     // {
       # A path, and not a store path: ghanix takes `lib` and nothing else, and
       # keeping that true is what lets a repository use it while pinning its own

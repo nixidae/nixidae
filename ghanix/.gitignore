@@ -6,6 +6,7 @@
 !/README.md
 !/default.nix
 !/docs/
+!/matrix.nix
 !/nix/
 !/schema.nix
 !/steps.nix
