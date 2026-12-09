@@ -54,7 +54,7 @@ let
       ];
     };
 in
-{
+ghalib.evalWorkflow {
   name = "tests";
   run-name = cases.runName;
 
