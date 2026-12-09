@@ -4,32 +4,57 @@ defaults:
   run:
     working-directory: nanopynix
 jobs:
+  cases:
+    outputs:
+      cases: ${{ steps.cases.outputs.cases }}
+    runs-on: ubuntu-24.04
+    steps:
+    - timeout-minutes: 10
+      uses: actions/checkout@main
+    - timeout-minutes: 15
+      uses: cachix/install-nix-action@master
+      with:
+        extra_nix_config: |
+          access-tokens = github.com=${{ github.token }}
+          experimental-features = nix-command flakes
+    - env:
+        REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
+      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl","github-actions[bot]"]'), github.actor)
+      name: Build and substitute on ssh-ng://gha@37.27.129.237:2234
+      run: |
+        if [ -z "$REMOTE_BUILDER_KEY" ]; then echo "no PYNIXD_BUILDER_KEY: building on the runner"; exit 0; fi
+        printf '%s\n' "$REMOTE_BUILDER_KEY" | sudo install -m 0600 /dev/stdin /etc/nix/remote-builder-key
+        sudo mkdir -p /etc/nix-daemon /etc/systemd/system/nix-daemon.service.d
+        sudo tee /etc/nix-daemon/nix.conf <<'EOF'
+        include /etc/nix/nix.conf
+        builders = ssh-ng://gha@37.27.129.237:2234 x86_64-linux /etc/nix/remote-builder-key 16 2 benchmark,big-parallel,kvm,recursive-nix,uid-range - c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw=
+        builders-use-substitutes = true
+        extra-substituters = ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw=&trusted=1&priority=2
+        EOF
+        printf '[Service]\nEnvironment=NIX_CONF_DIR=/etc/nix-daemon\n' | sudo tee /etc/systemd/system/nix-daemon.service.d/remote-builder.conf
+        sudo systemctl daemon-reload
+        sudo systemctl restart nix-daemon
+        # As root, the user the daemon dials the remote as: the key is root's alone.
+        sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
+      timeout-minutes: 5
+    - env:
+        SELECT: ${{ inputs.select }}
+      id: cases
+      name: Evaluate the cases
+      run: 'cases=$(nix eval --json --impure --file . internal.ciCases --apply ''f: f (builtins.getEnv "SELECT")''); echo "cases=$cases" >> "$GITHUB_OUTPUT"'
+    timeout-minutes: 20
   delete-scratch-branch:
     if: always() && startsWith(github.ref, 'refs/heads/ci/')
     needs:
+    - cases
     - last-green
     - static-checks
-    - test-asan-determinate
-    - test-asan-git
-    - test-asan-nix_2_34
-    - test-asan-nix_2_35
-    - test-darwin-nix_2_34
-    - test-determinate
-    - test-git
-    - test-nix_2_34
-    - test-nix_2_35
-    - test-nogc-determinate
-    - test-nogc-git
-    - test-nogc-nix_2_34
-    - test-nogc-nix_2_35
-    - test-tsan-determinate
-    - test-tsan-git
-    - test-tsan-nix_2_34
-    - test-tsan-nix_2_35
-    - test-ubsan-determinate
-    - test-ubsan-git
-    - test-ubsan-nix_2_34
-    - test-ubsan-nix_2_35
+    - test-asan
+    - test-darwin
+    - test-nogc
+    - test-regular
+    - test-tsan
+    - test-ubsan
     permissions:
       contents: write
     runs-on: ubuntu-24.04
@@ -44,26 +69,11 @@ jobs:
     if: github.ref == 'refs/heads/main' && !cancelled()
     needs:
     - static-checks
-    - test-asan-determinate
-    - test-asan-git
-    - test-asan-nix_2_34
-    - test-asan-nix_2_35
-    - test-determinate
-    - test-git
-    - test-nix_2_34
-    - test-nix_2_35
-    - test-nogc-determinate
-    - test-nogc-git
-    - test-nogc-nix_2_34
-    - test-nogc-nix_2_35
-    - test-tsan-determinate
-    - test-tsan-git
-    - test-tsan-nix_2_34
-    - test-tsan-nix_2_35
-    - test-ubsan-determinate
-    - test-ubsan-git
-    - test-ubsan-nix_2_34
-    - test-ubsan-nix_2_35
+    - test-asan
+    - test-nogc
+    - test-regular
+    - test-tsan
+    - test-ubsan
     permissions:
       contents: write
     runs-on: ubuntu-24.04
@@ -81,7 +91,9 @@ jobs:
       timeout-minutes: 5
     timeout-minutes: 30
   static-checks:
-    if: github.event_name != 'workflow_dispatch' || inputs.jobs == '' || contains(format(',{0},', inputs.jobs), ',static-checks,')
+    if: join(fromJson(needs.cases.outputs.cases)['static-checks'], '') != ''
+    needs:
+    - cases
     runs-on: ubuntu-24.04
     steps:
     - if: runner.os == 'Linux'
@@ -127,10 +139,12 @@ jobs:
       run: nix build --file . --no-link --print-build-logs --keep-going checks.completion-spike checks.completions checks.format checks.libpynix checks.lint checks.lint-strict checks.manpages checks.pynix-isolated checks.pytest-agent checks.shell checks.test-support checks.types
       timeout-minutes: 20
     timeout-minutes: 85
-  test-asan-determinate:
+  test-asan:
     env:
-      CI_STEP: internal.ciSteps.determinate-asan
-    if: github.event_name != 'workflow_dispatch' || inputs.jobs == '' || contains(format(',{0},', inputs.jobs), ',test-asan-determinate,')
+      CI_STEP: internal.ciSteps.${{ matrix.version }}
+    if: join(fromJson(needs.cases.outputs.cases)['asan'], '') != ''
+    needs:
+    - cases
     runs-on: ubuntu-24.04
     steps:
     - if: runner.os == 'Linux'
@@ -172,215 +186,35 @@ jobs:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         name: lillecarl
         useDaemon: false
-    - name: Build the ASAN CI step package (determinate)
+    - name: Build the ASAN CI step package (${{ matrix.version }})
       run: nix build --file . "$CI_STEP" --out-link result --print-build-logs --print-out-paths
       timeout-minutes: 60
     - name: Enable Nix sandbox namespaces
       run: nix run --file . internal.ciSteps.enable-sandbox-namespaces
       timeout-minutes: 10
-    - name: Run ASAN-instrumented suite (determinate)
+    - name: Run ASAN-instrumented suite (${{ matrix.version }})
       run: ./result/bin/nanopynix-ci suite
       timeout-minutes: 60
     - if: ${{ !cancelled() }}
-      name: Upload ASAN output (determinate)
+      name: Upload ASAN output (${{ matrix.version }})
       timeout-minutes: 15
       uses: actions/upload-artifact@main
       with:
-        name: asan-report-determinate
-        path: ${{ github.workspace }}/asan-output-determinate.log
+        name: asan-report-${{ matrix.version }}
+        path: ${{ github.workspace }}/asan-output-${{ matrix.version }}.log
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ${{ fromJson(needs.cases.outputs.cases)['asan'] }}
     timeout-minutes: 210
-  test-asan-git:
-    env:
-      CI_STEP: internal.ciSteps.git-asan
-    if: github.event_name != 'workflow_dispatch' || inputs.jobs == '' || contains(format(',{0},', inputs.jobs), ',test-asan-git,')
-    runs-on: ubuntu-24.04
-    steps:
-    - if: runner.os == 'Linux'
-      name: Make room on the runner
-      run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
-      timeout-minutes: 10
-      working-directory: /
-    - timeout-minutes: 10
-      uses: actions/checkout@main
-    - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
-      with:
-        extra_nix_config: |
-          access-tokens = github.com=${{ github.token }}
-          experimental-features = nix-command flakes
-    - env:
-        REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
-      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl","github-actions[bot]"]'), github.actor)
-      name: Build and substitute on ssh-ng://gha@37.27.129.237:2234
-      run: |
-        if [ -z "$REMOTE_BUILDER_KEY" ]; then echo "no PYNIXD_BUILDER_KEY: building on the runner"; exit 0; fi
-        printf '%s\n' "$REMOTE_BUILDER_KEY" | sudo install -m 0600 /dev/stdin /etc/nix/remote-builder-key
-        sudo mkdir -p /etc/nix-daemon /etc/systemd/system/nix-daemon.service.d
-        sudo tee /etc/nix-daemon/nix.conf <<'EOF'
-        include /etc/nix/nix.conf
-        builders = ssh-ng://gha@37.27.129.237:2234 x86_64-linux /etc/nix/remote-builder-key 16 2 benchmark,big-parallel,kvm,recursive-nix,uid-range - c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw=
-        builders-use-substitutes = true
-        extra-substituters = ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw=&trusted=1&priority=2
-        EOF
-        printf '[Service]\nEnvironment=NIX_CONF_DIR=/etc/nix-daemon\n' | sudo tee /etc/systemd/system/nix-daemon.service.d/remote-builder.conf
-        sudo systemctl daemon-reload
-        sudo systemctl restart nix-daemon
-        # As root, the user the daemon dials the remote as: the key is root's alone.
-        sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
-      timeout-minutes: 5
-    - timeout-minutes: 15
-      uses: cachix/cachix-action@master
-      with:
-        authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
-        name: lillecarl
-        useDaemon: false
-    - name: Build the ASAN CI step package (git)
-      run: nix build --file . "$CI_STEP" --out-link result --print-build-logs --print-out-paths
-      timeout-minutes: 60
-    - name: Enable Nix sandbox namespaces
-      run: nix run --file . internal.ciSteps.enable-sandbox-namespaces
-      timeout-minutes: 10
-    - name: Run ASAN-instrumented suite (git)
-      run: ./result/bin/nanopynix-ci suite
-      timeout-minutes: 60
-    - if: ${{ !cancelled() }}
-      name: Upload ASAN output (git)
-      timeout-minutes: 15
-      uses: actions/upload-artifact@main
-      with:
-        name: asan-report-git
-        path: ${{ github.workspace }}/asan-output-git.log
-    timeout-minutes: 210
-  test-asan-nix_2_34:
-    env:
-      CI_STEP: internal.ciSteps.nix_2_34-asan
-    if: github.event_name != 'workflow_dispatch' || inputs.jobs == '' || contains(format(',{0},', inputs.jobs), ',test-asan-nix_2_34,')
-    runs-on: ubuntu-24.04
-    steps:
-    - if: runner.os == 'Linux'
-      name: Make room on the runner
-      run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
-      timeout-minutes: 10
-      working-directory: /
-    - timeout-minutes: 10
-      uses: actions/checkout@main
-    - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
-      with:
-        extra_nix_config: |
-          access-tokens = github.com=${{ github.token }}
-          experimental-features = nix-command flakes
-    - env:
-        REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
-      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl","github-actions[bot]"]'), github.actor)
-      name: Build and substitute on ssh-ng://gha@37.27.129.237:2234
-      run: |
-        if [ -z "$REMOTE_BUILDER_KEY" ]; then echo "no PYNIXD_BUILDER_KEY: building on the runner"; exit 0; fi
-        printf '%s\n' "$REMOTE_BUILDER_KEY" | sudo install -m 0600 /dev/stdin /etc/nix/remote-builder-key
-        sudo mkdir -p /etc/nix-daemon /etc/systemd/system/nix-daemon.service.d
-        sudo tee /etc/nix-daemon/nix.conf <<'EOF'
-        include /etc/nix/nix.conf
-        builders = ssh-ng://gha@37.27.129.237:2234 x86_64-linux /etc/nix/remote-builder-key 16 2 benchmark,big-parallel,kvm,recursive-nix,uid-range - c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw=
-        builders-use-substitutes = true
-        extra-substituters = ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw=&trusted=1&priority=2
-        EOF
-        printf '[Service]\nEnvironment=NIX_CONF_DIR=/etc/nix-daemon\n' | sudo tee /etc/systemd/system/nix-daemon.service.d/remote-builder.conf
-        sudo systemctl daemon-reload
-        sudo systemctl restart nix-daemon
-        # As root, the user the daemon dials the remote as: the key is root's alone.
-        sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
-      timeout-minutes: 5
-    - timeout-minutes: 15
-      uses: cachix/cachix-action@master
-      with:
-        authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
-        name: lillecarl
-        useDaemon: false
-    - name: Build the ASAN CI step package (nix_2_34)
-      run: nix build --file . "$CI_STEP" --out-link result --print-build-logs --print-out-paths
-      timeout-minutes: 60
-    - name: Enable Nix sandbox namespaces
-      run: nix run --file . internal.ciSteps.enable-sandbox-namespaces
-      timeout-minutes: 10
-    - name: Run ASAN-instrumented suite (nix_2_34)
-      run: ./result/bin/nanopynix-ci suite
-      timeout-minutes: 60
-    - if: ${{ !cancelled() }}
-      name: Upload ASAN output (nix_2_34)
-      timeout-minutes: 15
-      uses: actions/upload-artifact@main
-      with:
-        name: asan-report-nix_2_34
-        path: ${{ github.workspace }}/asan-output-nix_2_34.log
-    timeout-minutes: 210
-  test-asan-nix_2_35:
-    env:
-      CI_STEP: internal.ciSteps.nix_2_35-asan
-    if: github.event_name != 'workflow_dispatch' || inputs.jobs == '' || contains(format(',{0},', inputs.jobs), ',test-asan-nix_2_35,')
-    runs-on: ubuntu-24.04
-    steps:
-    - if: runner.os == 'Linux'
-      name: Make room on the runner
-      run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
-      timeout-minutes: 10
-      working-directory: /
-    - timeout-minutes: 10
-      uses: actions/checkout@main
-    - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
-      with:
-        extra_nix_config: |
-          access-tokens = github.com=${{ github.token }}
-          experimental-features = nix-command flakes
-    - env:
-        REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
-      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl","github-actions[bot]"]'), github.actor)
-      name: Build and substitute on ssh-ng://gha@37.27.129.237:2234
-      run: |
-        if [ -z "$REMOTE_BUILDER_KEY" ]; then echo "no PYNIXD_BUILDER_KEY: building on the runner"; exit 0; fi
-        printf '%s\n' "$REMOTE_BUILDER_KEY" | sudo install -m 0600 /dev/stdin /etc/nix/remote-builder-key
-        sudo mkdir -p /etc/nix-daemon /etc/systemd/system/nix-daemon.service.d
-        sudo tee /etc/nix-daemon/nix.conf <<'EOF'
-        include /etc/nix/nix.conf
-        builders = ssh-ng://gha@37.27.129.237:2234 x86_64-linux /etc/nix/remote-builder-key 16 2 benchmark,big-parallel,kvm,recursive-nix,uid-range - c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw=
-        builders-use-substitutes = true
-        extra-substituters = ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw=&trusted=1&priority=2
-        EOF
-        printf '[Service]\nEnvironment=NIX_CONF_DIR=/etc/nix-daemon\n' | sudo tee /etc/systemd/system/nix-daemon.service.d/remote-builder.conf
-        sudo systemctl daemon-reload
-        sudo systemctl restart nix-daemon
-        # As root, the user the daemon dials the remote as: the key is root's alone.
-        sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
-      timeout-minutes: 5
-    - timeout-minutes: 15
-      uses: cachix/cachix-action@master
-      with:
-        authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
-        name: lillecarl
-        useDaemon: false
-    - name: Build the ASAN CI step package (nix_2_35)
-      run: nix build --file . "$CI_STEP" --out-link result --print-build-logs --print-out-paths
-      timeout-minutes: 60
-    - name: Enable Nix sandbox namespaces
-      run: nix run --file . internal.ciSteps.enable-sandbox-namespaces
-      timeout-minutes: 10
-    - name: Run ASAN-instrumented suite (nix_2_35)
-      run: ./result/bin/nanopynix-ci suite
-      timeout-minutes: 60
-    - if: ${{ !cancelled() }}
-      name: Upload ASAN output (nix_2_35)
-      timeout-minutes: 15
-      uses: actions/upload-artifact@main
-      with:
-        name: asan-report-nix_2_35
-        path: ${{ github.workspace }}/asan-output-nix_2_35.log
-    timeout-minutes: 210
-  test-darwin-nix_2_34:
+  test-darwin:
     continue-on-error: true
     env:
-      CI_STEP: internal.ciSteps.nix_2_34
+      CI_STEP: internal.ciSteps.${{ matrix.version }}
       NANOPYNIX_RPC_TIMEOUT: '90'
-    if: github.event_name != 'workflow_dispatch' || inputs.jobs == '' || contains(format(',{0},', inputs.jobs), ',test-darwin-nix_2_34,')
+    if: join(fromJson(needs.cases.outputs.cases)['darwin'], '') != ''
+    needs:
+    - cases
     runs-on: macos-latest
     steps:
     - if: runner.os == 'Linux'
@@ -422,13 +256,13 @@ jobs:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         name: lillecarl
         useDaemon: false
-    - name: Build the CI step package for Nix nix_2_34
+    - name: Build the CI step package for Nix ${{ matrix.version }}
       run: nix build --file . "$CI_STEP" --out-link result --print-build-logs --print-out-paths
       timeout-minutes: 30
     - name: Verify test runner closure after build
       run: nix store verify --recursive --no-trust "$(readlink -f result)"
       timeout-minutes: 15
-    - name: Test nanopynix against Nix nix_2_34 (full suite)
+    - name: Test nanopynix against Nix ${{ matrix.version }} (full suite)
       run: ./result/bin/nanopynix-ci suite
       timeout-minutes: 60
     - if: ${{ !cancelled() }}
@@ -436,20 +270,25 @@ jobs:
       timeout-minutes: 15
       uses: actions/upload-artifact@main
       with:
-        name: test-output-darwin-nix_2_34
+        name: test-output-darwin-${{ matrix.version }}
         path: ${{ github.workspace }}/test-gdb-output.log
     - if: ${{ !cancelled() }}
       name: Upload the JUnit report
       timeout-minutes: 15
       uses: actions/upload-artifact@main
       with:
-        name: junit-darwin-nix_2_34
+        name: junit-darwin-${{ matrix.version }}
         path: ${{ github.workspace }}/junit.xml
+    strategy:
+      matrix:
+        version: ${{ fromJson(needs.cases.outputs.cases)['darwin'] }}
     timeout-minutes: 200
-  test-determinate:
+  test-nogc:
     env:
-      CI_STEP: internal.ciSteps.determinate
-    if: github.event_name != 'workflow_dispatch' || inputs.jobs == '' || contains(format(',{0},', inputs.jobs), ',test-determinate,')
+      CI_STEP: internal.ciSteps.${{ matrix.version }}
+    if: join(fromJson(needs.cases.outputs.cases)['nogc'], '') != ''
+    needs:
+    - cases
     runs-on: ubuntu-24.04
     steps:
     - if: runner.os == 'Linux'
@@ -491,7 +330,68 @@ jobs:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         name: lillecarl
         useDaemon: false
-    - name: Build the CI step package for Nix determinate
+    - name: Build the no-collector CI step package (${{ matrix.version }})
+      run: nix build --file . "$CI_STEP" --out-link result --print-build-logs --print-out-paths
+      timeout-minutes: 30
+    - name: Enable Nix sandbox namespaces
+      run: nix run --file . internal.ciSteps.enable-sandbox-namespaces
+      timeout-minutes: 10
+    - name: Run the suite without a collector (${{ matrix.version }})
+      run: ./result/bin/nanopynix-ci suite
+      timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ${{ fromJson(needs.cases.outputs.cases)['nogc'] }}
+    timeout-minutes: 135
+  test-regular:
+    env:
+      CI_STEP: internal.ciSteps.${{ matrix.version }}
+    if: join(fromJson(needs.cases.outputs.cases)['regular'], '') != ''
+    needs:
+    - cases
+    runs-on: ubuntu-24.04
+    steps:
+    - if: runner.os == 'Linux'
+      name: Make room on the runner
+      run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
+      timeout-minutes: 10
+      working-directory: /
+    - timeout-minutes: 10
+      uses: actions/checkout@main
+    - timeout-minutes: 15
+      uses: cachix/install-nix-action@master
+      with:
+        extra_nix_config: |
+          access-tokens = github.com=${{ github.token }}
+          experimental-features = nix-command flakes
+    - env:
+        REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
+      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl","github-actions[bot]"]'), github.actor)
+      name: Build and substitute on ssh-ng://gha@37.27.129.237:2234
+      run: |
+        if [ -z "$REMOTE_BUILDER_KEY" ]; then echo "no PYNIXD_BUILDER_KEY: building on the runner"; exit 0; fi
+        printf '%s\n' "$REMOTE_BUILDER_KEY" | sudo install -m 0600 /dev/stdin /etc/nix/remote-builder-key
+        sudo mkdir -p /etc/nix-daemon /etc/systemd/system/nix-daemon.service.d
+        sudo tee /etc/nix-daemon/nix.conf <<'EOF'
+        include /etc/nix/nix.conf
+        builders = ssh-ng://gha@37.27.129.237:2234 x86_64-linux /etc/nix/remote-builder-key 16 2 benchmark,big-parallel,kvm,recursive-nix,uid-range - c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw=
+        builders-use-substitutes = true
+        extra-substituters = ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw=&trusted=1&priority=2
+        EOF
+        printf '[Service]\nEnvironment=NIX_CONF_DIR=/etc/nix-daemon\n' | sudo tee /etc/systemd/system/nix-daemon.service.d/remote-builder.conf
+        sudo systemctl daemon-reload
+        sudo systemctl restart nix-daemon
+        # As root, the user the daemon dials the remote as: the key is root's alone.
+        sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
+      timeout-minutes: 5
+    - timeout-minutes: 15
+      uses: cachix/cachix-action@master
+      with:
+        authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+        name: lillecarl
+        useDaemon: false
+    - name: Build the CI step package for Nix ${{ matrix.version }}
       run: nix build --file . "$CI_STEP" --out-link result --print-build-logs --print-out-paths
       timeout-minutes: 30
     - name: Verify test runner closure after build
@@ -500,7 +400,7 @@ jobs:
     - name: Enable Nix sandbox namespaces
       run: nix run --file . internal.ciSteps.enable-sandbox-namespaces
       timeout-minutes: 10
-    - name: Test nanopynix against Nix determinate (full suite)
+    - name: Test nanopynix against Nix ${{ matrix.version }} (full suite)
       run: ./result/bin/nanopynix-ci suite
       timeout-minutes: 30
     - if: ${{ !cancelled() }}
@@ -508,21 +408,21 @@ jobs:
       timeout-minutes: 15
       uses: actions/upload-artifact@main
       with:
-        name: test-output-determinate
+        name: test-output-${{ matrix.version }}
         path: ${{ github.workspace }}/test-gdb-output.log
     - if: ${{ !cancelled() }}
       name: Upload Boehm GC thread registration log
       timeout-minutes: 15
       uses: actions/upload-artifact@main
       with:
-        name: gc-thread-debug-determinate
+        name: gc-thread-debug-${{ matrix.version }}
         path: ${{ github.workspace }}/gc-thread-debug.log
     - if: ${{ !cancelled() }}
       name: Upload hang reports
       timeout-minutes: 15
       uses: actions/upload-artifact@main
       with:
-        name: hang-report-determinate
+        name: hang-report-${{ matrix.version }}
         path: ${{ github.workspace }}/hang-report.log
     - if: ${{ !cancelled() }}
       name: Upload coverage reports to Codecov
@@ -530,7 +430,7 @@ jobs:
       uses: codecov/codecov-action@main
       with:
         files: ${{ github.workspace }}/coverage.xml
-        flags: determinate
+        flags: ${{ matrix.version }}
         token: ${{ secrets.CODECOV_TOKEN }}
     - if: ${{ !cancelled() }}
       name: Upload test results to Codecov
@@ -538,17 +438,23 @@ jobs:
       uses: codecov/codecov-action@main
       with:
         files: ${{ github.workspace }}/junit.xml
-        flags: determinate
+        flags: ${{ matrix.version }}
         report_type: test_results
         token: ${{ secrets.CODECOV_TOKEN }}
     - name: Verify test runner closure after tests
       run: nix store verify --recursive --no-trust "$(readlink -f result)"
       timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ${{ fromJson(needs.cases.outputs.cases)['regular'] }}
     timeout-minutes: 230
-  test-git:
+  test-tsan:
     env:
-      CI_STEP: internal.ciSteps.git
-    if: github.event_name != 'workflow_dispatch' || inputs.jobs == '' || contains(format(',{0},', inputs.jobs), ',test-git,')
+      CI_STEP: internal.ciSteps.${{ matrix.version }}
+    if: join(fromJson(needs.cases.outputs.cases)['tsan'], '') != ''
+    needs:
+    - cases
     runs-on: ubuntu-24.04
     steps:
     - if: runner.os == 'Linux'
@@ -590,544 +496,33 @@ jobs:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         name: lillecarl
         useDaemon: false
-    - name: Build the CI step package for Nix git
-      run: nix build --file . "$CI_STEP" --out-link result --print-build-logs --print-out-paths
-      timeout-minutes: 30
-    - name: Verify test runner closure after build
-      run: nix store verify --recursive --no-trust "$(readlink -f result)"
-      timeout-minutes: 15
-    - name: Enable Nix sandbox namespaces
-      run: nix run --file . internal.ciSteps.enable-sandbox-namespaces
-      timeout-minutes: 10
-    - name: Test nanopynix against Nix git (full suite)
-      run: ./result/bin/nanopynix-ci suite
-      timeout-minutes: 30
-    - if: ${{ !cancelled() }}
-      name: Upload test output
-      timeout-minutes: 15
-      uses: actions/upload-artifact@main
-      with:
-        name: test-output-git
-        path: ${{ github.workspace }}/test-gdb-output.log
-    - if: ${{ !cancelled() }}
-      name: Upload Boehm GC thread registration log
-      timeout-minutes: 15
-      uses: actions/upload-artifact@main
-      with:
-        name: gc-thread-debug-git
-        path: ${{ github.workspace }}/gc-thread-debug.log
-    - if: ${{ !cancelled() }}
-      name: Upload hang reports
-      timeout-minutes: 15
-      uses: actions/upload-artifact@main
-      with:
-        name: hang-report-git
-        path: ${{ github.workspace }}/hang-report.log
-    - if: ${{ !cancelled() }}
-      name: Upload coverage reports to Codecov
-      timeout-minutes: 10
-      uses: codecov/codecov-action@main
-      with:
-        files: ${{ github.workspace }}/coverage.xml
-        flags: git
-        token: ${{ secrets.CODECOV_TOKEN }}
-    - if: ${{ !cancelled() }}
-      name: Upload test results to Codecov
-      timeout-minutes: 10
-      uses: codecov/codecov-action@main
-      with:
-        files: ${{ github.workspace }}/junit.xml
-        flags: git
-        report_type: test_results
-        token: ${{ secrets.CODECOV_TOKEN }}
-    - name: Verify test runner closure after tests
-      run: nix store verify --recursive --no-trust "$(readlink -f result)"
-      timeout-minutes: 15
-    timeout-minutes: 230
-  test-nix_2_34:
-    env:
-      CI_STEP: internal.ciSteps.nix_2_34
-    if: github.event_name != 'workflow_dispatch' || inputs.jobs == '' || contains(format(',{0},', inputs.jobs), ',test-nix_2_34,')
-    runs-on: ubuntu-24.04
-    steps:
-    - if: runner.os == 'Linux'
-      name: Make room on the runner
-      run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
-      timeout-minutes: 10
-      working-directory: /
-    - timeout-minutes: 10
-      uses: actions/checkout@main
-    - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
-      with:
-        extra_nix_config: |
-          access-tokens = github.com=${{ github.token }}
-          experimental-features = nix-command flakes
-    - env:
-        REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
-      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl","github-actions[bot]"]'), github.actor)
-      name: Build and substitute on ssh-ng://gha@37.27.129.237:2234
-      run: |
-        if [ -z "$REMOTE_BUILDER_KEY" ]; then echo "no PYNIXD_BUILDER_KEY: building on the runner"; exit 0; fi
-        printf '%s\n' "$REMOTE_BUILDER_KEY" | sudo install -m 0600 /dev/stdin /etc/nix/remote-builder-key
-        sudo mkdir -p /etc/nix-daemon /etc/systemd/system/nix-daemon.service.d
-        sudo tee /etc/nix-daemon/nix.conf <<'EOF'
-        include /etc/nix/nix.conf
-        builders = ssh-ng://gha@37.27.129.237:2234 x86_64-linux /etc/nix/remote-builder-key 16 2 benchmark,big-parallel,kvm,recursive-nix,uid-range - c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw=
-        builders-use-substitutes = true
-        extra-substituters = ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw=&trusted=1&priority=2
-        EOF
-        printf '[Service]\nEnvironment=NIX_CONF_DIR=/etc/nix-daemon\n' | sudo tee /etc/systemd/system/nix-daemon.service.d/remote-builder.conf
-        sudo systemctl daemon-reload
-        sudo systemctl restart nix-daemon
-        # As root, the user the daemon dials the remote as: the key is root's alone.
-        sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
-      timeout-minutes: 5
-    - timeout-minutes: 15
-      uses: cachix/cachix-action@master
-      with:
-        authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
-        name: lillecarl
-        useDaemon: false
-    - name: Build the CI step package for Nix nix_2_34
-      run: nix build --file . "$CI_STEP" --out-link result --print-build-logs --print-out-paths
-      timeout-minutes: 30
-    - name: Verify test runner closure after build
-      run: nix store verify --recursive --no-trust "$(readlink -f result)"
-      timeout-minutes: 15
-    - name: Enable Nix sandbox namespaces
-      run: nix run --file . internal.ciSteps.enable-sandbox-namespaces
-      timeout-minutes: 10
-    - name: Test nanopynix against Nix nix_2_34 (full suite)
-      run: ./result/bin/nanopynix-ci suite
-      timeout-minutes: 30
-    - if: ${{ !cancelled() }}
-      name: Upload test output
-      timeout-minutes: 15
-      uses: actions/upload-artifact@main
-      with:
-        name: test-output-nix_2_34
-        path: ${{ github.workspace }}/test-gdb-output.log
-    - if: ${{ !cancelled() }}
-      name: Upload Boehm GC thread registration log
-      timeout-minutes: 15
-      uses: actions/upload-artifact@main
-      with:
-        name: gc-thread-debug-nix_2_34
-        path: ${{ github.workspace }}/gc-thread-debug.log
-    - if: ${{ !cancelled() }}
-      name: Upload hang reports
-      timeout-minutes: 15
-      uses: actions/upload-artifact@main
-      with:
-        name: hang-report-nix_2_34
-        path: ${{ github.workspace }}/hang-report.log
-    - if: ${{ !cancelled() }}
-      name: Upload coverage reports to Codecov
-      timeout-minutes: 10
-      uses: codecov/codecov-action@main
-      with:
-        files: ${{ github.workspace }}/coverage.xml
-        flags: nix_2_34
-        token: ${{ secrets.CODECOV_TOKEN }}
-    - if: ${{ !cancelled() }}
-      name: Upload test results to Codecov
-      timeout-minutes: 10
-      uses: codecov/codecov-action@main
-      with:
-        files: ${{ github.workspace }}/junit.xml
-        flags: nix_2_34
-        report_type: test_results
-        token: ${{ secrets.CODECOV_TOKEN }}
-    - name: Verify test runner closure after tests
-      run: nix store verify --recursive --no-trust "$(readlink -f result)"
-      timeout-minutes: 15
-    timeout-minutes: 230
-  test-nix_2_35:
-    env:
-      CI_STEP: internal.ciSteps.nix_2_35
-    if: github.event_name != 'workflow_dispatch' || inputs.jobs == '' || contains(format(',{0},', inputs.jobs), ',test-nix_2_35,')
-    runs-on: ubuntu-24.04
-    steps:
-    - if: runner.os == 'Linux'
-      name: Make room on the runner
-      run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
-      timeout-minutes: 10
-      working-directory: /
-    - timeout-minutes: 10
-      uses: actions/checkout@main
-    - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
-      with:
-        extra_nix_config: |
-          access-tokens = github.com=${{ github.token }}
-          experimental-features = nix-command flakes
-    - env:
-        REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
-      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl","github-actions[bot]"]'), github.actor)
-      name: Build and substitute on ssh-ng://gha@37.27.129.237:2234
-      run: |
-        if [ -z "$REMOTE_BUILDER_KEY" ]; then echo "no PYNIXD_BUILDER_KEY: building on the runner"; exit 0; fi
-        printf '%s\n' "$REMOTE_BUILDER_KEY" | sudo install -m 0600 /dev/stdin /etc/nix/remote-builder-key
-        sudo mkdir -p /etc/nix-daemon /etc/systemd/system/nix-daemon.service.d
-        sudo tee /etc/nix-daemon/nix.conf <<'EOF'
-        include /etc/nix/nix.conf
-        builders = ssh-ng://gha@37.27.129.237:2234 x86_64-linux /etc/nix/remote-builder-key 16 2 benchmark,big-parallel,kvm,recursive-nix,uid-range - c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw=
-        builders-use-substitutes = true
-        extra-substituters = ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw=&trusted=1&priority=2
-        EOF
-        printf '[Service]\nEnvironment=NIX_CONF_DIR=/etc/nix-daemon\n' | sudo tee /etc/systemd/system/nix-daemon.service.d/remote-builder.conf
-        sudo systemctl daemon-reload
-        sudo systemctl restart nix-daemon
-        # As root, the user the daemon dials the remote as: the key is root's alone.
-        sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
-      timeout-minutes: 5
-    - timeout-minutes: 15
-      uses: cachix/cachix-action@master
-      with:
-        authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
-        name: lillecarl
-        useDaemon: false
-    - name: Build the CI step package for Nix nix_2_35
-      run: nix build --file . "$CI_STEP" --out-link result --print-build-logs --print-out-paths
-      timeout-minutes: 30
-    - name: Verify test runner closure after build
-      run: nix store verify --recursive --no-trust "$(readlink -f result)"
-      timeout-minutes: 15
-    - name: Enable Nix sandbox namespaces
-      run: nix run --file . internal.ciSteps.enable-sandbox-namespaces
-      timeout-minutes: 10
-    - name: Test nanopynix against Nix nix_2_35 (full suite)
-      run: ./result/bin/nanopynix-ci suite
-      timeout-minutes: 30
-    - if: ${{ !cancelled() }}
-      name: Upload test output
-      timeout-minutes: 15
-      uses: actions/upload-artifact@main
-      with:
-        name: test-output-nix_2_35
-        path: ${{ github.workspace }}/test-gdb-output.log
-    - if: ${{ !cancelled() }}
-      name: Upload Boehm GC thread registration log
-      timeout-minutes: 15
-      uses: actions/upload-artifact@main
-      with:
-        name: gc-thread-debug-nix_2_35
-        path: ${{ github.workspace }}/gc-thread-debug.log
-    - if: ${{ !cancelled() }}
-      name: Upload hang reports
-      timeout-minutes: 15
-      uses: actions/upload-artifact@main
-      with:
-        name: hang-report-nix_2_35
-        path: ${{ github.workspace }}/hang-report.log
-    - if: ${{ !cancelled() }}
-      name: Upload coverage reports to Codecov
-      timeout-minutes: 10
-      uses: codecov/codecov-action@main
-      with:
-        files: ${{ github.workspace }}/coverage.xml
-        flags: nix_2_35
-        token: ${{ secrets.CODECOV_TOKEN }}
-    - if: ${{ !cancelled() }}
-      name: Upload test results to Codecov
-      timeout-minutes: 10
-      uses: codecov/codecov-action@main
-      with:
-        files: ${{ github.workspace }}/junit.xml
-        flags: nix_2_35
-        report_type: test_results
-        token: ${{ secrets.CODECOV_TOKEN }}
-    - name: Verify test runner closure after tests
-      run: nix store verify --recursive --no-trust "$(readlink -f result)"
-      timeout-minutes: 15
-    timeout-minutes: 230
-  test-nogc-determinate:
-    env:
-      CI_STEP: internal.ciSteps.determinate-nogc
-    if: github.event_name != 'workflow_dispatch' || inputs.jobs == '' || contains(format(',{0},', inputs.jobs), ',test-nogc-determinate,')
-    runs-on: ubuntu-24.04
-    steps:
-    - if: runner.os == 'Linux'
-      name: Make room on the runner
-      run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
-      timeout-minutes: 10
-      working-directory: /
-    - timeout-minutes: 10
-      uses: actions/checkout@main
-    - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
-      with:
-        extra_nix_config: |
-          access-tokens = github.com=${{ github.token }}
-          experimental-features = nix-command flakes
-    - env:
-        REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
-      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl","github-actions[bot]"]'), github.actor)
-      name: Build and substitute on ssh-ng://gha@37.27.129.237:2234
-      run: |
-        if [ -z "$REMOTE_BUILDER_KEY" ]; then echo "no PYNIXD_BUILDER_KEY: building on the runner"; exit 0; fi
-        printf '%s\n' "$REMOTE_BUILDER_KEY" | sudo install -m 0600 /dev/stdin /etc/nix/remote-builder-key
-        sudo mkdir -p /etc/nix-daemon /etc/systemd/system/nix-daemon.service.d
-        sudo tee /etc/nix-daemon/nix.conf <<'EOF'
-        include /etc/nix/nix.conf
-        builders = ssh-ng://gha@37.27.129.237:2234 x86_64-linux /etc/nix/remote-builder-key 16 2 benchmark,big-parallel,kvm,recursive-nix,uid-range - c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw=
-        builders-use-substitutes = true
-        extra-substituters = ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw=&trusted=1&priority=2
-        EOF
-        printf '[Service]\nEnvironment=NIX_CONF_DIR=/etc/nix-daemon\n' | sudo tee /etc/systemd/system/nix-daemon.service.d/remote-builder.conf
-        sudo systemctl daemon-reload
-        sudo systemctl restart nix-daemon
-        # As root, the user the daemon dials the remote as: the key is root's alone.
-        sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
-      timeout-minutes: 5
-    - timeout-minutes: 15
-      uses: cachix/cachix-action@master
-      with:
-        authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
-        name: lillecarl
-        useDaemon: false
-    - name: Build the no-collector CI step package (determinate)
-      run: nix build --file . "$CI_STEP" --out-link result --print-build-logs --print-out-paths
-      timeout-minutes: 30
-    - name: Enable Nix sandbox namespaces
-      run: nix run --file . internal.ciSteps.enable-sandbox-namespaces
-      timeout-minutes: 10
-    - name: Run the suite without a collector (determinate)
-      run: ./result/bin/nanopynix-ci suite
-      timeout-minutes: 30
-    timeout-minutes: 135
-  test-nogc-git:
-    env:
-      CI_STEP: internal.ciSteps.git-nogc
-    if: github.event_name != 'workflow_dispatch' || inputs.jobs == '' || contains(format(',{0},', inputs.jobs), ',test-nogc-git,')
-    runs-on: ubuntu-24.04
-    steps:
-    - if: runner.os == 'Linux'
-      name: Make room on the runner
-      run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
-      timeout-minutes: 10
-      working-directory: /
-    - timeout-minutes: 10
-      uses: actions/checkout@main
-    - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
-      with:
-        extra_nix_config: |
-          access-tokens = github.com=${{ github.token }}
-          experimental-features = nix-command flakes
-    - env:
-        REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
-      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl","github-actions[bot]"]'), github.actor)
-      name: Build and substitute on ssh-ng://gha@37.27.129.237:2234
-      run: |
-        if [ -z "$REMOTE_BUILDER_KEY" ]; then echo "no PYNIXD_BUILDER_KEY: building on the runner"; exit 0; fi
-        printf '%s\n' "$REMOTE_BUILDER_KEY" | sudo install -m 0600 /dev/stdin /etc/nix/remote-builder-key
-        sudo mkdir -p /etc/nix-daemon /etc/systemd/system/nix-daemon.service.d
-        sudo tee /etc/nix-daemon/nix.conf <<'EOF'
-        include /etc/nix/nix.conf
-        builders = ssh-ng://gha@37.27.129.237:2234 x86_64-linux /etc/nix/remote-builder-key 16 2 benchmark,big-parallel,kvm,recursive-nix,uid-range - c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw=
-        builders-use-substitutes = true
-        extra-substituters = ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw=&trusted=1&priority=2
-        EOF
-        printf '[Service]\nEnvironment=NIX_CONF_DIR=/etc/nix-daemon\n' | sudo tee /etc/systemd/system/nix-daemon.service.d/remote-builder.conf
-        sudo systemctl daemon-reload
-        sudo systemctl restart nix-daemon
-        # As root, the user the daemon dials the remote as: the key is root's alone.
-        sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
-      timeout-minutes: 5
-    - timeout-minutes: 15
-      uses: cachix/cachix-action@master
-      with:
-        authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
-        name: lillecarl
-        useDaemon: false
-    - name: Build the no-collector CI step package (git)
-      run: nix build --file . "$CI_STEP" --out-link result --print-build-logs --print-out-paths
-      timeout-minutes: 30
-    - name: Enable Nix sandbox namespaces
-      run: nix run --file . internal.ciSteps.enable-sandbox-namespaces
-      timeout-minutes: 10
-    - name: Run the suite without a collector (git)
-      run: ./result/bin/nanopynix-ci suite
-      timeout-minutes: 30
-    timeout-minutes: 135
-  test-nogc-nix_2_34:
-    env:
-      CI_STEP: internal.ciSteps.nix_2_34-nogc
-    if: github.event_name != 'workflow_dispatch' || inputs.jobs == '' || contains(format(',{0},', inputs.jobs), ',test-nogc-nix_2_34,')
-    runs-on: ubuntu-24.04
-    steps:
-    - if: runner.os == 'Linux'
-      name: Make room on the runner
-      run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
-      timeout-minutes: 10
-      working-directory: /
-    - timeout-minutes: 10
-      uses: actions/checkout@main
-    - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
-      with:
-        extra_nix_config: |
-          access-tokens = github.com=${{ github.token }}
-          experimental-features = nix-command flakes
-    - env:
-        REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
-      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl","github-actions[bot]"]'), github.actor)
-      name: Build and substitute on ssh-ng://gha@37.27.129.237:2234
-      run: |
-        if [ -z "$REMOTE_BUILDER_KEY" ]; then echo "no PYNIXD_BUILDER_KEY: building on the runner"; exit 0; fi
-        printf '%s\n' "$REMOTE_BUILDER_KEY" | sudo install -m 0600 /dev/stdin /etc/nix/remote-builder-key
-        sudo mkdir -p /etc/nix-daemon /etc/systemd/system/nix-daemon.service.d
-        sudo tee /etc/nix-daemon/nix.conf <<'EOF'
-        include /etc/nix/nix.conf
-        builders = ssh-ng://gha@37.27.129.237:2234 x86_64-linux /etc/nix/remote-builder-key 16 2 benchmark,big-parallel,kvm,recursive-nix,uid-range - c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw=
-        builders-use-substitutes = true
-        extra-substituters = ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw=&trusted=1&priority=2
-        EOF
-        printf '[Service]\nEnvironment=NIX_CONF_DIR=/etc/nix-daemon\n' | sudo tee /etc/systemd/system/nix-daemon.service.d/remote-builder.conf
-        sudo systemctl daemon-reload
-        sudo systemctl restart nix-daemon
-        # As root, the user the daemon dials the remote as: the key is root's alone.
-        sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
-      timeout-minutes: 5
-    - timeout-minutes: 15
-      uses: cachix/cachix-action@master
-      with:
-        authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
-        name: lillecarl
-        useDaemon: false
-    - name: Build the no-collector CI step package (nix_2_34)
-      run: nix build --file . "$CI_STEP" --out-link result --print-build-logs --print-out-paths
-      timeout-minutes: 30
-    - name: Enable Nix sandbox namespaces
-      run: nix run --file . internal.ciSteps.enable-sandbox-namespaces
-      timeout-minutes: 10
-    - name: Run the suite without a collector (nix_2_34)
-      run: ./result/bin/nanopynix-ci suite
-      timeout-minutes: 30
-    timeout-minutes: 135
-  test-nogc-nix_2_35:
-    env:
-      CI_STEP: internal.ciSteps.nix_2_35-nogc
-    if: github.event_name != 'workflow_dispatch' || inputs.jobs == '' || contains(format(',{0},', inputs.jobs), ',test-nogc-nix_2_35,')
-    runs-on: ubuntu-24.04
-    steps:
-    - if: runner.os == 'Linux'
-      name: Make room on the runner
-      run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
-      timeout-minutes: 10
-      working-directory: /
-    - timeout-minutes: 10
-      uses: actions/checkout@main
-    - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
-      with:
-        extra_nix_config: |
-          access-tokens = github.com=${{ github.token }}
-          experimental-features = nix-command flakes
-    - env:
-        REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
-      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl","github-actions[bot]"]'), github.actor)
-      name: Build and substitute on ssh-ng://gha@37.27.129.237:2234
-      run: |
-        if [ -z "$REMOTE_BUILDER_KEY" ]; then echo "no PYNIXD_BUILDER_KEY: building on the runner"; exit 0; fi
-        printf '%s\n' "$REMOTE_BUILDER_KEY" | sudo install -m 0600 /dev/stdin /etc/nix/remote-builder-key
-        sudo mkdir -p /etc/nix-daemon /etc/systemd/system/nix-daemon.service.d
-        sudo tee /etc/nix-daemon/nix.conf <<'EOF'
-        include /etc/nix/nix.conf
-        builders = ssh-ng://gha@37.27.129.237:2234 x86_64-linux /etc/nix/remote-builder-key 16 2 benchmark,big-parallel,kvm,recursive-nix,uid-range - c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw=
-        builders-use-substitutes = true
-        extra-substituters = ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw=&trusted=1&priority=2
-        EOF
-        printf '[Service]\nEnvironment=NIX_CONF_DIR=/etc/nix-daemon\n' | sudo tee /etc/systemd/system/nix-daemon.service.d/remote-builder.conf
-        sudo systemctl daemon-reload
-        sudo systemctl restart nix-daemon
-        # As root, the user the daemon dials the remote as: the key is root's alone.
-        sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
-      timeout-minutes: 5
-    - timeout-minutes: 15
-      uses: cachix/cachix-action@master
-      with:
-        authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
-        name: lillecarl
-        useDaemon: false
-    - name: Build the no-collector CI step package (nix_2_35)
-      run: nix build --file . "$CI_STEP" --out-link result --print-build-logs --print-out-paths
-      timeout-minutes: 30
-    - name: Enable Nix sandbox namespaces
-      run: nix run --file . internal.ciSteps.enable-sandbox-namespaces
-      timeout-minutes: 10
-    - name: Run the suite without a collector (nix_2_35)
-      run: ./result/bin/nanopynix-ci suite
-      timeout-minutes: 30
-    timeout-minutes: 135
-  test-tsan-determinate:
-    env:
-      CI_STEP: internal.ciSteps.determinate-tsan
-    if: github.event_name != 'workflow_dispatch' || inputs.jobs == '' || contains(format(',{0},', inputs.jobs), ',test-tsan-determinate,')
-    runs-on: ubuntu-24.04
-    steps:
-    - if: runner.os == 'Linux'
-      name: Make room on the runner
-      run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
-      timeout-minutes: 10
-      working-directory: /
-    - timeout-minutes: 10
-      uses: actions/checkout@main
-    - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
-      with:
-        extra_nix_config: |
-          access-tokens = github.com=${{ github.token }}
-          experimental-features = nix-command flakes
-    - env:
-        REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
-      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl","github-actions[bot]"]'), github.actor)
-      name: Build and substitute on ssh-ng://gha@37.27.129.237:2234
-      run: |
-        if [ -z "$REMOTE_BUILDER_KEY" ]; then echo "no PYNIXD_BUILDER_KEY: building on the runner"; exit 0; fi
-        printf '%s\n' "$REMOTE_BUILDER_KEY" | sudo install -m 0600 /dev/stdin /etc/nix/remote-builder-key
-        sudo mkdir -p /etc/nix-daemon /etc/systemd/system/nix-daemon.service.d
-        sudo tee /etc/nix-daemon/nix.conf <<'EOF'
-        include /etc/nix/nix.conf
-        builders = ssh-ng://gha@37.27.129.237:2234 x86_64-linux /etc/nix/remote-builder-key 16 2 benchmark,big-parallel,kvm,recursive-nix,uid-range - c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw=
-        builders-use-substitutes = true
-        extra-substituters = ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw=&trusted=1&priority=2
-        EOF
-        printf '[Service]\nEnvironment=NIX_CONF_DIR=/etc/nix-daemon\n' | sudo tee /etc/systemd/system/nix-daemon.service.d/remote-builder.conf
-        sudo systemctl daemon-reload
-        sudo systemctl restart nix-daemon
-        # As root, the user the daemon dials the remote as: the key is root's alone.
-        sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
-      timeout-minutes: 5
-    - timeout-minutes: 15
-      uses: cachix/cachix-action@master
-      with:
-        authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
-        name: lillecarl
-        useDaemon: false
-    - name: Build the TSAN CI step package (determinate)
+    - name: Build the TSAN CI step package (${{ matrix.version }})
       run: nix build --file . "$CI_STEP" --out-link result --print-build-logs --print-out-paths
       timeout-minutes: 45
     - name: Enable Nix sandbox namespaces
       run: nix run --file . internal.ciSteps.enable-sandbox-namespaces
       timeout-minutes: 10
-    - name: Run TSAN-instrumented suite (determinate)
+    - name: Run TSAN-instrumented suite (${{ matrix.version }})
       run: ./result/bin/nanopynix-ci suite
       timeout-minutes: 45
     - if: ${{ !cancelled() }}
-      name: Upload TSAN output (determinate)
+      name: Upload TSAN output (${{ matrix.version }})
       timeout-minutes: 15
       uses: actions/upload-artifact@main
       with:
-        name: tsan-race-report-determinate
-        path: ${{ github.workspace }}/tsan-output-determinate.log
+        name: tsan-race-report-${{ matrix.version }}
+        path: ${{ github.workspace }}/tsan-output-${{ matrix.version }}.log
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ${{ fromJson(needs.cases.outputs.cases)['tsan'] }}
     timeout-minutes: 180
-  test-tsan-git:
+  test-ubsan:
     env:
-      CI_STEP: internal.ciSteps.git-tsan
-    if: github.event_name != 'workflow_dispatch' || inputs.jobs == '' || contains(format(',{0},', inputs.jobs), ',test-tsan-git,')
+      CI_STEP: internal.ciSteps.${{ matrix.version }}
+    if: join(fromJson(needs.cases.outputs.cases)['ubsan'], '') != ''
+    needs:
+    - cases
     runs-on: ubuntu-24.04
     steps:
     - if: runner.os == 'Linux'
@@ -1169,394 +564,26 @@ jobs:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         name: lillecarl
         useDaemon: false
-    - name: Build the TSAN CI step package (git)
-      run: nix build --file . "$CI_STEP" --out-link result --print-build-logs --print-out-paths
-      timeout-minutes: 45
-    - name: Enable Nix sandbox namespaces
-      run: nix run --file . internal.ciSteps.enable-sandbox-namespaces
-      timeout-minutes: 10
-    - name: Run TSAN-instrumented suite (git)
-      run: ./result/bin/nanopynix-ci suite
-      timeout-minutes: 45
-    - if: ${{ !cancelled() }}
-      name: Upload TSAN output (git)
-      timeout-minutes: 15
-      uses: actions/upload-artifact@main
-      with:
-        name: tsan-race-report-git
-        path: ${{ github.workspace }}/tsan-output-git.log
-    timeout-minutes: 180
-  test-tsan-nix_2_34:
-    env:
-      CI_STEP: internal.ciSteps.nix_2_34-tsan
-    if: github.event_name != 'workflow_dispatch' || inputs.jobs == '' || contains(format(',{0},', inputs.jobs), ',test-tsan-nix_2_34,')
-    runs-on: ubuntu-24.04
-    steps:
-    - if: runner.os == 'Linux'
-      name: Make room on the runner
-      run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
-      timeout-minutes: 10
-      working-directory: /
-    - timeout-minutes: 10
-      uses: actions/checkout@main
-    - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
-      with:
-        extra_nix_config: |
-          access-tokens = github.com=${{ github.token }}
-          experimental-features = nix-command flakes
-    - env:
-        REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
-      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl","github-actions[bot]"]'), github.actor)
-      name: Build and substitute on ssh-ng://gha@37.27.129.237:2234
-      run: |
-        if [ -z "$REMOTE_BUILDER_KEY" ]; then echo "no PYNIXD_BUILDER_KEY: building on the runner"; exit 0; fi
-        printf '%s\n' "$REMOTE_BUILDER_KEY" | sudo install -m 0600 /dev/stdin /etc/nix/remote-builder-key
-        sudo mkdir -p /etc/nix-daemon /etc/systemd/system/nix-daemon.service.d
-        sudo tee /etc/nix-daemon/nix.conf <<'EOF'
-        include /etc/nix/nix.conf
-        builders = ssh-ng://gha@37.27.129.237:2234 x86_64-linux /etc/nix/remote-builder-key 16 2 benchmark,big-parallel,kvm,recursive-nix,uid-range - c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw=
-        builders-use-substitutes = true
-        extra-substituters = ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw=&trusted=1&priority=2
-        EOF
-        printf '[Service]\nEnvironment=NIX_CONF_DIR=/etc/nix-daemon\n' | sudo tee /etc/systemd/system/nix-daemon.service.d/remote-builder.conf
-        sudo systemctl daemon-reload
-        sudo systemctl restart nix-daemon
-        # As root, the user the daemon dials the remote as: the key is root's alone.
-        sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
-      timeout-minutes: 5
-    - timeout-minutes: 15
-      uses: cachix/cachix-action@master
-      with:
-        authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
-        name: lillecarl
-        useDaemon: false
-    - name: Build the TSAN CI step package (nix_2_34)
-      run: nix build --file . "$CI_STEP" --out-link result --print-build-logs --print-out-paths
-      timeout-minutes: 45
-    - name: Enable Nix sandbox namespaces
-      run: nix run --file . internal.ciSteps.enable-sandbox-namespaces
-      timeout-minutes: 10
-    - name: Run TSAN-instrumented suite (nix_2_34)
-      run: ./result/bin/nanopynix-ci suite
-      timeout-minutes: 45
-    - if: ${{ !cancelled() }}
-      name: Upload TSAN output (nix_2_34)
-      timeout-minutes: 15
-      uses: actions/upload-artifact@main
-      with:
-        name: tsan-race-report-nix_2_34
-        path: ${{ github.workspace }}/tsan-output-nix_2_34.log
-    timeout-minutes: 180
-  test-tsan-nix_2_35:
-    env:
-      CI_STEP: internal.ciSteps.nix_2_35-tsan
-    if: github.event_name != 'workflow_dispatch' || inputs.jobs == '' || contains(format(',{0},', inputs.jobs), ',test-tsan-nix_2_35,')
-    runs-on: ubuntu-24.04
-    steps:
-    - if: runner.os == 'Linux'
-      name: Make room on the runner
-      run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
-      timeout-minutes: 10
-      working-directory: /
-    - timeout-minutes: 10
-      uses: actions/checkout@main
-    - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
-      with:
-        extra_nix_config: |
-          access-tokens = github.com=${{ github.token }}
-          experimental-features = nix-command flakes
-    - env:
-        REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
-      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl","github-actions[bot]"]'), github.actor)
-      name: Build and substitute on ssh-ng://gha@37.27.129.237:2234
-      run: |
-        if [ -z "$REMOTE_BUILDER_KEY" ]; then echo "no PYNIXD_BUILDER_KEY: building on the runner"; exit 0; fi
-        printf '%s\n' "$REMOTE_BUILDER_KEY" | sudo install -m 0600 /dev/stdin /etc/nix/remote-builder-key
-        sudo mkdir -p /etc/nix-daemon /etc/systemd/system/nix-daemon.service.d
-        sudo tee /etc/nix-daemon/nix.conf <<'EOF'
-        include /etc/nix/nix.conf
-        builders = ssh-ng://gha@37.27.129.237:2234 x86_64-linux /etc/nix/remote-builder-key 16 2 benchmark,big-parallel,kvm,recursive-nix,uid-range - c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw=
-        builders-use-substitutes = true
-        extra-substituters = ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw=&trusted=1&priority=2
-        EOF
-        printf '[Service]\nEnvironment=NIX_CONF_DIR=/etc/nix-daemon\n' | sudo tee /etc/systemd/system/nix-daemon.service.d/remote-builder.conf
-        sudo systemctl daemon-reload
-        sudo systemctl restart nix-daemon
-        # As root, the user the daemon dials the remote as: the key is root's alone.
-        sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
-      timeout-minutes: 5
-    - timeout-minutes: 15
-      uses: cachix/cachix-action@master
-      with:
-        authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
-        name: lillecarl
-        useDaemon: false
-    - name: Build the TSAN CI step package (nix_2_35)
-      run: nix build --file . "$CI_STEP" --out-link result --print-build-logs --print-out-paths
-      timeout-minutes: 45
-    - name: Enable Nix sandbox namespaces
-      run: nix run --file . internal.ciSteps.enable-sandbox-namespaces
-      timeout-minutes: 10
-    - name: Run TSAN-instrumented suite (nix_2_35)
-      run: ./result/bin/nanopynix-ci suite
-      timeout-minutes: 45
-    - if: ${{ !cancelled() }}
-      name: Upload TSAN output (nix_2_35)
-      timeout-minutes: 15
-      uses: actions/upload-artifact@main
-      with:
-        name: tsan-race-report-nix_2_35
-        path: ${{ github.workspace }}/tsan-output-nix_2_35.log
-    timeout-minutes: 180
-  test-ubsan-determinate:
-    env:
-      CI_STEP: internal.ciSteps.determinate-ubsan
-    if: github.event_name != 'workflow_dispatch' || inputs.jobs == '' || contains(format(',{0},', inputs.jobs), ',test-ubsan-determinate,')
-    runs-on: ubuntu-24.04
-    steps:
-    - if: runner.os == 'Linux'
-      name: Make room on the runner
-      run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
-      timeout-minutes: 10
-      working-directory: /
-    - timeout-minutes: 10
-      uses: actions/checkout@main
-    - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
-      with:
-        extra_nix_config: |
-          access-tokens = github.com=${{ github.token }}
-          experimental-features = nix-command flakes
-    - env:
-        REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
-      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl","github-actions[bot]"]'), github.actor)
-      name: Build and substitute on ssh-ng://gha@37.27.129.237:2234
-      run: |
-        if [ -z "$REMOTE_BUILDER_KEY" ]; then echo "no PYNIXD_BUILDER_KEY: building on the runner"; exit 0; fi
-        printf '%s\n' "$REMOTE_BUILDER_KEY" | sudo install -m 0600 /dev/stdin /etc/nix/remote-builder-key
-        sudo mkdir -p /etc/nix-daemon /etc/systemd/system/nix-daemon.service.d
-        sudo tee /etc/nix-daemon/nix.conf <<'EOF'
-        include /etc/nix/nix.conf
-        builders = ssh-ng://gha@37.27.129.237:2234 x86_64-linux /etc/nix/remote-builder-key 16 2 benchmark,big-parallel,kvm,recursive-nix,uid-range - c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw=
-        builders-use-substitutes = true
-        extra-substituters = ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw=&trusted=1&priority=2
-        EOF
-        printf '[Service]\nEnvironment=NIX_CONF_DIR=/etc/nix-daemon\n' | sudo tee /etc/systemd/system/nix-daemon.service.d/remote-builder.conf
-        sudo systemctl daemon-reload
-        sudo systemctl restart nix-daemon
-        # As root, the user the daemon dials the remote as: the key is root's alone.
-        sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
-      timeout-minutes: 5
-    - timeout-minutes: 15
-      uses: cachix/cachix-action@master
-      with:
-        authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
-        name: lillecarl
-        useDaemon: false
-    - name: Build the UBSAN CI step package (determinate)
+    - name: Build the UBSAN CI step package (${{ matrix.version }})
       run: nix build --file . "$CI_STEP" --out-link result --print-build-logs --print-out-paths
       timeout-minutes: 60
     - name: Enable Nix sandbox namespaces
       run: nix run --file . internal.ciSteps.enable-sandbox-namespaces
       timeout-minutes: 10
-    - name: Run UBSAN-instrumented suite (determinate)
+    - name: Run UBSAN-instrumented suite (${{ matrix.version }})
       run: ./result/bin/nanopynix-ci suite
       timeout-minutes: 30
     - if: ${{ !cancelled() }}
-      name: Upload UBSAN output (determinate)
+      name: Upload UBSAN output (${{ matrix.version }})
       timeout-minutes: 15
       uses: actions/upload-artifact@main
       with:
-        name: ubsan-report-determinate
-        path: ${{ github.workspace }}/ubsan-output-determinate.log
-    timeout-minutes: 180
-  test-ubsan-git:
-    env:
-      CI_STEP: internal.ciSteps.git-ubsan
-    if: github.event_name != 'workflow_dispatch' || inputs.jobs == '' || contains(format(',{0},', inputs.jobs), ',test-ubsan-git,')
-    runs-on: ubuntu-24.04
-    steps:
-    - if: runner.os == 'Linux'
-      name: Make room on the runner
-      run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
-      timeout-minutes: 10
-      working-directory: /
-    - timeout-minutes: 10
-      uses: actions/checkout@main
-    - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
-      with:
-        extra_nix_config: |
-          access-tokens = github.com=${{ github.token }}
-          experimental-features = nix-command flakes
-    - env:
-        REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
-      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl","github-actions[bot]"]'), github.actor)
-      name: Build and substitute on ssh-ng://gha@37.27.129.237:2234
-      run: |
-        if [ -z "$REMOTE_BUILDER_KEY" ]; then echo "no PYNIXD_BUILDER_KEY: building on the runner"; exit 0; fi
-        printf '%s\n' "$REMOTE_BUILDER_KEY" | sudo install -m 0600 /dev/stdin /etc/nix/remote-builder-key
-        sudo mkdir -p /etc/nix-daemon /etc/systemd/system/nix-daemon.service.d
-        sudo tee /etc/nix-daemon/nix.conf <<'EOF'
-        include /etc/nix/nix.conf
-        builders = ssh-ng://gha@37.27.129.237:2234 x86_64-linux /etc/nix/remote-builder-key 16 2 benchmark,big-parallel,kvm,recursive-nix,uid-range - c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw=
-        builders-use-substitutes = true
-        extra-substituters = ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw=&trusted=1&priority=2
-        EOF
-        printf '[Service]\nEnvironment=NIX_CONF_DIR=/etc/nix-daemon\n' | sudo tee /etc/systemd/system/nix-daemon.service.d/remote-builder.conf
-        sudo systemctl daemon-reload
-        sudo systemctl restart nix-daemon
-        # As root, the user the daemon dials the remote as: the key is root's alone.
-        sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
-      timeout-minutes: 5
-    - timeout-minutes: 15
-      uses: cachix/cachix-action@master
-      with:
-        authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
-        name: lillecarl
-        useDaemon: false
-    - name: Build the UBSAN CI step package (git)
-      run: nix build --file . "$CI_STEP" --out-link result --print-build-logs --print-out-paths
-      timeout-minutes: 60
-    - name: Enable Nix sandbox namespaces
-      run: nix run --file . internal.ciSteps.enable-sandbox-namespaces
-      timeout-minutes: 10
-    - name: Run UBSAN-instrumented suite (git)
-      run: ./result/bin/nanopynix-ci suite
-      timeout-minutes: 30
-    - if: ${{ !cancelled() }}
-      name: Upload UBSAN output (git)
-      timeout-minutes: 15
-      uses: actions/upload-artifact@main
-      with:
-        name: ubsan-report-git
-        path: ${{ github.workspace }}/ubsan-output-git.log
-    timeout-minutes: 180
-  test-ubsan-nix_2_34:
-    env:
-      CI_STEP: internal.ciSteps.nix_2_34-ubsan
-    if: github.event_name != 'workflow_dispatch' || inputs.jobs == '' || contains(format(',{0},', inputs.jobs), ',test-ubsan-nix_2_34,')
-    runs-on: ubuntu-24.04
-    steps:
-    - if: runner.os == 'Linux'
-      name: Make room on the runner
-      run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
-      timeout-minutes: 10
-      working-directory: /
-    - timeout-minutes: 10
-      uses: actions/checkout@main
-    - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
-      with:
-        extra_nix_config: |
-          access-tokens = github.com=${{ github.token }}
-          experimental-features = nix-command flakes
-    - env:
-        REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
-      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl","github-actions[bot]"]'), github.actor)
-      name: Build and substitute on ssh-ng://gha@37.27.129.237:2234
-      run: |
-        if [ -z "$REMOTE_BUILDER_KEY" ]; then echo "no PYNIXD_BUILDER_KEY: building on the runner"; exit 0; fi
-        printf '%s\n' "$REMOTE_BUILDER_KEY" | sudo install -m 0600 /dev/stdin /etc/nix/remote-builder-key
-        sudo mkdir -p /etc/nix-daemon /etc/systemd/system/nix-daemon.service.d
-        sudo tee /etc/nix-daemon/nix.conf <<'EOF'
-        include /etc/nix/nix.conf
-        builders = ssh-ng://gha@37.27.129.237:2234 x86_64-linux /etc/nix/remote-builder-key 16 2 benchmark,big-parallel,kvm,recursive-nix,uid-range - c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw=
-        builders-use-substitutes = true
-        extra-substituters = ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw=&trusted=1&priority=2
-        EOF
-        printf '[Service]\nEnvironment=NIX_CONF_DIR=/etc/nix-daemon\n' | sudo tee /etc/systemd/system/nix-daemon.service.d/remote-builder.conf
-        sudo systemctl daemon-reload
-        sudo systemctl restart nix-daemon
-        # As root, the user the daemon dials the remote as: the key is root's alone.
-        sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
-      timeout-minutes: 5
-    - timeout-minutes: 15
-      uses: cachix/cachix-action@master
-      with:
-        authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
-        name: lillecarl
-        useDaemon: false
-    - name: Build the UBSAN CI step package (nix_2_34)
-      run: nix build --file . "$CI_STEP" --out-link result --print-build-logs --print-out-paths
-      timeout-minutes: 60
-    - name: Enable Nix sandbox namespaces
-      run: nix run --file . internal.ciSteps.enable-sandbox-namespaces
-      timeout-minutes: 10
-    - name: Run UBSAN-instrumented suite (nix_2_34)
-      run: ./result/bin/nanopynix-ci suite
-      timeout-minutes: 30
-    - if: ${{ !cancelled() }}
-      name: Upload UBSAN output (nix_2_34)
-      timeout-minutes: 15
-      uses: actions/upload-artifact@main
-      with:
-        name: ubsan-report-nix_2_34
-        path: ${{ github.workspace }}/ubsan-output-nix_2_34.log
-    timeout-minutes: 180
-  test-ubsan-nix_2_35:
-    env:
-      CI_STEP: internal.ciSteps.nix_2_35-ubsan
-    if: github.event_name != 'workflow_dispatch' || inputs.jobs == '' || contains(format(',{0},', inputs.jobs), ',test-ubsan-nix_2_35,')
-    runs-on: ubuntu-24.04
-    steps:
-    - if: runner.os == 'Linux'
-      name: Make room on the runner
-      run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
-      timeout-minutes: 10
-      working-directory: /
-    - timeout-minutes: 10
-      uses: actions/checkout@main
-    - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
-      with:
-        extra_nix_config: |
-          access-tokens = github.com=${{ github.token }}
-          experimental-features = nix-command flakes
-    - env:
-        REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
-      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl","github-actions[bot]"]'), github.actor)
-      name: Build and substitute on ssh-ng://gha@37.27.129.237:2234
-      run: |
-        if [ -z "$REMOTE_BUILDER_KEY" ]; then echo "no PYNIXD_BUILDER_KEY: building on the runner"; exit 0; fi
-        printf '%s\n' "$REMOTE_BUILDER_KEY" | sudo install -m 0600 /dev/stdin /etc/nix/remote-builder-key
-        sudo mkdir -p /etc/nix-daemon /etc/systemd/system/nix-daemon.service.d
-        sudo tee /etc/nix-daemon/nix.conf <<'EOF'
-        include /etc/nix/nix.conf
-        builders = ssh-ng://gha@37.27.129.237:2234 x86_64-linux /etc/nix/remote-builder-key 16 2 benchmark,big-parallel,kvm,recursive-nix,uid-range - c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw=
-        builders-use-substitutes = true
-        extra-substituters = ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw=&trusted=1&priority=2
-        EOF
-        printf '[Service]\nEnvironment=NIX_CONF_DIR=/etc/nix-daemon\n' | sudo tee /etc/systemd/system/nix-daemon.service.d/remote-builder.conf
-        sudo systemctl daemon-reload
-        sudo systemctl restart nix-daemon
-        # As root, the user the daemon dials the remote as: the key is root's alone.
-        sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
-      timeout-minutes: 5
-    - timeout-minutes: 15
-      uses: cachix/cachix-action@master
-      with:
-        authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
-        name: lillecarl
-        useDaemon: false
-    - name: Build the UBSAN CI step package (nix_2_35)
-      run: nix build --file . "$CI_STEP" --out-link result --print-build-logs --print-out-paths
-      timeout-minutes: 60
-    - name: Enable Nix sandbox namespaces
-      run: nix run --file . internal.ciSteps.enable-sandbox-namespaces
-      timeout-minutes: 10
-    - name: Run UBSAN-instrumented suite (nix_2_35)
-      run: ./result/bin/nanopynix-ci suite
-      timeout-minutes: 30
-    - if: ${{ !cancelled() }}
-      name: Upload UBSAN output (nix_2_35)
-      timeout-minutes: 15
-      uses: actions/upload-artifact@main
-      with:
-        name: ubsan-report-nix_2_35
-        path: ${{ github.workspace }}/ubsan-output-nix_2_35.log
+        name: ubsan-report-${{ matrix.version }}
+        path: ${{ github.workspace }}/ubsan-output-${{ matrix.version }}.log
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ${{ fromJson(needs.cases.outputs.cases)['ubsan'] }}
     timeout-minutes: 180
 name: 'nanopynix: On commit'
 'on':
@@ -1564,8 +591,9 @@ name: 'nanopynix: On commit'
   - cron: 55 4 * * *
   workflow_dispatch:
     inputs:
-      jobs:
+      select:
         default: ''
-        description: Comma-separated job IDs to run; leave empty for the full matrix
+        description: Groups or cases to run, comma-separated; empty runs everything
         required: false
         type: string
+run-name: '${{ inputs.select != '''' && format(''{0} [select: {1}]'', github.workflow, inputs.select) || github.workflow }}'
