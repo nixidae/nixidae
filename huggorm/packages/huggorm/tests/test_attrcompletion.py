@@ -53,7 +53,7 @@ async def state() -> AsyncIterator[Any]:
 @pytest.mark.parametrize(
     ("prefix", "candidates"),
     [
-        ("", ["a.b", "nixos", "nixosLater"]),
+        ("", ['a"."b', "nixos", "nixosLater"]),
         ("nixo", ["nixos", "nixosLater"]),
         ("nixosL", ["nixosLater"]),
         ("nixos.", ["nixos.config"]),
@@ -127,6 +127,46 @@ async def test_the_empty_search_reads_the_fragment_as_one_path(state: Any) -> No
         "topone",
         "toptwo",
     ]
+
+
+#: Names that are not identifiers. Only `""` and `quote"d` have no path.
+QUOTED = """{
+  "with.dot".inside = 1;
+  "with space" = 2;
+  "quote\\"d" = 3;
+  "" = 4;
+  plain = { "dot.child" = 5; dash-child = 6; };
+}"""
+
+
+@pytest.mark.parametrize(
+    ("prefix", "candidates"),
+    [
+        ("", ["plain", "with space", 'with"."dot']),
+        ("with", ["with space", 'with"."dot']),
+        ('with"."d', ['with"."dot']),
+        ('"with.d', ['"with.dot"']),
+        ('"with.dot".', ['"with.dot".inside']),
+        ('with"."dot.', ['with"."dot.inside']),
+        ('"pla', ['"plain"']),
+        ("plain.", ["plain.dash-child", 'plain.dot"."child']),
+        ("plain.do", ['plain.dot"."child']),
+    ],
+)
+async def test_the_file_branch_offers_paths_nix_can_parse_back(state: Any, prefix: str, candidates: list[str]) -> None:
+    """Each dot inside a name is quoted, an open quote stays open, and no path reaches `""` or `quote"d`.
+
+    Every candidate starts with the prefix, because zsh and fish keep only
+    a candidate that does.
+    """
+    root = await state.eval_expr(QUOTED)
+    assert await complete_file_attr_path(state, root, prefix) == candidates
+
+
+async def test_the_flake_branch_quotes_a_name_that_holds_a_dot(state: Any) -> None:
+    outputs = await state.eval_expr('{ packages.x86_64-linux = { "a.b".c = 1; plain = 2; }; }')
+    assert await complete_flake_fragment(state, outputs, BASE, "") == ['a"."b', "packages", "plain"]
+    assert await complete_flake_fragment(state, outputs, BASE, '"a.b".') == ['"a.b".c']
 
 
 async def test_a_throwing_leaf_does_not_stop_its_set_completing(state: Any) -> None:
