@@ -48,14 +48,23 @@ class NodeFacts(TypedDict):
     skipAddons: list[str]  # noqa: N815 -- Nix writes it, so Nix spells it
     role: str
     persist: bool
+    cluster: str
 
 
 CONTROL_PLANE = "control-plane"
 """`services.vivarium-k8s.role` of a control plane."""
 
+DEFAULT_CLUSTER = "kubernetes"
+"""`services.vivarium-k8s.cluster` when a test sets none: kubeadm's own name."""
 
-def nodes(vms: Machines) -> dict[str, NodeFacts]:
-    """The run's Kubernetes nodes, by name.
+
+def cluster_of(facts: NodeFacts) -> str:
+    # A spec from a vivarium without the option has no key.
+    return facts.get("cluster", DEFAULT_CLUSTER)
+
+
+def nodes(vms: Machines, cluster: str | None = None) -> dict[str, NodeFacts]:
+    """The run's Kubernetes nodes, by name: every cluster's, or *cluster*'s.
 
     The recipe lists every guest with `services.vivarium-k8s.enable`, so a
     cache guest, for one, is not here.
@@ -66,7 +75,30 @@ def nodes(vms: Machines) -> dict[str, NodeFacts]:
             "this run has no Kubernetes node: set vivarium.recipes.kubernetes.enable"
             " in mkTest and services.vivarium-k8s.enable on a guest"
         )
-    return found
+    if cluster is None:
+        return found
+    members = {name: facts for name, facts in found.items() if cluster_of(facts) == cluster}
+    if not members:
+        raise MachineError(f"no node of the cluster {cluster!r}; the run has the clusters {sorted(clusters(vms))}")
+    return members
+
+
+def clusters(vms: Machines) -> list[str]:
+    """The names of the run's clusters (`services.vivarium-k8s.cluster`)."""
+    return sorted({cluster_of(facts) for facts in nodes(vms).values()})
+
+
+def _which_cluster(vms: Machines, cluster: str | None, node: str | None = None) -> str:
+    """*cluster*, else the cluster of *node*, else the run's one cluster."""
+    if cluster is not None:
+        return cluster
+    every = nodes(vms)
+    if node is not None and node in every:
+        return cluster_of(every[node])
+    names = clusters(vms)
+    if len(names) != 1:
+        raise MachineError(f"this run has the clusters {names}: name one with `cluster=`")
+    return names[0]
 
 
 # These are stuck-detectors, and that is the only thing they are.
@@ -668,7 +700,12 @@ async def _apply_node_manifests(cp: Machine, vms: Mapping[str, Machine], path: s
 
 STATE_KEY = "vivarium_k8s"
 """This package's entry in `vms.state`: `{"kubeadm": <sha256 of the
-control plane's KUBEADM_CONFIG>}`, written once `kubeadm init` succeeds."""
+control plane's KUBEADM_CONFIG>}`, written once `kubeadm init` succeeds.
+A cluster other than `DEFAULT_CLUSTER` keeps its own key, `kubeadm:<name>`."""
+
+
+def _state_key(cluster: str) -> str:
+    return "kubeadm" if cluster == DEFAULT_CLUSTER else f"kubeadm:{cluster}"
 
 ADMIN_CONF = "/etc/kubernetes/admin.conf"
 KUBELET_CONF = "/etc/kubernetes/kubelet.conf"
@@ -682,7 +719,9 @@ async def _fingerprint(cp: Machine) -> str:
     return (await cp.succeed(f"sha256sum {KUBEADM_CONFIG}")).stdout.split()[0]
 
 
-async def kept_cluster(cp: Machine, workers: Sequence[Machine], vms: Machines) -> list[Machine] | None:
+async def kept_cluster(
+    cp: Machine, workers: Sequence[Machine], vms: Machines, cluster: str = DEFAULT_CLUSTER
+) -> list[Machine] | None:
     """The workers to join into the cluster *cp* kept, or `None` when *cp*
     kept none and the cluster starts blank.
 
@@ -699,9 +738,9 @@ async def kept_cluster(cp: Machine, workers: Sequence[Machine], vms: Machines) -
                 f"{sorted(joined)} kept a cluster that the control plane {cp.name} did not;"
                 " remove the environment with `vivarium rm` and bring it up again"
             )
-        vms.state.pop(STATE_KEY, None)
+        vms.state.get(STATE_KEY, {}).pop(_state_key(cluster), None)
         return None
-    recorded = vms.state.get(STATE_KEY, {}).get("kubeadm")
+    recorded = vms.state.get(STATE_KEY, {}).get(_state_key(cluster))
     if recorded != fingerprint:
         why = (
             "an earlier `kubeadm init` did not finish"
@@ -732,10 +771,16 @@ async def bring_up(
     cp_name: str = "cp",
     schedulable: bool | None = None,
     addons: Sequence[str] = DEFAULT_ADDONS,
+    cluster: str | None = None,
 ) -> Machine:
     """The whole sequence, from booted guests to a cluster that works.
 
     Returns the control plane machine.
+
+    *cluster* is the `services.vivarium-k8s.cluster` to bring up. The
+    default is the cluster of *cp_name*, or the run's one cluster. A run
+    with several brings each up with its own call; phases whose `nodes`
+    are different clusters bring them up at the same time.
 
     `services.vivarium-k8s.images` decides how the nodes start, and must be
     the same on every node.  Under `"nix"` the node imports every image at
@@ -779,11 +824,12 @@ async def bring_up(
     without waiting for either; host-network addons such as kube-proxy are
     still waited for.
     """
-    facts = nodes(vms)
+    which = _which_cluster(vms, cluster, cp_name)
+    facts = nodes(vms, which)
     absent = sorted(set(facts) - set(vms))
     if absent:
         raise MachineError(f"this phase does not hold the nodes {absent}; add them to its `nodes`")
-    cluster = {name: vms[name] for name in facts}
+    guests = {name: vms[name] for name in facts}
     cnis = {node["cni"] for node in facts.values()}
     external = cnis == {"external"}
     if not external and "external" in cnis:
@@ -799,27 +845,27 @@ async def bring_up(
     if len({facts[name]["persist"] for name in control_planes}) != 1:
         raise MachineError(f"services.vivarium-k8s.persist differs between the control planes {control_planes}")
     first = cp_name if cp_name in control_planes else control_planes[0]
-    cp = cluster[first]
-    others = [cluster[name] for name in control_planes if name != first]
-    workers = [vm for name, vm in cluster.items() if name not in control_planes]
+    cp = guests[first]
+    others = [guests[name] for name in control_planes if name != first]
+    workers = [vm for name, vm in guests.items() if name not in control_planes]
     if schedulable is None:
         schedulable = not workers
 
-    for vm in cluster.values():
+    for vm in guests.values():
         await vm.wait_for_unit("vivarium-k8s-cri.target", timeout=UNIT_TIMEOUT)
     if sources == {"nix"}:
-        await wait_for_images(cluster)
+        await wait_for_images(guests)
     else:
-        for vm in cluster.values():
+        for vm in guests.values():
             await wait_for_dns(vm)
 
-    joining = await kept_cluster(cp, others + workers, vms)
+    joining = await kept_cluster(cp, others + workers, vms, which)
     if joining is None:
         await init_control_plane(
             cp,
             patch_proxy=sources == {"nix"} and "kube-proxy" not in facts[first]["skipAddons"],
         )
-        vms.state[STATE_KEY] = {"kubeadm": await _fingerprint(cp)}
+        vms.state.setdefault(STATE_KEY, {})[_state_key(which)] = await _fingerprint(cp)
         joining = others + workers
     else:
         await wait_for_api(cp)
@@ -828,17 +874,17 @@ async def bring_up(
         # Node no guest is (a worker gone from the test, an instance a
         # live run added) would hold a podCIDR nothing routes.
         listed = (await kubectl(cp, "get nodes --output jsonpath={.items[*].metadata.name}")).split()
-        stale = sorted({vm.name for vm in joining} | (set(listed) - set(cluster)))
+        stale = sorted({vm.name for vm in joining} | (set(listed) - set(guests)))
         for name in stale:
             await kubectl(cp, f"delete node {name} --ignore-not-found --wait")
         if stale:
             cp.say(f"[k8s] {cp.name}: deleted the Nodes {stale}")
     await join(cp, [vm for vm in joining if vm in workers], [vm for vm in joining if vm in others])
     if not external:
-        await wire_pod_network(cp, cluster)
-        await wait_for_ready_nodes(cp, len(cluster))
-    await provision_storage(cp, cluster)
-    await provision_runtimes(cp, cluster)
+        await wire_pod_network(cp, guests)
+        await wait_for_ready_nodes(cp, len(guests))
+    await provision_storage(cp, guests)
+    await provision_runtimes(cp, guests)
     for selector in addons:
         if external and selector == KUBE_DNS:
             continue
@@ -846,10 +892,10 @@ async def bring_up(
 
     # Every run, both ways: a kept cluster keeps whatever its last run left.
     for name in control_planes:
-        await (untaint if schedulable else taint)(cluster[name])
+        await (untaint if schedulable else taint)(guests[name])
 
     api = vms.settings.get("kubernetes", {}).get("api", {}).get("router")
-    await host_kubeconfig(cp, vms, through=None if api is None else vms[api])
+    await host_kubeconfig(cp, vms, through=None if api is None else vms[api], cluster=which)
     router = vms.settings.get("kubernetes", {}).get("loadBalancer", {}).get("router")
     if router is not None:
         await connect_load_balancer(cp, vms[router])
@@ -872,12 +918,14 @@ def templates(vms: Machines) -> dict[str, NodeFacts]:
     return cast(dict[str, NodeFacts], vms.settings.get("kubernetes", {}).get("templates", {}))
 
 
-def _control_plane(vms: Machines) -> Machine:
-    """A control plane of this phase, to mint the join token and ask the API."""
-    facts = nodes(vms)
+def _control_plane(vms: Machines, cluster: str) -> Machine:
+    """A control plane of *cluster* in this phase, to mint the join token and ask the API."""
+    facts = nodes(vms, cluster)
     planes = sorted(name for name, node in facts.items() if node["role"] == CONTROL_PLANE and name in vms)
     if not planes:
-        raise MachineError(f"adding a node needs a control plane in this phase; the phase has {sorted(vms)}")
+        raise MachineError(
+            f"adding a node needs a control plane of {cluster!r} in this phase; the phase has {sorted(vms)}"
+        )
     return vms[planes[0]]
 
 
@@ -918,7 +966,7 @@ async def add_node(vms: Machines, template: str, name: str) -> Machine:
         raise MachineError(
             f"template {template!r} is a {facts[template]['role']}; a node added at run time is a worker"
         )
-    cp = _control_plane(vms)
+    cp = _control_plane(vms, cluster_of(facts[template]))
     async with ADDING:
         vm = await vms.launch(template, name)
         await vm.wait_for_unit("vivarium-k8s-cri.target", timeout=UNIT_TIMEOUT)
@@ -953,10 +1001,11 @@ async def _route(vm: Machine, peer: Machine, cidr: str | None) -> None:
     await vm.succeed(f"ip route replace {cidr} via {peer.ip} dev vec1")
 
 
-async def remove_node(vms: Machines, name: str) -> None:
+async def remove_node(vms: Machines, name: str, cluster: str | None = None) -> None:
     """Delete the Node of *name*, an instance `add_node` launched, its
-    routes on the other nodes, and the instance."""
-    cp = _control_plane(vms)
+    routes on the other nodes, and the instance. *cluster* is the one it
+    joined; the default is the run's one cluster."""
+    cp = _control_plane(vms, _which_cluster(vms, cluster))
     async with ADDING:
         node = await get_json(cp, f"get node {name}")
         cidr = node["spec"].get("podCIDR")
@@ -1065,25 +1114,60 @@ the server on a forward address, `127.0.0.N`, which the certificate does
 not hold, so the kubeconfig checks this name instead."""
 
 
-async def host_kubeconfig(cp: Machine, vms: Machines, through: Machine | None = None) -> Path | None:
-    """`<out>/access/kubeconfig`: *cp*'s admin kubeconfig, aimed at the
-    host's forward of the API server on *through*, *cp* itself by default:
-    the router, for a cluster with several control planes. `None`, with a
+def kubeconfig_path(vms: Machines, cluster: str | None = None) -> Path:
+    """Where `host_kubeconfig` writes *cluster*'s kubeconfig: `access/kubeconfig`
+    in a run with one cluster, `access/<cluster>/kubeconfig` in a run with several."""
+    if len(clusters(vms)) == 1:
+        return vms.access / "kubeconfig"
+    return vms.access / _which_cluster(vms, cluster) / "kubeconfig"
+
+
+def _rename(config: dict[str, Any], cluster: str) -> None:
+    """Name *config*'s user and context after *cluster*. kubeadm names every
+    cluster's admin `kubernetes-admin`, so two files in one `KUBECONFIG`
+    would share one user, and kubectl would take the first file's key."""
+    user = f"{cluster}-admin"
+    for entry in config["users"]:
+        entry["name"] = user
+    for entry in config["contexts"]:
+        entry["name"] = cluster
+        entry["context"]["user"] = user
+    config["current-context"] = cluster
+
+
+async def host_kubeconfig(
+    cp: Machine, vms: Machines, through: Machine | None = None, cluster: str | None = None
+) -> Path | None:
+    """*cp*'s admin kubeconfig at `kubeconfig_path`, aimed at the host's
+    forward of the API server on *through*, *cp* itself by default: the
+    router, for a cluster with several control planes. `None`, with a
     note, when nothing forwards it: `modules/k8s.nix` forwards 6443 on a
-    control plane unless the test sets its own `vivarium.inbound`."""
+    control plane unless the test sets its own `vivarium.inbound`.
+
+    In a run with several clusters, the context is the cluster's name and
+    the exported `KUBECONFIG` lists every cluster's file written so far."""
     reachable = (through or cp).reachable(APISERVER_PORT)
     if not reachable:
         cp.say(f"[k8s] {(through or cp).name}: no host forward of {APISERVER_PORT}; no kubeconfig for the host")
         return None
     config = json.loads((await cp.succeed("kubectl config view --raw --flatten --output json")).stdout)
-    for cluster in config["clusters"]:
-        cluster["cluster"]["server"] = f"https://{reachable[0]}"
-        cluster["cluster"]["tls-server-name"] = APISERVER_NAME
-    path = vms.access / "kubeconfig"
+    for entry in config["clusters"]:
+        entry["cluster"]["server"] = f"https://{reachable[0]}"
+        entry["cluster"]["tls-server-name"] = APISERVER_NAME
+    several = len(clusters(vms)) > 1
+    which = _which_cluster(vms, cluster, cp.name)
+    if several:
+        _rename(config, which)
+    path = kubeconfig_path(vms, which)
+    await anyio.Path(path.parent).mkdir(parents=True, exist_ok=True)
     # Owner only: it holds the cluster admin's key.
     await anyio.Path(path).touch(mode=0o600)
     await anyio.Path(path).write_text(json.dumps(config, indent=2) + "\n")
-    await vms.export("KUBECONFIG", str(path))
+    # Each call writes its file before it lists them, so the last of two
+    # concurrent calls exports both.
+    written = [kubeconfig_path(vms, name) for name in clusters(vms)] if several else [path]
+    present = [str(each) for each in written if await anyio.Path(each).exists()]
+    await vms.export("KUBECONFIG", os.pathsep.join(present))
     cp.say(f"[k8s] host kubeconfig: {path} (server https://{reachable[0]})")
     return path
 
@@ -1206,6 +1290,7 @@ __all__ = [
     "CERT_MANAGER_NAMESPACE",
     "CONTROL_PLANE_TAINT",
     "DEFAULT_ADDONS",
+    "DEFAULT_CLUSTER",
     "INIT_TIMEOUT",
     "JOIN_TIMEOUT",
     "KUBEADM_CONFIG",
@@ -1222,6 +1307,8 @@ __all__ = [
     "UNIT_TIMEOUT",
     "NodeFacts",
     "bring_up",
+    "cluster_of",
+    "clusters",
     "connect_issuer",
     "connect_load_balancer",
     "diagnose",
@@ -1231,6 +1318,7 @@ __all__ = [
     "install_cert_manager",
     "join",
     "kept_cluster",
+    "kubeconfig_path",
     "kubectl",
     "load_images",
     "nodes",

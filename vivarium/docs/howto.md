@@ -527,6 +527,33 @@ keep their cluster together or not at all: `persist` is the same on
 each. `checks.k8s-ha` stops one API server and reads and writes through
 the endpoint.
 
+### Run several clusters
+
+Give each node a `services.vivarium-k8s.cluster`. Nodes with the same
+name form one cluster; the default is `kubernetes`. Bring each cluster
+up with its own `bring_up`, in phases whose `nodes` are that cluster's,
+so they run at the same time:
+
+```nix
+mkTest {
+  vivarium.recipes.kubernetes.enable = true;
+  nodes.east = { services.vivarium-k8s = { enable = true; role = "control-plane"; cluster = "east"; }; };
+  nodes.west = { services.vivarium-k8s = { enable = true; role = "control-plane"; cluster = "west"; }; };
+  phases.east = { script = ./up.py; nodes = [ "east" ]; after = [ "boot" ]; };
+  phases.west = { script = ./up.py; nodes = [ "west" ]; after = [ "boot" ]; };
+}
+```
+
+`bring_up(vms, cp_name="east")` takes the cluster of `cp_name`;
+`cluster=` names it outright. The cluster name is kubeadm's
+`clusterName` too. The host gets `access/<cluster>/kubeconfig` per
+cluster, with the context and user named after the cluster, and
+`KUBECONFIG` lists every one: `kubectl --context west get nodes`.
+Clusters on one segment need different `podSubnet` values only when
+their pods talk to each other. The router serves one cluster: several
+control planes and `loadBalancer` need a run with one cluster.
+`checks.k8s-clusters`.
+
 ### Add a worker to a live cluster
 
 Declare a template that makes a worker, on the cluster's segment, and

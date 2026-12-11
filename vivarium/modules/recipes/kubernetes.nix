@@ -7,6 +7,11 @@
 # source and skipped addons to `settings.kubernetes.nodes`, so the cluster
 # library asks the run, not the machine spec.
 #
+# `services.vivarium-k8s.cluster` groups the nodes into clusters, so a run
+# can hold several (two meshed clusters, a management cluster and its
+# workload cluster). The router serves one of them: several control planes
+# and `loadBalancer` need a run with one cluster.
+#
 # `loadBalancer` puts the cluster behind the run's router: the router
 # routes its Service range, gives LoadBalancer Services addresses
 # (../k8s-lb.nix) and resolves `cluster.local` for its SOCKS5 proxy
@@ -51,7 +56,13 @@ let
       "skipAddons"
       "role"
       "persist"
+      "cluster"
     ] node.services.vivarium-k8s;
+  clusters = lib.unique (
+    lib.mapAttrsToList (_: system: system.config.services.vivarium-k8s.cluster) nodes
+  );
+  # The router balances one API endpoint and routes one Service range.
+  oneCluster = lib.length clusters <= 1;
 
   # The first node's view of the cluster's ranges: kubeadm takes them from
   # the control plane, and every node sets the same.
@@ -59,7 +70,11 @@ let
   controlPlanes = lib.attrNames (
     lib.filterAttrs (_: system: system.config.services.vivarium-k8s.role == "control-plane") nodes
   );
-  several = lib.length controlPlanes > 1;
+  # Several control planes in one cluster; one each in several clusters is not.
+  several = lib.any (
+    cluster:
+    lib.count (name: nodes.${name}.config.services.vivarium-k8s.cluster == cluster) controlPlanes > 1
+  ) clusters;
   uplink = import ../../nix/uplink.nix;
   apiPort = 6443;
   # Each node's address on the router's network.
@@ -164,6 +179,10 @@ in
           {
             assertion = !several || config.router.enable == true;
             message = "vivarium.recipes.kubernetes: several control planes (${lib.concatStringsSep ", " controlPlanes}) sit behind the run's router: set router.enable.";
+          }
+          {
+            assertion = oneCluster || !(several || cfg.loadBalancer.enable);
+            message = "vivarium.recipes.kubernetes: the run holds the clusters ${lib.concatStringsSep ", " clusters}; several control planes and loadBalancer take one cluster per run, since the router balances one API endpoint and routes one Service range.";
           }
           {
             assertion = notRouted == [ ] || !(several || cfg.loadBalancer.enable);

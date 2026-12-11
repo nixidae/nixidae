@@ -268,6 +268,9 @@ let
       };
     }
     // lib.optionalAttrs (cfg.controlPlaneEndpoint != null) { inherit (cfg) controlPlaneEndpoint; }
+    # Only when set: a kept cluster's fingerprint is this file, and an added
+    # default key would refuse every kept environment once.
+    // lib.optionalAttrs (cfg.cluster != "kubernetes") { clusterName = cfg.cluster; }
     // lib.optionalAttrs (cfg.featureGates != { }) {
       apiServer.extraArgs = args { feature-gates = featureGatesArg; };
       controllerManager.extraArgs = args { feature-gates = featureGatesArg; };
@@ -607,6 +610,19 @@ in
         tmpfs for etcd.  Both run the same kubelet and containerd, and
         either joins with `vivarium-k8s-join`: one control plane runs
         `kubeadm init`, and every other node joins it.
+      '';
+    };
+
+    cluster = lib.mkOption {
+      type = lib.types.strMatching "[a-z0-9]([-a-z0-9]*[a-z0-9])?";
+      default = "kubernetes";
+      example = "east";
+      description = ''
+        The cluster this node is part of. Nodes with the same name form one
+        cluster, and a run can hold several: `vivarium_k8s.bring_up` brings
+        up one cluster at a time. Also kubeadm's `clusterName`, so each
+        cluster's admin kubeconfig names its own cluster. The default is
+        kubeadm's own.
       '';
     };
 

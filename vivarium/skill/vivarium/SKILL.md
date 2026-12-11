@@ -75,6 +75,7 @@ vivarium rm N / vivarium clean      # delete one stopped environment / every one
 - Plain Nix: `nix run --file . <test>.up -- --out DIR`, in the foreground.
 - `checks.k8s-host`: a one-node cluster, ready to `up`.
 - Several control planes (`role = "control-plane"` on more than one node) need `router.enable = true`: the router balances the API endpoint, `10.0.2.4:6443` (`controlPlaneEndpoint`), over every `/readyz` that answers; `access/kubeconfig` goes through the router. `persist` is the same on every control plane. `checks.k8s-ha`.
+- Several clusters in one run: `services.vivarium-k8s.cluster = "east"` per node (default `kubernetes`, also kubeadm's `clusterName`). One `bring_up(vms, cp_name=..., cluster=...)` per cluster, in phases whose `nodes` are that cluster's (they run at once). Host: `access/<cluster>/kubeconfig`, context and user named after the cluster, `KUBECONFIG` lists all. Several control planes and `loadBalancer` take one cluster per run. `checks.k8s-clusters`.
 - A template with `services.vivarium-k8s.enable` (a worker, `vivarium.lan.network`, the segment's `instanceAddresses`) is a node added at run time: `node add` / `vivarium_k8s.add_node(vms, template, name)`, `remove_node`. Behind the run's router like every node, so several control planes and `loadBalancer` take one (Node label `vivarium.dev/uplink-address`); no `persistentVolumes` or `persist`. A resumed environment deletes its Node. `checks.k8s-add`.
 
 ## At a pause
