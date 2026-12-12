@@ -130,6 +130,12 @@ let
   # An IFD whose outputs the eval store holds does not go to the build
   # store: 203 round-trip builds cost sg1's render 16 s (nixidae/nixidae#1755).
   ifdEvalStore = patch "nix-ifd-reads-the-eval-store";
+  # A dynamic derivation's `.drv` resolves from either store and gets a
+  # root first: a collection of dynhetz's eval store deleted one while an
+  # `ekn` apply resolved it (nixidae/nixidae#1837). 2.34 has no
+  # `outputs-query.cc`; 2.36 has no components in this nixpkgs to try it on.
+  producedDerivation = patch "nix-produced-derivation-either-store";
+  producedDerivationMaster = patch "nix-master-produced-derivation-either-store";
   # ssh starts from a vfork()ed child that only makes system calls: a fork()
   # copied the page tables of a large process for each ssh-ng connection
   # (nixidae/nixidae#1755). Each lane's libutil differs; each applies last.
@@ -200,6 +206,7 @@ in
       dumpPath
       filteredSource
       ifdEvalStore
+      producedDerivation
       sshWithoutFork235
     ];
   };
@@ -270,6 +277,7 @@ in
       dumpPathMaster
       filteredSource
       ifdEvalStore
+      producedDerivationMaster
       registryReadMaster
     ];
     # Nix master uses `#embed`, which needs GCC 15. Every PyPA image
@@ -328,6 +336,7 @@ in
       setOptionsByName235
       filteredSource
       ifdEvalStore
+      producedDerivation
       sshWithoutForkDeterminate
     ];
     # The fork's collector is newer bdwgc: the same five changes as

@@ -1,0 +1,130 @@
+Resolve a dynamic derivation's `.drv` from either store, and root it.
+
+A planner's output is a `.drv`, and the derivations that use it name the
+planner, not the `.drv`. With a separate build store, `realiseContext`
+resolves `planner^out^out` through `resolveDerivedPath`
+(src/libstore/misc.cc) and `deepQueryPartialDerivationOutputMap`
+(src/libstore/outputs-query.cc). Both read the produced `.drv` from the
+eval store only, and nothing roots it there. `DerivationTrampolineGoal`
+roots it and reads either store (derivation-trampoline-goal.cc).
+
+Measured on dynhetz (nixidae/nixidae#1837, Lillecarl/nix#422): an
+`ekn` apply with dynhetz as eval store and sg1's central as build store
+failed with `store path '…-dynatron.drv' does not exist`. A collection
+of the eval store had deleted it while the client was connected, and
+central still held it.
+
+Now the static output query and the derivation read fall back to the
+build store when the eval store lacks the path; the eval store's error
+stands when neither holds it. Each produced `.drv` gets a temp root in
+the eval store and, unlike the trampoline goal, in the build store too,
+before anything reads it.
+
+Not covered: `Store::queryPartialDerivationOutputMap` (store-api.cc),
+`RemoteStore::queryPartialDerivationOutputMap` (remote-store.cc) and
+`DerivationResolutionGoal` (derivation-resolution-goal.cc) read the eval
+store only too; `realiseContext` does not reach them.
+
+--- a/src/libstore/outputs-query.cc
++++ b/src/libstore/outputs-query.cc
+@@ -21,6 +21,40 @@
+  */
+ using RealisationCache = boost::unordered_flat_map<DrvOutput, std::optional<StorePath>>;
+ 
++/**
++ * Run `query` on the store that holds `drvPath`.
++ *
++ * A dynamic derivation's `.drv` is a build output, so the build store can
++ * hold it while the eval store does not. `DerivationTrampolineGoal` reads
++ * either store for that reason. The eval store answers first, and its error
++ * stands when the build store lacks the path too.
++ */
++template<typename F>
++static auto queryHoldingStore(Store & store, Store & evalStore, const StorePath & drvPath, F && query)
++    -> decltype(query(evalStore))
++{
++    try {
++        return query(evalStore);
++    } catch (InvalidPath &) {
++        if (&evalStore == &store || !store.isValidPath(drvPath))
++            throw;
++    }
++    return query(store);
++}
++
++/**
++ * Root a `.drv` that a build produced before anything reads it.
++ *
++ * Nothing else names it: the derivations that use it name the derivation
++ * that produced it. `DerivationTrampolineGoal` roots it the same way.
++ */
++static void addProducedTempRoot(Store & store, Store & evalStore, const StorePath & drvPath)
++{
++    evalStore.addTempRoot(drvPath);
++    if (&evalStore != &store)
++        store.addTempRoot(drvPath);
++}
++
+ /* Forward declaration so resolveSingleDerivedPath can call it. */
+ static std::optional<StorePath> deepQueryPartialDerivationOutputImpl(
+     Store & store,
+@@ -56,8 +90,11 @@
+                     resolveSingleDerivedPath(store, *built.drvPath, evalStore_, queryRealisation, cache, resCache);
+                 if (!innerPath)
+                     return std::nullopt;
+-                return deepQueryPartialDerivationOutputImpl(
++                auto outPath = deepQueryPartialDerivationOutputImpl(
+                     store, *innerPath, built.output, evalStore_, queryRealisation, cache, resCache);
++                if (outPath)
++                    addProducedTempRoot(store, evalStore_ ? *evalStore_ : store, *outPath);
++                return outPath;
+             },
+         },
+         path.raw());
+@@ -87,7 +124,8 @@
+ 
+     auto & evalStore = evalStore_ ? *evalStore_ : store;
+ 
+-    Derivation drv = evalStore.readInvalidDerivation(drvPath);
++    Derivation drv =
++        queryHoldingStore(store, evalStore, drvPath, [&](Store & s) { return s.readInvalidDerivation(drvPath); });
+     if (drv.shouldResolve()) {
+         /* Without a custom queryRealisation, we could just use
+            drv.tryResolve(store, &evalStore). But we need to use the
+@@ -160,7 +198,9 @@
+ {
+     auto & evalStore = evalStore_ ? *evalStore_ : store;
+ 
+-    auto staticResult = evalStore.queryStaticPartialDerivationOutput(drvPath, outputName);
++    auto staticResult = queryHoldingStore(store, evalStore, drvPath, [&](Store & s) {
++        return s.queryStaticPartialDerivationOutput(drvPath, outputName);
++    });
+     if (staticResult || !experimentalFeatureSettings.isEnabled(Xp::CaDerivations))
+         return staticResult;
+ 
+@@ -201,7 +241,8 @@
+     if (!queryRealisation)
+         queryRealisation = [&store](const DrvOutput & o) { return store.queryRealisation(o); };
+ 
+-    auto outputs = evalStore.queryStaticPartialDerivationOutputMap(drvPath);
++    auto outputs = queryHoldingStore(
++        store, evalStore, drvPath, [&](Store & s) { return s.queryStaticPartialDerivationOutputMap(drvPath); });
+ 
+     if (!experimentalFeatureSettings.isEnabled(Xp::CaDerivations))
+         return outputs;
+--- a/src/libstore/misc.cc
++++ b/src/libstore/misc.cc
+@@ -406,6 +406,13 @@
+                 auto outPath = deepQueryPartialDerivationOutput(store, drvPath, bfd.output, evalStore_);
+                 if (!outPath)
+                     throw MissingRealisation(store, *bfd.drvPath, drvPath, bfd.output);
++                /* The output can be a `.drv` a build produced, which nothing else
++                   roots. Root it before anything reads it, as
++                   `DerivationTrampolineGoal` does. */
++                auto & evalStore = evalStore_ ? *evalStore_ : store;
++                evalStore.addTempRoot(*outPath);
++                if (&evalStore != &store)
++                    store.addTempRoot(*outPath);
+                 return *outPath;
+             },
+         },
