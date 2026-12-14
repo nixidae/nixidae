@@ -11,7 +11,7 @@ import pytest
 from conventions import ENVIRONMENT_LABEL, FIELD_MANAGER, UNIT_LABEL
 from kr8s.asyncio.objects import APIObject, new_class
 
-from kappy.apply import LIST_CONCURRENCY, ObjectKey, Resource, prune_generation
+from kappy.apply import LIST_CONCURRENCY, PRUNE_OPT_OUT_ANNOTATION, ObjectKey, Resource, prune_generation
 from kappy.testing import FakeApi
 
 IN_SCOPE = {ENVIRONMENT_LABEL: "env"}
@@ -92,3 +92,18 @@ async def test_what_was_listed_is_still_pruned() -> None:
     await _prune(api, kinds)
 
     assert sorted(api.deleted) == sorted(ObjectKey("ns", kind, "stale") for kind in kinds)
+
+
+async def test_an_object_that_opts_out_of_prune_stays() -> None:
+    """sg1: a pruned ObjectBucketClaim took its bucket and every object in it along."""
+    kinds = ["Widget"]
+    api = FakeApi(
+        resources=_served(kinds),
+        listed=[ObjectKey("ns", "Widget", "bucket"), ObjectKey("ns", "Widget", "stale")],
+        labels=IN_SCOPE,
+        extra_metadata={"bucket": {"annotations": {PRUNE_OPT_OUT_ANNOTATION: "true"}}},
+    )
+
+    await _prune(api, kinds)
+
+    assert api.deleted == [ObjectKey("ns", "Widget", "stale")]

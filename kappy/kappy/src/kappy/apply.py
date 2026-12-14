@@ -810,6 +810,20 @@ def _unit_of(metadata: Mapping[str, JsonValue], unit_label: str) -> str | None:
     return unit if isinstance(unit, str) else None
 
 
+PRUNE_OPT_OUT_ANNOTATION: Final = "kappy.dev/no-prune"
+"""Set on an object to keep a prune away from it: the object outlives its declaration.
+
+For an object whose delete destroys data a controller holds elsewhere, such as an
+ObjectBucketClaim whose StorageClass reclaims Delete: the claim goes, the bucket and
+every object in it go too. ArgoCD's `Prune=false` sync option does the same there.
+"""
+
+
+def _opts_out_of_prune(metadata: Mapping[str, JsonValue]) -> bool:
+    annotations = metadata.get("annotations")
+    return isinstance(annotations, dict) and PRUNE_OPT_OUT_ANNOTATION in annotations
+
+
 def _owner(metadata: Mapping[str, JsonValue]) -> str | None:
     """The controller that owns the object, if any -- and therefore why not to
     delete it.
@@ -1099,6 +1113,9 @@ async def _prune(  # noqa: PLR0913 -- one caller, and every argument is state th
                 # See `protect` on `apply_and_prune`.
                 _log.info("keeping protected object", kind=kind, namespace=namespace, name=name)
                 continue
+            if _opts_out_of_prune(metadata):
+                _log.info("keeping object that opts out of prune", kind=kind, namespace=namespace, name=name)
+                continue
             owner = _owner(metadata)
             if owner is not None:
                 _log.info("keeping owned object", kind=kind, namespace=namespace, name=name, owner=owner)
@@ -1129,6 +1146,7 @@ async def _prune(  # noqa: PLR0913 -- one caller, and every argument is state th
 __all__ = [
     "DEFAULT_BARRIER_PRIORITY",
     "LIST_CONCURRENCY",
+    "PRUNE_OPT_OUT_ANNOTATION",
     "ApplyCache",
     "Manifest",
     "Resource",
