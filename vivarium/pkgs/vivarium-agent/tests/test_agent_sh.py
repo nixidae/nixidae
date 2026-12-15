@@ -50,6 +50,12 @@ def test_a_command_leaves_the_agents_oom_score() -> None:
     """The agent raises its own score here: lowering it needs a privilege
     a test lacks, and either direction shows whether the command inherits
     it. A child process, because the raise cannot be undone."""
+    # A score a privileged process set is also a floor (oom_score_adj_min),
+    # which no unprivileged process goes below. Some hosts start build
+    # sandboxes at 999, and then neither the raise nor the reset is possible.
+    start = int(agent.OOM_SCORE_ADJ.read_text())
+    if start > 0:
+        pytest.skip(f"this sandbox starts at oom_score_adj {start}, a floor an unprivileged command cannot leave")
     probe = (
         "from vivarium_agent import agent\n"
         "agent.OOM_SCORE_ADJ.write_text('700')\n"
