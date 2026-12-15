@@ -7,6 +7,10 @@ edition = "2021"
 # is hermetic and the binary is small.
 [dependencies]
 
+# Every warning fails the build, in cargo and in Nix alike.
+[lints.rust]
+warnings = "deny"
+
 [profile.release]
 opt-level = "z"
 lto = true

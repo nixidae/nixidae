@@ -8,6 +8,10 @@ edition = "2021"
 # the parsing surface to the one format in src/spec.rs.
 [dependencies]
 
+# Every warning fails the build, in cargo and in Nix alike.
+[lints.rust]
+warnings = "deny"
+
 [profile.release]
 opt-level = "z"
 lto = true
