@@ -144,6 +144,11 @@ let
   sshWithoutFork234 = patch "nix-2.34-ssh-starts-without-fork";
   sshWithoutFork235 = patch "nix-2.35-ssh-starts-without-fork";
   sshWithoutForkDeterminate = patch "nix-determinate-ssh-starts-without-fork";
+  # An in-memory NAR grows a std::string, not a 64 KiB realloc per chunk:
+  # upstream 9e8e50cd5412, which master and 2.36 hold. The quadratic copy
+  # cost the TSAN lanes their timeout (nixidae/nixidae#1795, #1797).
+  dumpBufferAmortized234 = patch "nix-2.34-dump-buffer-amortized";
+  dumpBufferAmortizedDeterminate = patch "nix-determinate-dump-buffer-amortized";
 
   determinate = import ./determinate.nix { inherit pkgs sources; };
 in
@@ -178,6 +183,7 @@ in
       filteredSource
       ifdEvalStore
       sshWithoutFork234
+      dumpBufferAmortized234
     ];
   };
   nix_2_35 = {
@@ -208,6 +214,7 @@ in
       ifdEvalStore
       producedDerivation
       sshWithoutFork235
+      dumpBufferAmortized234
     ];
   };
   # Master's patches as they stood when 2.36.0 left it, as files of their
@@ -340,6 +347,7 @@ in
       ifdEvalStore
       producedDerivation
       sshWithoutForkDeterminate
+      dumpBufferAmortizedDeterminate
     ];
     # The fork's collector is newer bdwgc: the same five changes as
     # `boehmgcPatches` below, where its code moved.

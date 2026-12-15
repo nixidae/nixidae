@@ -1,0 +1,92 @@
+Read an in-memory NAR into a std::string, which grows geometrically.
+
+Backport of NixOS/nix 9e8e50cd5412 ("libstore: Replace linear realloc with
+amortized resize_and_overwrite in addToStoreFromDump", 2026-08-18).
+2.34 and 2.35 predate it; master (the git lane) has it. Unchanged except that
+the include of finally.hh stays, which 2.34 still uses elsewhere in the file,
+and the last hunk's leading context is shortened past a line 2.34 spells
+differently.
+
+`LocalStore::addToStoreFromDump` read its source in 64 KiB chunks and called
+`realloc(buffer, size + 64 KiB)` before each one, up to `nar-buffer-size`
+(32 MiB). glibc grows a large block in place with mremap, so the quadratic
+copy that loop implies stays hidden. An allocator that copies on every
+realloc pays it in full: ThreadSanitizer's does, and `pynix develop` on a
+file that imports a nixpkgs source path absent from the store spent over
+twenty minutes copying, nearly all of it in `__tsan::user_realloc` under
+this loop (nixidae/nixidae#1795, #1797: the determinate-tsan lane timed out
+at 45 minutes). `std::string::resize_and_overwrite` grows its capacity
+geometrically, so the copying is linear.
+
+diff --git a/src/libstore/local-store.cc b/src/libstore/local-store.cc
+index ec4c2f1fc5df..2d0de567fb06 100644
+--- a/src/libstore/local-store.cc
++++ b/src/libstore/local-store.cc
+@@ -1219,38 +1218,35 @@ StorePath LocalStore::addToStoreFromDump(
+        path. */
+     bool inMemory = false;
+ 
+-    struct Free
+-    {
+-        void operator()(void * v)
+-        {
+-            free(v);
+-        }
+-    };
+-
+-    std::unique_ptr<char, Free> dumpBuffer(nullptr);
+-    std::string_view dump;
++    /* Because std::string has resize_and_overwrite. */
++    std::string dump;
+ 
+     /* Fill out buffer, and decide whether we are working strictly in
+        memory based on whether we break out because the buffer is full
+        or the original source is empty */
+     while (dump.size() < localSettings.narBufferSize) {
+-        auto oldSize = dump.size();
++        const auto oldSize = dump.size();
+         constexpr size_t chunkSize = 65536;
+         auto want = std::min(chunkSize, localSettings.narBufferSize - oldSize);
+-        if (auto tmp = realloc(dumpBuffer.get(), oldSize + want)) {
+-            dumpBuffer.release();
+-            dumpBuffer.reset((char *) tmp);
+-        } else {
+-            throw std::bad_alloc();
+-        }
+-        auto got = 0;
+-        Finally cleanup([&]() { dump = {dumpBuffer.get(), dump.size() + got}; });
+-        try {
+-            got = source.read(dumpBuffer.get() + oldSize, want);
+-        } catch (EndOfFile &) {
+-            inMemory = true;
++        std::exception_ptr ex;
++        dump.resize_and_overwrite(
++            oldSize + want,
++            [&inMemory, &source, &ex, sz = oldSize](char * buf, std::size_t bufSize) -> std::string::size_type {
++                try {
++                    auto got = source.read(buf + sz, bufSize - sz);
++                    return sz + got;
++                } catch (EndOfFile &) {
++                    inMemory = true;
++                    return sz;
++                } catch (...) {
++                    ex = std::current_exception();
++                    return sz;
++                }
++            });
++        if (ex)
++            std::rethrow_exception(ex);
++        if (inMemory)
+             break;
+-        }
+     }
+ 
+     std::unique_ptr<AutoDelete> delTempDir;
+@@ -1278,6 +1274,5 @@ StorePath LocalStore::addToStoreFromDump(
+
+-        dumpBuffer.reset();
+-        dump = {};
++        std::string().swap(dump);
+     }
+ 
+     auto [dumpHash, size] = hashSink->finish();
