@@ -15,6 +15,7 @@ rustPlatform.buildRustPackage {
       ./Cargo.toml
       ./Cargo.lock
       ./src
+      ./tests
       # Shared with dinix-init, so the two expand variables alike.
       ../dinix-init/src/expand.rs
     ];

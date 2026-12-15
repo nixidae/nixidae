@@ -22,6 +22,15 @@ pub enum Step {
     },
     /// Replace this process. Always the last step.
     Exec { program: PathBuf, args: Vec<String> },
+    /// Run the program as a child and stay PID 1 for it: reap, pass on
+    /// signals, exit with its status (src/supervise.rs). Always the last step.
+    Run { program: PathBuf, args: Vec<String> },
+}
+
+impl Step {
+    fn is_last(&self) -> bool {
+        matches!(self, Step::Exec { .. } | Step::Run { .. })
+    }
 }
 
 #[derive(Debug)]
@@ -78,7 +87,9 @@ fn options(field: &str) -> (u64, String) {
 /// exec   -> /nix/store/...-dinit/bin/dinit -> --system
 /// ```
 ///
-/// Exactly one `exec`, and it is last: the binary hands PID 1 to it.
+/// A container ends with `run` instead of `exec`: `run -> /nix/store/...-app/bin/app -> --flag`.
+///
+/// Exactly one `exec` or `run`, and it is last.
 pub fn parse(input: &str) -> Result<Vec<Step>, ParseError> {
     parse_with(input, &|name| std::env::var(name).ok())
 }
@@ -97,8 +108,8 @@ pub fn parse_with(input: &str, lookup: &dyn Fn(&str) -> Option<String>) -> Resul
         }
         last = line_number;
         let fail = |message: String| ParseError { line_number, message };
-        if matches!(steps.last(), Some(Step::Exec { .. })) {
-            return Err(fail("a step after exec, which never returns".to_string()));
+        if steps.last().is_some_and(Step::is_last) {
+            return Err(fail("a step after exec or run, which never return".to_string()));
         }
         let fields = line
             .split('\t')
@@ -133,23 +144,26 @@ pub fn parse_with(input: &str, lookup: &dyn Fn(&str) -> Option<String>) -> Resul
                     optional: fields[0] == "mount?",
                 });
             }
-            "exec" => {
+            "exec" | "run" => {
                 if fields.len() < 2 || fields[1].is_empty() {
-                    return Err(fail("exec takes a program".to_string()));
+                    return Err(fail(format!("{} takes a program", fields[0])));
                 }
-                steps.push(Step::Exec {
-                    program: PathBuf::from(&fields[1]),
-                    args: fields[2..].to_vec(),
+                let program = PathBuf::from(&fields[1]);
+                let args = fields[2..].to_vec();
+                steps.push(if fields[0] == "exec" {
+                    Step::Exec { program, args }
+                } else {
+                    Step::Run { program, args }
                 });
             }
             other => return Err(fail(format!("unknown step {other:?}"))),
         }
     }
 
-    if !matches!(steps.last(), Some(Step::Exec { .. })) {
+    if !steps.last().is_some_and(Step::is_last) {
         return Err(ParseError {
             line_number: last,
-            message: "the spec ends without exec: PID 1 would have nothing to become".to_string(),
+            message: "the spec ends without exec or run: PID 1 would have nothing to do".to_string(),
         });
     }
     Ok(steps)
@@ -211,12 +225,30 @@ mod tests {
     #[test]
     fn refuses_a_spec_with_no_exec() {
         let error = parse_with("dir\t/run\t0755\n", &none).unwrap_err();
-        assert!(error.message.contains("without exec"), "{error}");
+        assert!(error.message.contains("without exec or run"), "{error}");
     }
 
     #[test]
     fn refuses_a_step_after_exec() {
         let error = parse_with("exec\t/init\ndir\t/run\t0755\n", &none).unwrap_err();
+        assert_eq!(error.line_number, 2);
+    }
+
+    #[test]
+    fn a_container_ends_with_run() {
+        let steps = parse_with("dir\t/run\t0755\nrun\t/bin/app\t--flag\n", &none).unwrap();
+        assert_eq!(
+            steps[1],
+            Step::Run {
+                program: PathBuf::from("/bin/app"),
+                args: vec!["--flag".to_string()],
+            }
+        );
+    }
+
+    #[test]
+    fn refuses_a_step_after_run() {
+        let error = parse_with("run\t/bin/app\ndir\t/run\t0755\n", &none).unwrap_err();
         assert_eq!(error.line_number, 2);
     }
 

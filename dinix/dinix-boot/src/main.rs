@@ -3,7 +3,8 @@
 //! The kernel runs `init=` before the Nix store is mounted, so this binary is
 //! static and lives on the root disk, and dinit, which is in the store, cannot
 //! be the kernel's init itself. Everything it does comes from a spec Nix
-//! writes (src/spec.rs): directories, mounts in order, then one `exec`. It
+//! writes (src/spec.rs): directories, mounts in order, then one `exec`, or in
+//! a container one `run` (src/supervise.rs). It
 //! knows nothing of any VM host; the spec says what to mount.
 //!
 //! dinix-init stays the binary that can exec nothing. This one exists to exec,
@@ -28,6 +29,7 @@ use std::process::{Command, ExitCode};
 #[path = "../../dinix-init/src/expand.rs"]
 mod expand;
 mod spec;
+mod supervise;
 
 use spec::Step;
 
@@ -70,8 +72,14 @@ fn mount_one(source: &str, target: &Path, fstype: &str, flags: u64, data: &str) 
     }
 }
 
-/// Run every step but the last, and return the last: the program to become.
-fn run(steps: Vec<Step>) -> Result<Command, String> {
+/// What the last step does with its program.
+enum Last {
+    Exec(Command),
+    Run(Command),
+}
+
+/// Run every step but the last, and return the last.
+fn run(steps: Vec<Step>) -> Result<Last, String> {
     for step in steps {
         match step {
             Step::Dir { path, mode } => {
@@ -97,7 +105,12 @@ fn run(steps: Vec<Step>) -> Result<Command, String> {
             Step::Exec { program, args } => {
                 let mut command = Command::new(program);
                 command.args(args);
-                return Ok(command);
+                return Ok(Last::Exec(command));
+            }
+            Step::Run { program, args } => {
+                let mut command = Command::new(program);
+                command.args(args);
+                return Ok(Last::Run(command));
             }
         }
     }
@@ -124,11 +137,18 @@ fn main() -> ExitCode {
 
     match run(steps) {
         // exec returns only on failure.
-        Ok(mut command) => {
+        Ok(Last::Exec(mut command)) => {
             let error = command.exec();
             eprintln!("dinix-boot: exec {:?}: {error}", command.get_program());
             ExitCode::FAILURE
         }
+        Ok(Last::Run(command)) => match supervise::run(command) {
+            Ok(code) => ExitCode::from(code),
+            Err(error) => {
+                eprintln!("dinix-boot: {error}");
+                ExitCode::FAILURE
+            }
+        },
         Err(error) => {
             eprintln!("dinix-boot: {error}");
             ExitCode::FAILURE
