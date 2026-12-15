@@ -18,7 +18,9 @@ PROJECTS = Path(__file__).parent / "node"
 STORE = "/nix/store/00000000000000000000000000000000"
 LOCKFILES = ("package-lock.json", "pnpm-lock.yaml", "yarn.lock", "bun.lock")
 #: What a fixture needs in its menu to plan at all.
-NEEDS = {"git-dep": {"hashes": {"isarray-2.0.5": "sha256-pGqpNBCt0CJ97Rvkg7XRNtCvByBNWTKXVle0zj4byZg="}}}
+NEEDS: dict[str, dict[str, Any]] = {
+    "git-dep": {"hashes": {"isarray-2.0.5": "sha256-pGqpNBCt0CJ97Rvkg7XRNtCvByBNWTKXVle0zj4byZg="}}
+}
 
 
 def lockfile(project: str) -> str:
@@ -61,7 +63,7 @@ def copied(path: Path) -> str:
     return json.dumps({str(file.relative_to(path)): file.read_bytes().hex() for file in files if file.is_file()})
 
 
-def plan(fixture: str, **changes: Any) -> tuple[KeepingWriter, dict[str, dict[str, Any]]]:
+def plan(fixture: str, *, given: Lock | None = None, **changes: Any) -> tuple[KeepingWriter, dict[str, dict[str, Any]]]:
     writer = KeepingWriter()
     planner = Planner(writer, "x86_64-linux", None)
     fields: dict[str, Any] = {
@@ -79,7 +81,7 @@ def plan(fixture: str, **changes: Any) -> tuple[KeepingWriter, dict[str, dict[st
         "lockfile": lockfile(fixture),
     }
     menu = Menu(**(fields | changes))
-    Graph(planner, menu, lock(fixture)).root(menu.scripts)
+    Graph(planner, menu, lock(fixture) if given is None else given).root(menu.scripts)
     return writer, {drv.name: json.loads(drv.env["PYDD_NPM"]) for drv in writer.added}
 
 
@@ -185,6 +187,15 @@ def test_the_programs_of_workspace_members() -> None:
     assert bin_links(lock("workspace"), ["node_modules/workspace-app"]) == {
         "node_modules/.bin/workspace-app": "../../packages/app/main.js"
     }
+
+
+def test_a_program_name_with_a_slash_links_its_basename() -> None:
+    # npm accepts `"bin": {"sub/tool": ...}` and links `.bin/tool`; the root
+    # links each program flat in `$out/bin`, so a slash had no parent there.
+    workspace = lock("workspace")
+    workspace.packages["packages/app"]["bin"] = {"sub/tool": "main.js"}
+    _, specs = plan("workspace", given=workspace)
+    assert specs["workspace"]["programs"] == {"tool": "packages/app/main.js"}
 
 
 def test_install_scripts_in_a_cycle_are_refused() -> None:

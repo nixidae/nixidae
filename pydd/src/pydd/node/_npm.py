@@ -160,12 +160,12 @@ def fetch_name(url: str) -> str:
 
 
 def bins_of(path: str, entry: dict[str, Any]) -> dict[str, str]:
-    """The `bin` of a package as a map, by program name."""
+    """The `bin` of a package as a map, by the name npm links: a key's basename."""
     match entry.get("bin"):
         case str(file):
             return {name_of(path, entry).rsplit("/", 1)[-1]: file}
         case dict(bins):
-            return bins
+            return {posixpath.basename(program): file for program, file in bins.items()}
         case _:
             return {}
 
@@ -338,7 +338,7 @@ def bin_links(lock: Lock, paths: list[str]) -> dict[str, str]:
         modules = path.rsplit("node_modules/", 1)[0] + "node_modules"
         for program, file in bins_of(path, entry).items():
             target = posixpath.relpath(posixpath.join(target_path, file), f"{modules}/.bin")
-            links[f"{modules}/.bin/{posixpath.basename(program)}"] = target
+            links[f"{modules}/.bin/{program}"] = target
     return links
 
 
