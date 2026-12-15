@@ -73,6 +73,7 @@ from .phases import (
     selected,
     skipped_by,
     transition,
+    unskipped,
 )
 from .pytest_plugin import Plugin, arguments, machine_fixtures
 from .roots import Roots
@@ -930,6 +931,8 @@ class Session:
         # No await between the check and the write: a second start of a
         # running phase, by `exec` or by hand, is refused here.
         self.state[phase.name] = transition(self.state.get(phase.name, PhaseState.PENDING), Move.START)
+        # The error of an earlier run is not this run's: phases.json showed it beside `passed`.
+        self.errors.pop(phase.name, None)
         for name in nodes:
             self.running[name] = phase.name
         self.emit(Kind.PHASE_STARTED, phase.name, phase=phase.name, nodes=nodes)
@@ -993,10 +996,15 @@ class Session:
         self._record(phase, started)
         if reason is not None:
             self.reasons[phase.name] = reason
-            return self._finish(
+            done = self._finish(
                 phase.name, Move.FIND_DONE, f"{phase.name} unneeded: {reason}", seconds=took, reason=reason
             )
-        return self._finish(phase.name, Move.PASS, f"{phase.name} passed in {took:.1f}s", seconds=took)
+        else:
+            done = self._finish(phase.name, Move.PASS, f"{phase.name} passed in {took:.1f}s", seconds=took)
+        # A re-run that passes gives back what its failure skipped, so `ctl continue` runs it.
+        for name in unskipped(phase.name, self.spec.phases, self.state):
+            self.state[name] = transition(self.state[name], Move.UNSKIP)
+        return done
 
     def _finish(
         self,

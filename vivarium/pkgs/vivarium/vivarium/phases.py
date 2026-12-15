@@ -76,6 +76,8 @@ class Move(StrEnum):
     """A phase in its `after` failed."""
     DESELECT = "deselect"
     """`--only` left it out."""
+    UNSKIP = "unskip"
+    """The failure that skipped it is answered: that phase passed on a re-run."""
 
 
 class IllegalMove(ValueError):
@@ -93,6 +95,7 @@ MOVES: Final[Mapping[Move, tuple[frozenset[PhaseState], PhaseState]]] = MappingP
         Move.INTERRUPT: (frozenset({PhaseState.RUNNING}), PhaseState.INTERRUPTED),
         Move.SKIP: (frozenset({PhaseState.PENDING}), PhaseState.SKIPPED),
         Move.DESELECT: (frozenset({PhaseState.PENDING}), PhaseState.DESELECTED),
+        Move.UNSKIP: (frozenset({PhaseState.SKIPPED}), PhaseState.PENDING),
     }
 )
 """Each move: the states it may start from, and the state it leads to.
@@ -214,6 +217,26 @@ def breakpoints(names: Iterable[str], phases: Iterable[PhaseSpec]) -> tuple[set[
 def skipped_by(failed: str, phases: Iterable[PhaseSpec]) -> set[str]:
     """What a failure of *failed* means for the phases not yet run."""
     return dependents(failed, phases)
+
+
+def unskipped(passed: str, phases: Iterable[PhaseSpec], state: Mapping[str, PhaseState]) -> list[str]:
+    """The skipped dependents of *passed* that may run again now that it passed, in the order given.
+
+    A dependent comes back when each phase in its `after` is done or is
+    pending (itself coming back). One that another failure still holds
+    back stays skipped.
+    """
+    phases = list(phases)
+    within = dependents(passed, phases) - {passed}
+    now = dict(state)
+    back: list[str] = []
+    for spec in phases:
+        if spec.name not in within or now.get(spec.name) is not PhaseState.SKIPPED:
+            continue
+        if all(now.get(after, PhaseState.PENDING) in DONE | {PhaseState.PENDING} for after in spec.after):
+            now[spec.name] = PhaseState.PENDING
+            back.append(spec.name)
+    return back
 
 
 def runnable(phases: Iterable[PhaseSpec], state: dict[str, PhaseState]) -> list[PhaseSpec]:

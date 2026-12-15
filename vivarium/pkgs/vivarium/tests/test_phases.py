@@ -32,6 +32,7 @@ from vivarium.phases import (
     skipped_by,
     summarise,
     transition,
+    unskipped,
 )
 from vivarium.spec import PhaseSpec, PytestSpec
 
@@ -434,6 +435,7 @@ class TestTransition:
         (P.RUNNING, Move.INTERRUPT): P.INTERRUPTED,
         (P.PENDING, Move.SKIP): P.SKIPPED,
         (P.PENDING, Move.DESELECT): P.DESELECTED,
+        (P.SKIPPED, Move.UNSKIP): P.PENDING,
     }
 
     @pytest.mark.parametrize("state", list(PhaseState))
@@ -456,3 +458,43 @@ class TestTransition:
     def test_a_skip_never_overwrites_a_verdict(self) -> None:
         with pytest.raises(IllegalMove):
             transition(PhaseState.PASSED, Move.SKIP)
+
+
+class TestAPassAfterAFailure:
+    """A failed phase that passes on a re-run gives back what it skipped (nixidae/nixidae#1678)."""
+
+    PHASES: ClassVar[list[PhaseSpec]] = [
+        phase("boot"),
+        phase("apply", "boot"),
+        phase("provision", "apply"),
+        phase("report", "provision"),
+        phase("other"),
+        phase("both", "apply", "other"),
+    ]
+
+    def test_the_chain_it_skipped_is_pending_again(self) -> None:
+        state = {
+            "boot": PhaseState.PASSED,
+            "apply": PhaseState.PASSED,
+            "provision": PhaseState.SKIPPED,
+            "report": PhaseState.SKIPPED,
+            "other": PhaseState.PASSED,
+            "both": PhaseState.SKIPPED,
+        }
+        assert unskipped("apply", self.PHASES, state) == ["provision", "report", "both"]
+
+    def test_a_phase_that_another_failure_holds_back_stays_skipped(self) -> None:
+        state = {
+            "boot": PhaseState.PASSED,
+            "apply": PhaseState.PASSED,
+            "provision": PhaseState.SKIPPED,
+            "report": PhaseState.SKIPPED,
+            "other": PhaseState.FAILED,
+            "both": PhaseState.SKIPPED,
+        }
+        assert unskipped("apply", self.PHASES, state) == ["provision", "report"]
+
+    def test_unskip_is_a_move_from_skipped_to_pending(self) -> None:
+        assert transition(PhaseState.SKIPPED, Move.UNSKIP) is PhaseState.PENDING
+        with pytest.raises(IllegalMove):
+            transition(PhaseState.FAILED, Move.UNSKIP)
