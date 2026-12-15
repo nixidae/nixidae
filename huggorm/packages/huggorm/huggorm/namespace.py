@@ -149,10 +149,16 @@ class OverlayNamespace:
 def remove_layers(root: str | os.PathLike[str]) -> None:
     """Remove `root` and the layers under it. OverlayFS leaves
     `work/work` at mode 000 and a store leaves its paths read-only, and
-    this user owns both, so it puts the bits back first."""
+    this user owns both, so it puts the bits back first.
+
+    A symlink to a directory is listed with the directories, and chmod
+    follows it, so it is skipped: rmtree removes the link, not what it names,
+    which is usually in the read-only store (nixidae/nixidae#1418)."""
     for dirpath, dirnames, _ in os.walk(root):
         for name in dirnames:
-            os.chmod(os.path.join(dirpath, name), 0o700)
+            path = os.path.join(dirpath, name)
+            if not os.path.islink(path):
+                os.chmod(path, 0o700)
     shutil.rmtree(root)
 
 

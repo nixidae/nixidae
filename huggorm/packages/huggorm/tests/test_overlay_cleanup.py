@@ -139,6 +139,29 @@ def test_a_temporary_overlay_has_no_command_line() -> None:
         ServerOptions(overlay=TEMPORARY).argv()
 
 
+def test_removing_layers_leaves_what_a_symlink_names_alone(tmp_path: pathlib.Path) -> None:
+    """A build output in the upper layer may hold a symlink to a directory,
+    usually in the store. The walk lists it as a directory, and chmod follows
+    it: into a read-only store that is EROFS, which left the layers behind,
+    and anywhere else it changed a directory outside the layers
+    (nixidae/nixidae#1418)."""
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    outside.chmod(0o555)
+    root = tmp_path / "root"
+    output = root / "upper" / "output"
+    output.mkdir(parents=True)
+    (output / "fixtures").symlink_to(outside)
+    output.chmod(0o555)
+
+    remove_layers(root)
+
+    assert not root.exists()
+    assert outside.is_dir()
+    assert oct(outside.stat().st_mode & 0o777) == oct(0o555)
+    outside.chmod(0o755)
+
+
 # The live tests below kill a worker on a real overlay.
 
 
