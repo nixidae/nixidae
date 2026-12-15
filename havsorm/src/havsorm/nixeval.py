@@ -39,7 +39,7 @@ class Evaluator:
         from havsorm.tree import SaltTree, mount_point
 
         root = self.state.mount(SaltTree(client, saltenv), path=mount_point(saltenv))
-        path: str = self.store.print_store_path(root)
+        path: str = self.store.print_store_path(root.path())
         return path
 
     def salt(self, functions: Any) -> Any:
