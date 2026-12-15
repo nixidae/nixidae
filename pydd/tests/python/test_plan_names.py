@@ -100,6 +100,13 @@ class TestAPlannerRunsInsideABuildOnly:
         monkeypatch.delenv("PYDD_WRITER", raising=False)
         assert isinstance(writer_from_environ(), RecursiveWriter)
 
+    def test_an_unknown_writer_is_refused(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setenv("NIX_REMOTE", "unix:///build/restricted-socket")
+        monkeypatch.delenv("out", raising=False)
+        monkeypatch.setenv("PYDD_WRITER", "huggrom")
+        with pytest.raises(RuntimeError, match="PYDD_WRITER is 'huggrom'"):
+            writer_from_environ()
+
     def test_recursive_submit_copies_the_root_to_out(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         root = tmp_path / "root.drv"
         root.write_text("Derive([])")

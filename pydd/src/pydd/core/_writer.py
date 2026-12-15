@@ -202,9 +202,8 @@ def writer_from_environ() -> Writer:
             writer = HuggormWriter(remote)
         case "drv":
             writer = DrvWriter()
-        case _:
+        case "cli":
             writer = CliWriter()
+        case other:
+            raise RuntimeError(f"PYDD_WRITER is {other!r}, and it takes 'cli', 'huggorm' or 'drv'")
     return RecursiveWriter(writer) if protocol == "recursive" else writer
-
-
-WRITERS = {"cli": CliWriter, "huggorm": HuggormWriter, "drv": DrvWriter}
