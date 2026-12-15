@@ -473,6 +473,22 @@ class _Home(concurrent.futures.Executor):
                 raise RuntimeError("cannot schedule new futures after shutdown")
             self._queue.put(job)
 
+    def close_after(self, fn: Callable[[], Any]) -> None:
+        """Queue `fn` as the last work this home accepts, and refuse
+        every submit after it, in one step under the lock. Two steps
+        left a gap: work posted between them ran after `fn` dropped the
+        target, so it built a fresh one or, through an object the old
+        target made, reached into a destroyed one."""
+        with self._lock:
+            job = _Job(fn)
+            if self._inbox is not None:
+                self._inbox.put(job)
+            else:
+                self._queue.put(job)
+            if not self._shutdown:
+                self._shutdown = True
+                self._queue.put(None)
+
     def shutdown(self, wait: bool = True, *, cancel_futures: bool = False) -> None:
         with self._lock:
             if not self._shutdown:
@@ -1417,8 +1433,8 @@ class AffineRunner(BaseRunner):
         # Skipping that left a dead thread registered, and the next
         # collection aborted the whole process (the server's reaper
         # closes affine wrappers, so this reached production paths).
-        # Submitted BEFORE shutdown, so it is the last work this
-        # single-worker executor accepts and runs. It drops the object
+        # Queued and the executor shut in one step (close_after), so it
+        # is the last work this single-worker executor accepts and runs. It drops the object
         # first, so a C++ destructor runs on its own thread too.
         # A second close returns: a session closes every state it made,
         # also one its caller closed first, and a pool that is shut down
@@ -1426,7 +1442,7 @@ class AffineRunner(BaseRunner):
         if self._closed:
             return
         self._closed = True
-        self._pool.submit(self._retire)
+        self._pool.close_after(self._retire)
         # The wait lasts as long as the work still queued, which is an
         # evaluation when a server closes a dropped state. On the loop
         # it stalled every other client (nixidae/nixidae#715).
@@ -1434,6 +1450,9 @@ class AffineRunner(BaseRunner):
 
     def _retire(self) -> None:
         self._obj = None
+        # A call that still arrives raises "closed" rather than building
+        # a second target from the factory.
+        self._factory = None
         _release_gc_thread()
 
 

@@ -723,6 +723,41 @@ async def test_closing_a_busy_affine_wrapper_leaves_the_loop_free() -> None:
     assert waited < 1.0, f"the loop stalled {waited:.2f}s behind aclose"
 
 
+async def test_nothing_runs_on_a_target_after_aclose_retires_it() -> None:
+    """aclose queues the drop of its target, and work posted after that
+    must be refused, not run after the drop. Run behind it, a call got
+    a fresh target from the factory, and a call on an object the old
+    target made reached into one already destroyed: a use after free in
+    C++. Racy by nature, so it is tried many times."""
+    from huggorm_generated import _runtime
+
+    built: list[object] = []
+
+    class Target:
+        def __init__(self) -> None:
+            built.append(self)
+
+        def note(self) -> None:
+            pass
+
+    late_ran = 0
+    for _ in range(200):
+        built.clear()
+        runner = _runtime.AffineRunner(Target)
+        await runner.call(_probe("note"), [])
+        async with anyio.create_task_group() as tg:
+            tg.start_soon(runner.aclose)
+            # aclose runs up to its first await: the drop is queued.
+            await anyio.lowlevel.checkpoint()
+            try:
+                await runner.call(_probe("note"), [])
+                late_ran += 1
+            except RuntimeError:
+                pass
+        assert len(built) == 1, "a call after aclose built a second target"
+    assert late_ran == 0, f"{late_ran} of 200 calls ran after aclose"
+
+
 @needs_collector
 async def test_a_value_lives_in_the_collector_and_survives_it() -> None:
     """The counters bound from gc.h prove the collector is ACTIVE and
