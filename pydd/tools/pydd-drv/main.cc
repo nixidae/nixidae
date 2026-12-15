@@ -100,6 +100,15 @@ struct Graph
         return result + text.substr(at);
     }
 
+    // `get<std::string>` on a planner's number throws a bare library message
+    // that names neither the node nor the field.
+    static std::string stringAt(const json & value, const std::string & key, const std::string & field)
+    {
+        if (!value.is_string())
+            throw Error("node '%s': %s is a %s, and it must be a string", key, field, value.type_name());
+        return value.get<std::string>();
+    }
+
     // A planner in any language gets three things for free: a path in
     // `inputs` may be absolute, an input needs no empty `dynamicOutputs`, and
     // a floating output needs no `$out` in `env`, as `builtins.derivation`
@@ -114,12 +123,12 @@ struct Graph
             if (output.contains("hashAlgo") && !output.contains("hash") && !drv["env"].contains(name))
                 drv["env"][name] = hashPlaceholder(name);
         if (drv.contains("inputs") && drv["inputs"].contains("srcs"))
-            for (auto & src : drv["inputs"]["srcs"])
-                src = base(src.get<std::string>());
-        for (auto & arg : drv["args"])
-            arg = substitute(arg.get<std::string>());
+            for (size_t index = 0; auto & src : drv["inputs"]["srcs"])
+                src = base(stringAt(src, key, fmt("inputs.srcs[%d]", index++)));
+        for (size_t index = 0; auto & arg : drv["args"])
+            arg = substitute(stringAt(arg, key, fmt("args[%d]", index++)));
         for (auto & [name, value] : drv["env"].items())
-            value = substitute(value.get<std::string>());
+            value = substitute(stringAt(value, key, "env." + name));
         if (drv.contains("inputs") && drv["inputs"].contains("drvs")) {
             json drvs = json::object();
             for (auto & [name, value] : drv["inputs"]["drvs"].items()) {

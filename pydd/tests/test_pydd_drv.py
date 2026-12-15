@@ -62,6 +62,17 @@ def test_a_token_that_names_no_node_is_refused() -> None:
     assert "'nothing'" in result.stderr
 
 
+def test_a_value_that_is_not_a_string_names_its_node_and_key() -> None:
+    for field, value, message in [
+        ("env", {"n": 7}, "'root': env.n is a number"),
+        ("args", ["-c", 8], "'root': args[1] is a number"),
+    ]:
+        broken = node("root.drv").to_json() | {field: value}
+        result = graph({"root": broken}, "root", "--dry-run")
+        assert result.returncode == 1
+        assert message in result.stderr, result.stderr
+
+
 def test_out_writes_the_root_as_aterm(tmp_path: Path) -> None:
     root = node("root.drv", args=["-c", "true"])
     out = tmp_path / "out"
