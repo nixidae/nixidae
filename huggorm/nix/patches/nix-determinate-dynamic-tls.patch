@@ -18,26 +18,51 @@ the import fails:
 but glibc reads it once when the loader starts, so a library cannot set
 it at import. With the default model every library loads under dlopen.
 
+Since v3.25.0 this also covers the thread-local counters of `counter.hh`
+and the chunk of `bump-memory-resource.cc`.
+diff --git a/src/libexpr/eval.cc b/src/libexpr/eval.cc
 --- a/src/libexpr/eval.cc
 +++ b/src/libexpr/eval.cc
-@@ -262,7 +262,7 @@
+@@ -271,7 +271,7 @@
      assertGCInitialized();
  }
  
 -[[gnu::tls_model("initial-exec")]] thread_local EvalState::EvalContext EvalState::evalContext;
 +thread_local EvalState::EvalContext EvalState::evalContext;
  
- EvalState::EvalState(
-     const LookupPath & lookupPathFromArguments,
-@@ -1606,7 +1606,7 @@
+ EvalState::Extension::~Extension() {}
+ 
+@@ -1773,7 +1773,7 @@
      v.mkLambda(&env, this);
  }
  
 -[[gnu::tls_model("initial-exec")]] thread_local size_t CallDepth::callDepth = 0;
 +thread_local size_t CallDepth::callDepth = 0;
  
- void EvalState::callFunction(Value & fun, std::span<Value *> args, Value & vRes, const PosIdx pos)
+ /* The functions below, and EvalState::incrPrimOpCall(), are the paths
+    of EvalState::callFunction() that aren't needed for calling a lambda.
+diff --git a/src/libexpr/include/nix/expr/counter.hh b/src/libexpr/include/nix/expr/counter.hh
+--- a/src/libexpr/include/nix/expr/counter.hh
++++ b/src/libexpr/include/nix/expr/counter.hh
+@@ -71,7 +71,7 @@
  {
+     using value_type = uint64_t;
+ 
+-    [[gnu::tls_model("initial-exec")]] static inline constinit thread_local value_type local = 0;
++    static inline constinit thread_local value_type local = 0;
+ 
+     static inline constinit std::atomic<value_type> global{0};
+ 
+@@ -156,7 +156,7 @@
+ {
+     using value_type = uint64_t;
+ 
+-    [[gnu::tls_model("initial-exec")]] static inline constinit thread_local value_type local = 0;
++    static inline constinit thread_local value_type local = 0;
+ 
+     static inline constinit std::atomic<value_type> global{0};
+ 
+diff --git a/src/libexpr/include/nix/expr/eval.hh b/src/libexpr/include/nix/expr/eval.hh
 --- a/src/libexpr/include/nix/expr/eval.hh
 +++ b/src/libexpr/include/nix/expr/eval.hh
 @@ -74,7 +74,7 @@
@@ -49,7 +74,7 @@ it at import. With the default model every library loads under dlopen.
  
      CallDepth()
      {
-@@ -1180,7 +1180,7 @@
+@@ -1222,7 +1222,7 @@
       * touch the `provenance` shared_ptr's atomic reference count), or
       * the thread's own context otherwise.
       */
@@ -58,27 +83,28 @@ it at import. With the default model every library loads under dlopen.
  
      /**
       * Create a work item that propagates the current evaluation context.
+diff --git a/src/libexpr/include/nix/expr/eval-inline.hh b/src/libexpr/include/nix/expr/eval-inline.hh
 --- a/src/libexpr/include/nix/expr/eval-inline.hh
 +++ b/src/libexpr/include/nix/expr/eval-inline.hh
-@@ -47,7 +47,7 @@
- #if NIX_USE_BOEHMGC
-     /* Allocation cache for GC'd Value objects. Boehm GC is already a global resource, so thread_local is
-        a natural solution. Multiple EvalState instances on the same thread will reuse the same cache. */
--    [[gnu::tls_model("initial-exec")]] static thread_local std::shared_ptr<void *> valueAllocCache{
-+    static thread_local std::shared_ptr<void *> valueAllocCache{
-         std::allocate_shared<void *>(traceable_allocator<void *>(), nullptr)};
+@@ -52,7 +52,7 @@
+        constructor, since the latter would need a guard variable that has to be checked on every
+        allocation (and that requires a call to `__tls_get_addr()`, since the `initial-exec` TLS model
+        doesn't apply to the guard). */
+-    [[gnu::tls_model("initial-exec")]] static constinit thread_local void ** valueAllocCache = nullptr;
++    static constinit thread_local void ** valueAllocCache = nullptr;
+     if (!valueAllocCache) [[unlikely]]
+         valueAllocCache = newAllocCache();
  
-     /* We use the boehm batch allocator to speed up allocations of Values (of which there are many).
-@@ -85,7 +85,7 @@
+@@ -127,7 +127,7 @@
      if (size == 1) {
          /* Allocation cache for size-1 Env objects. Boehm GC is already a global resource, so thread_local is
             a natural solution. Multiple EvalState instances on the same thread will reuse the same cache. */
--        [[gnu::tls_model("initial-exec")]] static thread_local std::shared_ptr<void *> env1AllocCache{
-+        static thread_local std::shared_ptr<void *> env1AllocCache{
-             std::allocate_shared<void *>(traceable_allocator<void *>(), nullptr)};
+-        [[gnu::tls_model("initial-exec")]] static constinit thread_local void ** env1AllocCache = nullptr;
++        static constinit thread_local void ** env1AllocCache = nullptr;
+         if (!env1AllocCache) [[unlikely]]
+             env1AllocCache = newAllocCache();
          /* see allocValue for explanations. */
-         if (!*env1AllocCache) {
-@@ -112,7 +112,7 @@
+@@ -155,7 +155,7 @@
   * in p0 of pending/awaited thunks. We're not using std::thread::id
   * because it's not guaranteed to fit.
   */
@@ -87,9 +113,10 @@ it at import. With the default model every library loads under dlopen.
  
  template<std::size_t ptrSize>
  void ValueStorage<ptrSize, std::enable_if_t<detail::useBitPackedValueStorage<ptrSize>>>::force(
+diff --git a/src/libexpr/include/nix/expr/parallel-eval.hh b/src/libexpr/include/nix/expr/parallel-eval.hh
 --- a/src/libexpr/include/nix/expr/parallel-eval.hh
 +++ b/src/libexpr/include/nix/expr/parallel-eval.hh
-@@ -225,7 +225,7 @@
+@@ -238,7 +238,7 @@
       */
      bool hasBacklog();
  
@@ -98,9 +125,10 @@ it at import. With the default model every library loads under dlopen.
  };
  
  /**
+diff --git a/src/libexpr/parallel-eval.cc b/src/libexpr/parallel-eval.cc
 --- a/src/libexpr/parallel-eval.cc
 +++ b/src/libexpr/parallel-eval.cc
-@@ -19,24 +19,24 @@
+@@ -25,24 +25,24 @@
  
  struct WaiterDomain;
  
@@ -129,7 +157,7 @@ it at import. With the default model every library loads under dlopen.
  
  struct Executor::Fiber
  {
-@@ -170,7 +170,7 @@
+@@ -225,7 +225,7 @@
   * inside the `boost::context::fiber` constructor) to `makeFiber()`:
   * the GC descriptor of the most recently allocated stack.
   */
@@ -138,9 +166,22 @@ it at import. With the default model every library loads under dlopen.
  #endif
  
  /**
+diff --git a/src/libutil/bump-memory-resource.cc b/src/libutil/bump-memory-resource.cc
+--- a/src/libutil/bump-memory-resource.cc
++++ b/src/libutil/bump-memory-resource.cc
+@@ -88,7 +88,7 @@
+ 
+ } // namespace
+ 
+-[[gnu::tls_model("initial-exec")]] static thread_local ThreadChunk threadChunk;
++static thread_local ThreadChunk threadChunk;
+ 
+ BumpMemoryResource::BumpMemoryResource(std::size_t reserveSize, std::pmr::memory_resource * upstream, bool dontDump)
+     : upstreamResource(upstream)
+diff --git a/src/libutil/logging.cc b/src/libutil/logging.cc
 --- a/src/libutil/logging.cc
 +++ b/src/libutil/logging.cc
-@@ -25,7 +25,7 @@
+@@ -26,7 +26,7 @@
  
  static GlobalConfig::Register rLoggerSettings(&loggerSettings);
  
@@ -149,7 +190,7 @@ it at import. With the default model every library loads under dlopen.
  
  ActivityId getCurActivity()
  {
-@@ -37,7 +37,7 @@
+@@ -38,7 +38,7 @@
      curActivity = activityId;
  }
  
@@ -158,6 +199,7 @@ it at import. With the default model every library loads under dlopen.
  
  RemoteLogSource::RemoteLogSource()
  {
+diff --git a/src/libutil/unix/include/nix/util/signals-impl.hh b/src/libutil/unix/include/nix/util/signals-impl.hh
 --- a/src/libutil/unix/include/nix/util/signals-impl.hh
 +++ b/src/libutil/unix/include/nix/util/signals-impl.hh
 @@ -37,7 +37,7 @@
@@ -169,9 +211,10 @@ it at import. With the default model every library loads under dlopen.
  
  void _interrupted();
  
+diff --git a/src/libutil/unix/signals.cc b/src/libutil/unix/signals.cc
 --- a/src/libutil/unix/signals.cc
 +++ b/src/libutil/unix/signals.cc
-@@ -15,7 +15,7 @@
+@@ -16,7 +16,7 @@
  
  std::atomic<bool> unix::_isInterrupted = false;
  

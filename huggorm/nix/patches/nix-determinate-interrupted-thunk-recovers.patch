@@ -20,6 +20,7 @@ A waiter that is interrupted owns nothing and leaves the value alone.
 Unpatched, it stored `Failed` in a thunk another thread still ran.
 
 Applies after nix-determinate-failed-value-releases-its-error.
+diff --git a/src/libexpr/include/nix/expr/eval-inline.hh b/src/libexpr/include/nix/expr/eval-inline.hh
 --- a/src/libexpr/include/nix/expr/eval-inline.hh
 +++ b/src/libexpr/include/nix/expr/eval-inline.hh
 @@ -5,6 +5,7 @@
@@ -30,7 +31,7 @@ Applies after nix-determinate-failed-value-releases-its-error.
  #include <exception>
  
  namespace nix {
-@@ -123,10 +124,12 @@
+@@ -166,10 +167,12 @@
      auto pd = static_cast<PrimaryDiscriminator>(p0_ & discriminatorMask);
  
      if (pd == pdThunk) {
@@ -39,12 +40,12 @@ Applies after nix-determinate-failed-value-releases-its-error.
          try {
              // The value we get here is only valid if we can set the
              // thunk to pending.
--            auto p1_ = p1;
-+            p1_ = p1;
+-            PackedPointer p1_ = loadP1Speculative();
++            p1_ = loadP1Speculative();
  
              // Atomically set the thunk to "pending".
-             if (!p0.compare_exchange_strong(
-@@ -139,13 +142,15 @@
+             if (!p0Atomic().compare_exchange_strong(
+@@ -182,13 +185,15 @@
                      // The thunk is already "pending" or "awaited", so
                      // we need to wait for it.
                      p0_ = waitOnThunk(state, p0_);
@@ -61,7 +62,7 @@ Applies after nix-determinate-failed-value-releases-its-error.
              bool isApp = p1_ & discriminatorMask;
              if (isApp) {
                  auto left = untagPointer<Value *>(p0_);
-@@ -156,6 +161,19 @@
+@@ -199,6 +204,19 @@
                  auto expr = untagPointer<Expr *>(p1_);
                  expr->eval(state, *env, (Value &) *this);
              }
@@ -72,16 +73,16 @@ Applies after nix-determinate-failed-value-releases-its-error.
 +               waiter that is interrupted owns nothing, so it leaves the
 +               value to its owner. */
 +            if (owned) {
-+                p1 = p1_;
-+                auto was = p0.exchange(p0_, std::memory_order_release);
++                storeP1(p1_);
++                auto was = p0Atomic().exchange(p0_, std::memory_order_release);
 +                if (static_cast<PrimaryDiscriminator>(was & discriminatorMask) == pdAwaited)
 +                    notifyWaiters();
 +            }
 +            throw;
-         } catch (...) {
-             state.tryFixupBlackHolePos((Value &) *this, pos);
-             setStorage(new Value::Failed(std::current_exception()));
-@@ -163,8 +181,20 @@
+         } catch (InfiniteRecursionError & e) {
+             /* Note: this is a separate handler (rather than a check
+                in the `catch (...)` below) because figuring out the
+@@ -214,8 +232,20 @@
          }
      }
  
@@ -103,9 +104,10 @@ Applies after nix-determinate-failed-value-releases-its-error.
  
  done:
      if (InternalType(p0_ & 0xff) == tFailed)
+diff --git a/src/libexpr/parallel-eval.cc b/src/libexpr/parallel-eval.cc
 --- a/src/libexpr/parallel-eval.cc
 +++ b/src/libexpr/parallel-eval.cc
-@@ -813,7 +813,6 @@
+@@ -912,7 +912,6 @@
          /* If the value has been finalized in the meantime (i.e. is no
             longer pending), we're done. */
          if (pd != pdAwaited) {
@@ -113,7 +115,7 @@ Applies after nix-determinate-failed-value-releases-its-error.
              return p0_;
          }
      } else {
-@@ -828,7 +827,6 @@
+@@ -927,7 +926,6 @@
                 no longer pending), we're done. */
              auto pd = static_cast<PrimaryDiscriminator>(p0_ & discriminatorMask);
              if (pd != pdAwaited) {
@@ -121,11 +123,11 @@ Applies after nix-determinate-failed-value-releases-its-error.
                  return p0_;
              }
              /* The value was already in the "waited on" state, so we're
-@@ -872,13 +870,12 @@
+@@ -968,13 +966,12 @@
              throw Interrupted("interrupted by the user");
          checkInterrupt();
  
--        auto p0_ = p0.load(std::memory_order_acquire);
+-        auto p0_ = p0Atomic().load(std::memory_order_acquire);
 -        auto pd = static_cast<PrimaryDiscriminator>(p0_ & discriminatorMask);
          /* Unlike the condition variable path below, fiber wakeups
             cannot be spurious: the wait list is keyed on the exact
@@ -134,12 +136,12 @@ Applies after nix-determinate-failed-value-releases-its-error.
 -        assert(pd != pdThunk && pd != pdPending && pd != pdAwaited);
 +           shutdown/interrupt, handled above), or after an interrupted
 +           owner put the thunk back. `force()` then raises `Interrupted`. */
-+        auto p0_ = p0.load(std::memory_order_acquire);
++        auto p0_ = p0Atomic().load(std::memory_order_acquire);
          auto now2 = std::chrono::steady_clock::now();
          state.microsecondsWaiting += std::chrono::duration_cast<std::chrono::microseconds>(now2 - now1).count();
          state.currentlyWaiting--;
-@@ -890,7 +887,6 @@
-         auto p0_ = p0.load(std::memory_order_acquire);
+@@ -986,7 +983,6 @@
+         auto p0_ = p0Atomic().load(std::memory_order_acquire);
          auto pd = static_cast<PrimaryDiscriminator>(p0_ & discriminatorMask);
          if (pd != pdAwaited) {
 -            assert(pd != pdThunk && pd != pdPending);

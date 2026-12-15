@@ -1489,9 +1489,10 @@ class LogRecord:
         """A `"result"` Nix raised as JSON rather than as `fields`, as
         that JSON's text. Empty for every other record.
 
-        Only Determinate Nix raises one, for `ResultType.HASH_MISMATCH`,
-        `BUILD_RESULT` and `HTTP_STATUS`. A string Nix put in it that
-        is not UTF-8 arrives with U+FFFD in its place."""
+        Only Determinate Nix raises one: a field-only result, as
+        `ResultType.STRINGLY`, its fields as one JSON object. A string
+        Nix put in it that is not UTF-8 arrives with U+FFFD in its
+        place."""
 
 
 @header(Local("huggorm_decl/cpp/logging.hpp"))
@@ -1650,46 +1651,94 @@ class Repl:
     `nix repl` refuses a set of attributes that exactly fills the free
     slots, which is one slot short of the allocation. This takes it."""
 
-    def process_line(self, line: Str, base: Opt[Str] = None) -> Opt[Value]:
-        """One line, as `nix repl` reads a line that is not a command.
+    if DETERMINATE:
 
-        Bindings such as `x = 1` or `inherit (a) b` are added lazily,
-        and answer None. Any other line is an expression, and answers
-        its value, forced. `base` is as `eval_expr` takes it."""
-        Cxx("""
-            auto & state = self.state();
-            auto base_path = state.rootPath(std::string_view(base ? *base : "."));
-            nix::ExprAttrs * bindings = nullptr;
-            try {
-                bindings = state.parseReplBindings(line, base_path, self.static_env);
-            } catch (nix::ParseError &) {
+        def process_line(self, line: Str, base: Opt[Str] = None) -> Opt[Value]:
+            """One line, as `nix repl` reads a line that is not a command.
+
+            Bindings such as `x = 1` or `inherit (a) b` are added lazily,
+            and answer None. Any other line is an expression, and answers
+            its value, forced. `base` is as `eval_expr` takes it."""
+            Cxx("""
+                auto & state = self.state();
+                auto base_path = state.rootPath(std::string_view(base ? *base : "."));
+                nix::ExprAttrs * bindings = nullptr;
                 try {
-                    bindings = state.parseReplBindings(line + ";", line, base_path, self.static_env);
+                    bindings = state.parseReplBindings(line, base_path, self.static_env);
                 } catch (nix::ParseError &) {
+                    try {
+                        bindings = state.parseReplBindings(line + ";", line, base_path, self.static_env);
+                    } catch (nix::ParseError &) {
+                    }
                 }
-            }
-            nix::Env * env = *self.env;
-            if (!bindings) {
-                auto * made = state.allocValue();
-                state.parseExprFromString(line, base_path, self.static_env)->eval(state, *env, *made);
-                state.forceValue(*made, made->determinePos(nix::noPos));
-                return self.wrap(made);
-            }
-            nix::Env * inherit_env = bindings->inheritFromExprs
-                ? bindings->buildInheritFromEnv(state, *env) : nullptr;
-            for (auto & [symbol, def] : *bindings->attrs) {
-                if (self.displ >= huggorm::Repl::env_size)
-                    throw nix::Error("environment full; cannot add more variables");
-                auto * made = state.allocValue();
-                made->mkThunk(def.chooseByKind(env, env, inherit_env), def.e);
-                if (auto old = self.static_env->find(symbol); old != self.static_env->vars.end())
-                    self.static_env->vars.erase(old);
-                self.static_env->vars.emplace_back(symbol, self.displ);
-                self.static_env->sort();
-                env->values[self.displ++] = made;
-            }
-            return std::nullopt;
-        """)
+                nix::Env * env = *self.env;
+                if (!bindings) {
+                    auto * made = state.allocValue();
+                    state.parseExprFromString(line, base_path, self.static_env)->eval(state, *env, *made);
+                    state.forceValue(*made, made->determinePos(nix::noPos));
+                    return self.wrap(made);
+                }
+                nix::Env * inherit_env = bindings->inheritFromExprs
+                    ? bindings->buildInheritFromEnv(state, *env) : nullptr;
+                // v3.25.0: `bindVars` moved the definitions to `defs`, each with
+                // its name, and unset `attrs` (`nixexpr.hh`), as `repl.cc` reads.
+                for (auto & def : bindings->defs) {
+                    auto symbol = def.name;
+                    if (self.displ >= huggorm::Repl::env_size)
+                        throw nix::Error("environment full; cannot add more variables");
+                    auto * made = state.allocValue();
+                    made->mkThunk(def.chooseByKind(env, env, inherit_env), def.e);
+                    if (auto old = self.static_env->find(symbol); old != self.static_env->vars.end())
+                        self.static_env->vars.erase(old);
+                    self.static_env->vars.emplace_back(symbol, self.displ);
+                    self.static_env->sort();
+                    env->values[self.displ++] = made;
+                }
+                return std::nullopt;
+            """)
+
+    else:
+
+        def process_line(self, line: Str, base: Opt[Str] = None) -> Opt[Value]:
+            """One line, as `nix repl` reads a line that is not a command.
+
+            Bindings such as `x = 1` or `inherit (a) b` are added lazily,
+            and answer None. Any other line is an expression, and answers
+            its value, forced. `base` is as `eval_expr` takes it."""
+            Cxx("""
+                auto & state = self.state();
+                auto base_path = state.rootPath(std::string_view(base ? *base : "."));
+                nix::ExprAttrs * bindings = nullptr;
+                try {
+                    bindings = state.parseReplBindings(line, base_path, self.static_env);
+                } catch (nix::ParseError &) {
+                    try {
+                        bindings = state.parseReplBindings(line + ";", line, base_path, self.static_env);
+                    } catch (nix::ParseError &) {
+                    }
+                }
+                nix::Env * env = *self.env;
+                if (!bindings) {
+                    auto * made = state.allocValue();
+                    state.parseExprFromString(line, base_path, self.static_env)->eval(state, *env, *made);
+                    state.forceValue(*made, made->determinePos(nix::noPos));
+                    return self.wrap(made);
+                }
+                nix::Env * inherit_env = bindings->inheritFromExprs
+                    ? bindings->buildInheritFromEnv(state, *env) : nullptr;
+                for (auto & [symbol, def] : *bindings->attrs) {
+                    if (self.displ >= huggorm::Repl::env_size)
+                        throw nix::Error("environment full; cannot add more variables");
+                    auto * made = state.allocValue();
+                    made->mkThunk(def.chooseByKind(env, env, inherit_env), def.e);
+                    if (auto old = self.static_env->find(symbol); old != self.static_env->vars.end())
+                        self.static_env->vars.erase(old);
+                    self.static_env->vars.emplace_back(symbol, self.displ);
+                    self.static_env->sort();
+                    env->values[self.displ++] = made;
+                }
+                return std::nullopt;
+            """)
 
     def eval_expr(self, expr: Str, base: Opt[Str] = None) -> Value:
         """`EvalState.eval_expr`, in this scope."""
@@ -2718,7 +2767,8 @@ class EvalState:
         of `printStatistics`: upstream writes the report to stderr or to
         a file, and an embedding caller can read neither. The counted
         fields read zero until `set_eval_counters_enabled(True)`, and
-        the call tables stay empty unless `count-calls` is set."""
+        the call tables stay empty unless `count-calls` is set.
+        Determinate Nix counts always."""
         Cxx("""
             return self.state().statisticsJSON();
         """)
@@ -3429,30 +3479,54 @@ if DETERMINATE:
         """)
 
 
-@needs(Local("nix/expr/counter.hh"))
-def eval_counters_enabled() -> Bint:
-    """Whether Nix counts evaluation work: values, environments, calls.
+if DETERMINATE:
 
-    `nix::Counter::enabled`, one static for the process. Nix sets it
-    from `NIX_SHOW_STATS` when libexpr loads. Every increment tests it,
-    so Nix keeps one static rather than a field per evaluator, and the
-    switch belongs to every evaluator at once."""
-    Cxx("""
-        return nix::Counter::enabled;
-    """)
+    @needs(Local("nix/expr/counter.hh"))
+    def eval_counters_enabled() -> Bint:
+        """Whether Nix counts evaluation work: values, environments, calls.
 
+        Always true: Determinate Nix v3.25.0 counts in a thread-local
+        value per counter, cheap enough that it has no switch."""
+        Cxx("""
+            return true;
+        """)
 
-@needs(Local("nix/expr/counter.hh"))
-def set_eval_counters_enabled(enabled: Bint) -> None:
-    """Turn Nix's evaluation counters on or off, for every evaluator.
+    @needs(Local("nix/expr/counter.hh"))
+    def set_eval_counters_enabled(enabled: Bint) -> None:
+        """Turn Nix's evaluation counters on or off, for every evaluator.
 
-    The counters back the numeric fields of
-    `EvalState.statistics_json`. Nix leaves them off unless
-    `NIX_SHOW_STATS` is set, because each increment is an atomic
-    write."""
-    Cxx("""
-        nix::Counter::enabled = enabled;
-    """)
+        Determinate Nix v3.25.0 always counts, so `True` changes nothing
+        and `False` raises: the counters cannot be turned off."""
+        Cxx("""
+            if (!enabled)
+                throw nix::Error("Determinate Nix always counts evaluation work; its counters cannot be turned off");
+        """)
+
+else:
+
+    @needs(Local("nix/expr/counter.hh"))
+    def eval_counters_enabled() -> Bint:
+        """Whether Nix counts evaluation work: values, environments, calls.
+
+        `nix::Counter::enabled`, one static for the process. Nix sets it
+        from `NIX_SHOW_STATS` when libexpr loads. Every increment tests it,
+        so Nix keeps one static rather than a field per evaluator, and the
+        switch belongs to every evaluator at once."""
+        Cxx("""
+            return nix::Counter::enabled;
+        """)
+
+    @needs(Local("nix/expr/counter.hh"))
+    def set_eval_counters_enabled(enabled: Bint) -> None:
+        """Turn Nix's evaluation counters on or off, for every evaluator.
+
+        The counters back the numeric fields of
+        `EvalState.statistics_json`. Nix leaves them off unless
+        `NIX_SHOW_STATS` is set, because each increment is an atomic
+        write."""
+        Cxx("""
+            nix::Counter::enabled = enabled;
+        """)
 
 
 @needs(Local("nix/expr/config.hh"))

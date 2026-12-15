@@ -18,12 +18,10 @@ live as long as the state or until `clearRecordedDerivations`.
 Off by default: a state that does not record pays one relaxed atomic
 load per coercion. Recording changes no result and throws nothing new:
 an error while it checks the value is left to the caller's own force.
-
 diff --git a/src/libexpr/eval.cc b/src/libexpr/eval.cc
-index 9ce03bf..32e62b9 100644
 --- a/src/libexpr/eval.cc
 +++ b/src/libexpr/eval.cc
-@@ -2479,6 +2479,63 @@ bool EvalState::isDerivation(Value & v)
+@@ -2774,6 +2774,63 @@
      return i->value->string_view().compare("derivation") == 0;
  }
  
@@ -87,16 +85,15 @@ index 9ce03bf..32e62b9 100644
  std::optional<std::string>
  EvalState::tryAttrsToString(const PosIdx pos, Value & v, NixStringContext & context, bool coerceMore, bool copyToStore)
  {
-@@ -2550,6 +2607,7 @@ BackedStringView EvalState::coerceToString(
-                 .withTrace(pos, errorCtx)
-                 .debugThrow();
-         }
+@@ -2925,6 +2982,7 @@
+         auto i = v.attrs()->get(s.outPath);
+         if (!i)
+             throwCannotCoerce(*this, v, pos, errorCtx);
 +        noteDerivationOutPath(v, *i->value, i->pos);
          return coerceToString(pos, *i->value, context, errorCtx, coerceMore, copyToStore, canonicalizePath);
      }
  
 diff --git a/src/libexpr/include/nix/expr/eval.hh b/src/libexpr/include/nix/expr/eval.hh
-index a0b24ed..cfcc646 100644
 --- a/src/libexpr/include/nix/expr/eval.hh
 +++ b/src/libexpr/include/nix/expr/eval.hh
 @@ -25,6 +25,7 @@
@@ -107,7 +104,7 @@ index a0b24ed..cfcc646 100644
  #include <list>
  #include <map>
  #include <mutex>
-@@ -755,6 +756,54 @@ public:
+@@ -785,6 +786,54 @@
       */
      bool isDerivation(Value & v);
  
@@ -163,10 +160,9 @@ index a0b24ed..cfcc646 100644
          const PosIdx pos, Value & v, NixStringContext & context, bool coerceMore = false, bool copyToStore = true);
  
 diff --git a/src/libexpr/value-to-json.cc b/src/libexpr/value-to-json.cc
-index 2846cb4..b55216c 100644
 --- a/src/libexpr/value-to-json.cc
 +++ b/src/libexpr/value-to-json.cc
-@@ -59,9 +59,10 @@ json printValueAsJSON(
+@@ -59,9 +59,10 @@
                  res = *maybeString;
                  break;
              }

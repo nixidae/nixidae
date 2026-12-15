@@ -116,9 +116,7 @@ class ActivityType(IntEnum):
             "POST_BUILD_LOG_LINE": "resPostBuildLogLine",
             "FETCH_STATUS": "resFetchStatus",
             "FETCH_TO_STORE": "resFetchToStore",
-            "HASH_MISMATCH": "resHashMismatch",
-            "BUILD_RESULT": "resBuildResult",
-            "HTTP_STATUS": "resHttpStatus",
+            "STRINGLY": "resStringly",
         },
     )
 )
@@ -142,10 +140,7 @@ class ResultType(IntEnum):
         """The store path an `ActivityType.FETCH_TO_STORE` activity
         produced."""
     if DETERMINATE:
-        HASH_MISMATCH = 109
-        """A fixed-output derivation produced another hash. The record's
-        `payload` holds the details."""
-        BUILD_RESULT = 110
-        """One target's `BuildResult`, as JSON in `payload`."""
-        HTTP_STATUS = 10111
-        """The answer to one HTTP request, as JSON in `payload`."""
+        STRINGLY = 10114
+        """A field-only result: no type of its own, its fields as one
+        JSON object in `payload`. Determinate Nix v3.25.0 reports a hash
+        mismatch, a build result and an HTTP answer this way."""

@@ -76,11 +76,11 @@
     # on it (nixidae/nixidae#1054). Move both together: the fork's flake.lock
     # names the bdwgc revision.
     nix-determinate = {
-      url = "github:DeterminateSystems/nix-src/v3.24.0";
+      url = "github:DeterminateSystems/nix-src/v3.25.0";
       flake = false;
     };
     bdwgc-determinate = {
-      url = "github:DeterminateSystems/bdwgc/d569c29c479acb44bcf4e992acfc776fb88fb857";
+      url = "github:DeterminateSystems/bdwgc/021d8526504250669958da921b6744da60bdf6b1";
       flake = false;
     };
     # Nix master, for every `nixVersions.git` here (huggorm/nix/nix-master.nix).

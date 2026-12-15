@@ -747,6 +747,40 @@ public:
 
 namespace detail {
 
+// Exactly this signature, for `json_results`' reason. `Metadata` is a
+// dependent name: only Determinate Nix v3.25.0 and later declare it.
+template <typename L>
+concept metadata_results = requires {
+    typename L::Metadata;
+    static_cast<void (L::*)(nix::ActivityId, typename L::Metadata) noexcept>(&L::result);
+};
+
+}  // namespace detail
+
+/**
+ * Determinate Nix v3.25.0 replaced the JSON `result` with a field-only
+ * one: no result type, the fields are the whole result, and its default
+ * drops the record. A base for `JsonResults`' reason.
+ */
+template <typename Tap, typename Base = nix::Logger, bool = detail::metadata_results<Base>>
+class MetadataResults : public Base
+{
+};
+
+template <typename Tap, typename Base>
+class MetadataResults<Tap, Base, true> : public Base
+{
+public:
+    using Base::result;
+
+    void result(nix::ActivityId act, typename Base::Metadata fields) noexcept override
+    {
+        static_cast<Tap *>(this)->metadata_result(act, fields);
+    }
+};
+
+namespace detail {
+
 template <typename L>
 concept trace_context = requires(L & l) { l.getTraceContext(nix::ActivityId{}); };
 
@@ -793,12 +827,12 @@ public:
  * clean, and `isVerbose` keeps a failed build's message the shape it
  * had.
  */
-class LogTap : public JsonResults<LogTap, TraceContext<>>
+class LogTap : public MetadataResults<LogTap, JsonResults<LogTap, TraceContext<>>>
 {
 public:
-    // The `result` below hides the JSON overload `JsonResults` overrides;
-    // clang's `-Woverloaded-virtual` refuses that.
-    using JsonResults<LogTap, TraceContext<>>::result;
+    // The `result` below hides the overloads `JsonResults` and
+    // `MetadataResults` override; clang's `-Woverloaded-virtual` refuses that.
+    using MetadataResults<LogTap, JsonResults<LogTap, TraceContext<>>>::result;
 
     /**
      * Every override has the same two lines: route, and forward what
@@ -894,6 +928,31 @@ public:
             fallback().result(act, type, json);
     }
 
+    // `MetadataResults`' override calls this. A field-only result goes
+    // out as `JSONLogger` writes it: type `resStringly`, and the fields
+    // as one JSON object in `payload`. A template, for `json_result`'s
+    // reason.
+    template <typename Metadata>
+    void metadata_result(nix::ActivityId act, Metadata fields) noexcept
+    {
+        constexpr uint64_t result_stringly = 10114;  // `resStringly`, logging.hh
+        auto payload = nlohmann::json::object();
+        for (const auto & [key, value] : fields)
+            payload[std::string(key)] = std::visit(
+                [](const auto & v) -> nlohmann::json {
+                    if constexpr (std::is_pointer_v<std::decay_t<decltype(v)>>)
+                        return v ? *v : nlohmann::json(nullptr);
+                    else
+                        return v;
+                },
+                value.raw);
+        if (!route({.action = "result",
+                    .id = act,
+                    .type = result_stringly,
+                    .payload = payload.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace)}))
+            fallback().result(act, fields);
+    }
+
     /**
      * Descriptor 1 is the protocol's, never a log's.
      *
@@ -946,10 +1005,28 @@ private:
             // Determinate Nix: the 2.35 struct, holding a variant.
             return field_of(f.raw);
         } else {
-            if (const auto * i = std::get_if<uint64_t>(&f))
-                return LogField{.is_int = true, .integer = *i};
-            return LogField{.is_int = false, .text = std::get<std::string>(f)};
+            // A variant: a string or a number, and since Determinate Nix
+            // v3.25.0 also a borrowed JSON value, kept as its text.
+            return std::visit(
+                [](const auto & v) -> LogField {
+                    using V = std::decay_t<decltype(v)>;
+                    if constexpr (std::is_same_v<V, uint64_t>)
+                        return LogField{.is_int = true, .integer = v};
+                    else if constexpr (std::is_same_v<V, std::string>)
+                        return LogField{.is_int = false, .text = v};
+                    else
+                        return LogField{.is_int = false, .text = json_text(v)};
+                },
+                f);
         }
+    }
+
+    // `replace`, because `dump` throws on a string that is not UTF-8.
+    template <typename JsonPtr>
+    static std::string json_text(JsonPtr json)
+    {
+        using Json = std::remove_cvref_t<decltype(*json)>;
+        return json ? json->dump(-1, ' ', false, Json::error_handler_t::replace) : std::string("null");
     }
 
     template <typename Fields>

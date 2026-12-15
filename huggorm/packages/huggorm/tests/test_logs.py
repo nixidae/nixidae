@@ -21,6 +21,7 @@ Two things every gate here has to keep in mind, both measured against
   says.
 """
 
+import json
 import os
 import pathlib
 import subprocess
@@ -34,6 +35,7 @@ import pytest
 from conftest import SHORT_TTL, Server
 from nixversion import EVALUATING_FILE, WORKER_OP
 
+from huggorm_dsl.declare import DETERMINATE
 from huggorm_generated import AsyncEvalState, AsyncStore
 
 URI = "dummy://"
@@ -1771,3 +1773,50 @@ def test_a_daemon_told_to_narrate_is_told_to_stop(private_daemon: str, capfd: py
     finally:
         unsubscribe_process_logs()
     assert any(WORKER_OP in text for text in narrated), narrated
+
+
+@pytest.mark.live
+@pytest.mark.skipif(not DETERMINATE, reason="Determinate Nix raises field-only results")
+def test_a_field_only_result_arrives_as_one_json_payload(tmp_path: pathlib.Path) -> None:
+    """Determinate Nix v3.25.0 reports a build result with no result
+    type: `logBuildResult` raises the field-only `result(act, Metadata)`,
+    whose base default drops it. The tap writes it as `JSONLogger`
+    does: type `resStringly`, the fields as one JSON object.
+
+    `builtin:fetchurl` builds in process, so a chroot store with the
+    sandbox off reaches the result with no builder. Live: a chroot store
+    builds only where the kernel gives a user namespace, and a build
+    sandbox does not. The hash is wrong on purpose; the failed build
+    reports its result too."""
+    from huggorm_bindings import DerivedPathBuilt, EvalState, OutputsSpec, Store, list_settings, set_setting
+
+    stringly = 10114  # `ResultType.STRINGLY`, Determinate's `resStringly`; mypy reads the default lane
+
+    (tmp_path / "blob").write_bytes(b"hello\n")
+    store = Store(str(tmp_path / "store"))
+    state = EvalState(store)
+    drv = state.eval_expr(
+        'derivation { name = "mismatch"; system = "builtin"; builder = "builtin:fetchurl"; '
+        f'url = "file://{tmp_path / "blob"}"; outputHashMode = "flat"; outputHashAlgo = "sha256"; '
+        'outputHash = "sha256-47DEQpj8HBSa+/TWmW+nGUhGKf1Kq8BQi/ljyeGd3sQ="; }',
+        str(tmp_path),
+    ).drv_path()
+    # No sandbox and no build hook: the suite's own sandbox has neither
+    # a user namespace nor a `nix` to run as the hook.
+    before = {name: list_settings()[name] for name in ("sandbox", "build-hook")}
+    set_setting("sandbox", "false")
+    set_setting("build-hook", "")
+    stream = state.subscribe_logs()
+    try:
+        [result] = store.build_paths_with_results([DerivedPathBuilt(drv, OutputsSpec(names=["out"]))])
+        records = stream.drain()
+    finally:
+        state.unsubscribe_logs()
+        for name, value in before.items():
+            set_setting(name, value)
+
+    assert result.error() is not None
+    payloads = [json.loads(r.payload()) for r in records if r.action() == "result" and r.type() == stringly]
+    built = [p["nix.build.result"] for p in payloads if "nix.build.result" in p]
+    assert built, [(r.action(), r.type()) for r in records]
+    assert all(isinstance(b, dict) and "status" in b for b in built), built

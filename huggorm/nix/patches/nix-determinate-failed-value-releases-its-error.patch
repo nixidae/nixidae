@@ -12,18 +12,23 @@ kept its store's descriptors open, 5, 9 and 13 after three rounds.
 
 Upstream keeps the exception in an `ExceptionRef : gc_cleanup`, whose
 destructor the collector runs. `Failed` derives from `gc_cleanup` here.
-
+diff --git a/src/libexpr/include/nix/expr/eval-inline.hh b/src/libexpr/include/nix/expr/eval-inline.hh
 --- a/src/libexpr/include/nix/expr/eval-inline.hh
 +++ b/src/libexpr/include/nix/expr/eval-inline.hh
-@@ -158,7 +158,7 @@
-             }
+@@ -206,10 +206,10 @@
+                rethrowing it, which is expensive to do for every
+                thunk that an error propagates through. */
+             state.fixupBlackHolePos(e, pos);
+-            setStorage(new Value::Failed{.ex = std::current_exception()});
++            setStorage(new Value::Failed(std::current_exception()));
+             throw;
          } catch (...) {
-             state.tryFixupBlackHolePos((Value &) *this, pos);
 -            setStorage(new Value::Failed{.ex = std::current_exception()});
 +            setStorage(new Value::Failed(std::current_exception()));
              throw;
          }
      }
+diff --git a/src/libexpr/include/nix/expr/value.hh b/src/libexpr/include/nix/expr/value.hh
 --- a/src/libexpr/include/nix/expr/value.hh
 +++ b/src/libexpr/include/nix/expr/value.hh
 @@ -460,8 +460,17 @@
@@ -45,7 +50,7 @@ destructor the collector runs. `Failed` derives from `gc_cleanup` here.
          std::exception_ptr ex;
      };
  };
-@@ -1414,7 +1423,7 @@
+@@ -1700,7 +1709,7 @@
  
      inline void mkFailed() noexcept
      {

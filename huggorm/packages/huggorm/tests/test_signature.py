@@ -11,7 +11,6 @@ import pathlib
 from collections.abc import Iterator
 
 import pytest
-from nixversion import EXPERIMENTAL_FEATURE
 
 from huggorm_bindings import (
     ContentAddressMethod,
@@ -106,24 +105,19 @@ if DETERMINATE:
     # More than one key type is Determinate Nix's. mypy.ini states the
     # lane the tree is checked against, so this block is not checked.
 
-    @pytest.fixture
-    def cnsa() -> Iterator[None]:
-        """The `cnsa` feature, which every key type but ed25519 needs, on
-        for one test. The setting belongs to the process."""
+    @pytest.mark.parametrize("key_type", [t for t in KeyType if t is not KeyType.ED25519])
+    def test_a_key_type_past_ed25519_needs_no_feature(key_type: KeyType) -> None:
+        """v3.25.0 made `cnsa` a stable feature (`stabilizedFeatures`), so
+        every key type works with no experimental feature named."""
         before = get_setting("experimental-features") or ""
-        set_setting("extra-experimental-features", "cnsa")
+        set_setting("experimental-features", "")
         try:
-            yield
+            assert generate_secret_key("cache-1", key_type).to_string().startswith("cache-1:")
         finally:
             set_setting("experimental-features", before)
 
-    @pytest.mark.parametrize("key_type", [t for t in KeyType if t is not KeyType.ED25519])
-    def test_a_key_type_past_ed25519_needs_cnsa(key_type: KeyType) -> None:
-        with pytest.raises(NixError, match=EXPERIMENTAL_FEATURE):
-            generate_secret_key("cache-1", key_type)
-
     @pytest.mark.parametrize("key_type", list(KeyType))
-    def test_every_key_type_signs_and_parses_back(key_type: KeyType, cnsa: None) -> None:
+    def test_every_key_type_signs_and_parses_back(key_type: KeyType) -> None:
         key = generate_secret_key("cache-1", key_type)
         sig = key.sign_detached("data")
         public = PublicKey(key.to_public_key().to_string())
@@ -131,7 +125,7 @@ if DETERMINATE:
         assert SecretKey(key.to_string()).sign_detached("other").key_name() == "cache-1"
 
     @pytest.mark.parametrize("key_type", [t for t in KeyType if t is not KeyType.ED25519])
-    def test_an_openssl_key_has_a_pem_form(key_type: KeyType, cnsa: None) -> None:
+    def test_an_openssl_key_has_a_pem_form(key_type: KeyType) -> None:
         key = generate_secret_key("cache-1", key_type)
         assert key.to_pem().startswith("-----BEGIN PRIVATE KEY-----\n")
         assert key.to_public_key().to_pem().startswith("-----BEGIN PUBLIC KEY-----\n")

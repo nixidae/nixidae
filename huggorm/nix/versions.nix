@@ -287,7 +287,9 @@ in
   # Determinate Nix (nixidae/nixidae#1054). Not `tempRoots`: each
   # LocalStore creates its own file with O_EXCL and deletes none
   # (`createTempRootsFile`). Not `parseFile`: `ExprParseFile` is a stack
-  # object that holds a reference, so it pins no accessor.
+  # object that holds a reference, so it pins no accessor. Not `exprPath`
+  # and not the p1 races of nixidae/nixidae#1794: v3.25.0 has both
+  # (`Exprs::pathAccessors`, `loadP1Speculative`).
   determinate = {
     minor = "2.35";
     fork = "determinate";
@@ -318,20 +320,17 @@ in
       # The store's accessors forward a dump to the one that holds the
       # path (nixidae/nixidae#1735).
       (patch "nix-determinate-dump-path-forwards")
-      # A value's second word was read while a parallel thread finished
-      # it (nixidae/nixidae#1794).
-      (patch "nix-determinate-value-p1-races")
+      # `gmtime_r` in `describe`; `emitTreeAttrs` has it upstream.
+      (patch "nix-determinate-gmtime-not-thread-safe")
       emptyBindings
       baseEnvSize
-      gmtime234
       remoteVerbosityDeterminate
       sshVerbosityDeterminate
       countCalls236
       atRecursive
-      exprPath
       callChecksInterrupt
       ownsPrimOps
-      forgetSrcToStore
+      (patch "nix-determinate-forget-src-to-store")
       udsLocalFS
       addSignatures
       evalStoreCopy

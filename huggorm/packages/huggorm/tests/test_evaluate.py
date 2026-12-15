@@ -23,6 +23,8 @@ from nixversion import (
     SUGGESTION,
 )
 
+from huggorm_dsl.declare import DETERMINATE
+
 DRV = 'derivation { name = "joined"; system = "x86_64-linux"; builder = "/bin/sh"; }'
 
 
@@ -532,6 +534,7 @@ def counting() -> Iterator[None]:
         set_eval_counters_enabled(before)
 
 
+@pytest.mark.skipif(DETERMINATE, reason="Determinate Nix counts always")
 def test_the_counters_switch_reads_back() -> None:
     from huggorm_bindings import eval_counters_enabled, set_eval_counters_enabled
 
@@ -541,6 +544,20 @@ def test_the_counters_switch_reads_back() -> None:
         assert eval_counters_enabled() is (not before)
     finally:
         set_eval_counters_enabled(before)
+
+
+@pytest.mark.skipif(not DETERMINATE, reason="only Determinate Nix counts always")
+def test_determinate_nix_counts_always_and_refuses_to_stop() -> None:
+    """v3.25.0 has no switch: a counter is a thread-local value. On
+    reads true, and off raises rather than doing nothing."""
+    from huggorm_bindings import eval_counters_enabled, set_eval_counters_enabled
+    from huggorm_bindings.errors import NixError
+
+    assert eval_counters_enabled() is True
+    set_eval_counters_enabled(True)
+    with pytest.raises(NixError, match="cannot be turned off"):
+        set_eval_counters_enabled(False)
+    assert eval_counters_enabled() is True
 
 
 def test_statistics_count_an_evaluation(state: Any, counting: None) -> None:
