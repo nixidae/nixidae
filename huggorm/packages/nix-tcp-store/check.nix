@@ -11,12 +11,14 @@
   nix,
   nix-tcp-store,
   socat,
+  iproute2,
 }:
 runCommand "nix-tcp-store-check-${nix-tcp-store.version}"
   {
     nativeBuildInputs = [
       nix
       socat
+      iproute2
     ];
   }
   ''
@@ -51,6 +53,21 @@ runCommand "nix-tcp-store-check-${nix-tcp-store.version}"
     pushed=$(nix store add-file --store "local?root=$TMPDIR/source" ./g.txt)
     nix $plugin copy --no-check-sigs --from "local?root=$TMPDIR/source" --to tcp://127.0.0.1:37001 "$pushed"
     [ "$(nix store cat --store "$remote" "$pushed")" = pushed ]
+
+    echo "--- a connection that waits on a silent peer keeps a keepalive timer (nixidae/nixidae#1449)"
+    socat TCP-LISTEN:37002,bind=127.0.0.1,reuseaddr EXEC:"sleep 60" &
+    sleep 0.5
+    nix $plugin store ping --store tcp://127.0.0.1:37002 >/dev/null 2>&1 &
+    client=$!
+    timer=""
+    for _ in $(seq 100); do
+      timer=$(ss -tnoH state established '( dport = :37002 )')
+      [ -n "$timer" ] && break
+      sleep 0.1
+    done
+    kill $client
+    echo "$timer"
+    echo "$timer" | grep -q "timer:(keepalive"
 
     echo "--- the same read through unix:// reads the local store, and fails"
     if nix store cat --store "unix://$TMPDIR/d.sock" "$path" 2>err.txt; then exit 1; fi

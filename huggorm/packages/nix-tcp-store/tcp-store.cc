@@ -20,12 +20,40 @@
 #include "nix/util/url.hh"
 
 #include <netdb.h>
+#include <netinet/in.h>
+#include <netinet/tcp.h>
 #include <sys/socket.h>
 #include <unistd.h>
 
 #include <cstring>
 
 namespace nix {
+
+/**
+ * Probe an idle connection, so a peer that vanished behind a middlebox
+ * (NAT, a load balancer) ends the read that waits on it instead of
+ * holding the store's pool slot for ever (nixidae/nixidae#1449). Idle
+ * 60 s, then 6 probes 10 s apart: a dead peer shows within about 2
+ * minutes. Unacknowledged data gives up after as long (Linux).
+ */
+static void keepAlive(int fd)
+{
+    auto set = [&](int level, int name, int value) {
+        if (setsockopt(fd, level, name, &value, sizeof value) == -1)
+            throw SysError("setting TCP option %d on the daemon connection", name);
+    };
+    set(SOL_SOCKET, SO_KEEPALIVE, 1);
+#ifdef TCP_KEEPIDLE
+    set(IPPROTO_TCP, TCP_KEEPIDLE, 60);
+#else
+    set(IPPROTO_TCP, TCP_KEEPALIVE, 60);
+#endif
+    set(IPPROTO_TCP, TCP_KEEPINTVL, 10);
+    set(IPPROTO_TCP, TCP_KEEPCNT, 6);
+#ifdef TCP_USER_TIMEOUT
+    set(IPPROTO_TCP, TCP_USER_TIMEOUT, 120 * 1000);
+#endif
+}
 
 // Nix 2.35 gave every store configuration a path type. The build
 // defines this when the headers carry it, because the -git lane has no
@@ -160,6 +188,7 @@ private:
                 lastError = strerror(errno);
                 continue;
             }
+            keepAlive(fd.get());
             auto conn = make_ref<Connection>();
             conn->fd = std::move(fd);
             conn->from.fd = conn->fd.get();
