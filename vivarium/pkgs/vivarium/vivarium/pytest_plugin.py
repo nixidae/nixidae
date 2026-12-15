@@ -33,7 +33,7 @@ from typing import TYPE_CHECKING, Any, Literal
 import anyio
 import pytest
 
-from .async_fixtures import bound, in_loop, is_async
+from .async_fixtures import bound, carry, in_loop, is_async, unwrap
 from .events import Kind, Level
 from .phases import PhaseTimeout
 
@@ -116,7 +116,7 @@ class Plugin:
         of its own: the limit is the phase's.
         """
         with anyio.CancelScope(deadline=self.deadline):
-            return await step()
+            return await carry(step)
         # Only this scope's own deadline gets here: a cancel from outside
         # propagates out of the `with`.
         self.timed_out = self._timeout()
@@ -143,7 +143,7 @@ class Plugin:
             return None
         names = pyfuncitem._fixtureinfo.argnames
         kwargs = {name: pyfuncitem.funcargs[name] for name in names}
-        self.portal.call(self._bounded, functools.partial(test, **kwargs))
+        unwrap(self.portal.call(self._bounded, functools.partial(test, **kwargs)))
         return True
 
     def pytest_runtest_teardown(self, item: pytest.Item) -> None:

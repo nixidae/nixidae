@@ -20,6 +20,7 @@ import contextlib
 import functools
 import inspect
 import math
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 import anyio
@@ -30,6 +31,42 @@ if TYPE_CHECKING:
     import pytest
     from anyio.abc import TaskStatus
     from anyio.from_thread import BlockingPortal
+
+
+@dataclass(frozen=True, slots=True)
+class Raised:
+    """A pytest outcome (`Skipped`, `Failed`, `XFailed`) on its way back to pytest's thread.
+
+    Each is a `BaseException`, and a `BlockingPortal` lets a non-`Exception`
+    fall through into its task group: that cancels the group, and every
+    later `portal.call` spins forever (nixidae/nixidae#1919). So the loop
+    side hands it back as a value, and `unwrap` raises it on pytest's side.
+    """
+
+    exception: BaseException
+
+
+def _carried(exception: BaseException) -> bool:
+    """Whether *exception* crosses the portal as a value: not an `Exception`, and not one that stops the process."""
+    stops = (anyio.get_cancelled_exc_class(), KeyboardInterrupt, SystemExit, GeneratorExit)
+    return not isinstance(exception, (Exception, *stops))
+
+
+async def carry(step: Callable[[], Any]) -> Any:
+    """*step*, with a pytest outcome returned as `Raised` instead of raised."""
+    try:
+        return await step()
+    except BaseException as exception:
+        if _carried(exception):
+            return Raised(exception)
+        raise
+
+
+def unwrap(result: Any) -> Any:
+    """*result*, or the pytest outcome it carries, raised."""
+    if isinstance(result, Raised):
+        raise result.exception
+    return result
 
 
 def is_async(func: Callable[..., Any]) -> bool:
@@ -60,6 +97,9 @@ def in_loop(
 
         def generator(**kwargs: Any) -> Generator[Any]:
             held, (value, finish) = portal.start_task(_hold, func, kwargs, deadline, expired)
+            if isinstance(value, Raised):
+                held.result()
+                unwrap(value)
             try:
                 yield value
             finally:
@@ -69,14 +109,14 @@ def in_loop(
         return generator
 
     def call(**kwargs: Any) -> Any:
-        return portal.call(_once, functools.partial(func, **kwargs), deadline, expired)
+        return unwrap(portal.call(_once, functools.partial(func, **kwargs), deadline, expired))
 
     return call
 
 
 async def _once(step: Callable[[], Any], deadline: float, expired: Callable[[], BaseException]) -> Any:
     with anyio.CancelScope(deadline=deadline):
-        return await step()
+        return await carry(step)
     # Only this scope's deadline gets here: a cancel from outside propagates out of the `with`.
     raise expired()
 
@@ -91,7 +131,14 @@ async def _hold(
 ) -> None:
     finish = anyio.Event()
     with anyio.CancelScope(deadline=deadline) as scope:
-        async with contextlib.asynccontextmanager(func)(**kwargs) as value:
+        manager = contextlib.asynccontextmanager(func)(**kwargs)
+        entered = await carry(manager.__aenter__)
+        if isinstance(entered, Raised):
+            task_status.started((entered, finish))
+            return
+        async with contextlib.AsyncExitStack() as stack:
+            value = entered
+            stack.push_async_exit(manager)
             scope.deadline = math.inf
             task_status.started((value, finish))
             await finish.wait()

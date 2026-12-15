@@ -143,6 +143,53 @@ GOOD = """
 """
 
 
+#: pytest's outcomes are BaseExceptions. Raised on the portal's loop, one
+#: cancelled the portal's task group and the run hung (nixidae/nixidae#1919).
+OUTCOMES = """
+    import pytest
+
+    @pytest.fixture
+    async def not_here():
+        pytest.skip("a fixture says no")
+
+    @pytest.fixture
+    async def not_here_either():
+        pytest.skip("a generator fixture says no")
+        yield
+
+    async def test_an_async_skip():
+        pytest.skip("an async test says no")
+
+    async def test_a_fixture_skip(not_here):
+        raise AssertionError("unreached")
+
+    async def test_a_generator_fixture_skip(not_here_either):
+        raise AssertionError("unreached")
+
+    async def test_an_async_fail():
+        pytest.fail("an async test fails")
+
+    def test_the_case_after_them_runs():
+        assert True
+"""
+
+
+@pytest.mark.anyio
+async def test_a_pytest_outcome_in_async_code_ends_only_its_case(tmp_path: Path) -> None:
+    sink = Collect()
+    session = session_for(tmp_path, sink)
+    with anyio.fail_after(60), pytest.raises(CasesFailed, match="1 failed, 1 passed, 3 skipped"):
+        await session._pytest("cases", PytestSpec(tests=write_tests(tmp_path, OUTCOMES)), guests(session))
+    outcomes = {e.text.split("::")[-1]: e.data["outcome"] for e in sink.of(Kind.CASE)}
+    assert outcomes == {
+        "test_an_async_skip": "skipped",
+        "test_a_fixture_skip": "skipped",
+        "test_a_generator_fixture_skip": "skipped",
+        "test_an_async_fail": "failed",
+        "test_the_case_after_them_runs": "passed",
+    }
+
+
 @pytest.mark.anyio
 class TestAGoodRun:
     async def test_every_case_is_an_event(self, tmp_path: Path) -> None:
