@@ -26,8 +26,14 @@ use std::os::unix::process::CommandExt;
 use std::path::Path;
 use std::process::{Command, ExitCode};
 
+#[path = "../../dinix-init/src/apply.rs"]
+mod apply;
 #[path = "../../dinix-init/src/expand.rs"]
 mod expand;
+// dinix-boot reads one line at a time through parse_with, never parse.
+#[allow(dead_code)]
+#[path = "../../dinix-init/src/spec.rs"]
+mod init_spec;
 mod spec;
 mod supervise;
 
@@ -102,6 +108,7 @@ fn run(steps: Vec<Step>) -> Result<Last, String> {
                     Err(error) => return Err(error),
                 }
             }
+            Step::Init(step) => apply::apply(&step)?,
             Step::Exec { program, args } => {
                 let mut command = Command::new(program);
                 command.args(args);

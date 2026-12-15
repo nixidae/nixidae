@@ -4,6 +4,9 @@ use std::path::PathBuf;
 /// One step before dinit starts.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Step {
+    /// One of dinix-init's steps: `must-exist`, `copy`, `link`, or `dir` with
+    /// an owner. A container that runs one program has no dinix-init.
+    Init(crate::init_spec::Step),
     Dir {
         path: PathBuf,
         mode: u32,
@@ -73,6 +76,21 @@ fn options(field: &str) -> (u64, String) {
     (flags, data.join(","))
 }
 
+/// One of dinix-init's steps, read by its own parser.
+fn init_step(line: &str, line_number: usize, lookup: &dyn Fn(&str) -> Option<String>) -> Result<Step, ParseError> {
+    let mut parsed = crate::init_spec::parse_with(line, lookup).map_err(|error| ParseError {
+        line_number,
+        message: error.message,
+    })?;
+    match (parsed.pop(), parsed.is_empty()) {
+        (Some(step), true) => Ok(Step::Init(step)),
+        _ => Err(ParseError {
+            line_number,
+            message: "expected exactly one step".to_string(),
+        }),
+    }
+}
+
 /// Parse a spec: one step per line, tab separated, as dinix-init's, because
 /// Nix writes it. `#` starts a comment; blank lines are skipped. Every field
 /// takes dinit's `${NAME}` substitution, so a value the kernel command line
@@ -88,6 +106,8 @@ fn options(field: &str) -> (u64, String) {
 /// ```
 ///
 /// A container ends with `run` instead of `exec`: `run -> /nix/store/...-app/bin/app -> --flag`.
+/// It may also hold dinix-init's steps (src/spec.rs there): `must-exist`,
+/// `copy`, `link`, and `dir` with a uid and a gid.
 ///
 /// Exactly one `exec` or `run`, and it is last.
 pub fn parse(input: &str) -> Result<Vec<Step>, ParseError> {
@@ -124,6 +144,9 @@ pub fn parse_with(input: &str, lookup: &dyn Fn(&str) -> Option<String>) -> Resul
         };
 
         match fields[0].as_str() {
+            // dinix-init's parser takes the raw line: it expands it itself.
+            "must-exist" | "copy" | "link" => steps.push(init_step(line, line_number, lookup)?),
+            "dir" if fields.len() == 5 => steps.push(init_step(line, line_number, lookup)?),
             "dir" => {
                 want(2, "path, mode")?;
                 steps.push(Step::Dir {
@@ -244,6 +267,28 @@ mod tests {
                 args: vec!["--flag".to_string()],
             }
         );
+    }
+
+    #[test]
+    fn takes_dinix_init_steps() {
+        let spec = "dir\t/var/lib/app\t0700\t1000\t-\nlink\t/bin/sh\t/nix/store/x/bin/sh\nrun\t/bin/app\n";
+        let steps = parse_with(spec, &none).unwrap();
+        assert_eq!(
+            steps[0],
+            Step::Init(crate::init_spec::Step::Dir {
+                path: PathBuf::from("/var/lib/app"),
+                mode: 0o700,
+                uid: Some(1000),
+                gid: None,
+            })
+        );
+        assert!(matches!(&steps[1], Step::Init(crate::init_spec::Step::Link { .. })));
+    }
+
+    #[test]
+    fn a_bad_dinix_init_step_names_its_line() {
+        let error = parse_with("dir\t/run\t0755\nlink\t/bin/sh\nrun\t/bin/app\n", &none).unwrap_err();
+        assert_eq!(error.line_number, 2);
     }
 
     #[test]

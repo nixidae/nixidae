@@ -16,8 +16,10 @@ rustPlatform.buildRustPackage {
       ./Cargo.lock
       ./src
       ./tests
-      # Shared with dinix-init, so the two expand variables alike.
+      # Shared with dinix-init, so the two expand variables and make a tree alike.
       ../dinix-init/src/expand.rs
+      ../dinix-init/src/spec.rs
+      ../dinix-init/src/apply.rs
     ];
   };
   sourceRoot = "source/dinix-boot";
