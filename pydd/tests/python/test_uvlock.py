@@ -23,10 +23,12 @@ import pytest
 from packaging.requirements import Requirement
 
 from pydd.python import (
+    Edge,
     Lock,
     LockError,
     Selection,
     build_requirements,
+    decide_conflicts,
     filter_conflicts,
     select_lock,
 )
@@ -610,14 +612,15 @@ class TestAnEdgeNamesOneEntry:
 
 
 class TestAConflictMarkerIsNotPep508:
-    """uv encodes a conflict into the `extra` of a marker, and says so.
+    """uv encodes a conflict into the `extra` of a marker, and the selection decides it.
 
     The doc comment of `UniversalMarker`
     (`crates/uv-resolver/src/universal_marker.rs`) gives the reason: "we
     technically preserve PEP 508 compatibility but abuse the `extra` attribute
     to encode conflicts". `packaging` reads such a marker as PEP 508 and
     compares it against the `extra` of the environment, which is empty here.
-    Every such edge would then disappear with no message.
+    Every such edge would then disappear with no message, so an edge that no
+    selection decided refuses to answer, and `select_lock` decides it.
     """
 
     def document(self, marker: str) -> Lock:
@@ -630,20 +633,70 @@ class TestAConflictMarkerIsNotPep508:
         )
         return Lock.parse(tomllib.loads(text))
 
-    def test_an_extra_of_a_package_is_refused_and_decoded(self) -> None:
+    def undecided(self, marker: str) -> Edge:
+        return next(item for item in self.document(marker).packages if item.name == "b").dependencies[0]
+
+    def test_an_undecided_extra_of_a_package_is_refused_and_decoded(self) -> None:
         with pytest.raises(LockError, match="the extra 'foo' of the package 'example'"):
-            self.document("extra == 'extra-7-example-foo'")
+            self.undecided("extra == 'extra-7-example-foo'").holds(ENVIRONMENT)
 
-    def test_a_group_of_a_package_is_refused_and_decoded(self) -> None:
+    def test_an_undecided_group_of_a_package_is_refused_and_decoded(self) -> None:
         with pytest.raises(LockError, match="the group 'dev' of the package 'example'"):
-            self.document("extra == 'group-7-example-dev'")
+            self.undecided("extra == 'group-7-example-dev'").holds(ENVIRONMENT)
 
-    def test_a_project_is_refused_and_decoded(self) -> None:
+    def test_an_undecided_project_is_refused_and_decoded(self) -> None:
         # `project-7-example` means that the production dependencies of the
         # workspace member `example` are enabled. The number is the length of
         # the package name, which is how a reader finds where that name ends.
         with pytest.raises(LockError, match="the package 'example'"):
-            self.document("extra == 'project-7-example'")
+            self.undecided("extra == 'project-7-example'").holds(ENVIRONMENT)
+
+    @pytest.mark.parametrize(
+        ("marker", "spec", "holds"),
+        [
+            ("extra == 'extra-7-example-foo'", {"example": ["foo"]}, True),
+            ("extra == 'extra-7-example-foo'", {"example": []}, False),
+            ("extra != 'extra-7-example-foo'", {"example": ["foo"]}, False),
+            ("extra != 'extra-7-example-foo'", {"example": []}, True),
+            ("extra == 'group-7-example-dev'", {"example": ["dev"]}, True),
+            ("extra == 'project-7-example'", {"example": []}, True),
+            ("extra == 'project-7-example'", {"other": []}, False),
+            ("sys_platform == 'darwin' or extra == 'extra-7-example-foo'", {"example": ["foo"]}, True),
+            ("sys_platform == 'darwin' and extra == 'extra-7-example-foo'", {"example": ["foo"]}, False),
+        ],
+    )
+    def test_the_selection_decides_each_encoded_comparison(
+        self, marker: str, spec: dict[str, list[str]], holds: bool
+    ) -> None:
+        decided = decide_conflicts(self.document(marker), spec)
+        edge = next(item for item in decided.packages if item.name == "b").dependencies[0]
+        assert edge.holds(ENVIRONMENT) is holds
+
+    # A conflict declaration beside a version fork: uv 0.13 encodes the
+    # conflict into a plain dependency marker. The issue's lock, cut down
+    # (nixidae/nixidae#1455); before, `Lock.parse` refused it.
+    FORK = (
+        'version = 1\nrevision = 3\nrequires-python = ">=3.12"\n'
+        'conflicts = [[ { package = "forkex", extra = "a" }, { package = "forkex", extra = "b" } ]]\n'
+        '\n[[package]]\nname = "forkex"\nversion = "0.1.0"\nsource = { editable = "." }\n'
+        "dependencies = [\n"
+        '    { name = "typing-extensions", version = "4.11.0", source = { registry = "https://pypi.org/simple" },'
+        " marker = \"python_full_version < '3.13' or (extra == 'extra-6-forkex-a' and extra == 'extra-6-forkex-b')\" },\n"
+        '    { name = "typing-extensions", version = "4.12.2", source = { registry = "https://pypi.org/simple" },'
+        " marker = \"python_full_version >= '3.13'\" },\n"
+        "]\n"
+        "\n[package.optional-dependencies]\na = []\nb = []\n"
+        '\n[[package]]\nname = "typing-extensions"\nversion = "4.11.0"\n'
+        'source = { registry = "https://pypi.org/simple" }\n'
+        '\n[[package]]\nname = "typing-extensions"\nversion = "4.12.2"\n'
+        'source = { registry = "https://pypi.org/simple" }\n'
+    )
+
+    @pytest.mark.parametrize(("python", "version"), [("3.12.12", "4.11.0"), ("3.13.1", "4.12.2")])
+    def test_a_conflict_beside_a_version_fork_selects(self, python: str, version: str) -> None:
+        environment = {**ENVIRONMENT, "python_full_version": python, "python_version": python.rsplit(".", 1)[0]}
+        selected = select_lock(Lock.parse(tomllib.loads(self.FORK)), environment, {"forkex": ["a"]})
+        assert labels(selected)["typing-extensions"].endswith(version)
 
     def test_an_ordinary_marker_still_reads(self) -> None:
         parsed = self.document("sys_platform == 'linux'")

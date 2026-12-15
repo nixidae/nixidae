@@ -35,7 +35,7 @@ import tomllib
 from collections import deque
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Final
 
 from packaging.markers import Marker
 from packaging.requirements import Requirement
@@ -71,6 +71,16 @@ LOCAL_SOURCES = ("editable", "directory", "virtual")
 #: `project-<n>-<package>`, and `<n>` is the length of the package name in
 #: bytes, so that a reader can find where the package name ends.
 CONFLICT_VALUE = re.compile(r"'(extra|group|project)-(\d+)-([^']*)'")
+
+#: One encoded conflict as uv writes it into a marker: a comparison of
+#: `extra` with a value of `CONFLICT_VALUE`.
+CONFLICT_COMPARISON = re.compile(r"extra\s*(==|!=)\s*'(extra|group|project)-(\d+)-([^']*)'")
+
+#: PEP 508 constants for a comparison whose answer the selection decided.
+#: PEP 508 has no literal true or false, and every Python version is at
+#: least `0`.
+MARKER_TRUE: Final = "python_full_version >= '0'"
+MARKER_FALSE: Final = "python_full_version < '0'"
 
 
 class LockError(Exception):
@@ -248,14 +258,48 @@ class Edge:
     target: PackageId
     extras: tuple[str, ...] = ()
     marker: Marker | None = None
+    conflicted: str | None = None
+    """The marker text as uv wrote it, while it holds a conflict that no selection has decided yet."""
 
     @property
     def name(self) -> str:
         return self.target.name
 
     def holds(self, environment: Mapping[str, str]) -> bool:
-        """Whether this edge exists for the given PEP 508 environment."""
+        """Whether this edge exists for the given PEP 508 environment.
+
+        A marker that holds a conflict of uv answers only after
+        `decide_conflicts`: `packaging` would compare the encoded value with
+        an empty `extra`, and quietly drop or keep the edge.
+        """
+        if self.conflicted is not None:
+            encoded = CONFLICT_VALUE.findall(self.conflicted)
+            raise LockError(
+                f"the dependency '{self.name}' carries the marker {self.conflicted!r}, which holds a conflict of "
+                f"uv: {', '.join(_decode_conflict(*item) for item in encoded)}. Only a selection of extras and "
+                "groups decides it (`select_lock`)."
+            )
         return self.marker is None or self.marker.evaluate(dict(environment))
+
+    def decided(self, enabled: Callable[[str, str, str], bool], markers: MarkerParser) -> Edge:
+        """This edge with each encoded conflict of its marker replaced by what *enabled* answers for it."""
+        if self.conflicted is None:
+            return self
+
+        def constant(match: re.Match[str]) -> str:
+            operator, kind, length, rest = match.groups()
+            package = rest[: int(length)]
+            name = rest[int(length) + 1 :]
+            on = enabled(kind, package, name)
+            return MARKER_TRUE if on == (operator == "==") else MARKER_FALSE
+
+        text = CONFLICT_COMPARISON.sub(constant, self.conflicted)
+        if CONFLICT_VALUE.search(text):
+            raise LockError(
+                f"the dependency '{self.name}' carries the marker {self.conflicted!r}, in a form of uv's "
+                "conflict encoding that this reader does not know"
+            )
+        return replace(self, marker=markers([text])[0], conflicted=None)
 
 
 @dataclass(frozen=True, slots=True)
@@ -572,6 +616,43 @@ def filter_conflicts(lock: Lock, spec: Mapping[str, Sequence[str]]) -> Lock:
     return replace(lock, packages=tuple(prune(package) for package in lock.packages), conflicts=())
 
 
+def decide_conflicts(lock: Lock, spec: Mapping[str, Sequence[str]]) -> Lock:
+    """Every edge whose marker holds a conflict of uv, decided by what `spec` enables.
+
+    uv writes `extra == 'extra-<n>-<package>-<extra>'` into a marker when a
+    `conflicts` declaration and a fork of versions meet, and it reads that
+    comparison as "the extra is enabled" (`UniversalMarker`,
+    `crates/uv-resolver/src/universal_marker.rs`). The selection says which
+    extras and groups each root enables (`_selection`, as `filter_conflicts`
+    reads it), and a `project-<n>-<package>` item is enabled when the
+    selection names that member. Each comparison becomes a PEP 508 constant,
+    and the rest of the marker stays as uv wrote it.
+    """
+
+    def enabled(kind: str, package: str, name: str) -> bool:
+        if kind == "project":
+            return any(canonicalize_name(root) == canonicalize_name(package) for root in spec)
+        return name in _selection(spec, package)
+
+    markers = _markers({})
+
+    def decide(edges: tuple[Edge, ...]) -> tuple[Edge, ...]:
+        return tuple(edge.decided(enabled, markers) for edge in edges)
+
+    return replace(
+        lock,
+        packages=tuple(
+            replace(
+                package,
+                dependencies=decide(package.dependencies),
+                optional_dependencies={name: decide(edges) for name, edges in package.optional_dependencies.items()},
+                dev_dependencies={name: decide(edges) for name, edges in package.dev_dependencies.items()},
+            )
+            for package in lock.packages
+        ),
+    )
+
+
 def select_lock(
     lock: Lock,
     environment: Mapping[str, str],
@@ -597,7 +678,7 @@ def select_lock(
     choice (`lib/lock1.nix:146`). uv writes the source on such an edge, so the
     edge already names one entry. This module reads that source.
     """
-    lock = filter_conflicts(lock, spec)
+    lock = decide_conflicts(filter_conflicts(lock, spec), spec)
     lock.check_environment(environment)
 
     live = _edited(lock, _live(lock, environment), environment, edits or {})
@@ -848,6 +929,7 @@ def _edges(
             target=_target(entry, unambiguous),
             extras=tuple(entry.get("extra", [])),
             marker=_marker(entry, markers),
+            conflicted=entry["marker"] if CONFLICT_VALUE.search(entry.get("marker") or "") else None,
         )
         for entry in entries
     )
@@ -889,7 +971,7 @@ def _target(entry: Mapping[str, Any], unambiguous: Mapping[str, Known]) -> Packa
 
 
 def _marker(entry: Mapping[str, Any], markers: MarkerParser) -> Marker | None:
-    """The marker of one edge, unless uv encoded a conflict into it.
+    """The marker of one edge, or `None` for one that holds a conflict of uv.
 
     **A conflict marker is not a PEP 508 marker, and `packaging` reads it as
     one.** uv writes `extra == 'extra-7-example-foo'` to mean "the extra `foo`
@@ -897,20 +979,13 @@ def _marker(entry: Mapping[str, Any], markers: MarkerParser) -> Marker | None:
     extras that the caller enabled. `packaging` compares it against the `extra`
     of the environment, which is empty here, so every such edge would quietly
     disappear, and one `extra !=` would quietly stay. Neither answer is the
-    answer of uv.
+    answer of uv. Such an edge keeps its text in `Edge.conflicted`, and
+    `decide_conflicts` turns it into PEP 508 once a selection says what it
+    enables (nixidae/nixidae#1455).
     """
     text = entry.get("marker")
-    if not text:
+    if not text or CONFLICT_VALUE.search(text):
         return None
-    encoded = CONFLICT_VALUE.findall(text)
-    if encoded:
-        raise LockError(
-            f"the dependency '{entry['name']}' carries the marker {text!r}, and that marker holds a "
-            f"conflict of uv: {', '.join(_decode_conflict(*item) for item in encoded)}. uv encodes a "
-            "conflict as an `extra` comparison, and `packaging` reads such a comparison as PEP 508. "
-            "This reader answers no conflict that reaches an edge, and it refuses rather than drop "
-            "the edge. Resolve the project with no `conflicts` declaration."
-        )
     return markers([text])[0]
 
 
