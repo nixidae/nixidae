@@ -1228,10 +1228,12 @@ in
 
     assertions = lib.optionals (config.program != null) (
       let
-        services = attrNames (removeAttrs config.services [
-          "boot"
-          "dinix-init"
-        ]);
+        services = attrNames (
+          removeAttrs config.services [
+            "boot"
+            "dinix-init"
+          ]
+        );
       in
       [
         {
@@ -1260,8 +1262,7 @@ in
           # dollar.
           field = lib.replaceStrings [ "$" ] [ "$$" ];
           spec = pkgs.writeText "${config.name}-boot.spec" (
-            config.internal.initSpecText
-            + "run\t${lib.concatMapStringsSep "\t" field config.program}\n"
+            config.internal.initSpecText + "run\t${lib.concatMapStringsSep "\t" field config.program}\n"
           );
         in
         checked (
@@ -1277,43 +1278,43 @@ in
             ''
         )
       else
-      let
-        # dinit never writes to its services directory, so it reads them from
-        # the store and the container needs nothing writable for them.
-        # Measured against dinit 0.22.1 with the directory chmod a-w.
-        entrypoint =
-          if config.internal.usersInstallScript == null then
-            ''
-              makeBinaryWrapper ${getExe' config.internal.dinitPackage "dinit"} $out/bin/dinit \
-                --add-flags "${config.internal.dinitArgs} ${config.internal.containerArgs}"
-            ''
-          else
-            ''
-              cat > $out/bin/dinit <<EOF
-              #! ${pkgs.runtimeShell}
-              set -euo pipefail
-              ${getExe config.internal.usersInstallScript}
-              exec ${getExe' config.internal.dinitPackage "dinit"} ${config.internal.dinitArgs} ${config.internal.containerArgs} "\$@"
-              EOF
-              chmod +x $out/bin/dinit
-            '';
-      in
-      pkgs.runCommand "${config.name}-container"
-        {
-          nativeBuildInputs = [ pkgs.makeBinaryWrapper ];
-          meta.mainProgram = "dinit";
-        }
-        ''
-          mkdir --parents $out/bin
-          ${entrypoint}
-          # dinitctl reads DINIT_SOCKET_PATH, so these work from an absolute
-          # store path with no PATH and no terminal, which is all a debugging
-          # exec into a scratch image has.
-          makeBinaryWrapper ${getExe' config.internal.dinitPackage "dinitctl"} $out/bin/dinitctl \
-            --set-default DINIT_SOCKET_PATH ${config.socketPath}
-          makeBinaryWrapper ${getExe' config.internal.dinitPackage "dinit-monitor"} $out/bin/dinit-monitor \
-            --set-default DINIT_SOCKET_PATH ${config.socketPath}
-        '';
+        let
+          # dinit never writes to its services directory, so it reads them from
+          # the store and the container needs nothing writable for them.
+          # Measured against dinit 0.22.1 with the directory chmod a-w.
+          entrypoint =
+            if config.internal.usersInstallScript == null then
+              ''
+                makeBinaryWrapper ${getExe' config.internal.dinitPackage "dinit"} $out/bin/dinit \
+                  --add-flags "${config.internal.dinitArgs} ${config.internal.containerArgs}"
+              ''
+            else
+              ''
+                cat > $out/bin/dinit <<EOF
+                #! ${pkgs.runtimeShell}
+                set -euo pipefail
+                ${getExe config.internal.usersInstallScript}
+                exec ${getExe' config.internal.dinitPackage "dinit"} ${config.internal.dinitArgs} ${config.internal.containerArgs} "\$@"
+                EOF
+                chmod +x $out/bin/dinit
+              '';
+        in
+        pkgs.runCommand "${config.name}-container"
+          {
+            nativeBuildInputs = [ pkgs.makeBinaryWrapper ];
+            meta.mainProgram = "dinit";
+          }
+          ''
+            mkdir --parents $out/bin
+            ${entrypoint}
+            # dinitctl reads DINIT_SOCKET_PATH, so these work from an absolute
+            # store path with no PATH and no terminal, which is all a debugging
+            # exec into a scratch image has.
+            makeBinaryWrapper ${getExe' config.internal.dinitPackage "dinitctl"} $out/bin/dinitctl \
+              --set-default DINIT_SOCKET_PATH ${config.socketPath}
+            makeBinaryWrapper ${getExe' config.internal.dinitPackage "dinit-monitor"} $out/bin/dinit-monitor \
+              --set-default DINIT_SOCKET_PATH ${config.socketPath}
+          '';
 
     # The untrimmed package, whatever trimShutdownTools says: dinit as system
     # manager execs its own `$out/bin/shutdown` to power the machine off.
