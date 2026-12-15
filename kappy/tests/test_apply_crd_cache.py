@@ -46,7 +46,9 @@ class RecordingCache:
         return False
 
     def record(self, spec: Manifest, *, field_manager: str, resource_version: str | None) -> None:
-        self.recorded.append(spec["metadata"]["name"])
+        metadata = spec["metadata"]
+        assert isinstance(metadata, dict)
+        self.recorded.append(str(metadata["name"]))
 
 
 async def test_a_crd_that_never_establishes_is_not_recorded(monkeypatch: pytest.MonkeyPatch) -> None:
