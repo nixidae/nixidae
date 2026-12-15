@@ -152,8 +152,13 @@ def derivation_name_from_path(drv_path: str | None) -> str | None:
 
 
 async def _is_fixed_output(derivation: AsyncDerivation) -> bool:
+    return bool(await _declared_hashes(derivation))
+
+
+async def _declared_hashes(derivation: AsyncDerivation) -> set[str]:
+    """The SRI hash of each fixed output of `derivation`, which a mismatch's `specified` names."""
     outputs = await derivation.outputs()
-    return any(isinstance(output, DerivationOutputCAFixed) for output in outputs.values())
+    return {output.ca().hash().sri() for output in outputs.values() if isinstance(output, DerivationOutputCAFixed)}
 
 
 async def evaluated_derivation_path(state: AsyncEvalState, value: AsyncValue) -> StorePath | None:
@@ -170,12 +175,18 @@ async def evaluated_derivation_path(state: AsyncEvalState, value: AsyncValue) ->
     return await value.drv_path()
 
 
-async def is_fixed_output_derivation_in_closure(store: AsyncStore, root: StorePath, candidate: StorePath) -> bool:
+async def is_fixed_output_derivation_in_closure(
+    store: AsyncStore, root: StorePath, candidate: StorePath, specified: str | None = None
+) -> bool:
     """Whether `candidate` is a fixed-output member of `root`'s closure.
 
-    Nix builds a resolved copy of a FOD whose hash is empty, under a new
-    path. So a name match counts too, when exactly one fixed-output
-    member carries that name.
+    Nix builds a resolved copy of a FOD under a new path: every FOD with
+    inputs when `ca-derivations` is on (`Derivation::shouldResolve`). So a
+    name match counts too, when exactly one fixed-output member carries
+    that name. With `specified`, the hash the mismatch names, only a
+    member that declares it counts: resolving rewrites the inputs and
+    keeps the hash, and `source` names every `fetchFromGitHub`
+    (nixidae/nixidae#1796).
     """
     candidate_name = derivation_name_from_path(candidate.to_string())
     pending = [root]
@@ -190,9 +201,13 @@ async def is_fixed_output_derivation_in_closure(store: AsyncStore, root: StorePa
         if drv_path == candidate:
             return await _is_fixed_output(derivation)
         if candidate_name is not None and await derivation.name() == candidate_name:
-            if not await _is_fixed_output(derivation):
+            declared = await _declared_hashes(derivation)
+            if specified is not None:
+                name_matches += specified in declared
+            elif not declared:
                 return False
-            name_matches += 1
+            else:
+                name_matches += 1
         pending.extend([StorePath(base) for base in await derivation.input_drvs()])
     return name_matches == 1
 
@@ -216,7 +231,7 @@ async def mismatch_is_target_fod(
     if await _is_fixed_output(await store.read_derivation(root_drv)):
         return True
     candidate = await store.parse_store_path(mismatch.drv_path)
-    return await is_fixed_output_derivation_in_closure(store, root_drv, candidate)
+    return await is_fixed_output_derivation_in_closure(store, root_drv, candidate, mismatch.specified)
 
 
 def _fod_hash_literals(source: bytes) -> list[FodHashLiteral]:

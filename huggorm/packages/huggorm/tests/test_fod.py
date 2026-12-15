@@ -249,9 +249,9 @@ def test_derivation_name_from_path_handles_missing_and_malformed_paths() -> None
     assert derivation_name_from_path("/nix/store/abc123hash-real-name.drv") == "real-name"
 
 
-def fixed(name: str, hash_: str) -> str:
+def fixed(name: str, hash_: str, salt: str = "") -> str:
     return (
-        f'derivation {{ name = "{name}"; system = "x86_64-linux"; builder = "/bin/sh"; '
+        f'derivation {{ name = "{name}"; system = "x86_64-linux"; builder = "/bin/sh"; salt = "{salt}"; '
         f'outputHashMode = "flat"; outputHashAlgo = "sha256"; outputHash = "{hash_}"; }}'
     )
 
@@ -261,6 +261,9 @@ FIXED = fixed("fixed", _REAL)
 RESOLVED = fixed("fixed", "sha256-47DEQpj8HBSa+/TWmW+nGUhGKf1Kq8BQi/ljyeGd3sQ=")
 OTHER = fixed("other", _REAL)
 ROOT = f'derivation {{ name = "root"; system = "x86_64-linux"; builder = "/bin/sh"; dep = {FIXED}; }}'
+# Two fetchers named `source`, and what Nix builds for the broken one once it is resolved: another path, its hash.
+SOURCES = 'derivation {{ name = "root"; system = "x86_64-linux"; builder = "/bin/sh"; a = {broken}; b = {intact}; }}'
+RESOLVED_SOURCE = fixed("source", _FAKE_SRI, salt="resolved")
 
 
 @pytest.fixture
@@ -304,6 +307,19 @@ async def test_a_resolved_copy_matches_by_name(nix: tuple[Any, Any]) -> None:
     store, _ = nix
     root = await drv(nix, ROOT)
     assert await is_fixed_output_derivation_in_closure(store, root, await drv(nix, RESOLVED))
+
+
+async def test_a_resolved_copy_matches_the_one_member_that_declares_its_hash(nix: tuple[Any, Any]) -> None:
+    """nixidae/nixidae#1796: a Go module's closure holds many FODs named
+    `source`. The resolved copy of the one with the fake hash names it."""
+    store, state = nix
+    broken = fixed("source", _FAKE_SRI)
+    root = await drv(nix, SOURCES.format(broken=broken, intact=fixed("source", _REAL)))
+    resolved = await store.print_store_path(await drv(nix, RESOLVED_SOURCE))
+    assert await is_fixed_output_derivation_in_closure(store, root, await drv(nix, RESOLVED_SOURCE), _FAKE_SRI)
+    assert not await is_fixed_output_derivation_in_closure(store, root, await drv(nix, RESOLVED_SOURCE))
+    target = await state.eval_expr(SOURCES.format(broken=broken, intact=fixed("source", _REAL)))
+    assert await mismatch_is_target_fod(store, state, target, mismatch(resolved))
 
 
 async def test_a_mismatch_belongs_to_the_target_through_its_closure(
