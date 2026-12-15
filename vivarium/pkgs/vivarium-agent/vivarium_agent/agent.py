@@ -83,6 +83,9 @@ def _sh(command: str, timeout: float, env: Mapping[str, str] | None = None) -> s
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
+        # A console log or a binary file is no UTF-8. Strict decoding raised
+        # in the agent and lost the exit code; this marks each bad byte as \xff.
+        errors="backslashreplace",
         process_group=0,
         # PATH last: the guest's own is what makes `environment.systemPackages`
         # callable, and a caller that sets PATH here would break every later

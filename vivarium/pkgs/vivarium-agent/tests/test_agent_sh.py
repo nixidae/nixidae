@@ -36,6 +36,11 @@ def test_a_command_returns_its_status_and_output() -> None:
     assert (done.returncode, done.stdout, done.stderr) == (3, "out\n", "err\n")
 
 
+def test_output_that_is_not_utf8_comes_back_marked() -> None:
+    done = agent._sh(r"printf 'a\377b'; printf 'c\376' >&2; exit 4", timeout=5)
+    assert (done.returncode, done.stdout, done.stderr) == (4, "a\\xffb", "c\\xfe")
+
+
 def test_run_keeps_the_streams_apart() -> None:
     done = anyio.run(functools.partial(agent.Agent().exposed_run, "echo out; echo; echo err >&2; exit 3", 5))
     assert done == (3, "out", "err")
