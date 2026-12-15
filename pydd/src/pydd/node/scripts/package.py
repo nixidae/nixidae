@@ -32,7 +32,8 @@ def unpack(tarball: str, destination: Path) -> None:
     A directory, such as a replaced source, is copied.
     """
     if Path(tarball).is_dir():
-        shutil.copytree(tarball, destination, symlinks=True)
+        # dirs_exist_ok: place() already makes this directory, as below.
+        shutil.copytree(tarball, destination, symlinks=True, dirs_exist_ok=True)
         writable(destination)
         return
     # exist_ok: place() already makes this directory as the parent of the
@@ -69,8 +70,15 @@ def place(tree: Path, nodes: dict[str, str], links: dict[str, str]) -> None:
         writable(tree / path)
     for link, target in links.items():
         (tree / link).parent.mkdir(parents=True, exist_ok=True)
-        (tree / link).unlink(missing_ok=True)
+        clear(tree / link)
         (tree / link).symlink_to(target)
+
+
+def clear(path: Path) -> None:
+    """Remove what is at a `.bin` path: a lifecycle script may have made a directory there."""
+    if path.is_dir() and not path.is_symlink():
+        shutil.rmtree(path)
+    path.unlink(missing_ok=True)
 
 
 def patch_shebang(file: Path) -> None:
@@ -214,6 +222,17 @@ def apply_patch(spec: dict[str, Any], package: Path) -> None:
     subprocess.run(["patch", "--strip=1", "--batch", "--forward", f"--input={spec['patch']}"], cwd=package, check=True)
 
 
+def remove_nested(tree: Path, nested: list[str]) -> None:
+    """Remove the packages the lock nests under this one.
+
+    A parent comes before its own nested child, and a script may have removed
+    one already, so a path that is gone is skipped. Any other error stands.
+    """
+    for path in nested:
+        if os.path.lexists(tree / path):
+            shutil.rmtree(tree / path)
+
+
 def package(spec: dict[str, Any], top: Path, out: Path) -> None:
     nodejs = spec["nodejs"]
     if not spec["scripts"]:
@@ -233,8 +252,7 @@ def package(spec: dict[str, Any], top: Path, out: Path) -> None:
         refuse_prepare(where, spec["name"])
     place(tree, {}, spec["links"] | probe(tree, spec.get("probes", [])))
     run_lifecycle(top, where, tree, nodejs, spec["name"], spec["version"])
-    for nested in spec["nested"]:
-        shutil.rmtree(tree / nested)
+    remove_nested(tree, spec["nested"])
     shutil.rmtree(where / "node_modules" / ".bin", ignore_errors=True)
     modules = where / "node_modules"
     if modules.is_dir() and not any(modules.iterdir()):
@@ -266,7 +284,7 @@ def root(spec: dict[str, Any], top: Path, out: Path) -> None:
             parent.rmdir()
             parent = parent.parent
     for link in build_bins:
-        (tree / link).unlink(missing_ok=True)
+        clear(tree / link)
         if (tree / link).parent.is_dir() and not any((tree / link).parent.iterdir()):
             (tree / link).parent.rmdir()
     place(tree, {}, spec["bins"] | probe(tree, spec.get("probes", [])))
