@@ -178,9 +178,7 @@ def pynixd_config(lanes: Iterable[Lane], socket: Path, *, vm: bool = False) -> d
 
 
 @asynccontextmanager
-async def served(
-    lanes: dict[str, Lane], log: Path, *, vm: bool = False
-) -> AsyncIterator[dict[str, Lane]]:
+async def served(lanes: dict[str, Lane], log: Path, *, vm: bool = False) -> AsyncIterator[dict[str, Lane]]:
     """Run one pynixd for each store of `lanes`, and give the lanes with the URL of each."""
     binary = os.environ["PYDD_PYNIXD"]
     stores: dict[Path, list[Lane]] = {}
@@ -373,11 +371,7 @@ async def test(arguments: argparse.Namespace) -> int:
     # "database is busy" in the first mode of a project.
     for lane in {lane.store: lane for lane in used.values()}.values():
         await lane.nix_run(["store", "info", "--store", str(lane.store)], 300, sys.stderr)
-    async with (
-        served(used, log, vm=arguments.build_vm)
-        if arguments.pynixd
-        else nullcontext(used) as serving
-    ):
+    async with served(used, log, vm=arguments.build_vm) if arguments.pynixd else nullcontext(used) as serving:
         test_set = TestSet(
             arguments.set,
             log,
@@ -401,11 +395,7 @@ async def run(arguments: argparse.Namespace, extra: list[str]) -> int:
     chosen = {arguments.lane: lanes(arguments.pynixd)[arguments.lane]}
     log = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "pydd" / "run"
     log.mkdir(parents=True, exist_ok=True)
-    async with (
-        served(chosen, log, vm=arguments.build_vm)
-        if arguments.pynixd
-        else nullcontext(chosen) as serving
-    ):
+    async with served(chosen, log, vm=arguments.build_vm) if arguments.pynixd else nullcontext(chosen) as serving:
         lane = serving[arguments.lane]
         paths = await lane.build(
             arguments.attribute,
