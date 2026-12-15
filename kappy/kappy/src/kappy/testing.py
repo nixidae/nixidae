@@ -128,6 +128,8 @@ class FakeApi:
         )
         self.uncached_reads = 0
         self.deleted: list[ObjectKey] = []
+        # Each DELETE's `propagationPolicy`, `None` when the request named none.
+        self.propagation: list[str | None] = []
         self.patched: list[ObjectKey] = []
         self.managers: dict[str, str] = {}
         self.swept: list[str] = []
@@ -172,6 +174,7 @@ class FakeApi:
             endpoint, _, name = (url or "").rpartition("/")
             key = ObjectKey(namespace or CLUSTER_SCOPED, self._kind_at(version, endpoint), name)
             self.deleted.append(key)
+            self.propagation.append(json.loads(content or "{}").get("propagationPolicy"))
             self.live.pop(key, None)
             yield _FakeResponse({})
             return

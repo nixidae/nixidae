@@ -35,6 +35,17 @@ async def test_prune_kinds_is_scanned_even_when_absent_from_the_current_apply() 
     assert api.deleted == [STALE]
 
 
+async def test_a_prune_deletes_in_the_background() -> None:
+    """nixidae/nixidae#1264: with no policy a Job's default is `orphan`, and
+    its Pods outlived it, each holding its image on the node."""
+    api = _api()
+
+    await apply_and_prune([], api=api.as_api(), environment="disc", prune=True, prune_kinds={"ConfigMap": "v1"})
+
+    assert api.deleted == [STALE]
+    assert api.propagation == ["Background"]
+
+
 async def test_a_kind_the_cluster_does_not_serve_is_skipped_rather_than_fatal() -> None:
     """`apiMappings` is what the configuration knows, not what this cluster
     has. A mapping for a CRD that was never installed must not abandon a

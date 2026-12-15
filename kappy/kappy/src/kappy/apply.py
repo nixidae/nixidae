@@ -1137,10 +1137,12 @@ async def _prune(  # noqa: PLR0913 -- one caller, and every argument is state th
                 )
             _log.info("pruning", kind=kind, namespace=namespace, name=name)
             cls = classes[kind]
+            # Background, as `kubectl delete` sends: a Job's server default is
+            # `orphan`, which left its Pods behind (nixidae/nixidae#1264).
             await cls(
                 {"apiVersion": cls.version, "kind": cls.kind, "metadata": {"name": name, "namespace": namespace}},
                 api=api,
-            ).delete()
+            ).delete(propagation_policy="Background")
 
 
 __all__ = [
