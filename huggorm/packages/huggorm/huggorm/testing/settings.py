@@ -23,6 +23,9 @@ if TYPE_CHECKING:
 BASE_SETTINGS = {
     "build-users-group": "",
     "require-drop-supplementary-groups": "false",
+    # Nix's default is `@/etc/nix/machines`: on a host with remote builders a
+    # test store would hand its builds to them.
+    "builders": "",
 }
 
 _settled: dict[str, str] | None = None
