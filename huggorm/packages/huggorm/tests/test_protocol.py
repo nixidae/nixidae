@@ -289,6 +289,24 @@ async def test_a_cancel_reaches_an_answer_that_has_not_started(pair: tuple[Chann
 
 
 @pytest.mark.anyio
+async def test_a_second_request_with_an_id_being_answered_is_refused(pair: tuple[Channel, Channel]) -> None:
+    """#1452: the second request took the id's scope, so a CANCEL for it reached only one of the two answers."""
+    left, _right = pair
+    answerer = Peer(left, Faults())
+    release = anyio.Event()
+
+    async def answer() -> list[Any]:
+        await release.wait()
+        return [Op.RESULT, 1, "first"]
+
+    async with anyio.create_task_group() as tg:
+        answerer.serve(tg, 1, answer)
+        with pytest.raises(ProtocolError, match="request 1"):
+            answerer.serve(tg, 1, answer)
+        release.set()
+
+
+@pytest.mark.anyio
 async def test_close_cancels_every_answer(pair: tuple[Channel, Channel]) -> None:
     left, _ = pair
     answerer = Peer(left, Faults())

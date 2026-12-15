@@ -336,7 +336,12 @@ class Peer:
         `answer` makes. A CANCEL for `n` ends it with no answer.
 
         The scope is registered before the task starts, so a CANCEL
-        read at once finds it. Nothing has to checkpoint in between."""
+        read at once finds it. Nothing has to checkpoint in between.
+
+        A second request with an `n` still being answered is refused: it would take the first one's scope, and a
+        CANCEL for `n` would then reach only one of the two (nixidae/nixidae#1452)."""
+        if n in self._answering:
+            raise ProtocolError(f"request {n} arrived while request {n} is still being answered")
         scope = self._answering[n] = anyio.CancelScope()
         tasks.start_soon(self._answer, n, scope, answer)
 
