@@ -216,6 +216,19 @@ class TestTheBuildSystemClosure:
         with pytest.raises(LockError, match="uv add --group build"):
             build_requirements(lock("trivial"), ENVIRONMENT, [Requirement("hatchling")])
 
+    def test_a_backend_that_needs_a_directory_names_it(self) -> None:
+        # A directory or a git checkout has no artefact for a `name==version`
+        # pin, and a dynamic version gives no version to pin at all.
+        text = (
+            'version = 1\nrequires-python = ">=3.12"\n'
+            '\n[[package]]\nname = "backer"\nversion = "1.0"\n'
+            'source = { registry = "https://pypi.org/simple" }\n'
+            'dependencies = [{ name = "dyno" }]\n'
+            '\n[[package]]\nname = "dyno"\nsource = { directory = "../dyno" }\n'
+        )
+        with pytest.raises(LockError, match="'dyno' from a local directory"):
+            build_requirements(Lock.parse(tomllib.loads(text)), ENVIRONMENT, [Requirement("backer==1")])
+
 
 class TestAWorkspaceMemberThatIsNotSelected:
     """A conflict of a member that `select` left out constrains nothing.

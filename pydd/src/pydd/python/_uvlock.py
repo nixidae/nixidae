@@ -649,10 +649,17 @@ def build_requirements(
             f"({error})"
         ) from error
 
-    return [
-        Requirement(f"{package.raw_name}=={package.version}")
-        for package in sorted(selection.members, key=lambda package: package.name)
-    ]
+    members = sorted(selection.members, key=lambda package: package.name)
+    # A tree has no wheel and no sdist, so no pin finds it, and a dynamic
+    # version leaves nothing to pin. The build environment takes artefacts only.
+    for package in members:
+        if package.is_local or package.is_git:
+            where = "a git checkout" if package.is_git else "a local directory"
+            raise LockError(
+                f"the build system {sorted(wanted)} needs '{package.label}' from {where}, "
+                "and a build environment installs only packages that a registry or a URL gives."
+            )
+    return [Requirement(f"{package.raw_name}=={package.version}") for package in members]
 
 
 def _live(lock: Lock, environment: Mapping[str, str]) -> dict[PackageId, Package]:
