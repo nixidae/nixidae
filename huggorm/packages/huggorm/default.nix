@@ -19,12 +19,23 @@ python3Packages.buildPythonPackage {
   pyproject = true;
   src = lib.fileset.toSource {
     root = ./.;
-    fileset = lib.fileset.unions [
-      ./LICENSE
-      ./pyproject.toml
-      ./setup.py
-      ./huggorm
-    ];
+    # The front door and `__pycache__` are not sources: `internal.test` copies the built front door into the
+    # tree, and each copy changed this derivation (nixidae/nixidae#1185). Not `gitTracked`: a tarball has no git.
+    fileset =
+      lib.fileset.difference
+        (lib.fileset.unions [
+          ./LICENSE
+          ./pyproject.toml
+          ./setup.py
+          ./huggorm
+        ])
+        (
+          lib.fileset.unions [
+            (lib.fileset.maybeMissing ./huggorm/__init__.py)
+            (lib.fileset.maybeMissing ./huggorm/aio.py)
+            (lib.fileset.fileFilter (file: file.hasExt "pyc") ./huggorm)
+          ]
+        );
   };
 
   # The generator too, because `setup.py` writes `huggorm/__init__.py`
