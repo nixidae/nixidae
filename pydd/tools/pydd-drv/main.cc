@@ -57,6 +57,17 @@ void submit(Store & store, const StorePath & path, [[maybe_unused]] const std::s
 #endif
 }
 
+// Checked before the first write, so a store that cannot take the root holds
+// no node of the graph afterwards.
+void requireSubmit([[maybe_unused]] Store & store)
+{
+#if PYDD_HAS_SUBMIT
+    require<SubmitStore>(store);
+#else
+    throw Error("this Nix has no builder-rpc-v0, so the root cannot be submitted; use 'graph --out'");
+#endif
+}
+
 // A graph names its own nodes by key. A key of `inputs.drvs` that is a node of
 // the graph is symbolic; any other key is the basename of a `.drv` that exists.
 // In a string, `{{key^out}}` is the placeholder of output `out` of node `key`,
@@ -192,6 +203,18 @@ void requirePresent(const Store & store, const json & drv, const std::string & p
             concatStringsSep(", ", missing));
 }
 
+json writeAll(Graph & graph, Store & store)
+{
+    json root;
+    for (auto & key : graph.order()) {
+        auto resolved = graph.resolve(key, store);
+        if (key == graph.root)
+            root = resolved;
+        graph.written.insert_or_assign(key, store.writeDerivation(parse(store, resolved)));
+    }
+    return root;
+}
+
 int graph(const std::optional<std::string> & storeUri, bool toOut, bool dryRun)
 {
     auto input = json::parse(std::cin);
@@ -201,13 +224,15 @@ int graph(const std::optional<std::string> & storeUri, bool toOut, bool dryRun)
 
     auto store = storeUri ? openStore(*storeUri) : toOut || dryRun ? openStore("dummy://?read-only=false") : openStore();
 
-    json root;
-    for (auto & key : graph.order()) {
-        auto resolved = graph.resolve(key, *store);
-        if (key == graph.root)
-            root = resolved;
-        graph.written.insert_or_assign(key, store->writeDerivation(parse(*store, resolved)));
+    if (!toOut && !dryRun)
+        requireSubmit(*store);
+    // A bad node fails here, on a dummy store with the same paths, before the
+    // real store holds any node of the graph.
+    if (!dryRun) {
+        Graph trial = graph;
+        writeAll(trial, *openStore("dummy://?read-only=false&store=" + store->storeDir));
     }
+    auto root = writeAll(graph, *store);
 
     auto rootPath = graph.written.at(graph.root);
     if (dryRun) {

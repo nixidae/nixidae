@@ -73,6 +73,19 @@ def test_a_value_that_is_not_a_string_names_its_node_and_key() -> None:
         assert message in result.stderr, result.stderr
 
 
+def test_a_failed_graph_writes_nothing(tmp_path: Path) -> None:
+    leaf = node("leaf").to_json()
+    bad_root = symbolic(node("root.drv", env={"leaf": "{{leaf^out}}"}), leaf=["out"])
+    bad_root["env"]["n"] = 7
+    good_root = symbolic(node("root.drv", env={"leaf": "{{leaf^out}}"}), leaf=["out"])
+    # A bad node, and a store that takes no submit: each fails after `leaf` resolves.
+    for root in (bad_root, good_root):
+        store = tmp_path / str(len(list(tmp_path.iterdir())))
+        result = graph({"leaf": leaf, "root": root}, "root", "--store", f"local?root={store}")
+        assert result.returncode == 1, result.stdout
+        assert not list(store.glob("nix/store/*.drv")), result.stderr
+
+
 def test_out_writes_the_root_as_aterm(tmp_path: Path) -> None:
     root = node("root.drv", args=["-c", "true"])
     out = tmp_path / "out"
