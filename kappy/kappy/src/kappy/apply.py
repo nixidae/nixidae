@@ -576,6 +576,7 @@ async def apply_and_prune(  # noqa: PLR0913 -- tracked complexity/arg-count debt
     for index, tier in enumerate(tiers, start=1):
         _log.info("applying", barrier=f"{index}/{len(tiers)}", objects=len(tier))
         applied: list[APIObject] = []
+        unestablished: list[tuple[Manifest, str | None]] = []
         for spec in tier:
             labeled = with_environment_label(spec, environment_label, environment)
             # Built before the cache is asked, because the cache's question is
@@ -585,16 +586,19 @@ async def apply_and_prune(  # noqa: PLR0913 -- tracked complexity/arg-count debt
             obj = await build_object(labeled, api)
             key = api_object_key(obj)
             if cache is not None and cache.unchanged(spec, field_manager=field_manager, key=key):
-                # Kept out of `applied`: a skipped CustomResourceDefinition was
-                # applied by an earlier run, so it is Established already and
-                # nothing is waiting for it.
+                # Kept out of `applied`: a CustomResourceDefinition is recorded
+                # only once it is Established (below), so a cached one is.
                 desired[key] = type(obj)
                 _log.debug("unchanged", kind=obj.kind, namespace=obj.namespace, name=obj.name)
                 continue
             await ssa_apply(obj, field_manager=field_manager)
             applied.append(obj)
             desired[key] = type(obj)
-            if cache is not None:
+            if obj.kind == "CustomResourceDefinition":
+                # A run that dies before the wait must not leave it skippable
+                # (nixidae/nixidae#1447).
+                unestablished.append((spec, resource_version(obj)))
+            elif cache is not None:
                 cache.record(spec, field_manager=field_manager, resource_version=resource_version(obj))
             _log.debug("applied", kind=obj.kind, namespace=obj.namespace, name=obj.name)
 
@@ -603,6 +607,9 @@ async def apply_and_prune(  # noqa: PLR0913 -- tracked complexity/arg-count debt
             _log.info("waiting for CRDs to become Established", count=len(crds), timeout=crd_establish_timeout)
         for crd in crds:
             await _wait_established(crd, crd_establish_timeout)
+        if cache is not None:
+            for spec, version in unestablished:
+                cache.record(spec, field_manager=field_manager, resource_version=version)
         if ready_seconds is not None:
             # Every probed object, skipped ones too: "unchanged" says nothing
             # about an API server that restarted since.
