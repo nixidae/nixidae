@@ -1,6 +1,38 @@
 { pkgs, pydd }:
 {
   /**
+    The venv every Python planner of this pydd instance runs in: `packaging`,
+    `pydd.python`, and the one mode that turns a plan into derivations
+    (`pydd.modes`). None of it reaches an environment that comes out.
+
+    Bound here, once for the instance, and not in `./planner.nix`: Nix does
+    not memoise a call, so a venv made there was made again for every
+    environment (nixidae/nixidae#1553).
+  */
+  plannerVenv =
+    let
+      scriptDir = ../../src/pydd/python/scripts;
+    in
+    pydd.venv {
+      pythonPath = [ pkgs.python3Packages.packaging ];
+      modules = [
+        (pkgs.lib.fileset.difference (pkgs.lib.fileset.fileFilter (
+          file: file.hasExt "py"
+        ) ../../src/pydd/python) scriptDir)
+        # `_hook.py` makes the backend's venv with it.
+        (scriptDir + "/make-venv.py")
+        ../../src/pydd/modes/__init__.py
+        {
+          nix = ../../src/pydd/modes/evaluate;
+          nix-cli = ../../src/pydd/modes/nix_cli;
+          python = ../../src/pydd/modes/render;
+        }
+        .${pydd.render}
+      ]
+      ++ pkgs.lib.optional (pydd.protocol == "out") ../../src/pydd/modes/out;
+    };
+
+  /**
     A Python environment from a uv project, planned at build time.
 
     Takes the arguments of `./uv.nix`; `project` is the directory that holds

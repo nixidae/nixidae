@@ -2,6 +2,21 @@
 let
   inherit (pkgs) lib;
 
+  # One planner venv for every project of this pydd instance, and one more
+  # with pyyaml for pnpm's lock. Nix does not memoise a call, so a venv made
+  # in `npm` was made again for each project (nixidae/nixidae#1553).
+  plannerVenvs = lib.genAttrs [ "npm" "pnpm" ] (
+    reader:
+    pydd.venv {
+      modules = [
+        ../../src/pydd/node/__init__.py
+        ../../src/pydd/node/_npm.py
+        ../../src/pydd/node/_readers.py
+      ];
+      pythonPath = lib.optional (reader == "pnpm") pkgs.python3Packages.pyyaml;
+    }
+  );
+
   npm =
     {
       # The directory that holds `package.json` and the lock: a package, or
@@ -232,12 +247,7 @@ let
       planned = pydd.mkPlanner {
         inherit name menu;
         plan = pkgs.writeText "plan.py" "import sys\nfrom pydd.node._npm import main\nsys.exit(main())\n";
-        modules = [
-          ../../src/pydd/node/__init__.py
-          ../../src/pydd/node/_npm.py
-          ../../src/pydd/node/_readers.py
-        ];
-        pythonPath = lib.optional (lockfile == "pnpm-lock.yaml") pkgs.python3Packages.pyyaml;
+        venv = plannerVenvs.${if lockfile == "pnpm-lock.yaml" then "pnpm" else "npm"};
         env = lib.optionalAttrs (pydd.protocol == "out") {
           PYDD_HOST_NODES = toString (
             map (node: builtins.unsafeDiscardOutputDependency node.drvPath) (builtins.attrValues hostNodes)

@@ -2,6 +2,16 @@
 let
   inherit (pkgs) lib;
 
+  # One planner venv for every project of this pydd instance. Nix does not
+  # memoise a call, so a venv made in `cargo` was made again for each
+  # project and command (nixidae/nixidae#1553).
+  plannerVenv = pydd.venv {
+    modules = [
+      ../../src/pydd/rust/__init__.py
+      ../../src/pydd/rust/_cargo.py
+    ];
+  };
+
   cargo =
     {
       # The directory that holds `Cargo.toml` and `Cargo.lock`: a package, or
@@ -180,10 +190,7 @@ let
         pydd.mkPlanner {
           name = if command == "test" then "${name}-tests" else name;
           plan = pkgs.writeText "plan.py" "import sys\nfrom pydd.rust._cargo import main\nsys.exit(main())\n";
-          modules = [
-            ../../src/pydd/rust/__init__.py
-            ../../src/pydd/rust/_cargo.py
-          ];
+          venv = plannerVenv;
           menu = {
             inherit
               name
