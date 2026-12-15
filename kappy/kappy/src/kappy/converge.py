@@ -1070,6 +1070,20 @@ async def _worker(  # noqa: PLR0913 -- the shared state of one sweep, passed rat
         )
 
 
+async def _skips(should_skip: SkipCheck, spec: Manifest, key: ObjectKey) -> bool:
+    """`should_skip`, with an error read as "not skipped".
+
+    The apply that follows meets the same error, where `classify` decides
+    and the report names it. Raised here, it ended the whole run with no
+    report (nixidae/nixidae#1448).
+    """
+    try:
+        return await should_skip(spec)
+    except Exception as exc:  # noqa: BLE001 -- the apply step classifies it
+        _log.debug("skip check failed", namespace=key[0], kind=key[1], name=key[2], error=str(exc))
+        return False
+
+
 async def _process(  # noqa: PLR0913 -- the shared state of one sweep, passed rather than closed over
     spec: Manifest,
     *,
@@ -1085,7 +1099,7 @@ async def _process(  # noqa: PLR0913 -- the shared state of one sweep, passed ra
     `after` is missing, otherwise apply it."""
     key = object_key(spec)
 
-    if should_skip is not None and await should_skip(spec):
+    if should_skip is not None and await _skips(should_skip, spec, key):
         async with state.lock:
             state.skipped += 1
             state.landed.add(key)

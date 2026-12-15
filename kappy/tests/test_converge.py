@@ -769,6 +769,29 @@ class TestFastMode:
         assert report.skipped == 1
         assert report.applied == 1
 
+    async def test_a_skip_check_that_raises_falls_through_to_the_apply(self) -> None:
+        """nixidae/nixidae#1448: an error in the skip check ended the run with
+        a traceback and no report. The apply meets it and classifies it."""
+        applied: list[str] = []
+
+        async def apply(spec: Manifest) -> APIObject:
+            applied.append(object_key(spec)[2])
+            return applied_object()
+
+        async def should_skip(spec: Manifest) -> bool:
+            if object_key(spec)[2] == "broken":
+                raise server_error(503)
+            return False
+
+        report = await converge_queue(
+            [manifest(name="broken"), manifest(name="fine")],
+            apply=apply,
+            should_skip=should_skip,
+        )
+
+        assert sorted(applied) == ["broken", "fine"]
+        assert report.applied == 2
+
     async def test_without_a_skip_check_everything_is_applied(self) -> None:
         applied: list[str] = []
 
