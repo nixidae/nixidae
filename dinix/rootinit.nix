@@ -320,7 +320,7 @@ in
           inherit (cfg) links;
           mustExist = lib.mapAttrs (_: m: { inherit (m) kind; }) cfg.mustExist;
           dirs = lib.mapAttrs (_: d: lib.filterAttrs (_: v: v != null) d) cfg.dirs;
-          copies = cfg.copies;
+          inherit (cfg) copies;
         };
 
       specText =
