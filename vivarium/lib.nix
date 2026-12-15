@@ -751,7 +751,9 @@ rec {
               }
             else
               {
-                vivarium.uplink.proxy = lib.mkDefault "router";
+                # Below a guest module's own mkDefault: a dinix guest is its
+                # own relay ("vsock") even where the router is on, as on darwin.
+                vivarium.uplink.proxy = lib.mkOverride 1050 "router";
                 # Here and not in the guest module: the `wantsRouter` probe
                 # evaluates a guest without a router, and reads a null
                 # segment as "the router serves my uplink".
