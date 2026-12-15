@@ -70,10 +70,15 @@ def _fold(digest: bytes, size: int = 20) -> bytes:
     return bytes(folded)
 
 
-def fixed_output_path(name: str, sri: str, method: str = "flat", store: str = "/nix/store") -> str:
-    """The path of a fixed output with no references: ``makeFixedOutputPath``."""
+def sri_digest(sri: str) -> tuple[str, bytes]:
+    """The algorithm and digest of `sri`, padded or not: flake.lock writes it unpadded."""
     algorithm, _, encoded = sri.partition("-")
-    digest = base64.b64decode(encoded)
+    return algorithm, base64.b64decode(encoded + "=" * (-len(encoded) % 4))
+
+
+def fixed_output_path(name: str, sri: str, method: str = "flat", store: str = "/nix/store") -> str:
+    """The path of a fixed output with no references: ``makeFixedOutputPathFromCA``."""
+    algorithm, digest = sri_digest(sri)
     if method == "nar" and algorithm == "sha256":
         kind, inner = "source", digest
     else:

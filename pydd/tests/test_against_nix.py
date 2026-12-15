@@ -84,6 +84,13 @@ EMPTY = "sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU="
         Derivation(name="root.drv", system="x86_64-linux", builder="/bin/sh", outputs={"out": Floating("text")}),
         Derivation(name="flat", system="x86_64-linux", builder="/bin/sh", outputs={"out": Fixed(EMPTY)}),
         Derivation(name="nar", system="x86_64-linux", builder="/bin/sh", outputs={"out": Fixed(EMPTY, "nar")}),
+        # flake.lock writes narHash this way, and Nix accepts it.
+        Derivation(
+            name="unpadded",
+            system="x86_64-linux",
+            builder="/bin/sh",
+            outputs={"out": Fixed(EMPTY.rstrip("="), "nar")},
+        ),
         Derivation(
             name="node",
             system="x86_64-linux",

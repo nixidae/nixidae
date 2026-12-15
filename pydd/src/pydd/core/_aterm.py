@@ -7,12 +7,11 @@ checks this file against Nix on every derivation it adds.
 
 from __future__ import annotations
 
-import base64
 import hashlib
 from typing import TYPE_CHECKING
 
 from ._derivation import Fixed, Floating
-from ._hash import _fold, fixed_output_path, nix32, output_path_name
+from ._hash import _fold, fixed_output_path, nix32, output_path_name, sri_digest
 
 if TYPE_CHECKING:
     from ._derivation import Derivation
@@ -46,10 +45,10 @@ def aterm(drv: Derivation, store: str = "/nix/store") -> str:
             case Floating(method, algorithm):
                 outputs.append(_tuple([_string(name), '""', _string(PREFIX[method] + algorithm), '""']))
             case Fixed(sri, method):
-                algorithm, _, encoded = sri.partition("-")
+                algorithm, digest = sri_digest(sri)
                 path = fixed_output_path(output_path_name(drv.name, name), sri, method, store)
                 env.setdefault(name, path)
-                fields = [path, PREFIX[method] + algorithm, base64.b64decode(encoded).hex()]
+                fields = [path, PREFIX[method] + algorithm, digest.hex()]
                 outputs.append(_tuple([_string(name), *map(_string, fields)]))
             case _:
                 raise ValueError(f"{drv.name}: aterm() writes no input-addressed output")
