@@ -665,6 +665,29 @@ let
     podmanUser = "1000:1000";
   };
 
+  # A container with `program` set: dinix-boot as PID 1 for one program, and
+  # no dinit in the image. ./tests/program.py says what it checks.
+  programTest =
+    let
+      dinix = import ./. {
+        inherit pkgs;
+        modules = [ ./tests/program.nix ];
+      };
+      image = nix2container.buildImage {
+        name = "dinix-program";
+        tag = "test";
+        config.entrypoint = [ (lib.getExe dinix.config.containerWrapper) ];
+      };
+    in
+    guestTest {
+      name = "dinix-program";
+      script = ./tests/program.py;
+      settings = {
+        copyToPodman = lib.getExe image.copyToPodman;
+        imageRef = "${image.imageName}:${image.imageTag}";
+      };
+    };
+
   /**
     Everything a change has to pass, under one name.
 
@@ -684,6 +707,10 @@ let
       {
         name = "container-rootless";
         path = rootlessTest;
+      }
+      {
+        name = "container-program";
+        path = programTest;
       }
       {
         name = "dinit-client";
@@ -783,6 +810,7 @@ in
     clientKey
     containerTest
     rootlessTest
+    programTest
     collections
     dinitClient
     dinitClientIntegration

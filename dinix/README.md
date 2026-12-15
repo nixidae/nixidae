@@ -101,6 +101,14 @@ restarts under `restartPolicy: Always`, which is the common case. But under
 the status, a failed service reads as a clean success and nothing retries.
 Measured against dinit 0.22.1.
 
+A container that runs one program needs no dinit. Set `program` to its
+command line, and `containerWrapper` runs `dinix-boot` instead: it applies the
+`rootInit` steps (`dirs`, `mustExist`, copies, links), runs the program as its
+child and stays PID 1 for it. It reaps orphans, passes signals on, and exits
+with the program's status, or 128 plus the signal that ended it. dinit is not
+in the image. `program` refuses services, `env-file` and
+`users.installAtRuntime`. `tests/program.py` measures all of it under podman.
+
 `services.<name>.dinix.critical` decides that, by choosing how the service
 attaches to dinit's `boot` service:
 
@@ -534,7 +542,9 @@ nix run --file ./dev.nix report
 `containerWrapper` is dinit as PID 1, reading its services straight from the
 store. It is a plain binary wrapper, so the image needs no shell and no
 writable root filesystem. `meta.mainProgram` is `dinit`, so `lib.getExe`
-resolves it and the whole path symlinks into a larger environment.
+resolves it and the whole path symlinks into a larger environment. With
+`program` set it is `dinix-boot` for that one program instead, and
+`meta.mainProgram` is `dinix-boot`.
 
 `userWrapper` is dinit, `dinit-check`, `dinitctl` and `dinit-monitor` for
 running a configuration as an unprivileged user.
@@ -554,7 +564,7 @@ nix build --file ./dev.nix containerTest rootlessTest   # in a build sandbox
 nix run   --file ./dev.nix containerTest.driver         # outside it
 ```
 
-`checks` is every collection in every mode and both container tests, under one
+`checks` is every collection in every mode and the container tests, under one
 name, which is what CI builds. A collection added under `tests/collections`
 joins it by existing.
 

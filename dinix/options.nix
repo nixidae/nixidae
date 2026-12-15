@@ -872,18 +872,44 @@ in
       '';
     };
 
+    program = mkOption {
+      type = types.nullOr (types.nonEmptyListOf types.str);
+      default = null;
+      example = lib.literalExpression ''[ (lib.getExe pkgs.nginx) "-g" "daemon off;" ]'';
+      description = ''
+        One program for a container to run, and its arguments, in place of
+        dinit and its services.
+
+        {option}`containerWrapper` then runs `dinix-boot`
+        ({option}`bootPackage`) as PID 1. It applies the steps of
+        {option}`rootInit` ({option}`dirs`, {option}`mustExist`, copies and
+        links), runs the program as its child, and stays PID 1 for it: it
+        reaps orphans, passes signals on, and exits with the program's status,
+        or 128 plus the number of the signal that ended it. dinit exits 0
+        whatever its services did, so this is the mode in which a container's
+        exit status means something. dinit is not in the image.
+
+        It takes no services, no {option}`env-file`, and not
+        {option}`users.installAtRuntime`, which needs a shell: each is
+        refused. An argument holding a tab or a newline is refused, because
+        the spec is tab separated; a `$` reaches the program as it is.
+      '';
+    };
+
     containerWrapper = mkOption {
       type = types.package;
       description = ''
         dinit as PID 1 of a container, reading its services straight from the
-        store.
+        store; or, with {option}`program` set, `dinix-boot` running that one
+        program.
 
         A plain binary wrapper, so the image needs no shell, no coreutils and
         no writable root filesystem. Setting {option}`users.installAtRuntime`
         makes it a shell script instead, and puts a shell in the closure.
 
-        `meta.mainProgram` is `dinit`, so `lib.getExe` resolves it and the
-        whole thing symlinks into a larger environment.
+        `meta.mainProgram` is `dinit`, or `dinix-boot` with
+        {option}`program`, so `lib.getExe` resolves it and the whole thing
+        symlinks into a larger environment.
       '';
     };
 
@@ -1200,7 +1226,57 @@ in
           ln --symbolic ${getExe' config.internal.dinitPackage "dinit-monitor"} $out/bin/dinit-monitor
         '';
 
+    assertions = lib.optionals (config.program != null) (
+      let
+        services = attrNames (removeAttrs config.services [
+          "boot"
+          "dinix-init"
+        ]);
+      in
+      [
+        {
+          assertion = services == [ ];
+          message = "program runs one program in place of dinit, so these services would never start: ${lib.concatStringsSep ", " services}.";
+        }
+        {
+          assertion = config.env-file == null;
+          message = "program runs no dinit, and env-file is read by dinit alone.";
+        }
+        {
+          assertion = config.internal.usersInstallScript == null;
+          message = "program keeps the image free of a shell, and users.installAtRuntime needs one: set rootInit.defaults to copy the user database instead.";
+        }
+      ]
+      ++ map (argument: {
+        assertion = !(lib.hasInfix "\t" argument || lib.hasInfix "\n" argument);
+        message = "program: the argument ${builtins.toJSON argument} holds a tab or a newline, which dinix-boot's spec cannot carry.";
+      }) config.program
+    );
+
     containerWrapper =
+      if config.program != null then
+        let
+          # dinix-boot expands `$NAME` in every field, as dinit does; `$$` is a
+          # dollar.
+          field = lib.replaceStrings [ "$" ] [ "$$" ];
+          spec = pkgs.writeText "${config.name}-boot.spec" (
+            config.internal.initSpecText
+            + "run\t${lib.concatMapStringsSep "\t" field config.program}\n"
+          );
+        in
+        checked (
+          pkgs.runCommand "${config.name}-container"
+            {
+              nativeBuildInputs = [ pkgs.makeBinaryWrapper ];
+              meta.mainProgram = "dinix-boot";
+            }
+            ''
+              mkdir --parents $out/bin
+              makeBinaryWrapper ${getExe config.bootPackage} $out/bin/dinix-boot \
+                --add-flags ${spec}
+            ''
+        )
+      else
       let
         # dinit never writes to its services directory, so it reads them from
         # the store and the container needs nothing writable for them.
