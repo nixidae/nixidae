@@ -92,3 +92,24 @@ def test_a_dropped_root_returns_to_its_slab() -> None:
     _held_again = [state.eval_expr(str(i)) for i in range(500)]
     collect_garbage()
     assert gc_stats()["non_gc_bytes"] == holding
+
+
+FORCE_ELSEWHERE = """
+import threading
+import huggorm_bindings as h
+state = h.EvalState(h.Store("dummy://"))
+x = state.eval_expr("{ x = builtins.foldl' (a: b: a + b) 0 (builtins.genList (i: i) 4000000); }", "/").get("x")
+t = threading.Thread(target=lambda: state.force(x))
+t.start()
+t.join()
+print(x.print_value())
+"""
+
+
+@needs_collector
+def test_a_force_from_another_thread_registers_it_with_the_collector() -> None:
+    """A force that collects before anything allocated on its thread
+    aborted the process: Boehm's "Collecting from unknown thread"."""
+    out = subprocess.run([sys.executable, "-c", FORCE_ELSEWHERE], capture_output=True, text=True, check=False)
+    assert out.returncode == 0, out.stderr[-2000:]
+    assert out.stdout.strip() == "7999998000000"

@@ -2378,8 +2378,12 @@ class EvalState:
 
         Mutates GC-resident memory, and the async layer routes the
         call to this state's OWN thread - which is why a Value is
-        affine and travels as a proxy."""
-        Cxx("return self.state().forceValue(*v.get(), nix::noPos);")
+        affine and travels as a proxy. A force can collect before this
+        thread allocated anything, so it registers the thread first."""
+        Cxx("""
+            huggorm::gc_register_thread();
+            return self.state().forceValue(*v.get(), nix::noPos);
+        """)
 
     # Builders. A caller builds a list or an attribute set one element
     # at a time, and that shape is the WIRE's, not libexpr's: a Nix
