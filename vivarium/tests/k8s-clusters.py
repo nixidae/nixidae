@@ -41,7 +41,9 @@ async def test(vms: Machines) -> None:
             raise RuntimeError(f"{name}'s API lists the Nodes {listed}, not only {name}")
         info = (await kubectl(vms[name], "config view --minify --output jsonpath={.clusters[0].name}")).strip()
         if info != name:
-            raise RuntimeError(f"{name}'s admin kubeconfig names the cluster {info!r}, not kubeadm's clusterName {name}")
+            raise RuntimeError(
+                f"{name}'s admin kubeconfig names the cluster {info!r}, not kubeadm's clusterName {name}"
+            )
         seen = await host_nodes(vms, name)
         if seen != [name]:
             raise RuntimeError(f"the host's context {name} lists {seen}, not only {name}")

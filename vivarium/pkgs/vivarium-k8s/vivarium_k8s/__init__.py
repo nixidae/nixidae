@@ -707,6 +707,7 @@ A cluster other than `DEFAULT_CLUSTER` keeps its own key, `kubeadm:<name>`."""
 def _state_key(cluster: str) -> str:
     return "kubeadm" if cluster == DEFAULT_CLUSTER else f"kubeadm:{cluster}"
 
+
 ADMIN_CONF = "/etc/kubernetes/admin.conf"
 KUBELET_CONF = "/etc/kubernetes/kubelet.conf"
 
