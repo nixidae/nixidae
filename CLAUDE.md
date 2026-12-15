@@ -356,7 +356,7 @@ Run from `pynix-review/`: `nix-shell --run 'python3 -m pytest'`, `ruff check`, `
 Run from `pynixd/`.
 
 ```sh
-nix build --file . checks.format checks.lint checks.types checks.docs --no-link
+nix build --file . checks.format checks.lint checks.types checks.docs checks.fuse --no-link
 nix run --file . internal.tests.guest.driver -- --out ./out
 ```
 
