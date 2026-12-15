@@ -16,7 +16,7 @@ the per-thread cache there.
 
 --- a/src/libexpr/eval.cc
 +++ b/src/libexpr/eval.cc
-@@ -104,11 +104,188 @@
+@@ -104,11 +104,191 @@
      return res;
  }
  
@@ -28,8 +28,8 @@ the per-thread cache there.
 + * One root: the `shared_ptr` control block that holds the rooted
 + * `Value *`. Cells are carved from uncollectable slabs, which the
 + * collector always scans, so a cell in use keeps its value alive. A
-+ * free cell holds the next free cell, a pointer into a slab, which
-+ * keeps nothing alive. Slabs are never freed.
++ * free cell is zero but for the next free cell, a pointer into a slab,
++ * which keeps nothing alive. Slabs are never freed.
 + *
 + * `traceable_allocator` takes the collector's global lock twice per
 + * root, to allocate and to free. A thread here takes the shared list's
@@ -136,10 +136,13 @@ the per-thread cache there.
 +    return cell;
 +}
 +
-+/* Writing `nextFree` overwrites the `Value *`, so the cell stops
-+   rooting its value. */
++/* A free cell must root nothing. `nextFree` covers only the control
++   block's first word, its vtable pointer, and the `Value *` lies after
++   the counts. The collector scans every slab, so a stale `Value *`
++   kept the value and all it reaches (nixidae/nixidae#533). */
 +void giveRootCell(RootCell * cell)
 +{
++    std::memset(cell->bytes, 0, sizeof(cell->bytes));
 +    auto & local = rootCells;
 +    if (local.closed) {
 +        std::lock_guard lock(rootLock);
