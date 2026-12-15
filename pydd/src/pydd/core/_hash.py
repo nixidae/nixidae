@@ -79,7 +79,11 @@ def sri_digest(sri: str) -> tuple[str, bytes]:
 def fixed_output_path(name: str, sri: str, method: str = "flat", store: str = "/nix/store") -> str:
     """The path of a fixed output with no references: ``makeFixedOutputPathFromCA``."""
     algorithm, digest = sri_digest(sri)
-    if method == "nar" and algorithm == "sha256":
+    if method == "text":
+        if algorithm != "sha256":
+            raise ValueError(f"{name}: a text output takes sha256, not {algorithm}")
+        kind, inner = "text", digest
+    elif method == "nar" and algorithm == "sha256":
         kind, inner = "source", digest
     else:
         prefix = "r:" if method == "nar" else ""
