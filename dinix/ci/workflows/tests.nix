@@ -37,12 +37,20 @@
         timeout-minutes = 15;
         # A runner has four cores and a guest is a process, so running several
         # builds at once only makes each one slower.
+        #
+        # The container and rootless tests ask for `uid-range`, which Nix on
+        # Linux lists among its own features but builds only with
+        # `auto-allocate-uids`: "feature 'uid-range' requires the setting
+        # 'auto-allocate-uids' to be enabled". ghanix's `uidRange` sets the same.
         "with".extra_nix_config = ''
           access-tokens = github.com=''${{ github.token }}
-          experimental-features = nix-command flakes
+          experimental-features = nix-command flakes auto-allocate-uids cgroups
           trusted-users = root runner
           cores = 4
           max-jobs = 1
+          auto-allocate-uids = true
+          use-cgroups = true
+          extra-system-features = uid-range
         '';
       }
       # A UML guest boots inside the Nix sandbox, which unshares a user
