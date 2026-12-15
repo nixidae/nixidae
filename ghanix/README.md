@@ -64,6 +64,7 @@ jobs.test = {
     nix.cachix.enable = true;
     userNamespaces.enable = true;   # the Nix sandbox, and passt
     openKvm.enable = true;          # x64 runners only
+    limits.enable = true;           # nofile, memlock, nproc for guests
     freeDiskSpace.enable = true;
   };
   steps = [ { run = "nix build --file . thing"; } ];

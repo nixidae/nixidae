@@ -382,6 +382,9 @@ jobs:
     - name: Let the runner user open /dev/kvm
       run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm; ls -l /dev/kvm
       timeout-minutes: 5
+    - name: Raise resource limits for the steps after this one
+      run: ps -o pid=,comm= -p "$PPID" && sudo prlimit --pid "$PPID" --memlock=unlimited:unlimited --nofile=1048576:1048576 --nproc=unlimited:unlimited && prlimit --pid "$PPID" --memlock --nofile --nproc
+      timeout-minutes: 5
     - name: Run the node test as a virtual machine
       run: nix run --file . internal.umlTest.driver -- --out ./uml-out
     - if: ${{ !cancelled() }}
@@ -437,6 +440,9 @@ jobs:
       timeout-minutes: 5
     - name: Let the runner user open /dev/kvm
       run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm; ls -l /dev/kvm
+      timeout-minutes: 5
+    - name: Raise resource limits for the steps after this one
+      run: ps -o pid=,comm= -p "$PPID" && sudo prlimit --pid "$PPID" --memlock=unlimited:unlimited --nofile=1048576:1048576 --nproc=unlimited:unlimited && prlimit --pid "$PPID" --memlock --nofile --nproc
       timeout-minutes: 5
     - name: Deploy and test without the pynixd cache, on a guest
       run: nix run --file . internal.ciTest.driver -- --out ./out
@@ -494,6 +500,9 @@ jobs:
     - name: Let the runner user open /dev/kvm
       run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm; ls -l /dev/kvm
       timeout-minutes: 5
+    - name: Raise resource limits for the steps after this one
+      run: ps -o pid=,comm= -p "$PPID" && sudo prlimit --pid "$PPID" --memlock=unlimited:unlimited --nofile=1048576:1048576 --nproc=unlimited:unlimited && prlimit --pid "$PPID" --memlock --nofile --nproc
+      timeout-minutes: 5
     - name: Deploy and test with the pynixd cache, on a guest
       run: nix run --file . internal.ciTestCache.driver -- --out ./out
     - if: ${{ !cancelled() }}
@@ -549,6 +558,9 @@ jobs:
       timeout-minutes: 5
     - name: Let the runner user open /dev/kvm
       run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm; ls -l /dev/kvm
+      timeout-minutes: 5
+    - name: Raise resource limits for the steps after this one
+      run: ps -o pid=,comm= -p "$PPID" && sudo prlimit --pid "$PPID" --memlock=unlimited:unlimited --nofile=1048576:1048576 --nproc=unlimited:unlimited && prlimit --pid "$PPID" --memlock --nofile --nproc
       timeout-minutes: 5
     - name: Deploy and test the node's store on pynixd-daemonless, on a guest
       run: nix run --file . internal.ciStoreServer.pynixd-daemonless.driver -- --out ./out
@@ -606,6 +618,9 @@ jobs:
     - name: Let the runner user open /dev/kvm
       run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm; ls -l /dev/kvm
       timeout-minutes: 5
+    - name: Raise resource limits for the steps after this one
+      run: ps -o pid=,comm= -p "$PPID" && sudo prlimit --pid "$PPID" --memlock=unlimited:unlimited --nofile=1048576:1048576 --nproc=unlimited:unlimited && prlimit --pid "$PPID" --memlock --nofile --nproc
+      timeout-minutes: 5
     - name: Deploy and test the node's store on pynixd-daemonless-hoststore, on a guest
       run: nix run --file . internal.ciStoreServer.pynixd-daemonless-hoststore.driver -- --out ./out
     - if: ${{ !cancelled() }}
@@ -661,6 +676,9 @@ jobs:
       timeout-minutes: 5
     - name: Let the runner user open /dev/kvm
       run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm; ls -l /dev/kvm
+      timeout-minutes: 5
+    - name: Raise resource limits for the steps after this one
+      run: ps -o pid=,comm= -p "$PPID" && sudo prlimit --pid "$PPID" --memlock=unlimited:unlimited --nofile=1048576:1048576 --nproc=unlimited:unlimited && prlimit --pid "$PPID" --memlock --nofile --nproc
       timeout-minutes: 5
     - name: Deploy and test the node's store on pynixd-daemonless-hoststore-cache, on a guest
       run: nix run --file . internal.ciStoreServer.pynixd-daemonless-hoststore-cache.driver -- --out ./out

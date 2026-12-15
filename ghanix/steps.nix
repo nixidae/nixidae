@@ -460,6 +460,38 @@ rec {
       };
 
     /*
+      Raise resource limits for every later step.
+
+      Each `run:` step is a child of `Runner.Worker`, so raising that
+      process's limits raises them for every step it starts afterwards.
+      `$PPID` is that process, and the step prints its name, so a log shows
+      which process got the limits. The last `prlimit` reads them back.
+
+      `&&`, so a refusal fails the step here rather than as ENFILE inside a
+      guest an hour later.
+    */
+    limits =
+      {
+        values,
+        timeoutMinutes ? 5,
+      }:
+      let
+        flags = lib.concatStringsSep " " (
+          lib.mapAttrsToList (name: value: "--${name}=${toString value}:${toString value}") values
+        );
+        names = lib.concatMapStringsSep " " (name: "--${name}") (lib.attrNames values);
+      in
+      {
+        name = "Raise resource limits for the steps after this one";
+        timeout-minutes = timeoutMinutes;
+        run = lib.concatStringsSep " && " [
+          "ps -o pid=,comm= -p \"$PPID\""
+          "sudo prlimit --pid \"$PPID\" ${flags}"
+          "prlimit --pid \"$PPID\" ${names}"
+        ];
+      };
+
+    /*
       A runner starts with about 25 GiB free, and a large closure does not
       fit beside toolchains no job here uses.
 

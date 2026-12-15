@@ -46,6 +46,7 @@ let
     cachix = 400;
     userNamespaces = 500;
     openKvm = 600;
+    limits = 650;
     # After the job's own steps, at the default order 1000: it waits for what they built.
     ghaCacheWait = 2000;
   };
@@ -433,6 +434,46 @@ let
         };
       };
 
+      limits = {
+        enable = mkOption {
+          type = types.bool;
+          default = false;
+          description = ''
+            Raise resource limits, soft and hard, for every step after this
+            one. A runner's are set for a service, not for guests booting
+            on it.
+          '';
+        };
+        values = mkOption {
+          type = types.attrsOf (types.either types.ints.positive (types.enum [ "unlimited" ]));
+          default = {
+            # virtiofsd holds one descriptor for each inode a guest knows,
+            # and an unprivileged one cannot go past the hard limit. Past
+            # it the guest gets ENFILE, "Too many open files in system", on
+            # a guest whose own table is nearly empty (nixidae/nixidae#1798).
+            # The kernel's default `fs.nr_open`, the most `setrlimit`
+            # allows, and above the 1,000,000 virtiofsd asks for.
+            nofile = 1048576;
+            # QEMU locks guest memory for io_uring rings and vhost-user
+            # devices; systemd's default of 8 MiB is a few rings.
+            memlock = "unlimited";
+            # Parallel suites and several guests' helpers fork a lot; a
+            # refused fork reads as a random test failing.
+            nproc = "unlimited";
+          };
+          description = ''
+            `prlimit` resource names (`nofile`, `memlock`, `nproc`, `stack`,
+            ...) and their new limit. A definition replaces the defaults
+            above, so repeat the ones still wanted.
+          '';
+        };
+        timeoutMinutes = mkOption {
+          type = types.int;
+          default = 5;
+          description = "Cap on the step.";
+        };
+      };
+
       deriveTimeout = {
         enable = mkOption {
           type = types.bool;
@@ -776,6 +817,9 @@ let
           ))
           (lib.mkOrder orders.openKvm (
             lib.optional cfg.openKvm.enable (steps.openKvm { inherit (cfg.openKvm) timeoutMinutes; })
+          ))
+          (lib.mkOrder orders.limits (
+            lib.optional cfg.limits.enable (steps.limits { inherit (cfg.limits) values timeoutMinutes; })
           ))
           (lib.mkOrder orders.ghaCacheWait (
             lib.optional (
