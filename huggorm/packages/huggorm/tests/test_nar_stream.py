@@ -150,9 +150,17 @@ def test_a_dump_streams_in_through_python() -> None:
     assert added == store.add_to_store("hello", b"hello", ContentAddressMethod.FLAT)
 
 
+def _nar_of_a_file(content: bytes) -> bytes:
+    def s(data: bytes) -> bytes:
+        return len(data).to_bytes(8, "little") + data + b"\0" * (-len(data) % 8)
+
+    return b"".join(s(x) for x in (b"nix-archive-1", b"(", b"type", b"regular", b"contents", content, b")"))
+
+
 def test_nix_reaches_the_dump_hook() -> None:
-    """`add_to_store` hands Nix a flat dump; the override reads it, and
-    `super()` adds what it read below."""
+    """`add_to_store` hands Nix the dump its method needs, a one-file NAR
+    for `nar` and the bytes for `flat` (nixidae/nixidae#1289); the
+    override reads it, and `super()` adds what it read below."""
     below = dummy()
     seen: list[tuple[str, bytes, Any, Any]] = []
 
@@ -175,9 +183,15 @@ def test_nix_reaches_the_dump_hook() -> None:
                 Chunks(data), name, dump_method, hash_method, hash_algo, references, repair
             )
 
-    added = opened(Reads, below).add_to_store("held", b"held")
-    assert seen == [("held", b"held", FileSerialisationMethod.FLAT, [])]
+    store = opened(Reads, below)
+    added = store.add_to_store("held", b"held")
+    flat = store.add_to_store("flat", b"held", ContentAddressMethod.FLAT)
+    assert seen == [
+        ("held", _nar_of_a_file(b"held"), FileSerialisationMethod.NAR, []),
+        ("flat", b"held", FileSerialisationMethod.FLAT, []),
+    ]
     assert below.is_valid_path(added)
+    assert below.is_valid_path(flat)
 
 
 def test_a_stream_with_no_override_has_nothing_below() -> None:

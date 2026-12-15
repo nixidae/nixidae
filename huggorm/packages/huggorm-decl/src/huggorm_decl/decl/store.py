@@ -263,7 +263,7 @@ class Store:
     # the string libstore parses, so it crosses as one and nothing
     # here translates - which is why the words are declared rather
     # than bound.
-    @needs(Local("nix/util/serialise.hh"))
+    @needs(Local("nix/util/serialise.hh"), Local("nix/util/archive.hh"))
     def add_to_store(
         self,
         name: Str,
@@ -293,11 +293,10 @@ class Store:
         itself would have done - which is also what `nix-store --add`
         does.
 
-        `nar` and a flat dump are not in conflict. The dump says how
-        these bytes arrive, and this binding takes a file's contents,
-        so it is always flat; the method says how the hash that names
-        the path is computed, and Nix serialises the file into a NAR to
-        compute it.
+        The method says how the hash that names the path is computed.
+        The binding takes a file's contents and sends them as the dump
+        that method needs: flat for `flat` and `text`, a one-file NAR
+        for `nar` and `git`, which is the only pairing a daemon takes.
 
         `references` is what the added path POINTS AT. Nix is told
         them; it does not scan an added path for them, so a path that
@@ -307,13 +306,24 @@ class Store:
         repeated field with nothing in it."""
         Cxx("""
             std::string contents(data.c_str(), data.size());
+            // RemoteStore::addToStoreFromDump takes only the dump its method
+            // names: flat for flat and text, a NAR for NAR and git
+            // (remote-store.cc:414 of 2.34). A flat dump with a NAR hash
+            // failed on every daemon (nixidae/nixidae#1289).
+            auto dumpMethod = nix::FileSerialisationMethod::Flat;
+            if (method.getFileIngestionMethod() != nix::FileIngestionMethod::Flat) {
+                nix::StringSink nar;
+                nix::dumpString(contents, nar);
+                contents = std::move(nar.s);
+                dumpMethod = nix::FileSerialisationMethod::NixArchive;
+            }
             // An lvalue, so the string_view inside cannot dangle - which is
             // the case StringSource deletes its rvalue constructor to stop.
             nix::StringSource dump{contents};
             return self.addToStoreFromDump(
                 dump,
                 name,
-                nix::FileSerialisationMethod::Flat,
+                dumpMethod,
                 method,
                 hash_algo,
                 as_set<nix::StorePathSet>(references));

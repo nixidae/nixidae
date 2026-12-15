@@ -322,6 +322,14 @@ def test_the_defaults_are_libstores_own(chroot: Store) -> None:
     assert flat.to_string() != short.to_string()
 
 
+@pytest.mark.parametrize("method", [CA.NAR, CA.FLAT, CA.TEXT])
+def test_a_daemon_adds_what_a_local_store_adds(chroot: Store, private_daemon: str, method: CA) -> None:
+    """#1289: the binding sent every dump flat, and a daemon refuses a flat dump with a NAR hash, the default."""
+    local = chroot.add_to_store("greeting", b"hello world\n", method, HashAlgorithm.SHA256)
+    remote = Store(private_daemon).add_to_store("greeting", b"hello world\n", method, HashAlgorithm.SHA256)
+    assert remote.to_string() == local.to_string()
+
+
 @pytest.fixture
 def source(tmp_path: pathlib.Path) -> pathlib.Path:
     """A small tree to add. Beside the store root, not inside it: a
