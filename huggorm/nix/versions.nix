@@ -318,6 +318,9 @@ in
       # The store's accessors forward a dump to the one that holds the
       # path (nixidae/nixidae#1735).
       (patch "nix-determinate-dump-path-forwards")
+      # A value's second word was read while a parallel thread finished
+      # it (nixidae/nixidae#1794).
+      (patch "nix-determinate-value-p1-races")
       emptyBindings
       baseEnvSize
       gmtime234
