@@ -121,4 +121,22 @@ in
     ${editableVenv}/bin/python -c 'import livemod; assert livemod.WHERE == "${live}/livemod.py", livemod.WHERE'
     touch $out
   '';
+
+  # A package built for another interpreter of the same version is refused.
+  # nixpkgs' requiredPythonModules keeps only modules of `python` itself, so
+  # it used to leave the venv without a word (nixidae/nixidae#1357).
+  foreign =
+    let
+      foreignPackage = python3.pkgs.typing-extensions // {
+        pythonModule = otherInterpreter;
+      };
+      attempt =
+        builtins.tryEval
+          (nixvenv {
+            python = python3;
+            packages = _: [ foreignPackage ];
+          }).drvPath;
+    in
+    assert lib.assertMsg (!attempt.success) "nixvenv took a package built for another interpreter";
+    runCommand "nixvenv-check-foreign" { } "touch $out";
 }

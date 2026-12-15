@@ -60,7 +60,12 @@
   interpreter ? python,
 }:
 let
-  modules = python.pkgs.requiredPythonModules (packages python.pkgs);
+  roots = packages python.pkgs;
+  # requiredPythonModules keeps only modules whose `pythonModule` is `python`
+  # itself, so a package built for another interpreter, even of the same
+  # version, would leave the venv without a word (nixidae/nixidae#1357).
+  foreign = lib.filter (p: p ? pythonModule && p.pythonModule != python) roots;
+  modules = python.pkgs.requiredPythonModules roots;
   editableDirs = map toString editable;
   inStore = lib.filter (d: lib.hasPrefix builtins.storeDir d || !lib.hasPrefix "/" d) editableDirs;
   site = buildEnv {
@@ -115,6 +120,10 @@ assert lib.assertMsg (
 ) "nixvenv: executables maps several names to ${lib.concatStringsSep ", " duplicates}";
 assert lib.assertMsg (inStore == [ ])
   "nixvenv: editable takes absolute paths outside the store, not ${lib.concatStringsSep ", " inStore}";
+assert lib.assertMsg (foreign == [ ]) (
+  "nixvenv: built for another interpreter than ${python}, so the venv would leave them out: "
+  + lib.concatMapStringsSep ", " (p: "${p.name or "?"} (for ${p.pythonModule})") foreign
+);
 assert lib.assertMsg (interpreter.libPrefix == python.libPrefix)
   "nixvenv: interpreter is ${interpreter.libPrefix}, and the packages are built for ${python.libPrefix}";
 runCommand "${interpreter.name}-venv"
