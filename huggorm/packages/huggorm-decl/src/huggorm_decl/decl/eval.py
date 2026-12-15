@@ -44,6 +44,7 @@ from huggorm_dsl.declare import (
     DETERMINATE,
     F64,
     I64,
+    NIX_2_35,
     U64,
     Bint,
     Bytes,
@@ -395,24 +396,80 @@ class Value:
             return self.wrap(attr->value);
         """)
 
-    @blocks
-    @needs(Local("nix/expr/value-to-json.hh"), Local("nlohmann/json.hpp"))
-    def to_json(self, copy_to_store: Bint = False) -> Str:
-        """This value as JSON text, forced all the way down.
+    if DETERMINATE:
 
-        What `nix eval --json` prints: strict, and a path stays a
-        path rather than being copied into the store. `copy_to_store`
-        copies it and answers the store path, as `builtins.toJSON`
-        does.
+        @blocks
+        @needs(Local("nix/expr/value-to-json.hh"), Local("nlohmann/json.hpp"))
+        def to_json(self, copy_to_store: Bint = False) -> Str:
+            """This value as JSON text, forced all the way down.
 
-        BLOCKS: it forces every value it reaches. Raises for a
-        function, which JSON cannot hold."""
-        Cxx("""
-            huggorm::gc_register_thread();
-            nix::NixStringContext context;
-            return nix::printValueAsJSON(
-                self.state(), true, *self.get(), nix::noPos, context, copy_to_store).dump();
-        """)
+            What `nix eval --json` prints: strict, and a path stays a
+            path rather than being copied into the store. `copy_to_store`
+            copies it and answers the store path, as `builtins.toJSON`
+            does. A store path the text names exists, as after `nix
+            eval`: each lazily fetched tree it names is written to the
+            store and named by its real path (`devirtualize`).
+
+            BLOCKS: it forces every value it reaches, and it may write
+            fetched trees to the store. Raises for a function, which
+            JSON cannot hold."""
+            Cxx("""
+                huggorm::gc_register_thread();
+                nix::NixStringContext context;
+                auto text = nix::printValueAsJSON(
+                    self.state(), true, *self.get(), nix::noPos, context, copy_to_store).dump();
+                return self.state().devirtualize(text, context);
+            """)
+
+    elif NIX_2_35:
+
+        @blocks
+        @needs(Local("nix/expr/value-to-json.hh"), Local("nlohmann/json.hpp"))
+        def to_json(self, copy_to_store: Bint = False) -> Str:
+            """This value as JSON text, forced all the way down.
+
+            What `nix eval --json` prints: strict, and a path stays a
+            path rather than being copied into the store. `copy_to_store`
+            copies it and answers the store path, as `builtins.toJSON`
+            does. A store path the text names exists, as after `nix
+            eval`: each tree a fetch only mounted is written now
+            (`ensureLazyPathsCopied`).
+
+            BLOCKS: it forces every value it reaches, and it may write
+            fetched trees to the store. Raises for a function, which
+            JSON cannot hold."""
+            Cxx("""
+                huggorm::gc_register_thread();
+                nix::NixStringContext context;
+                auto text = nix::printValueAsJSON(
+                    self.state(), true, *self.get(), nix::noPos, context, copy_to_store).dump();
+                // A fetch only mounted the tree (nixidae/nixidae#1337).
+                self.state().ensureLazyPathsCopied(context);
+                return text;
+            """)
+
+    else:
+
+        @blocks
+        @needs(Local("nix/expr/value-to-json.hh"), Local("nlohmann/json.hpp"))
+        def to_json(self, copy_to_store: Bint = False) -> Str:
+            """This value as JSON text, forced all the way down.
+
+            What `nix eval --json` prints: strict, and a path stays a
+            path rather than being copied into the store. `copy_to_store`
+            copies it and answers the store path, as `builtins.toJSON`
+            does. A store path the text names exists, as after `nix
+            eval`: 2.34 writes a fetched tree when it fetches it.
+
+            BLOCKS: it forces every value it reaches, and it may write
+            fetched trees to the store. Raises for a function, which
+            JSON cannot hold."""
+            Cxx("""
+                huggorm::gc_register_thread();
+                nix::NixStringContext context;
+                return nix::printValueAsJSON(
+                    self.state(), true, *self.get(), nix::noPos, context, copy_to_store).dump();
+            """)
 
     @blocks
     @needs(Local("nix/expr/print.hh"), Std("sstream"))
@@ -577,24 +634,82 @@ class Value:
             return self.state().realiseString(*self.get(), nullptr, false, nix::noPos);
         """)
 
-    @blocks
-    def coerce_to_string(self) -> Str:
-        """This value as a string, as `nix eval --raw` prints it.
+    if DETERMINATE:
 
-        A string as is; a path copied into the store, answering the
-        store path; a set through `__toString` or `outPath`. Nothing
-        is built: a derivation output answers a path that may not
-        exist yet (`realise_string` builds it).
+        @blocks
+        def coerce_to_string(self) -> Str:
+            """This value as a string, as `nix eval --raw` prints it.
 
-        BLOCKS: it forces the value. Raises for an integer, a list
-        and every other type that `"${v}"` refuses."""
-        Cxx("""
-            huggorm::gc_register_thread();
-            nix::NixStringContext context;
-            return self.state().coerceToString(
-                nix::noPos, *self.get(), context,
-                "while generating the eval command output").toOwned();
-        """)
+            A string as is; a path copied into the store, answering the
+            store path; a set through `__toString` or `outPath`. Nothing
+            is built: a derivation output answers a path that may not
+            exist yet (`realise_string` builds it). A fetched tree it
+            names exists, as after `nix eval`: a lazily fetched tree is
+            written to the store and named by its real path
+            (`devirtualize`).
+
+            BLOCKS: it forces the value, and it may write fetched trees
+            to the store. Raises for an integer, a list and every other
+            type that `"${v}"` refuses."""
+            Cxx("""
+                huggorm::gc_register_thread();
+                nix::NixStringContext context;
+                auto text = self.state().coerceToString(
+                    nix::noPos, *self.get(), context,
+                    "while generating the eval command output");
+                return self.state().devirtualize(*text, context);
+            """)
+
+    elif NIX_2_35:
+
+        @blocks
+        def coerce_to_string(self) -> Str:
+            """This value as a string, as `nix eval --raw` prints it.
+
+            A string as is; a path copied into the store, answering the
+            store path; a set through `__toString` or `outPath`. Nothing
+            is built: a derivation output answers a path that may not
+            exist yet (`realise_string` builds it). A fetched tree it
+            names exists, as after `nix eval`: a tree a fetch only
+            mounted is written now (`ensureLazyPathsCopied`).
+
+            BLOCKS: it forces the value, and it may write fetched trees
+            to the store. Raises for an integer, a list and every other
+            type that `"${v}"` refuses."""
+            Cxx("""
+                huggorm::gc_register_thread();
+                nix::NixStringContext context;
+                auto text = self.state().coerceToString(
+                    nix::noPos, *self.get(), context,
+                    "while generating the eval command output").toOwned();
+                // A fetch only mounted the tree (nixidae/nixidae#1337).
+                self.state().ensureLazyPathsCopied(context);
+                return text;
+            """)
+
+    else:
+
+        @blocks
+        def coerce_to_string(self) -> Str:
+            """This value as a string, as `nix eval --raw` prints it.
+
+            A string as is; a path copied into the store, answering the
+            store path; a set through `__toString` or `outPath`. Nothing
+            is built: a derivation output answers a path that may not
+            exist yet (`realise_string` builds it). A fetched tree it
+            names exists, as after `nix eval`: 2.34 writes a fetched tree
+            when it fetches it.
+
+            BLOCKS: it forces the value, and it may write fetched trees
+            to the store. Raises for an integer, a list and every other
+            type that `"${v}"` refuses."""
+            Cxx("""
+                huggorm::gc_register_thread();
+                nix::NixStringContext context;
+                return self.state().coerceToString(
+                    nix::noPos, *self.get(), context,
+                    "while generating the eval command output").toOwned();
+            """)
 
     @guard("list")
     @blocks

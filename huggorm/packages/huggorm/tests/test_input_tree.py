@@ -863,3 +863,24 @@ async def test_a_work_tree_described_before_is_not_read_again(repo: _Repo, tmp_p
         "executable": False,
         "not executable": True,
     }
+
+
+@pytest.mark.parametrize("output", ["coerce_to_string", "to_json"])
+def test_a_fetched_tree_exists_once_its_path_leaves_the_evaluator(
+    store: Store, tmp_path: pathlib.Path, output: str
+) -> None:
+    """A fetch on 2.35 mounts the tree without writing it, and
+    Determinate's lazy trees mount it at a virtual path. A path that
+    leaves the evaluator names the tree in the store, as after `nix eval`
+    (nixidae/nixidae#1337). Before: the path printed, and no such path
+    was valid."""
+    tarball = tmp_path / "tree.tar.gz"
+    with tarfile.open(tarball, "w:gz") as archive:
+        data = b"42\n"
+        member = tarfile.TarInfo("tree/answer.nix")
+        member.size = len(data)
+        archive.addfile(member, io.BytesIO(data))
+    state = EvalState(store, {**NO_GLOBAL, "lazy-trees": "true"} if DETERMINATE else NO_GLOBAL)
+    value = state.eval_expr(f'builtins.fetchTarball "file://{tarball}"')
+    text = value.coerce_to_string() if output == "coerce_to_string" else json.loads(value.to_json())
+    assert store.is_valid_path(store.parse_store_path(text)), text
