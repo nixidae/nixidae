@@ -172,6 +172,24 @@ def _scope_made_elsewhere(state: EvalState) -> list[Repl]:
     return made
 
 
+def _read_elsewhere(repl: Repl, expr: str) -> int:
+    """*expr* in *repl*, evaluated on a thread that then exits, for the
+    reason `_scope_made_elsewhere` gives: read on this thread, the
+    environment's pointer can stay behind in a stack slot a later call
+    leaves unwritten, and the control half then sees a root that is not
+    there (nixidae/nixidae#1396, aarch64-linux)."""
+    read: list[int] = []
+
+    def evaluate() -> None:
+        read.append(repl.eval_expr(expr).integer())
+        gc_release_thread()
+
+    worker = threading.Thread(target=evaluate)
+    worker.start()
+    worker.join()
+    return read[0]
+
+
 def _collected_after_churn(state: EvalState) -> int:
     collect_garbage()
     state.eval_expr("builtins.length (builtins.genList (i: { a = i; }) 200000)")
@@ -189,7 +207,7 @@ def test_a_held_scope_is_never_collected(state: EvalState) -> None:
     before = _collected_after_churn(state)
     made = _scope_made_elsewhere(state)
     assert _collected_after_churn(state) == before
-    assert made[0].eval_expr("x.a").integer() == 42
+    assert _read_elsewhere(made[0], "x.a") == 42
 
     made.clear()
     assert _collected_after_churn(state) > before, "the control never fired"
