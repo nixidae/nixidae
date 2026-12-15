@@ -68,3 +68,29 @@ race:^sqlite3Wal
 # thread's TLS after that thread exited is a use after free, which the
 # ASAN lanes report.
 race:_dl_deallocate_tls
+
+# libstdc++'s `std::ctype<char>::narrow` fills a per-character cache in the
+# facet the first time each character is asked for
+# (`bits/locale_facets.h:943-947`: read `_M_narrow[c]`, and if empty,
+# `do_narrow` and store), with no synchronisation. Every caller writes the
+# same byte for the same character. The facet is the classic locale's
+# shared `ctype_c`, so two threads reach the same cache: GCC PR
+# libstdc++/77704, open upstream, and only libstdc++ can fix it at the root.
+# Determinate Nix hashes a tarball's blobs on a thread pool, and each
+# formats a git blob header with `nix::fmt` -> `boost::format`, whose parser
+# calls `narrow` (nixidae/nixidae#1795, #1797, run 49537383360):
+#
+#   Read of size 1 ... std::ctype<char>::narrow  (locale_facets.h:943)
+#     boost::io::detail::wrap_narrow <- nix::fmt <- nix::git::dumpBlobPrefix
+#     <- hashBlob (tarball-cache.cc:124) <- nix::ThreadPool::doWork
+#   Previous write of size 1 ... std::ctype<char>::narrow  (locale_facets.h:947)
+#     the same stack on another pool thread
+#   Location is global '(anonymous namespace)::ctype_c' (libstdc++.so.6)
+#
+# Scoped to that one function, by the User's choice (2026-12-15). TSAN
+# drops a report when either of its two stacks has a matching frame, so a
+# race whose stack passes through `narrow` is hidden too. `narrow` writes
+# only its own cache, so such a race would be on that cache. A race on any
+# other locale member, or in a stack that does not reach `narrow`, still
+# reports.
+race:std::ctype<char>::narrow
