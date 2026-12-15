@@ -19,11 +19,11 @@
     "anyio": {
       "flake": false,
       "locked": {
-        "lastModified": 1795161517,
-        "narHash": "sha256-C0OBb/3mKDXAZseYUBVwTywsmA8V7iAzXGYtcWhihNw=",
+        "lastModified": 1797368893,
+        "narHash": "sha256-HnN0hjoiMyGgUSiN3xXD1gA4gJ9kF11tWF2UJxfxXVw=",
         "owner": "Lillecarl",
         "repo": "anyio",
-        "rev": "6978cc1b638ce2e041d597cf73a4f229aee38180",
+        "rev": "5f610b0aaf3530704e3a7228372db13672698342",
         "type": "github"
       },
       "original": {
