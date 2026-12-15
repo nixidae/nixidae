@@ -28,13 +28,25 @@ let
   # nixpkgs builds Salt as an application. The tests import it.
   salt = python3.pkgs.toPythonModule saltPkgs.salt;
   inherit ((import sources.nixvenv { inherit pkgs; }).lib) nixvenv;
+  # Every program nixpkgs' Salt installs. One left out falls through, on a
+  # PATH that also holds nixpkgs' Salt, to a Salt that has no havsorm:
+  # `salt-ssh` did, and could not render a `#!nix` state
+  # (nixidae/nixidae#1508).
   saltExecutables = [
     "salt"
+    "salt-api"
     "salt-call"
+    "salt-cloud"
+    "salt-cp"
     "salt-key"
     "salt-master"
     "salt-minion"
+    "salt-pip"
+    "salt-proxy"
     "salt-run"
+    "salt-ssh"
+    "salt-syndic"
+    "spm"
   ];
 
   internal = rec {
