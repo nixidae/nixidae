@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import itertools
 import os
+import resource
 import shutil
 import socket
 import subprocess
@@ -16,6 +17,7 @@ from .. import forward, qmp
 from ..boot import RootFormat
 from ..capability import Controls, Screen
 from ..lifetime import die_with_parent
+from ..needs import Missing
 from ..store import BoundStore
 from .base import (
     BackendError,
@@ -51,8 +53,38 @@ if TYPE_CHECKING:
     from ..boot import Boot
     from ..machine import Machine
     from ..machine_spec import MachineSpec
-    from ..needs import Missing
     from ..store import Store
+
+
+VIRTIOFSD_NOFILE_FLOOR = 262144
+"""The hard open-files limit below which a run with virtiofsd is refused.
+
+virtiofsd holds one descriptor for each inode its guest knows, cannot raise
+its own limit past the hard limit, and answers the guest with ENFILE once
+they run out. Measured: one small guest's boot used about 3,260; nixkube's
+three guests ran out in its `host` phase on a CI runner whose hard limit
+was, most likely, 65536; the same test passed under 524288, the default
+systemd gives a user session (nixidae/nixidae#1798). The floor sits between
+those two, so a workstation passes and a runner like that one is told
+before it boots anything.
+"""
+
+
+def descriptors_missing(specs: Sequence[MachineSpec], hard: int) -> list[Missing]:
+    """The open-files limit as a missing item, when *specs* boot through virtiofsd and *hard* is below the floor."""
+    served = [spec.name for spec in specs if spec.boot is None or spec.boot.root is None]
+    if not served or hard == resource.RLIM_INFINITY or hard >= VIRTIOFSD_NOFILE_FLOOR:
+        return []
+    return [
+        Missing(
+            f"open files (hard limit {hard}, below {VIRTIOFSD_NOFILE_FLOOR})",
+            "virtiofsd holds a descriptor for each inode its guest knows, and its guest gets ENFILE once they run"
+            f" out (guests: {', '.join(served)})",
+            "raise the hard limit of the shell that starts the run: `ulimit -Hn 1048576` as root, `sudo prlimit"
+            " --pid $$ --nofile=1048576:1048576`, `LimitNOFILE=` in a unit, or ghanix's `limits.enable` on a"
+            " GitHub runner",
+        )
+    ]
 
 
 @dataclass(frozen=True)
@@ -236,8 +268,7 @@ class Qemu:
 
     @staticmethod
     async def missing(specs: Sequence[MachineSpec]) -> list[Missing]:
-        del specs  # the declared needs say it all
-        return []
+        return descriptors_missing(specs, resource.getrlimit(resource.RLIMIT_NOFILE)[1])
 
     def validate(self, spec: MachineSpec) -> None:
         QemuConfig.of(spec)

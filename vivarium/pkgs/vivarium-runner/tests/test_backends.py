@@ -6,6 +6,7 @@ pyproject.toml declares, not a list in the code.
 
 from __future__ import annotations
 
+import resource
 from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -15,7 +16,7 @@ from vivarium_runner import MachineSpec, backends
 from vivarium_runner.backends import BackendError
 from vivarium_runner.backends.container import Container
 from vivarium_runner.backends.krun import Krun
-from vivarium_runner.backends.qemu import Qemu
+from vivarium_runner.backends.qemu import VIRTIOFSD_NOFILE_FLOOR, Qemu, descriptors_missing
 from vivarium_runner.backends.uml import Uml
 from vivarium_runner.boot import Boot, Kernel, Root, RootFormat
 from vivarium_runner.spec import BackendName
@@ -82,3 +83,25 @@ class TestWithKernel:
     def test_a_container_refuses(self) -> None:
         with pytest.raises(BackendError, match="the host's kernel"):
             Container.with_kernel(_spec(BackendName.CONTAINER, {"crun": "/c", "setpriv": "/s", "egress": "/e"}), MINE)
+
+
+class TestQemuOpenFiles:
+    """virtiofsd gives its guest ENFILE once the hard limit is spent (nixidae/nixidae#1798)."""
+
+    def test_a_low_hard_limit_is_missing_and_names_the_guest(self) -> None:
+        (item,) = descriptors_missing([_spec(BackendName.QEMU, QEMU, NIXOS)], 65536)
+        assert "hard limit 65536" in item.what
+        assert "guests: one" in item.why
+        assert "limits.enable" in item.remedy
+
+    def test_the_floor_and_above_pass(self) -> None:
+        spec = _spec(BackendName.QEMU, QEMU, NIXOS)
+        assert descriptors_missing([spec], VIRTIOFSD_NOFILE_FLOOR) == []
+        assert descriptors_missing([spec], 524288) == []
+
+    def test_unlimited_passes(self) -> None:
+        assert descriptors_missing([_spec(BackendName.QEMU, QEMU, NIXOS)], resource.RLIM_INFINITY) == []
+
+    def test_a_disk_boot_has_no_virtiofsd_and_needs_nothing(self) -> None:
+        appliance = Boot(system=None, kernel=KERNEL, firmware=None, root=Root(RootFormat.QCOW2, None))
+        assert descriptors_missing([_spec(BackendName.QEMU, QEMU, appliance)], 1024) == []
