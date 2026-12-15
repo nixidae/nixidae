@@ -15,6 +15,7 @@ file does not know which kind of machine it started.
 from __future__ import annotations
 
 import contextlib
+import functools
 import json
 import os
 import re
@@ -216,6 +217,8 @@ class Machine:
         self._process: GuestProcess | None = None
         # Pumped from `_boot` to `_stop_process`, kept across both.
         self._console = ConsoleLines(self._log)
+        # One per helper that speaks (`Launch.helper_output`), for one boot.
+        self._helper_lines: list[ConsoleLines] = []
         self._agent_sock: socket.socket | None = None
         self._guest_sock: socket.socket | None = None
         self._conn: AsyncConnection | None = None
@@ -511,6 +514,7 @@ class Machine:
             # A host that lacks something is a reason, not a crash: said
             # the way a guest that did not boot is said.
             raise MachineError(f"[{self.name}] {error}") from None
+        await self._hear_helpers(launch.helper_output)
         for fd in set(self._disk_fds) - set(launch.disk_fds):
             os.close(fd)
         self._disk_fds = launch.disk_fds
@@ -831,9 +835,22 @@ class Machine:
             held.sock.close()
         self.claims = []
 
+    async def _hear_helpers(self, output: list[tuple[str, int]]) -> None:
+        """Log what each helper writes, as console lines under its name, until it closes its end."""
+        for name, fd in output:
+            lines = ConsoleLines(functools.partial(self._log_as, name))
+            self._helper_lines.append(lines)
+            await lines.read_serial(self._tasks, socket.socket(fileno=fd), f"{name} of {self.name}")
+
+    def _log_as(self, speaker: str, message: str) -> None:
+        self._log(f"{speaker}: {message}")
+
     async def _stop_process(self) -> None:
         """What one boot of the guest leaves after its process exited."""
         await self._console.stop()
+        for lines in self._helper_lines:
+            await lines.stop()
+        self._helper_lines = []
         if self.egress_control is not None:
             self.egress_control.close()
             self.egress_control = None

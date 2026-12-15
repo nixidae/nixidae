@@ -123,6 +123,12 @@ class Launch:
     notes: list[str] = field(default_factory=list)
     """Console lines that say how the guest reaches out: the uplink's DNS
     and whether it is offline. The machine says them under its name."""
+    helper_output: list[tuple[str, int]] = field(default_factory=list)
+    """A helper's name and the read end of its stderr, a socket. The machine
+    owns the fd once the launch returns, and logs each line as a console
+    line under the helper's name, so what a helper says reaches the run's
+    events. virtiofsd says why the guest sees ENFILE nowhere else
+    (nixidae/nixidae#1798)."""
 
 
 class Backend(Protocol):

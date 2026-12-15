@@ -307,12 +307,20 @@ class Qemu:
         monitor_fd = _monitor(sockets / "qmp")
         opened.append(monitor_fd)
 
-        vfs_fd = await self._virtiofsd(config.virtiofsd, sockets, "vfs", spec.store, helpers, opened)
+        output: list[tuple[str, int]] = []
+        vfs_fd = await self._virtiofsd(config.virtiofsd, sockets, "vfs", spec.store, helpers, opened, output)
 
         art_fd: int | None = None
         if machine.artifacts is not None:
             art_fd = await self._virtiofsd(
-                config.virtiofsd, sockets, "art", str(machine.artifacts), helpers, opened, requester_owns=True
+                config.virtiofsd,
+                sockets,
+                "art",
+                str(machine.artifacts),
+                helpers,
+                opened,
+                output,
+                requester_owns=True,
             )
 
         # A reboot keeps the disk the guest wrote, and the runner owns it:
@@ -497,6 +505,7 @@ class Qemu:
             cleanup=cleanup,
             disk_fds=disk_fds,
             notes=notes,
+            helper_output=output,
         )
 
     async def _launch_disk(
@@ -627,6 +636,7 @@ class Qemu:
         shared: str,
         helpers: list[subprocess.Popen[bytes]],
         opened: list[int],
+        output: list[tuple[str, int]],
         *,
         requester_owns: bool = False,
     ) -> int:
@@ -646,6 +656,12 @@ class Qemu:
         *requester_owns*: every file on the host is the caller's, and the
         guest sees the asking user as its owner (nixidae/nixidae#1064,
         ``pkgs/virtiofsd/requester-owns.patch``).
+
+        virtiofsd's stderr goes into *output*, read end first in *opened*
+        until the launch returns. Discarded, its one line about running out
+        of descriptors was lost, and the guest saw only ENFILE: "Too many
+        open files in system" on a guest whose own table was nearly empty
+        (nixidae/nixidae#1798).
 
 
         ``--no-announce-submounts`` is load-bearing, and the failure it
@@ -680,8 +696,11 @@ class Qemu:
             socket_path.unlink(missing_ok=True)
         client_fd = client.detach()
         opened.append(client_fd)
+        said, says = socket.socketpair(socket.AF_UNIX, socket.SOCK_STREAM)
+        said_fd = said.detach()
+        opened.append(said_fd)
 
-        with listener:
+        with listener, says:
             proc = subprocess.Popen(
                 [
                     str(virtiofsd),
@@ -699,12 +718,13 @@ class Qemu:
                 ],
                 stdin=subprocess.DEVNULL,
                 pass_fds=(listener.fileno(),),
-                stdout=subprocess.DEVNULL,
+                stdout=says.fileno(),
                 stderr=subprocess.STDOUT,
                 start_new_session=True,
                 preexec_fn=die_with_parent,
             )
         helpers.append(proc)
+        output.append((f"virtiofsd {socket_name}", said_fd))
 
         # virtiofsd serves the runner's listener, so no socket file appears
         # to wait for: the readiness check is that it is still alive a
