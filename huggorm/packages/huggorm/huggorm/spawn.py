@@ -20,9 +20,11 @@ nixidae/nixidae#551).
 from __future__ import annotations
 
 import contextlib
+import ctypes
 import multiprocessing
 import os
 import shutil
+import signal
 import socket
 import subprocess
 import sys
@@ -42,10 +44,26 @@ from .server_options import ServerOptions
 STOP_GRACE = 5.0
 
 
-#: The server's entry point. Not `-m huggorm.server`: the package
-#: imports that module, so runpy warns on every start, into the
-#: caller's stderr.
-_MAIN = "from huggorm.server import main; main()"
+#: The server's entry point, formatted with the caller's pid. Not
+#: `-m huggorm.server`: the package imports that module, so runpy warns
+#: on every start, into the caller's stderr.
+_MAIN = "from huggorm.spawn import die_with_parent; die_with_parent({parent}); from huggorm.server import main; main()"
+
+_PR_SET_PDEATHSIG = 1
+
+
+def die_with_parent(parent: int) -> None:
+    """SIGTERM this process when *parent* dies, as the server's own stop does (nixidae/nixidae#1451).
+
+    A SIGKILLed caller left its socket server running for ever: `serve` ends only on a signal. A parent that
+    died before the signal was set is already gone, so the check after it ends this process at once. macOS has
+    no `PR_SET_PDEATHSIG`.
+    """
+    if sys.platform != "linux":
+        return
+    ctypes.CDLL(None, use_errno=True).prctl(_PR_SET_PDEATHSIG, signal.SIGTERM, 0, 0, 0)
+    if os.getppid() != parent:
+        os.kill(os.getpid(), signal.SIGTERM)
 
 
 #: What a forkserver imports once, so that its children start warm.
@@ -69,7 +87,15 @@ async def spawned(options: ServerOptions | None = None) -> AsyncIterator[str]:
     try:
         try:
             process = await anyio.open_process(
-                [sys.executable, "-c", _MAIN, path, *_argv(options), "--ready-fd", str(write_fd)],
+                [
+                    sys.executable,
+                    "-c",
+                    _MAIN.format(parent=os.getpid()),
+                    path,
+                    *_argv(options),
+                    "--ready-fd",
+                    str(write_fd),
+                ],
                 stdin=subprocess.DEVNULL,
                 stdout=None,
                 stderr=None,
@@ -107,7 +133,9 @@ async def spawned_stdio(
     The server inherits stderr. Leaving the block closes its stdin; the
     server ends its connection at EOF and exits. One that has not exited
     after `STOP_GRACE` seconds is terminated, then killed."""
-    process = await anyio.open_process([python, "-c", _MAIN, "--stdio", *_argv(options)], stderr=None)
+    process = await anyio.open_process(
+        [python, "-c", _MAIN.format(parent=os.getpid()), "--stdio", *_argv(options)], stderr=None
+    )
     async with process:
         if process.stdin is None or process.stdout is None:
             raise RuntimeError("open_process gave no stdin or stdout pipe")
