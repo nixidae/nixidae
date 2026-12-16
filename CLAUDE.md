@@ -6,6 +6,7 @@ This is the only shared instruction file. Shared rules first, then one section p
 
 ## Rules
 
+- Where a new project, package, Nix library or helper goes, and how to add, move or fold a source: `docs/placement.md`. Read it first.
 - Commit here only. A push straight to an exported repository is not brought back, and the next export refuses to overwrite it.
 - One tracker: nixidae/nixidae. Every issue of the exported repositories moved here on 2026-10-19. Every exported repository has issues and pull requests turned off; a new source's repository is created that way (`gh api -X PATCH repos/nixidae/<source> -F has_issues=false -F has_pull_requests=false`). An old `nixidae/<source>#N` URL redirects, but `gh issue view` on it fails: use `gh api repos/nixidae/<source>/issues/N --jq .html_url`, or `nix/issue-migration/map.jsonl`.
 - Labels: one `source: <name>` per issue (`source: monorepo` for josh, lock-subtrees, shared CI and pins), plus `upstream` or `needs decision` when they apply. The kind is the issue type (Bug, Feature, Task), not a label.

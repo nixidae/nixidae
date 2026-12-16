@@ -11,5 +11,6 @@ repository of its own. Each project has its own site:
 :maxdepth: 1
 :caption: The repository
 
+placement
 architecture/nix/README
 ```
