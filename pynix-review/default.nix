@@ -9,8 +9,9 @@
   },
 }:
 let
-  # nanopynix's set carries huggorm, so pynix-review links the Nix it does.
-  nanopynix = import sources.nanopynix { inherit pkgs sources system; };
+  # huggorm's set for its default lane, so pynix-review links the Nix
+  # huggorm does.
+  huggorm = import sources.huggorm { inherit pkgs sources system; };
   inherit ((import sources.nixvenv { inherit pkgs sources; }).lib) ps nixvenv;
 
   /*
@@ -43,7 +44,7 @@ let
     }) { };
   };
 
-  pythonSet = nanopynix.lib.pythonSetWith {
+  pythonSet = huggorm.lanes.${huggorm.lib.defaultLane}.pythonSetWith {
     projectRoots = [ projectRoot ];
     inherit overlay;
   };
