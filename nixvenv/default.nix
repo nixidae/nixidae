@@ -10,25 +10,33 @@
 #   nixvenv { python = pkgs.python3; packages = ps: [ ps.anyio ]; }
 #
 # `ps` builds pyproject.nix package sets from nixpkgs (python-set.nix), and
-# needs `sources` for pyproject.nix:
-#   inherit (import sources.nixvenv { inherit pkgs sources; }) ps;
+# `mkApp` turns one package of such a set into a release application
+# (mk-app.nix). Both need `sources` for pyproject.nix:
+#   inherit ((import sources.nixvenv { inherit pkgs sources; }).lib) ps mkApp;
 {
   pkgs,
   sources ? null,
 }:
 let
   nixvenv = pkgs.callPackage ./nixvenv.nix { };
-  ps =
+  pyproject-nix =
     if sources == null then
-      throw "nixvenv: `ps` needs `sources`, for pyproject.nix"
+      throw "nixvenv: `ps` and `mkApp` need `sources`, for pyproject.nix"
     else
-      pkgs.callPackage ./python-set.nix {
-        pyproject-nix = import sources.pyproject-nix { inherit (pkgs) lib; };
-      };
+      import sources.pyproject-nix { inherit (pkgs) lib; };
+  ps = pkgs.callPackage ./python-set.nix { inherit pyproject-nix; };
+  mkApp = pkgs.callPackage ./mk-app.nix {
+    pyprojectUtil = pkgs.callPackage pyproject-nix.build.util { };
+  };
 in
 {
   packages = { };
-  lib = { inherit nixvenv ps; };
+  lib = {
+    inherit nixvenv ps mkApp;
+    # The script `mkApp` runs for `completions = true`. A project's own tests
+    # can run it as the build does.
+    completionRenderer = ./render-completions.py;
+  };
   nixosModules = { };
   easykubenixModules = { };
   checks = pkgs.callPackages ./checks.nix { inherit nixvenv; };

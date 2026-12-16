@@ -1,6 +1,6 @@
 """Write the shell completion scripts of an argcomplete program.
 
-``nix/mk-app.nix`` runs this against the venv of an application, and
+``mk-app.nix`` runs this against the venv of an application, and
 ``installShellCompletion`` puts what it writes under ``share/`` so that a shell
 loads it when the package is in ``environment.systemPackages`` or
 ``home.packages``.
@@ -27,7 +27,7 @@ import sys
 from argcomplete.shell_integration import shellcode
 
 #: The shells this writes a script for. `installShellCompletion` in
-#: nix/mk-app.nix installs one file for each.
+#: mk-app.nix installs one file for each.
 SHELLS = ("bash", "zsh", "fish")
 
 

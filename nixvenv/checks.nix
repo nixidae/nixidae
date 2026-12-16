@@ -59,6 +59,7 @@ in
           root = ./.;
           fileset = lib.fileset.unions [
             ./entry-points.py
+            ./render-completions.py
             ./mypy.ini
             ./ruff.toml
             ./nix/shared

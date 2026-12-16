@@ -9,9 +9,11 @@
 !/default.nix
 !/docs/
 !/entry-points.py
+!/mk-app.nix
 !/mypy.ini
 !/nix/
 !/nixvenv.nix
 !/python-set.nix
+!/render-completions.py
 !/ruff.toml
 

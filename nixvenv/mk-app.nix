@@ -1,4 +1,4 @@
-# A release build of one of this repo's applications.
+# A release build of one application in a pyproject.nix package set.
 #
 # Not a package with an entry point, but a venv plus a thin symlink tree over
 # it: `mkApplication` takes the shape of the package's own `$out` and links the
@@ -32,16 +32,12 @@
   pythonSet,
   package ? pythonSet.${name},
   # True for a program that answers a shell completion through argcomplete, and
-  # false for one that gets no completion scripts. `nix/render-completions.py`
+  # false for one that gets no completion scripts. `render-completions.py`
   # says where the script comes from.
   completions ? false,
-  # True for a program that gets manual pages, and false for one that gets
-  # none. `nix/render-manpages.py` renders them from the argparse parser of
-  # the program, and `manExamples` is a store path to a roff snippet holding
-  # the hand-written EXAMPLES section of the root page. `installManPage`
-  # puts what it writes under `share/man/`.
-  manPages ? false,
-  manExamples ? null,
+  # Store paths joined into the application, such as manual pages that only
+  # the project knows how to render.
+  extraPaths ? [ ],
   # A directory holding one agent skill (its SKILL.md), or null. It lands at
   # `share/skills/<name>/<directory name>`, the nixpkgs convention, so a
   # home configuration links the skill that matches the installed program.
@@ -58,10 +54,6 @@
 
 let
   venv = pythonSet.mkVirtualEnv "${name}-env" { ${name} = [ ]; };
-  manVenv = pythonSet.mkVirtualEnv "${name}-manpage-env" {
-    ${name} = [ ];
-    argparse-manpage = [ ];
-  };
 
   app = pyprojectUtil.mkApplication { inherit venv package; };
 
@@ -84,31 +76,6 @@ let
           --bash rendered/bash \
           --zsh rendered/zsh \
           --fish rendered/fish
-      '';
-
-  # **Rendered by argparse-manpage, from the parser of the program.** A manual
-  # page reads the command tree, so unlike the completion scripts above this
-  # imports the program. `manVenv` is the application's venv plus
-  # `argparse-manpage`, from the same set, so the closure of the application
-  # does not grow.
-  # The snippet passes quoted, not through `escapeShellArg`.
-  # `escapeShellArg` rebuilds the string with `match`, and the rebuilt
-  # string no longer references the file. The file then never becomes
-  # an input, and the sandbox hides it from the renderer.
-  generatedManPages =
-    runCommand "${name}-manpages"
-      {
-        nativeBuildInputs = [
-          installShellFiles
-        ];
-      }
-      ''
-        ${manVenv}/bin/python ${./render-manpages.py} "$PWD/rendered"${
-          lib.optionalString (manExamples != null) " '${manExamples}'"
-        }
-        count=$(ls rendered/*.1 | wc -l)
-        test "$count" -ge 1
-        installManPage rendered/*.1
       '';
 
   installedSkill = runCommand "${name}-skill" { } ''
@@ -179,8 +146,8 @@ symlinkJoin {
     wrapped
   ]
   ++ lib.optional completions generatedCompletions
-  ++ lib.optional manPages generatedManPages
-  ++ lib.optional (skill != null) installedSkill;
+  ++ lib.optional (skill != null) installedSkill
+  ++ extraPaths;
   inherit (package) meta;
   passthru = package.passthru // {
     inherit venv package;
