@@ -9,7 +9,10 @@ with the whole history. nixidae/nixidae#4.
     josh-export REV --push     and push it
 
 Per source: filter REV through `:/<source>`, which gives the source's own
-commits back with their own hashes. Refuse unless the target branch is
+commits back with their own hashes. A source that `nix/members.nix` gives a
+`filter` goes through that filter instead: a renamed folder keeps its old
+history with `:rev(<=PARENT:/<old>,_:/<new>)`, so its export is still a
+fast-forward of what the repository holds. Refuse unless the target branch is
 absent or an ancestor of the export: the push is never forced, and nothing
 here rewrites what a repository already holds.
 
@@ -107,7 +110,7 @@ def main() -> int:
             continue
         url = remote.format(member["repo"])
         ref = REF_PREFIX + name
-        run("josh-filter", f":/{name}", commit, "--update", ref, cwd=root)
+        run("josh-filter", member.get("filter", f":/{name}"), commit, "--update", ref, cwd=root)
         exported = run("git", "-C", str(root), "rev-parse", ref)
         target_head = remote_head(url, target)
         if target_head is not None and not holds_ancestor(root, target_head, exported):

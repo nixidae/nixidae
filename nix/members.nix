@@ -6,6 +6,10 @@
 #            package in nixidae's default.nix; `josh-export --verify`
 #            requires the two to be one derivation. null for a source with
 #            no flake.
+#   filter   optional: the josh filter of the export, `:/<name>` unless
+#            given. A renamed folder keeps its history with
+#            `:rev(<=PARENT_SHA:/<old>,_:/<new>)`, PARENT_SHA being the
+#            commit before the move.
 {
   dinix = {
     repo = "nixidae/dinix";
