@@ -28,6 +28,8 @@ let
     versions = import ./nix/versions.nix { inherit pkgs sources; };
     # A real venv for every interpreter here: no PYTHONPATH (nixidae/nixidae#1046).
     inherit ((import sources.nixvenv { inherit pkgs; }).lib) nixvenv;
+    # nixvenv's pyproject.nix package sets, for `pythonSetWith` in each lane.
+    nixvenvSets = (import sources.nixvenv { inherit pkgs sources; }).lib.ps;
     # The Nixes this nixpkgs gets lanes for: a release lane whose minor this
     # nixpkgs packages. A pin skips the master lane: a release holds an older
     # master than the minor the lane states.
@@ -443,6 +445,50 @@ let
           nix-tcp-store-check = self.callPackage ./packages/nix-tcp-store/check.nix { };
           uds-local-fs-check = self.callPackage ./nix/uds-local-fs-check.nix { };
           huggorm = self.callPackage ./packages/huggorm { };
+
+          /*
+            A pyproject.nix package set for a consumer's own projects over
+            this lane's huggorm. huggorm, its bindings and its stubs are
+            nixidae's own nixpkgs packages, so the set lifts them as roots.
+
+            Type: pythonSetWith :: AttrSet -> AttrSet
+          */
+          pythonSetWith =
+            {
+              # The consumer's pyproject.toml directories. The set reads
+              # them for their third-party dependencies.
+              projectRoots ? [ ],
+              # The consumer's projects, as an overlay over the set.
+              overlay ? (_final: _prev: { }),
+              # More nixpkgs packages of the consumer's own, lifted as roots
+              # and left out of the lookup by name.
+              nixpkgsRoots ? [ ],
+              # Names `overlay` provides that no project directory is named
+              # after, also left out of the lookup by name.
+              exclude ? [ ],
+              # The interpreter whose packages the set resolves names in. A
+              # scope over this one that overrides `python3Packages` passes
+              # its own interpreter here: `python3Packages.python` is the
+              # interpreter without the overrides.
+              python ? self.python3,
+            }:
+            let
+              roots = [
+                self.huggorm-bindings
+                self.huggorm
+                self.huggorm-generated
+              ]
+              ++ nixpkgsRoots;
+            in
+            nixvenvSets.mkPythonSet {
+              inherit python overlay;
+              nixpkgsRoots =
+                roots
+                ++ nixvenvSets.nixpkgsRootsFor {
+                  inherit python projectRoots;
+                  exclude = map lib.getName roots ++ exclude;
+                };
+            };
           # nix build --file . checks.suite, or 'lanes."nix_2_34-tsan".suite'
           suite = self.callPackage ./packages/huggorm/suite.nix {
             # With the shared base it extends, at the same relative path.
