@@ -15,7 +15,7 @@
 let
   socks = hostPkgs.callPackage ../../pkgs/vivarium-socks { };
   lb = hostPkgs.callPackage ../../pkgs/vivarium-lb {
-    kr8s = hostPkgs.python3Packages.callPackage "${sources.nanopynix}/nix/kr8s.nix" {
+    kr8s = hostPkgs.python3Packages.callPackage "${sources.kappy}/nix/kr8s.nix" {
       src = sources.kr8s;
     };
   };

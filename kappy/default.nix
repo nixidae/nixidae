@@ -9,7 +9,7 @@
   },
 }:
 let
-  # nanopynix resolves `kr8s` to the fork this tree builds against.
+  # nanopynix's set resolves `kr8s` to the fork, through ./nix/kr8s.nix.
   nanopynix = import sources.nanopynix { inherit pkgs sources system; };
   inherit ((import sources.nixvenv { inherit pkgs sources; }).lib) ps nixvenv;
 

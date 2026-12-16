@@ -94,7 +94,7 @@ rec {
   certManager = guestPkgs.callPackage ./pkgs/cert-manager { };
 
   lb = guestPkgs.callPackage ./pkgs/vivarium-lb {
-    kr8s = guestPkgs.python3Packages.callPackage "${sources.nanopynix}/nix/kr8s.nix" {
+    kr8s = guestPkgs.python3Packages.callPackage "${sources.kappy}/nix/kr8s.nix" {
       src = sources.kr8s;
     };
   };

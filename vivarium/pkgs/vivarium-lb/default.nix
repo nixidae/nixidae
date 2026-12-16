@@ -1,7 +1,7 @@
 {
   lib,
   python3Packages,
-  # The fork nixidae pins (nanopynix/nix/kr8s.nix).
+  # The fork nixidae pins (kappy/nix/kr8s.nix).
   kr8s,
 }:
 
