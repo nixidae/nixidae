@@ -155,7 +155,7 @@ let
 
         nix run --file . packages.vivarium -- run checks.pytest-phase --out ./out -- -k hostname
 
-    The `vivarium` CLI. Built on nanopynix and huggorm, so not a check
+    The `vivarium` CLI. Built on huggorm, so not a check
     and not a dependency of `nix build` or `nix run` of a test.
     `vivarium-eval.tests` holds its unit tests.
   */
@@ -292,7 +292,7 @@ lib.fix (self: {
       checked against the paused guests.
 
       By spec, so nothing here evaluates. Not in `checks`, which builds no
-      nanopynix; CI's `eval` job runs it with `vivarium-eval`'s tests.
+      huggorm; CI's `eval` job runs it with `vivarium-eval`'s tests.
     */
     mcp-check =
       pkgs.runCommand "vivarium-check-mcp"

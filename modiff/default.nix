@@ -7,13 +7,14 @@
     config = { };
     overlays = [ (import ./nix/shared/nix-master.nix sources.nix-master) ];
   },
-  # The Nix that modiff evaluates with: a nanopynix lane, such as
-  # `determinate`.
-  lane ? "stable",
+  # The Nix that modiff evaluates with: a huggorm lane, such as
+  # `determinate`. null is huggorm's default lane.
+  lane ? null,
 }:
 let
-  # nanopynix's set carries huggorm, so modiff links the Nix it does.
-  nanopynix = (import sources.nanopynix { inherit pkgs sources system; }).lanes.${lane};
+  # huggorm's set for the lane, so modiff links the Nix huggorm does.
+  huggorm = import sources.huggorm { inherit pkgs sources system; };
+  huggormLane = huggorm.lanes.${if lane == null then huggorm.lib.defaultLane else lane};
   inherit ((import sources.nixvenv { inherit pkgs sources; }).lib) ps;
 
   # What the wheel build reads, and nothing else.
@@ -32,7 +33,7 @@ let
     }) { };
   };
 
-  pythonSet = nanopynix.pythonSetWith {
+  pythonSet = huggormLane.pythonSetWith {
     projectRoots = [ projectRoot ];
     inherit overlay;
   };
@@ -52,7 +53,7 @@ let
       ./modiff/src/modiff/__init__.py
     ];
   };
-  editableSet = nanopynix.pythonSetWith {
+  editableSet = huggormLane.pythonSetWith {
     projectRoots = [ editableRoot ];
     overlay = pySelf: _pyPrev: {
       modiff = pySelf.callPackage (ps.mkEditableProject {

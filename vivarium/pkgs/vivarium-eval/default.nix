@@ -1,12 +1,10 @@
 # The `vivarium` CLI, built on huggorm: run by name, phases, switch, ctl,
 # monitor, and `vivarium-mcp`. The package keeps the name `vivarium-eval`.
 #
-# On nanopynix's Python set rather than nixpkgs' python3Packages,
-# because huggorm is built there and one interpreter has to hold it,
-# `vivarium` and `vivarium_runner` together. `vivarium` and
-# `vivarium-runner` are lifted into that set from their own
-# pyproject.toml, as easykubenix does for `ekn`. The set moves out of
-# nanopynix with the rest of its packaging (nixidae/nixidae#866).
+# On huggorm's Python set rather than nixpkgs' python3Packages, because
+# one interpreter has to hold huggorm, `vivarium` and `vivarium_runner`
+# together. `vivarium` and `vivarium-runner` are lifted into that set
+# from their own pyproject.toml, as easykubenix does for `ekn`.
 #
 # Nothing a test needs depends on this. `mkTest` and every check use the
 # nixpkgs build of the runner, `vivarium-runner`, so `nix build` and
@@ -20,8 +18,9 @@ let
   inherit (pkgs) lib;
 
   # The umbrella's sources, handed on, as easykubenix does: from a store
-  # path nanopynix would otherwise find no umbrella and fetch its own.
-  nanopynix = import sources.nanopynix { inherit pkgs sources; };
+  # path huggorm would otherwise find no umbrella and fetch its own.
+  huggorm = import sources.huggorm { inherit pkgs sources; };
+  huggormLane = huggorm.lanes.${huggorm.lib.defaultLane};
   inherit ((import sources.nixvenv { inherit pkgs sources; }).lib) ps mkApp;
 
   projects = {
@@ -33,7 +32,7 @@ let
     vivarium-eval = ./.;
   };
 
-  pythonSet = nanopynix.lib.pythonSetWith {
+  pythonSet = huggormLane.pythonSetWith {
     projectRoots = lib.attrValues projects;
     overlay =
       pySelf: _pyPrev:
@@ -41,7 +40,7 @@ let
         _: projectRoot:
         pySelf.callPackage (ps.mkProject {
           inherit projectRoot;
-          inherit (nanopynix.lib.pythonSet) python;
+          python = huggormLane.python3;
         }) { }
       ) projects;
   };
