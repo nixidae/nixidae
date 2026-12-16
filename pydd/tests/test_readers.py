@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 
 from pydd.node._readers import (
+    NodeLockError,
     Resolution,
     berry_conditions,
     berry_patch,
@@ -125,20 +126,20 @@ def test_pnpm_alias() -> None:
 
 
 def test_yarn_berry_needs_its_integrity_file() -> None:
-    with pytest.raises(SystemExit, match="pydd-yarn-integrity"):
+    with pytest.raises(NodeLockError, match="pydd-yarn-integrity"):
         read(str(PROJECTS / "berry-hello"), "yarn.lock")
 
 
 def test_yarn_berry_without_a_hash_is_refused(tmp_path: Path) -> None:
     shutil.copytree(PROJECTS / "berry-hello", tmp_path, dirs_exist_ok=True)
     (tmp_path / "yarn-integrity.json").write_text("{}")
-    with pytest.raises(SystemExit, match="no hash for 8 packages"):
+    with pytest.raises(NodeLockError, match="no hash for 8 packages"):
         read(str(tmp_path), "yarn.lock", integrity=str(tmp_path / "yarn-integrity.json"))
 
 
 def test_an_unknown_yarn_berry_lock_version_is_refused(tmp_path: Path) -> None:
     (tmp_path / "package.json").write_text("{}")
-    with pytest.raises(SystemExit, match="has version 6"):
+    with pytest.raises(NodeLockError, match="has version 6"):
         read_berry(str(tmp_path), "__metadata:\n  version: 6\n  cacheKey: 8\n", {})
 
 
@@ -246,7 +247,7 @@ def test_one_copy_where_the_peers_agree(tmp_path: Path) -> None:
 
 
 def test_old_pnpm_lock_is_refused(tmp_path: Path) -> None:
-    with pytest.raises(SystemExit, match=r"version 6\.0"):
+    with pytest.raises(NodeLockError, match=r"version 6\.0"):
         read_pnpm(str(tmp_path), {"lockfileVersion": "6.0"})
 
 
@@ -272,7 +273,7 @@ def test_pnpm_patch_names_its_file(tmp_path: Path) -> None:
 
 def test_pnpm_patch_without_its_file_is_refused(tmp_path: Path) -> None:
     (tmp_path / "package.json").write_text("{}")
-    with pytest.raises(SystemExit, match="names its patch file"):
+    with pytest.raises(NodeLockError, match="names its patch file"):
         read_pnpm(str(tmp_path), pnpm_lock({"a@1.0.0": "x"}))
 
 
@@ -292,7 +293,7 @@ def test_members_keep_the_members_they_link_to() -> None:
 
 
 def test_an_unknown_member_is_refused() -> None:
-    with pytest.raises(SystemExit, match="no workspace member apps/nope"):
+    with pytest.raises(NodeLockError, match="no workspace member apps/nope"):
         read(str(PROJECTS / "pnpm-workspace"), "pnpm-lock.yaml", members=["apps/nope"])
 
 
@@ -301,5 +302,5 @@ def test_an_unknown_bun_lock_version_is_refused(tmp_path: Path) -> None:
     shutil.copytree(PROJECTS / "bun-native", tmp_path, dirs_exist_ok=True)
     lock = tmp_path / "bun.lock"
     lock.write_text(lock.read_text().replace('"lockfileVersion": 1', '"lockfileVersion": 9'))
-    with pytest.raises(SystemExit, match=r"bun\.lock has version 9"):
+    with pytest.raises(NodeLockError, match=r"bun\.lock has version 9"):
         read(str(tmp_path), "bun.lock")

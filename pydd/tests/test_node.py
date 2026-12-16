@@ -217,12 +217,12 @@ def test_install_scripts_in_a_cycle_are_refused() -> None:
     }
     menu = Menu("cycle", STORE, ".", STORE, STORE, STORE, STORE, [], {}, ["dev"], [])
     graph = Graph(Planner(KeepingWriter(), "x86_64-linux", None), menu, Lock.read(data, "x86_64-linux", "glibc", []))
-    with pytest.raises(SystemExit, match="cycle"):
+    with pytest.raises(_readers.NodeLockError, match="cycle"):
         graph.root([])
 
 
 def test_a_lock_of_version_one_is_refused() -> None:
-    with pytest.raises(SystemExit, match="version 1"):
+    with pytest.raises(_readers.NodeLockError, match="version 1"):
         Lock.read({"lockfileVersion": 1, "dependencies": {}}, "x86_64-linux", "glibc", [])
 
 
@@ -262,7 +262,7 @@ def test_a_git_dependency_and_a_replaced_source() -> None:
 
 
 def test_a_git_dependency_needs_its_hash() -> None:
-    with pytest.raises(SystemExit, match=r"isarray-2\.0\.5"):
+    with pytest.raises(_readers.NodeLockError, match=r"isarray-2\.0\.5"):
         plan("git-dep")
 
 

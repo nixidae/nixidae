@@ -182,7 +182,7 @@ class Lock:
     @classmethod
     def read(cls, data: dict[str, Any], system: str, libc: str, omit: list[str]) -> Lock:
         if data.get("lockfileVersion", 1) < 2 or "packages" not in data:
-            raise SystemExit(
+            raise _readers.NodeLockError(
                 "pydd.node.npm: the lock file has version 1, which names no install paths. "
                 "Run `npm install --package-lock-only` with npm 7 or newer, and commit the file."
             )
@@ -254,7 +254,7 @@ class Lock:
             if resolved is None:
                 if name in optional:
                     continue
-                raise SystemExit(f"pydd.node.npm: the lock gives {path or 'the project'} no {name}.")
+                raise _readers.NodeLockError(f"pydd.node.npm: the lock gives {path or 'the project'} no {name}.")
             found.append(resolved)
         return found
 
@@ -287,7 +287,7 @@ class Lock:
         """
         unknown = [member for member in members if member not in self.packages or "node_modules/" in member]
         if unknown:
-            raise SystemExit(f"pydd.node.npm: the lock holds no workspace member {', '.join(unknown)}.")
+            raise _readers.NodeLockError(f"pydd.node.npm: the lock holds no workspace member {', '.join(unknown)}.")
         kept: set[str] = set()
         stack = ["", *members]
         while stack:
@@ -466,7 +466,7 @@ class Graph:
         entry = self.lock.packages[path]
         url, integrity = entry["resolved"], entry.get("integrity")
         if integrity is None:
-            raise SystemExit(
+            raise _readers.NodeLockError(
                 f"pydd.node.npm: {path} comes from {url}, and the lock holds no hash of it. "
                 "npm-lockfile-fix writes the missing hashes into a lock."
             )
@@ -478,14 +478,14 @@ class Graph:
         resolved: str = entry["resolved"]
         url = hosted_archive(resolved)
         if url is None:
-            raise SystemExit(
+            raise _readers.NodeLockError(
                 f"pydd.node.npm: {path} comes from {resolved}. pydd fetches a git dependency "
                 "from GitHub, GitLab or sourcehut, by its commit. Give the package as "
                 "`overrides.<name>.src`."
             )
         key = f"{name_of(path, entry)}-{entry.get('version', '0')}"
         if key not in self.menu.hashes:
-            raise SystemExit(
+            raise _readers.NodeLockError(
                 f"pydd.node.npm: {path} comes from {resolved}. Give its hash as "
                 f'`outputHashes."{key}"`. `nix store prefetch-file --unpack {url}` prints it.'
             )
@@ -508,7 +508,7 @@ class Graph:
             node = self.archive(path)
             return node.output(), [node], []
         if "://" in resolved:
-            raise SystemExit(
+            raise _readers.NodeLockError(
                 f"pydd.node.npm: {path} comes from {resolved}. pydd fetches packages from a "
                 "registry, from GitHub, GitLab or sourcehut, and from the project's own files."
             )
@@ -520,7 +520,7 @@ class Graph:
             return self.nodes[path]
         if path in self.planning:
             cycle = " -> ".join([*self.planning[self.planning.index(path) :], path])
-            raise SystemExit(f"pydd.node.npm: install scripts depend on each other in a cycle: {cycle}")
+            raise _readers.NodeLockError(f"pydd.node.npm: install scripts depend on each other in a cycle: {cycle}")
         self.planning.append(path)
         entry = self.lock.packages[path]
         tarball, inputs, srcs = self.tarball(path)
@@ -534,7 +534,7 @@ class Graph:
             closure = self.lock.closure(path)
             for dep in closure:
                 if not self.lock.is_package(dep):
-                    raise SystemExit(
+                    raise _readers.NodeLockError(
                         f"pydd.node.npm: the install script of {path} needs {dep}, which is not a package."
                     )
                 node = self.package(dep)
@@ -626,6 +626,14 @@ class Graph:
 
 
 def main() -> int:
+    try:
+        _plan()
+    except _readers.NodeLockError as error:
+        raise SystemExit(str(error)) from error
+    return 0
+
+
+def _plan() -> None:
     planner = Planner.from_environ()
     menu = Menu(**planner.menu)
     if menu.lockfile == "package-lock.json":
@@ -640,4 +648,3 @@ def main() -> int:
     if menu.members is not None:
         lock.only(menu.members)
     planner.submit(Graph(planner, menu, lock).root(menu.scripts))
-    return 0

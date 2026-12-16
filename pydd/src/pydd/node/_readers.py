@@ -39,11 +39,18 @@ type Document = dict[str, Any]
 type Entry = dict[str, Any]
 
 
+class NodeLockError(Exception):
+    """A lock or a `package.json` that the npm lane does not read.
+
+    `pydd.node._npm.main` exits with the message; a library caller catches it.
+    """
+
+
 def find_lock(directory: str) -> str:
     for name in LOCKS:
         if Path(directory, name).is_file():
             return name
-    raise SystemExit(f"pydd.node.npm: {directory} holds none of {', '.join(LOCKS)}.")
+    raise NodeLockError(f"pydd.node.npm: {directory} holds none of {', '.join(LOCKS)}.")
 
 
 def manifest(directory: str, path: str) -> Document:
@@ -148,7 +155,7 @@ class Graph:
             if importer in kept:
                 continue
             if importer not in self.importers:
-                raise SystemExit(f"pydd.node.npm: the lock holds no workspace member {importer}.")
+                raise NodeLockError(f"pydd.node.npm: the lock holds no workspace member {importer}.")
             kept.add(importer)
             for refs in self.importers[importer].values():
                 for name, ref in refs.items():
@@ -254,7 +261,7 @@ def hoist(graph: Graph, directory: str, scripted: set[str]) -> dict[str, Entry]:
                     place,
                 )
             if place in layout:
-                raise SystemExit(f"pydd.node.npm: {path or 'the project'} needs two packages named {name}.")
+                raise NodeLockError(f"pydd.node.npm: {path or 'the project'} needs two packages named {name}.")
             layout[place] = target
             if target.startswith("link:"):
                 packages[place] = {"resolved": target.removeprefix("link:"), "link": True}
@@ -349,7 +356,7 @@ def pnpm_importer(importer: Document) -> dict[str, dict[str, Ref]]:
 def read_pnpm(directory: str, data: Document) -> tuple[Graph, set[str]]:
     version = str(data.get("lockfileVersion", ""))
     if not version.startswith("9."):
-        raise SystemExit(
+        raise NodeLockError(
             f"pydd.node.npm: pnpm-lock.yaml has version {version}. pydd reads version 9, of pnpm 9 and later."
         )
     settings: Document = {}
@@ -374,7 +381,7 @@ def read_pnpm(directory: str, data: Document) -> tuple[Graph, set[str]]:
         if f"{name}@{peel(ref)}" in patched:
             patch = patches.get(f"{name}@{peel(ref)}", patches.get(name))
             if patch is None:
-                raise SystemExit(
+                raise NodeLockError(
                     f"pydd.node.npm: pnpm-lock.yaml patches {name}@{peel(ref)}, and neither "
                     "pnpm-workspace.yaml nor package.json names its patch file."
                 )
@@ -434,7 +441,7 @@ def read_bun(directory: str, text: str) -> tuple[dict[str, Entry], set[str]]:
     data = json.loads(re.sub(r",(\s*[}\]])", r"\1", text))
     version = data.get("lockfileVersion")
     if version not in BUN_LOCK_VERSIONS:
-        raise SystemExit(
+        raise NodeLockError(
             f"pydd.node.npm: bun.lock has version {version}. pydd reads versions 0 and 1, of bun 1.2 and later."
         )
     workspaces: dict[str, Document] = data["workspaces"]
@@ -454,7 +461,9 @@ def read_bun(directory: str, text: str) -> tuple[dict[str, Entry], set[str]]:
             packages[path] = {"resolved": ref.removeprefix("workspace:"), "link": True}
             continue
         if len(value) != 4 or not isinstance(value[1], str):
-            raise SystemExit(f"pydd.node.npm: bun.lock gives {key} as {value[0]}. pydd reads packages from a registry.")
+            raise NodeLockError(
+                f"pydd.node.npm: bun.lock gives {key} as {value[0]}. pydd reads packages from a registry."
+            )
         _, registry, meta, integrity = value
         entry: Entry = {
             "name": name,
@@ -593,7 +602,7 @@ def parse_berry(text: str) -> dict[str, Document]:
             key, sep, rest = body.partition(":")
             rest = sep + rest
         if not rest.startswith(":"):
-            raise SystemExit(f"pydd.node.npm: yarn.lock has a line that pydd does not read: {line!r}")
+            raise NodeLockError(f"pydd.node.npm: yarn.lock has a line that pydd does not read: {line!r}")
         value = rest[1:].strip()
         while stack and stack[-1][0] >= indent:
             stack.pop()
@@ -605,7 +614,7 @@ def parse_berry(text: str) -> dict[str, Document]:
             stack = [(0, block)]
             continue
         if not stack:
-            raise SystemExit(f"pydd.node.npm: yarn.lock has a line that pydd does not read: {line!r}")
+            raise NodeLockError(f"pydd.node.npm: yarn.lock has a line that pydd does not read: {line!r}")
         parent = stack[-1][1]
         if value:
             parent[key] = berry_scalar(value)
@@ -643,7 +652,7 @@ class Resolution:
             pattern,
         )
         if match is None:
-            raise SystemExit(f"pydd.node.npm: package.json has a resolution that pydd does not read: {pattern}")
+            raise NodeLockError(f"pydd.node.npm: package.json has a resolution that pydd does not read: {pattern}")
         return cls(match["name"], match["range"], reference, match["parent"], match["prange"])
 
     def rewrite(self, parent: tuple[str, str], name: str, spec: str) -> str | None:
@@ -675,7 +684,7 @@ def berry_conditions(text: str) -> dict[str, list[str]]:
         keys = {key for key, _, _ in choices}
         key = keys.pop()
         if keys or key not in ("os", "cpu", "libc") or key in fields or any(not sep for _, sep, _ in choices):
-            raise SystemExit(f"pydd.node.npm: yarn.lock has the condition {text!r}, which pydd does not read.")
+            raise NodeLockError(f"pydd.node.npm: yarn.lock has the condition {text!r}, which pydd does not read.")
         fields[key] = [value for _, _, value in choices]
     return fields
 
@@ -689,7 +698,7 @@ def berry_patch(name: str, reference: str) -> tuple[str, str | None]:
     source, _, paths = body.partition("#")
     files = [path for path in paths.split("&") if not BUILTIN_PATCH.match(path)]
     if len(files) > 1 or any(not path.startswith("~/") for path in files):
-        raise SystemExit(
+        raise NodeLockError(
             f"pydd.node.npm: yarn.lock patches {name} with {paths}. pydd applies one patch "
             "file from the project (`~/...`), and leaves out Yarn's own (`builtin<...>`)."
         )
@@ -713,7 +722,7 @@ def read_berry(directory: str, text: str, integrity: dict[str, Document]) -> Gra
     blocks = parse_berry(text)
     metadata = blocks.pop("__metadata", {})
     if str(metadata.get("version")) not in BERRY_LOCK_VERSIONS:
-        raise SystemExit(
+        raise NodeLockError(
             f"pydd.node.npm: yarn.lock has version {metadata.get('version')}. pydd reads "
             f"versions {' and '.join(BERRY_LOCK_VERSIONS)}, of Yarn 4."
         )
@@ -740,7 +749,7 @@ def read_berry(directory: str, text: str, integrity: dict[str, Document]) -> Gra
                 break
         block = blocks.get(f"{name}@{spec}")
         if block is None:
-            raise SystemExit(f"pydd.node.npm: yarn.lock has no entry for {name}@{spec}, a dependency of {parent}.")
+            raise NodeLockError(f"pydd.node.npm: yarn.lock has no entry for {name}@{spec}, a dependency of {parent}.")
         target: str = block["resolution"]
         return f"link:{members[target]}" if target in members else target
 
@@ -752,7 +761,7 @@ def read_berry(directory: str, text: str, integrity: dict[str, Document]) -> Gra
             locator, patch = berry_patch(name, reference)
             name, reference = berry_ident(locator)
         if not reference.startswith("npm:"):
-            raise SystemExit(
+            raise NodeLockError(
                 f"pydd.node.npm: yarn.lock resolves {locator}. pydd reads packages from a registry "
                 "(`npm:`), workspace members and patches of those."
             )
@@ -797,7 +806,7 @@ def read_berry(directory: str, text: str, integrity: dict[str, Document]) -> Gra
             libc=platform.get("libc"),
         )
     if missing:
-        raise SystemExit(
+        raise NodeLockError(
             f"pydd.node.npm: the integrity file has no hash for {len(missing)} packages of yarn.lock, "
             f"{', '.join(sorted(missing)[:5])} and more. Run `pydd-yarn-integrity` in the project."
         )
@@ -888,7 +897,7 @@ def read(
                     entry["hasInstallScript"] = True
         case "yarn.lock" if is_berry(text):
             if integrity is None:
-                raise SystemExit(
+                raise NodeLockError(
                     "pydd.node.npm: yarn.lock is a lock of Yarn 2 or newer. Its checksums are of Yarn's own "
                     "zip archives, so pydd takes npm's hashes from an integrity file: run "
                     "`pydd-yarn-integrity` in the project, and pass the file as `yarnIntegrity`."
@@ -903,6 +912,6 @@ def read(
                 graph.only(members)
             packages = hoist(graph, directory, set(scripts))
         case _:
-            raise SystemExit(f"pydd.node.npm: pydd reads no lock named {lock}.")
+            raise NodeLockError(f"pydd.node.npm: pydd reads no lock named {lock}.")
     mark(packages)
     return packages
