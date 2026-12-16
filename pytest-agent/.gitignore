@@ -1,0 +1,20 @@
+# Default-deny at the top level: a new file or directory here stays
+# untracked until it is named below.
+/*
+!/.gitignore
+!/LICENSE
+!/README.md
+!/SKILL.md
+!/TODO.md
+!/ci/
+!/default.nix
+!/flake.lock
+!/flake.nix
+!/mypy.ini
+!/nix/
+!/pyproject.toml
+!/ruff-strict.toml
+!/ruff.toml
+!/shell.nix
+!/src/
+!/tests/

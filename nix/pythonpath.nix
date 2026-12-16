@@ -18,7 +18,7 @@ let
     # nixidae/nixidae#866: the beartype shim reaches subprocesses this way.
     "nanopynix/nanopynix-testing/src/nanopynix_testing/beartype_hook.py" = "#866";
     # pytest-agent supports a run from PYTHONPATH with no install metadata.
-    "nanopynix/pytest-agent/tests/conftest.py" = "a supported install mode";
+    "pytest-agent/tests/conftest.py" = "a supported install mode";
   };
   pattern = ''(^|[^A-Za-z0-9_])PYTHONPATH("\]?)?[[:space:]]*=[^=]|(^|[^A-Za-z0-9_])PYTHONPATH"[[:space:]]*:|setenv\("PYTHONPATH"'';
 in

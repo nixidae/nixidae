@@ -7,6 +7,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+
 from pytest_agent._history import (
     MAX_LABEL_CHARS,
     RUN_LOCK_NAME,

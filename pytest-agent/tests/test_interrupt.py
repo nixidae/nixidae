@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pytest
 from conftest import WAIT_TIMEOUT, running_pytest, wait_until
+
 from pytest_agent._runtime import MAX_STUCK_DUMPS
 
 HANGING_TEST = """

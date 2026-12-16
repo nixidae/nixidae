@@ -56,6 +56,10 @@ rec {
   # the derivations it rebuilds. On huggorm's set.
   modiff = import sources.modiff { inherit pkgs sources system; };
 
+  # The pytest plugin for runs an agent drives. No Nix and no nixidae
+  # dependency of its own.
+  pytest-agent = import sources.pytest-agent { inherit pkgs sources system; };
+
   # NixOS integration tests on User-Mode Linux, so a guest is a process and a
   # test is a derivation that passes or fails.
   vivarium = import sources.vivarium { inherit pkgs sources; };
@@ -133,6 +137,7 @@ rec {
         pydd
         pynix-review
         pynixd
+        pytest-agent
         vivarium
         ;
     };
@@ -164,6 +169,7 @@ rec {
       "pydd"
       "pynix-review"
       "pynixd"
+      "pytest-agent"
       "vivarium"
     ];
     wired = [
@@ -178,6 +184,7 @@ rec {
       "pydd"
       "pynix-review"
       "pynixd"
+      "pytest-agent"
       "vivarium"
     ];
     documented = [

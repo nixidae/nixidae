@@ -34,6 +34,7 @@ from collections.abc import Callable, Generator, Sequence
 from pathlib import Path
 
 import pytest
+
 from pytest_agent._entry_points import plugin_registered_via_entry_points
 from pytest_agent._harness_detect import HARNESS_ENV_VARS
 

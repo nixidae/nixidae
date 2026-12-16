@@ -12,6 +12,7 @@ from typing import Any
 
 import conftest
 import pytest
+
 from pytest_agent._capture import MAX_NOTE_CHARS
 
 

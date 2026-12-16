@@ -25,6 +25,7 @@ from typing import Any
 
 import pytest
 from conftest import WAIT_TIMEOUT, run_cli, running_pytest, wait_until
+
 from pytest_agent._history import create_run_lock
 from pytest_agent._records import QueryError
 from pytest_agent._watch import (

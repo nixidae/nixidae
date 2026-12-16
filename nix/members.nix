@@ -99,6 +99,15 @@
       root = "pynixd.packages.default";
     };
   };
+  # Moved out of nanopynix/pytest-agent. The filter keeps its history.
+  pytest-agent = {
+    repo = "nixidae/pytest-agent";
+    package = {
+      flake = "default";
+      root = "pytest-agent.packages.default";
+    };
+    filter = ":rev(<=169bc76e5ba295acca6346dfa3eb66829ee13a74:/nanopynix/pytest-agent,_:/pytest-agent)";
+  };
   vivarium = {
     repo = "nixidae/vivarium";
     package = {

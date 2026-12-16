@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import pytest
+
 from pytest_agent._harness_detect import HARNESS_ENV_VARS, detect_agent_harness
 
 

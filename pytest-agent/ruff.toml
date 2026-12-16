@@ -1,0 +1,11 @@
+extend = "nix/shared/ruff.toml"
+
+# `requires-python` is 3.11.
+target-version = "py311"
+
+[lint.isort]
+known-first-party = ["pytest_agent"]
+
+[lint.per-file-ignores]
+# The suite inspects private implementation state on purpose.
+"tests/**" = ["SLF001"]

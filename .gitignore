@@ -35,6 +35,7 @@
 !/pydd/
 !/pynix-review/
 !/pynixd/
+!/pytest-agent/
 !/vivarium/
 
 # Only the committed settings, personal instructions and the mods every

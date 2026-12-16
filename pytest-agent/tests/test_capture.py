@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from typing import cast
 
 import pytest
+
 from pytest_agent._capture import (
     MAX_NAME_BYTES,
     MAX_NODEID_DISPLAY_CHARS,

@@ -5,6 +5,7 @@ from types import SimpleNamespace
 from typing import cast
 
 import pytest
+
 from pytest_agent._crash import (
     MAX_FRAMES,
     crash_from_report,

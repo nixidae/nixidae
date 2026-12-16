@@ -1,0 +1,12 @@
+extend = "nix/shared/ruff-strict.toml"
+
+[lint]
+# The rules nanopynix's strict config held this code to, which the shared
+# one does not select.
+extend-select = ["PLR0913", "PLW0603", "SLF001"]
+# pytest-agent is a CLI whose job is to print (`pytest-agent show`,
+# `last-failures`, `digest`), so print() is its interface.
+ignore = ["T20"]
+
+[lint.per-file-ignores]
+"tests/**" = ["SLF001"]

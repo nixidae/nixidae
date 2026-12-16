@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+
 from pytest_agent._history import create_run_lock, write_run_meta
 from pytest_agent._query import run
 

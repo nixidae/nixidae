@@ -8,6 +8,7 @@ import time
 from pathlib import Path, PurePosixPath
 
 import pytest
+
 from pytest_agent._pipe_guard import find_banned_pipe_reader
 
 # Keeps a reader alive on stdin until the write end is closed, so the /proc

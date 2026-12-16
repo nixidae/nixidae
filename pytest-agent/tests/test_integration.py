@@ -9,6 +9,7 @@ from pathlib import Path
 
 import conftest
 import pytest
+
 from pytest_agent._runtime import DEFAULT_MAX_TERMINAL_SUMMARY_LINES, coverage_total
 
 # The PYTHONPATH wiring and harness-env-var cleanup these subprocess runs
