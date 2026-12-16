@@ -1,11 +1,12 @@
 {
-  # Where every dependency lives. nix/sources.nix says how it finds them.
-  sources ? import ./nix/sources.nix,
+  # pynix's sources: this project is part of pynix, and pynix's default.nix
+  # calls it with its own arguments.
+  sources ? import ../nix/sources.nix,
   system ? builtins.currentSystem,
   pkgs ? import sources.nixpkgs {
     inherit system;
     config = { };
-    overlays = [ (import ./nix/shared/nix-master.nix sources.nix-master) ];
+    overlays = [ (import ../nix/shared/nix-master.nix sources.nix-master) ];
   },
 }:
 let

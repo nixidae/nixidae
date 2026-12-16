@@ -49,8 +49,9 @@ rec {
 
   nixkube = import sources.nixkube { inherit pkgs sources system; };
 
-  # What a nixpkgs change rebuilds, for a review bot. On huggorm's set.
-  pynix-review = import sources.pynix-review { inherit pkgs sources system; };
+  # What a nixpkgs change rebuilds, for a review bot. A part of pynix, kept
+  # here by name for its users (croshome) and for the docs site.
+  inherit (pynix) pynix-review;
 
   # A module configuration edited live: the options an edit changes, and
   # the derivations it rebuilds. On huggorm's set.
@@ -135,7 +136,6 @@ rec {
         nixvenv
         pydd
         pynix
-        pynix-review
         pynixd
         pytest-agent
         vivarium
@@ -167,7 +167,6 @@ rec {
       "nixvenv"
       "pydd"
       "pynix"
-      "pynix-review"
       "pynixd"
       "pytest-agent"
       "vivarium"
@@ -182,7 +181,6 @@ rec {
       "nixkube"
       "pydd"
       "pynix"
-      "pynix-review"
       "pynixd"
       "pytest-agent"
       "vivarium"
@@ -197,7 +195,6 @@ rec {
       "nixvenv"
       "pydd"
       "pynix"
-      "pynix-review"
       "pynixd"
       "vivarium"
     ];

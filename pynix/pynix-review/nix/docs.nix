@@ -23,12 +23,13 @@ stdenvNoCC.mkDerivation {
   version = "0";
 
   # `docs/index.md` includes the README.
+  # Rooted at pynix, whose shared Sphinx settings `docs/conf.py` reads.
   src = lib.fileset.toSource {
-    root = ../.;
+    root = ../..;
     fileset = lib.fileset.unions [
       ../README.md
       ../docs
-      ../nix/shared/sphinx_shared.py
+      ../../nix/shared/sphinx_shared.py
     ];
   };
 
@@ -36,6 +37,7 @@ stdenvNoCC.mkDerivation {
 
   buildPhase = ''
     runHook preBuild
+    cd pynix-review
     NIXIDAE_DOCS_OFFLINE=1 sphinx-build -b html docs "$out" -W
     runHook postBuild
   '';

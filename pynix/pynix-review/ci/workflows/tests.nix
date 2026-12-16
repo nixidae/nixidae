@@ -1,8 +1,9 @@
-# The test workflow, as a value. nixidae renders it to
-# `.github/workflows/pynix-review-tests.yml`, with pynix-review as the working directory of
-# every step. Tests run only in nixidae. nixidae/nixidae#4.
+# pynix-review's test workflow, as a value. pynix names it `review-tests`, so
+# nixidae renders it to `.github/workflows/pynix-review-tests.yml`, with pynix
+# as the working directory of every step. Tests run only in nixidae.
+# nixidae/nixidae#4.
 {
-  name = "tests";
+  name = "pynix-review tests";
 
   on = {
     pull_request = null;
@@ -25,7 +26,7 @@
       }
       {
         name = "Run the checks";
-        run = "nix build --file . --no-link --print-build-logs --keep-going checks.pytest checks.lint checks.format checks.types";
+        run = "nix build --file . --no-link --print-build-logs --keep-going pynix-review.checks.pytest pynix-review.checks.lint pynix-review.checks.format pynix-review.checks.types";
       }
     ];
   };

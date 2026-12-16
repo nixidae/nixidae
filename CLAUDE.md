@@ -1,6 +1,6 @@
 # nixidae
 
-One repository, sixteen sources (`nix/members.nix`): fifteen projects and `dotgithub`, the organisation's `.github` repository. josh exports each source to its own repository on every push to `main`, with the source's original commit hashes. nixidae/nixidae#4.
+One repository, fifteen sources (`nix/members.nix`): fourteen projects and `dotgithub`, the organisation's `.github` repository. josh exports each source to its own repository on every push to `main`, with the source's original commit hashes. nixidae/nixidae#4.
 
 This is the only shared instruction file. Shared rules first, then one section per source under **Sources**. A source with no section has no rules of its own.
 
@@ -328,11 +328,11 @@ Run from `nixkube/`.
 
 ## pynix-review
 
-What a nixpkgs change rebuilds, layered by depth, with Hydra's build times; for review bots (aid's `prreview`). nixidae/nixidae#1210.
+What a nixpkgs change rebuilds, layered by depth, with Hydra's build times; for review bots (aid's `prreview`). nixidae/nixidae#1210. A part of pynix, in `pynix/pynix-review/`, exported with it; on huggorm's set, with no pynix project in it.
 
 ### Gates and commands
 
-Run from `pynix-review/`: `nix-shell --run 'python3 -m pytest'`, `ruff check`, `ruff format --check`, `zuban mypy`. The shell's `pynix-review` is the working tree, rebuilt on entry.
+Run from `pynix/pynix-review/`: `nix-shell --run 'python3 -m pytest'`, `ruff check`, `ruff format --check`, `zuban mypy`. From `pynix/`: `nix build --file . pynix-review.checks.{pytest,lint,format,types}`. The shell's `pynix-review` is the working tree, rebuilt on entry.
 
 - A live run: `pynix-review diff --before <dir|tarball URL> --after <...> --attrs FILE [--build-times [--hydra]] [--out DIR]`. stdout: `bundle.json`, or with `--out` the paths of `bundle.json`, `bundle.schema.json`, `changed.dot` and `changed.url` plus the view link (dreampuf.github.io/GraphvizOnline, the DOT percent-encoded in the fragment; the browser renders it and never sends the fragment). `bundle.Bundle` is the contract; a change to its shape bumps `FORMAT`. Tarball URLs, not paths: a tree another process fetched lives in that Nix's git cache, not on disk, and a `dummy://` store cannot read it.
 - `pynix-review plan bundle.json [--budget 3600] [--untimed-seconds 60]`: `plan.py`, pure. Picks a set that holds every changed input of its members, so it builds exactly itself, depth by depth and cheapest first within the budget; prints `drv^*` installables.

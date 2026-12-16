@@ -3,7 +3,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "nix" / "shared"))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent / "nix" / "shared"))
 
 from sphinx_shared import (
     author as author,

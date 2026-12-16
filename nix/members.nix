@@ -87,13 +87,6 @@
     };
     filter = ":rev(<=783b087944c56c6d330c7e6cf9e930edefd55315:/nanopynix,_:/pynix)";
   };
-  pynix-review = {
-    repo = "nixidae/pynix-review";
-    package = {
-      flake = "default";
-      root = "pynix-review.packages.default";
-    };
-  };
   pynixd = {
     repo = "nixidae/pynixd";
     package = {

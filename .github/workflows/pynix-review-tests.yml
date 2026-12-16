@@ -2,7 +2,7 @@
 # Edit the source's ciTestWorkflows, then run: nix run --file . ci-workflow-update
 defaults:
   run:
-    working-directory: pynix-review
+    working-directory: pynix
 jobs:
   checks:
     runs-on: ubuntu-24.04
@@ -37,7 +37,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - name: Run the checks
-      run: nix build --file . --no-link --print-build-logs --keep-going checks.pytest checks.lint checks.format checks.types
+      run: nix build --file . --no-link --print-build-logs --keep-going pynix-review.checks.pytest pynix-review.checks.lint pynix-review.checks.format pynix-review.checks.types
   delete-scratch-branch:
     if: always() && startsWith(github.ref, 'refs/heads/ci/')
     needs:
@@ -52,8 +52,8 @@ jobs:
       run: gh api --method DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$GITHUB_REF_NAME"
       working-directory: .
     timeout-minutes: 5
-name: 'pynix-review: tests'
+name: 'pynix: pynix-review tests'
 'on':
   schedule:
-  - cron: 10 5 * * *
+  - cron: 32 4 * * *
   workflow_dispatch: null
