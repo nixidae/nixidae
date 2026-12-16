@@ -9,9 +9,11 @@
   },
 }:
 let
-  # nanopynix's set resolves `kr8s` to the fork, through ./nix/kr8s.nix.
-  nanopynix = import sources.nanopynix { inherit pkgs sources system; };
   inherit ((import sources.nixvenv { inherit pkgs sources; }).lib) ps nixvenv;
+  python = pkgs.python3;
+  # The fork nixidae pins. A nixpkgs package of nixidae's own and not the
+  # tree's, so the set lifts it as a root rather than looking it up by name.
+  kr8s = python.pkgs.callPackage ./nix/kr8s.nix { src = sources.kr8s; };
 
   /*
     The `kappy/` project directory, copied alone. A set leaves out of the
@@ -44,9 +46,16 @@ let
     }) { };
   };
 
-  pythonSet = nanopynix.lib.pythonSetWith {
-    projectRoots = [ projectRoot ];
-    inherit overlay;
+  pythonSet = ps.mkPythonSet {
+    inherit python overlay;
+    nixpkgsRoots = [
+      kr8s
+    ]
+    ++ ps.nixpkgsRootsFor {
+      inherit python;
+      projectRoots = [ projectRoot ];
+      exclude = [ "kr8s" ];
+    };
   };
 
   # The environment the tests and the shell run in: kappy's closure and its
