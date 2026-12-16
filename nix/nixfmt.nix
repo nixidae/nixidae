@@ -8,8 +8,8 @@ let
   # files do not parse on purpose. nanopynix/treefmt.toml says more.
   # pynix's completion fixtures: some files do not parse or evaluate on purpose.
   excluded = [
-    "nanopynix/pynix-lsp/tests/test_lsp"
-    "nanopynix/pynix/completions/fixtures"
+    "pynix/pynix-lsp/tests/test_lsp"
+    "pynix/pynix/completions/fixtures"
   ];
 
   files = lib.fileset.difference (lib.fileset.intersection (lib.fileset.gitTracked ../.) (

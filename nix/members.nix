@@ -60,13 +60,6 @@
       root = "modiff.packages.default";
     };
   };
-  nanopynix = {
-    repo = "nixidae/nanopynix";
-    package = {
-      flake = "default";
-      root = "nanopynix.packages.default";
-    };
-  };
   nixkube = {
     repo = "nixidae/nixkube";
     package = {
@@ -84,6 +77,15 @@
       flake = "default";
       root = "pydd.packages.default";
     };
+  };
+  # The folder was `nanopynix/`. The filter keeps its history.
+  pynix = {
+    repo = "nixidae/pynix";
+    package = {
+      flake = "default";
+      root = "pynix.packages.default";
+    };
+    filter = ":rev(<=783b087944c56c6d330c7e6cf9e930edefd55315:/nanopynix,_:/pynix)";
   };
   pynix-review = {
     repo = "nixidae/pynix-review";

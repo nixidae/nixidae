@@ -40,7 +40,7 @@ rec {
   # give itself, so the two builds are the same derivations.
   pynixd = import sources.pynixd { inherit pkgs sources; };
 
-  nanopynix = import sources.nanopynix { inherit pkgs sources system; };
+  pynix = import sources.pynix { inherit pkgs sources system; };
 
   easykubenix = import sources.easykubenix { inherit pkgs sources system; };
 
@@ -106,7 +106,7 @@ rec {
       )
       havsorm
       ;
-  }) nanopynix.lanes;
+  }) pynix.lanes;
 
   ghanix = import sources.ghanix { inherit pkgs sources; };
 
@@ -131,10 +131,10 @@ rec {
         huggorm
         kappy
         modiff
-        nanopynix
         nixkube
         nixvenv
         pydd
+        pynix
         pynix-review
         pynixd
         pytest-agent
@@ -163,10 +163,10 @@ rec {
       "huggorm"
       "kappy"
       "modiff"
-      "nanopynix"
       "nixkube"
       "nixvenv"
       "pydd"
+      "pynix"
       "pynix-review"
       "pynixd"
       "pytest-agent"
@@ -179,9 +179,9 @@ rec {
       "huggorm"
       "kappy"
       "modiff"
-      "nanopynix"
       "nixkube"
       "pydd"
+      "pynix"
       "pynix-review"
       "pynixd"
       "pytest-agent"
@@ -193,10 +193,10 @@ rec {
       "havsorm"
       "huggorm"
       "kappy"
-      "nanopynix"
       "nixkube"
       "nixvenv"
       "pydd"
+      "pynix"
       "pynix-review"
       "pynixd"
       "vivarium"
@@ -218,10 +218,10 @@ rec {
             havsorm
             huggorm
             kappy
-            nanopynix
             nixkube
             nixvenv
             pydd
+            pynix
             pynix-review
             pynixd
             vivarium
@@ -240,10 +240,10 @@ rec {
             havsorm = "Salt states, pillar and reactors written in Nix.";
             huggorm = "Nix from Python: libstore, libexpr and libflake through nanobind.";
             kappy = "The apply engine of easykubenix, as a library.";
-            nanopynix = "pynix, a Nix CLI in Python.";
             nixkube = "A Nix store in Kubernetes pods, through CSI and NRI.";
             nixvenv = "A real Python venv from nixpkgs packages.";
             pydd = "Dynamic derivations, planned in Python.";
+            pynix = "pynix, a Nix CLI in Python.";
             pynix-review = "What a nixpkgs change rebuilds, layered by depth.";
             pynixd = "A Nix daemon in Python.";
             vivarium = "NixOS integration tests that need no KVM.";

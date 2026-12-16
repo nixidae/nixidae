@@ -239,11 +239,11 @@ Run from `modiff/`: `nix-shell --run 'pytest; ruff check; ruff format --check; z
 - The walk compares only what the base evaluated. Nothing modiff does may force a base value: `count_forced` of the base stays constant through every action (`tests/test_engine.py`, the widening tests).
 - Textual draws on stderr: never pipe the TUI or send its stderr to `/dev/null`. Drive it in a pymux pane; read it by image.
 
-## nanopynix
+## pynix
 
 ### Gates and commands
 
-Run from `nanopynix/`, in its dev shell.
+Run from `pynix/`, in its dev shell.
 
 - `timeout 1200 pytest`: every suite (`testpaths` in `pytest.ini`). `pytest tests` is the self-checks and static gates alone.
 - Coverage: `timeout 1200 pytest --cov --cov-report=term-missing --cov-report=`. A spawned interpreter takes part through `nanopynix_testing`'s `sitecustomize.py`. pytest-agent writes the ~88-line table to `.pytest-agent/runs-NNNN/reports.txt` and prints only the total; read that file, or pass `--agent-max-summary-lines=0`. Never re-run with another reporter.

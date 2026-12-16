@@ -2,7 +2,7 @@
 # Edit the source's ciTestWorkflows, then run: nix run --file . ci-workflow-update
 defaults:
   run:
-    working-directory: nanopynix
+    working-directory: pynix
 jobs:
   cases:
     outputs:
@@ -494,7 +494,7 @@ jobs:
       matrix:
         version: ${{ fromJson(needs.cases.outputs.cases)['ubsan'] }}
     timeout-minutes: 180
-name: 'nanopynix: On schedule'
+name: 'pynix: On schedule'
 'on':
   schedule:
   - cron: 17 3 * * *

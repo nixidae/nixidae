@@ -2,7 +2,7 @@
 # Edit the source's ciTestWorkflows, then run: nix run --file . ci-workflow-update
 defaults:
   run:
-    working-directory: nanopynix
+    working-directory: pynix
 jobs:
   delete-scratch-branch:
     if: always() && startsWith(github.ref, 'refs/heads/ci/')
@@ -86,12 +86,12 @@ jobs:
         name: experiment-${{ inputs.experiment }}-${{ strategy.job-index }}
         path: |
           /tmp/core.*
-          nanopynix/.pytest-agent/
+          pynix/.pytest-agent/
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(inputs.matrix) }}
     timeout-minutes: 170
-name: 'nanopynix: Experiment'
+name: 'pynix: Experiment'
 'on':
   workflow_dispatch:
     inputs:
