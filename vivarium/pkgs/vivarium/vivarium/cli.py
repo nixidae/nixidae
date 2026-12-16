@@ -659,29 +659,17 @@ async def phases(args: argparse.Namespace) -> int:
 def watch(args: argparse.Namespace) -> int:
     """`monitor`: follow a run until its verdict; the exit status."""
     out = monitor.directory_of(args.target)
-    socket = places.socket(out, SOCKET)
-    options = {"as_json": args.json, "quiet": args.quiet, "until_pause": not args.through_pauses}
     try:
-        arrival = anyio.run(monitor.wait_for_run, out, args.wait, monitor.Watch(**options))
-        if arrival is monitor.Arrival.GONE:
-            return Exit.NO_VERDICT
-        if arrival is monitor.Arrival.NEVER:
-            print(
-                f"[vivarium] no run in {out} after {args.wait:g}s: no events.jsonl",
-                file=sys.stderr,
-                flush=True,
+        return anyio.run(
+            functools.partial(
+                monitor.watch_run,
+                out,
+                wait=args.wait,
+                as_json=args.json,
+                quiet=args.quiet,
+                until_pause=not args.through_pauses,
             )
-            return Exit.NO_RUN
-        try:
-            return anyio.run(functools.partial(monitor.follow, socket, **options))
-        except (FileNotFoundError, ConnectionRefusedError, WatchRefused):
-            # No `watch` here: `--no-control`, an older runner, or a run
-            # gone without removing its socket. Follow what it writes.
-            pass
-        if not (out / "events.jsonl").exists():
-            print(f"[vivarium] no run in {out}: no events.jsonl", file=sys.stderr, flush=True)
-            return Exit.NO_RUN
-        return anyio.run(functools.partial(monitor.follow_file, out, **options))
+        )
     except KeyboardInterrupt:
         return 130
 

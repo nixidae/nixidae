@@ -32,6 +32,7 @@ from vivarium.monitor import (
     paused_now,
     status,
     wait_for_run,
+    watch_run,
 )
 
 
@@ -429,3 +430,22 @@ class TestBuildTally:
         Watch().take(event)
         Watch(as_json=True).take(event)
         assert capsys.readouterr().out.splitlines() == [json.dumps(event, separators=(",", ":"))]
+
+
+class TestWatchRun:
+    """`vivarium monitor` as a call: the exit status, with no argparse in between."""
+
+    @pytest.mark.anyio
+    async def test_no_run_is_no_run(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        with anyio.fail_after(5):
+            assert await watch_run(tmp_path / "never", wait=0.3) == Exit.NO_RUN
+        assert "no run in" in capsys.readouterr().err
+
+    @pytest.mark.anyio
+    async def test_a_run_with_no_socket_is_followed_through_its_file(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        _write(tmp_path, STARTED, VERDICT)
+        with anyio.fail_after(5):
+            assert await watch_run(tmp_path, wait=1, quiet=True) == Exit.FAILED
+        assert capsys.readouterr().out.splitlines() == [f"{tmp_path.name} finished: run failed: boot failed"]

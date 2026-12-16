@@ -52,7 +52,6 @@ own, where the connections do not work.
 
 from __future__ import annotations
 
-import argparse
 import contextlib
 import fcntl
 import functools
@@ -417,10 +416,9 @@ class Driver:
                 stderr=subprocess.STDOUT,
                 start_new_session=True,
             )
-        args = argparse.Namespace(target=str(out), json=False, quiet=True, through_pauses=False, wait=monitor.WAIT)
         # The monitor prints the pause; it is progress, not a test's output.
         with contextlib.redirect_stdout(sys.stderr):
-            code = runner_cli.watch(args)
+            code = anyio.run(functools.partial(monitor.watch_run, out, quiet=True))
         if code != Exit.READY:
             raise RunFailed(f"{attr} did not come up (exit {code}); its output is in {out / LOG}")
 

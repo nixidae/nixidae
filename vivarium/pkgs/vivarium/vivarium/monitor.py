@@ -38,6 +38,7 @@ from __future__ import annotations
 import contextlib
 import json
 import os
+import sys
 import tempfile
 from dataclasses import dataclass, field
 from enum import Enum, StrEnum
@@ -47,7 +48,7 @@ from typing import Any, Final
 import anyio
 
 from . import liveness, places
-from .control import RUN_FILE, SOCKET, watch
+from .control import RUN_FILE, SOCKET, WatchRefused, watch
 from .events import Event, Kind, NotAnEvent
 from .exits import Exit
 from .journal import Tail
@@ -400,6 +401,34 @@ async def follow(socket: Path, **options: bool) -> Exit:
         if code is not None:
             return code
     return Exit.NO_RUN
+
+
+async def watch_run(
+    out: Path, *, wait: float = WAIT, as_json: bool = False, quiet: bool = False, until_pause: bool = True
+) -> Exit:
+    """`vivarium monitor`: print the events of the run in *out* until its
+    verdict, or with *until_pause* until it pauses; the exit status.
+
+    Waits up to *wait* seconds for the run to start. Follows `watch` on the
+    control socket, or `events.jsonl` for a run that serves no `watch`.
+    """
+    options = {"as_json": as_json, "quiet": quiet, "until_pause": until_pause}
+    arrival = await wait_for_run(out, wait, Watch(**options))
+    if arrival is Arrival.GONE:
+        return Exit.NO_VERDICT
+    if arrival is Arrival.NEVER:
+        print(f"[vivarium] no run in {out} after {wait:g}s: no events.jsonl", file=sys.stderr, flush=True)
+        return Exit.NO_RUN
+    try:
+        return await follow(places.socket(out, SOCKET), **options)
+    except (FileNotFoundError, ConnectionRefusedError, WatchRefused):
+        # No `watch` here: `--no-control`, an older runner, or a run
+        # gone without removing its socket. Follow what it writes.
+        pass
+    if not await anyio.Path(out / "events.jsonl").exists():
+        print(f"[vivarium] no run in {out}: no events.jsonl", file=sys.stderr, flush=True)
+        return Exit.NO_RUN
+    return await follow_file(out, **options)
 
 
 async def follow_file(out: Path, *, grace: float = GRACE, **options: bool) -> Exit:

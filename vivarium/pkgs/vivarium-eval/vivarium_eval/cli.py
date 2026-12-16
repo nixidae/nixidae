@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import functools
 import json
 import os
 import re
@@ -651,6 +652,14 @@ LOG: Final = "run.log"
 """Where `--until-pause` puts the run's own output."""
 
 
+def _watch(out: Path) -> int:
+    """`vivarium monitor --quiet` on *out*; 130 for a Ctrl-C, as the monitor gives."""
+    try:
+        return anyio.run(functools.partial(monitor.watch_run, out, quiet=True))
+    except KeyboardInterrupt:
+        return 130
+
+
 def until_pause(argv: list[str], request: Request) -> int:
     """`run --until-pause`: the same run in its own session, then wait for it.
 
@@ -692,12 +701,11 @@ def until_pause(argv: list[str], request: Request) -> int:
     about = control.run_file(this_cli(), request.out, pid, control=False, origin=origin)
     (request.out / control.RUN_FILE).write_text(about.to_json())
     say(f"started the run {how}, pid {pid}, output in {request.out / LOG}")
-    args = argparse.Namespace(target=str(request.out), json=False, quiet=True, through_pauses=False, wait=monitor.WAIT)
     if request.command != "up":
-        return runner_cli.watch(args)
+        return _watch(request.out)
     # stdout is `up`'s result, access.json; the progress is not.
     with contextlib.redirect_stdout(sys.stderr):
-        code = runner_cli.watch(args)
+        code = _watch(request.out)
     if code != Exit.READY:
         say(not_ready(code, request.out))
         return code
