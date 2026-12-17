@@ -393,8 +393,9 @@ that file is not the planner that this lab builds now. The planner also carries
 one planner for each source distribution, at each level of the recursion, and
 those did not exist when that measurement ran.
 
-`ddrn/examples/venv-graph/bench/measure.sh` measures the planner itself. It
-needs no network and it builds nothing, and `bench/README.md` gives the method.
+In the lab, `ddrn/examples/venv-graph/bench/measure.sh` measured the planner
+itself. It needed no network and it built nothing, and `bench/README.md` gave
+the method.
 The project is `anthropic`, `boto3`, `jupyterlab` and `pandas`, which `uv`
 resolved to 111 packages:
 
@@ -461,8 +462,9 @@ $ ddrn/examples/venv-graph/run-uv.sh /tmp/ddrn-uv-compare   # before, and again 
 $ diff <(grep '^prefix' before.log) <(grep '^prefix' after.log)
 ```
 
-`run-uv.sh` built all seven projects on that date, and it builds two of them
-now. `tests/test_projects.py` builds the seven, and it is the gate.
+`run-uv.sh` built all seven projects on that date. In pydd,
+`nix run --file . internal.test-projects` builds the projects of
+`tests/projects`, and it is the gate.
 
 Every one of the seven projects built to the same store path. A floating output
 takes its path from what the build wrote, so one path means one content. Under

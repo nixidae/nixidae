@@ -1,9 +1,10 @@
 # What this lab wants to change in Nix
 
-`ddrn/README.md` says what `builder-rpc-v0` is, and what it costs a planner.
-This file says what we want to change in Nix itself, and where each change
-goes. Read `ddrn/README.md` first, and its section "Why this, and not recursive
-Nix" for the upstream discussion.
+The lab's `ddrn/README.md`, on the branch `ddrn-lab-hetztop` of
+Lillecarl/nanopynix, says what `builder-rpc-v0` is, and what it costs a
+planner. This file says what we want to change in Nix itself, and where each
+change goes. Read that README first, and its section "Why this, and not
+recursive Nix" for the upstream discussion.
 
 The goals below are not yet a plan. Each one names the file that holds the
 code, so that a plan can start from the code and not from a search.
@@ -144,9 +145,10 @@ path.
 
 ## What the three goals gave
 
-`ddrn/examples/evaluated-graph` is the result, beside
-`ddrn/examples/submitted-graph`, which stays as the record of what the released
-protocol needs. Three things went away:
+In the lab, `ddrn/examples/evaluated-graph` was the result, beside
+`ddrn/examples/submitted-graph`, which kept the record of what the released
+protocol needs. In pydd, `examples/evaluated` runs the evaluator inside the
+planner. Three things went away:
 
 - **The ATerm writer.** `plan.py` gives the evaluator a Nix expression.
   Interpolating one derivation into the script of another gives the dependency
@@ -186,7 +188,7 @@ in the way.
   `ensurePath`, and it also makes `derivationStrict` compute a derivation path
   rather than write one. A planner needs the first and not the second. This is
   a real defect, and it is not on the path of the three goals above.
-- The two upstream defects that `ddrn/README.md` records. `SubmitStore::require`
+- The two upstream defects that the lab's `ddrn/README.md` records. `SubmitStore::require`
   has no definition, and `Store::writeDerivation` does not prime
   `nix::derivation::hashes`. The lab worked around both in nanopynix, and
   the second one is why the graph above takes content-addressed outputs.

@@ -593,8 +593,7 @@ let
     if relative == "." then editableRoot else "${editableRoot}/${relative}";
 
   # The URL, the commit and the subdirectory of a git source. `./uv-git.nix`
-  # holds the parse, and `tests/test_uv_git.py` runs that file over the
-  # reference of each fixture lock file.
+  # holds the parse.
   gitParts = package: import ./uv-git.nix package.name package.source.git;
 
   # **The checkout happens during evaluation, and it reaches the network.**

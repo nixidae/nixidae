@@ -5,7 +5,7 @@ reference implementation of the PEPs, and `pydd.python` is the code that asks it
 the questions: which artefact satisfies this requirement, does this target
 accept that wheel, and what does this archive declare as its build system.
 
-`test_sealed_graph.py` proves the same code through a build. This module
+`tests/projects` proves the same code through a build. This module
 proves it in a second, and it names the case that each rule exists for.
 """
 

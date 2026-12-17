@@ -1,18 +1,14 @@
-// The execution of `ddrn/examples/venv-graph`, as one directed graph.
+// The execution of the Python planner, as one directed graph.
 //
-// **This file is the source of the diagram in `ddrn/ARCHITECTURE.md`.** That
-// document holds the ASCII art, and `scripts/render-architecture.sh` writes
-// it. `ddrn/tests/test_architecture.py` fails when the two disagree, and it
-// fails when a node names a file that no longer exists.
+// **This file is the source of the diagram in `docs/ARCHITECTURE.md`.** That
+// document holds the ASCII art, which `graph-easy` draws from this file. No
+// test compares the two.
 //
-// Read it with either command:
-//
-//   scripts/render-architecture.sh --show   # the ASCII art of the document
-//   dot -Tvt ddrn/architecture.dot          # colour, in a terminal
+//   dot -Tvt docs/architecture.dot          # colour, in a terminal
 //
 // **Each node names the file that does the work**, in its `file` attribute,
 // and `phase` says when that work runs. `graph-easy` reads neither attribute
-// and warns about both, so the render script drops its warnings.
+// and warns about both.
 //
 // The labels stay short, because `ARCHITECTURE.md` gives the reason for each
 // step beside the drawing. An edge means "this happens next".
@@ -21,20 +17,20 @@ digraph ddrn {
   node [shape = box];
 
   // Phase 1. The evaluation of the host, which builds nothing.
-  lock     [label = "uv.lock",       phase = "evaluate", file = "ddrn/examples/venv-graph/projects/pure-app/uv.lock"];
-  menu     [label = "uv.nix: menu",  phase = "evaluate", file = "ddrn/examples/venv-graph/uv.nix"];
-  planner  [label = "planner drv",   phase = "evaluate", file = "ddrn/nix/planner.nix"];
+  lock     [label = "uv.lock",       phase = "evaluate", file = "tests/projects/pure-app/uv.lock"];
+  menu     [label = "uv.nix: menu",  phase = "evaluate", file = "lib/python/uv.nix"];
+  planner  [label = "planner drv",   phase = "evaluate", file = "lib/core/planner.nix"];
 
   // Phase 2. The build of the planner, inside a builder-rpc-v0 sandbox.
-  plan     [label = "plan.py",       phase = "plan",     file = "ddrn/examples/venv-graph/plan.py"];
-  graphnix [label = "graph.nix",     phase = "plan",     file = "ddrn/examples/venv-graph/graph.nix"];
-  submit   [label = "SubmitOutput",  phase = "plan",     file = "ddrn/UPSTREAM.md"];
+  plan     [label = "plan.py",       phase = "plan",     file = "src/pydd/python/_environment.py"];
+  graphnix [label = "graph.nix",     phase = "plan",     file = "lib/python/graph.nix"];
+  submit   [label = "SubmitOutput",  phase = "plan",     file = "docs/UPSTREAM.md"];
 
   // Phase 3. The build of the graph that the planner submitted.
-  wheel    [label = "wheel node",    phase = "build",    file = "ddrn/examples/venv-graph/scripts/install-wheel.sh"];
-  sdist    [label = "sdist planner", phase = "build",    file = "ddrn/examples/venv-graph/scripts/plan-sdist.py"];
-  local    [label = "local node",    phase = "build",    file = "ddrn/examples/venv-graph/scripts/build-local.py"];
-  venv     [label = "venv node",     phase = "build",    file = "ddrn/examples/venv-graph/scripts/make-venv.py"];
+  wheel    [label = "wheel node",    phase = "build",    file = "src/pydd/python/scripts/install-wheel.sh"];
+  sdist    [label = "sdist planner", phase = "build",    file = "src/pydd/python/_sdist_planner.py"];
+  local    [label = "local node",    phase = "build",    file = "src/pydd/python/scripts/build-local.py"];
+  venv     [label = "venv node",     phase = "build",    file = "src/pydd/python/scripts/make-venv.py"];
 
   // Phase 1: the lock file becomes candidates that nothing built.
   lock -> menu;

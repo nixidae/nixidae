@@ -78,7 +78,6 @@
   # An empty set turns the check off, and that is the default. A caller that
   # gives `uvLock` but no project directory has nothing to compare against.
   # `./uv.nix` reads a project, so it names one file for each member.
-  # `tests/sealed.nix` gives no `uvLock` at all, so no comparison reaches it.
   uvDeclarations ? { },
   # The `pyproject.toml` of every directory under the workspace, keyed by the
   # path of that directory relative to the root.
@@ -450,12 +449,8 @@ let
   #: `tests/functional/dyn-drv/eval-submit.sh` of the patched Nix runs three
   #: levels, which is what this value allows.
   #:
-  #: **The bound is tested at both edges.** `tests/fixtures/default.nix` holds
-  #: a chain of four source distributions, and the two roots of
-  #: `tests/sealed.nix` differ in nothing but the name: `link-a` uses three
-  #: planners and builds, and `link-0` needs a fourth and makes `graph.nix`
-  #: throw. `docs/NIX-FACTS.md` records the message and the level that it
-  #: comes from.
+  #: `docs/NIX-FACTS.md` records the message that a chain past the bound
+  #: gives, and the level that it comes from.
   sdistPlannerDepth = 3;
 
   # **A caller that names no tool gets no key.** `Plan.tools_for` follows the

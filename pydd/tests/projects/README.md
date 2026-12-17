@@ -450,9 +450,9 @@ that backend is `hatchling.ouroboros`, which reads the real list out of its own
 `pyproject.toml` and returns it from `get_requires_for_build_wheel`. pydd calls
 that hook, but no fixture builds this case, so `git-app` keeps `flit_core`.
 
-`tests/fixtures/locks/git-subdirectory.lock` and `url-subdirectory.lock` still
-name `hatchling`, because uv wrote them and they are the record of the shape.
-`tests/test_git_app.py` reads this lock file, which the graph builds.
+`tests/python/fixtures/locks/git-subdirectory.lock` and `url-subdirectory.lock`
+still name `hatchling`, because uv wrote them and they are the record of the
+shape. `../check-git.nix` builds the environment of this lock file.
 
 ## `vendored-app`
 
@@ -514,7 +514,7 @@ Three things follow, and `../check-vendored.nix` reports each one:
 
 The two files of `vendor/` are in this repository, because a lock file that
 names a path needs that path to exist. Both are small.
-`tests/test_vendored_app.py` reads this lock file, which the graph builds.
+`../check-vendored.nix` builds the environment of this lock file.
 
 ## `local-index`
 
@@ -579,8 +579,8 @@ file. `docs/PACKAGING-FACTS.md` names the two lines of uv that join the three.
 Neither row carries a hash, because a flat registry of a directory serves the
 file itself. That costs nothing: `uv.nix` copies the file with `builtins.path`.
 
-`tests/test_local_index.py` reads this lock file, and `../check-index.nix`
-builds the environment and reports what it holds.
+`../check-index.nix` builds the environment of this lock file and reports
+what it holds.
 
 ## `native-app`
 
@@ -665,18 +665,8 @@ the replacement builds from source.
 ## The two distributions that a project vendors
 
 `vendored-app/vendor` and `local-index/index` hold four small files, and no
-index serves any of them. `tests/fixtures/mk-wheel.py` and
-`tests/fixtures/mk-sdist.py` wrote all four, from a source tree of one module.
-Each script takes its input in the environment:
-
-```console
-$ mkdir -p /tmp/src/stocked
-$ printf '__version__ = "1.0.0"\n' > /tmp/src/stocked/__init__.py
-$ out=index/stocked-1.0.0-py3-none-any.whl src=/tmp/src distName=stocked \
-    distVersion=1.0.0 python tests/fixtures/mk-wheel.py
-```
-
-`mk-sdist.py` takes the same four values, and its source tree also holds the
-`pyproject.toml` that names the backend. Both scripts write the same bytes
-every time: a zip carries an mtime for each member, and a tar carries the owner
-as well, so each script fixes both.
+index serves any of them. Two scripts of the ddrn lab, `mk-wheel.py` and
+`mk-sdist.py`, wrote all four from a source tree of one module. pydd does not
+hold those scripts. They wrote the same bytes every time: a zip carries an
+mtime for each member, and a tar carries the owner as well, so each script
+fixed both.

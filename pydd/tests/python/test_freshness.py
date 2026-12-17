@@ -53,7 +53,7 @@ class TestAFreshLock:
         check_freshness(lock, write(tmp_path, "trivial", TRIVIAL))
 
     def test_no_declaration_turns_the_check_off(self) -> None:
-        """`tests/sealed.nix` builds a lock document with no project behind it."""
+        """A caller that gives a lock file and no project has nothing to compare."""
         lock = Lock.read(str(LOCKS / "trivial.lock"))
         check_freshness(lock, {})
 
@@ -469,7 +469,7 @@ class TestTheMembersOfAWorkspace:
         check_freshness(lock, {}, self.workspace(tmp_path, {"ws-cli": "", "ws-core": ""}))
 
     def test_no_listing_turns_the_comparison_off(self) -> None:
-        """`tests/sealed.nix` gives no project, so it gives no listing."""
+        """A caller that gives no project gives no listing."""
         lock = Lock.read(str(WORKSPACE / "uv.lock"))
         check_freshness(lock, {}, {})
 

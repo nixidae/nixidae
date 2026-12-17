@@ -1,4 +1,4 @@
-# The architecture of `ddrn/examples/venv-graph`
+# The architecture of the Python planner
 
 **A Python environment, where Python makes every packaging decision and Nix
 builds every step.** `uv2nix` and `pyproject.nix` do the same work in the Nix
@@ -6,7 +6,8 @@ language, and they carry a copy of PEP 508, PEP 440 and PEP 425 to do it. This
 lab calls `packaging`, which is the reference implementation of all three, and
 it calls it inside a build sandbox.
 
-This document gives the shape and the order. `README.md` gives the argument,
+This document gives the shape and the order. The lab's `ddrn/README.md` gives
+the argument,
 `PACKAGING-FACTS.md` gives each measured fact, and `UPSTREAM.md` gives the
 three changes to Nix that the lab needs.
 
@@ -62,9 +63,9 @@ three changes to Nix that the lab needs.
 ```
 <!-- architecture:end -->
 
-`ddrn/architecture.dot` is the source of that drawing, and each node of it
-names the file that does the work. Run `scripts/render-architecture.sh --term`
-to draw the same graph in colour.
+`docs/architecture.dot` is the source of that drawing, and each node of it
+names the file that does the work. Run `dot -Tvt docs/architecture.dot` to
+draw the same graph in colour.
 
 ## The three phases
 
@@ -83,15 +84,15 @@ packaging decision.** It
 does not read a wheel tag, it does not evaluate a marker, and it does not
 choose between a wheel and a source distribution.
 
-`default.nix` hands the planner a **menu**: for each candidate, the store path
+`lib/python/planner.nix` hands the planner a **menu**: for each candidate, the store path
 of the `.drv` file and the store path of its output, with the dependency
 between the two discarded by `unsafeDiscardOutputDependency` and
 `unsafeDiscardStringContext`.
 
 **That discard is what keeps the plan lazy.** Nix writes every `.drv` at
 instantiation, so a candidate exists in the store before anything builds it. A
-candidate that the planner rejects is never fetched. `ddrn/examples/venv`
-measures the effect: 3 of 20 wheels downloaded.
+candidate that the planner rejects is never fetched. In the lab,
+`ddrn/examples/venv` measured the effect: 3 of 20 wheels downloaded.
 
 One input breaks the rule. A `git` source records the commit and no hash of the
 tree, so there is no fixed-output derivation to instantiate and
@@ -101,7 +102,7 @@ one line of `uv.lock` that would remove that cost.
 ### Phase 2: plan, inside the sandbox
 
 The planner is a derivation with `outputHashMode = "text"`, which tells Nix to
-read its output back as a derivation. `ddrn/nix/planner.nix` wraps that.
+read its output back as a derivation. `lib/core/planner.nix` wraps that.
 `builder-rpc-v0` gives its builder a restricted daemon socket at `NIX_REMOTE`,
 and one new operation, `SubmitOutput`.
 
@@ -155,7 +156,7 @@ so no menu of the host can hold that answer: the archive has to be read before
 the answer exists. The node reads it, resolves the backend against the same
 lock file, and submits a graph whose root is the built distribution.
 
-`sdistPlannerDepth` in `default.nix` bounds that recursion. The list of levels
+`sdistPlannerDepth` in `lib/python/planner.nix` bounds that recursion. The list of levels
 is a memo, so the cost is the depth times the number of packages, and not the
 number of packages raised to the depth.
 
@@ -241,15 +242,16 @@ itself differs: 141459368 bytes against 62925592. An override is a new store
 path, so the machine holds both. The 62925592 bytes are added, and the
 141459368 stay, because everything else on that machine still names them.
 
-`default.nix` and `uv.nix` take a `python` argument anyway, and its default is
+`pydd.python.uv` takes a `python` argument anyway, and its default is
 `pkgs.python3`:
 
-```shell
-$ nix build --file ddrn/examples/venv-graph/uv.nix \
-    --arg project ./ddrn/examples/venv-graph/projects/pure-app \
-    --arg python '(import <nixpkgs> {}).python3.override {
-      stripConfig = true; stripIdlelib = true; stripTests = true; stripTkinter = true;
-    }'
+```nix
+pydd.python.uv {
+  project = ./tests/projects/pure-app;
+  python = pkgs.python3.override {
+    stripConfig = true; stripIdlelib = true; stripTests = true; stripTkinter = true;
+  };
+}
 ```
 
 | the whole closure, an empty target | bytes | the price |
@@ -289,30 +291,17 @@ whole table of what each interpreter keeps, and the command that measured it.
 
 | suite | what it proves | command |
 | --- | --- | --- |
-| the decisions | each packaging rule, with no Nix | `pytest ddrn/examples/venv-graph/tests -m "not nix"` |
-| the graph | the same code through a sealed build | `pytest ddrn/examples/venv-graph/tests -m "not network"` |
-| the ATerm writer | it agrees with Nix itself | `pytest ddrn/tests` |
-| seven real projects | end to end, from lock files that uv wrote | `pytest ddrn/examples/venv-graph/tests -m network` |
+| the decisions | each packaging rule, against lock files that uv wrote | `tests/python`, in `nix build --file . checks.tests` |
+| the writers | pydd's JSON and placeholders agree with Nix itself | `tests/test_against_nix.py`, in the same check |
+| the test projects | end to end, through the planner | `nix run --file . internal.test-projects` |
+| real projects | end to end, from GitHub, pinned and unchanged | `nix run --file . internal.test-live` |
 
-**A test that builds needs Nix master**, for `builder-rpc-v0`. pydd runs its
-suite with `nix build --file . checks.tests`, and `README.md`, section Tests,
-gives the other commands.
-
-
-The sealed suite reaches no index: every artefact is a derivation of this
-repository. The `network` mark names the tests whose artefacts come from PyPI,
-so a failure of one of those may be an outage of an index.
-
-`ddrn/examples/venv-graph/run-uv.sh` builds two of the seven, one step at a
-time. It is the demonstration, and the pytest run above is the gate.
+**A test that builds needs Nix master**, for `builder-rpc-v0`, or a
+release. `README.md`, section Tests, gives each command and the modes that
+it runs.
 
 ## Keeping this document current
 
-`ddrn/architecture.dot` is the source of the drawing. After an edit of it, run:
-
-```console
-$ scripts/render-architecture.sh --write
-```
-
-`ddrn/tests/test_architecture.py` fails when the document holds a stale
-drawing, and it fails when a node names a file that no longer exists.
+`docs/architecture.dot` is the source of the drawing. After an edit of it,
+draw it again with `graph-easy` and replace the text between the `architecture:begin` and
+`architecture:end` markers. No test compares the two.

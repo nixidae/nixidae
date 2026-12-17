@@ -1,9 +1,8 @@
 # Run the environment of `projects/native-app`, inside the store that holds it.
 #
 # **This is the `buildTools` argument against two packages of PyPI.**
-# `tests/sealed.nix` covers the same argument over a fixture of this
-# repository, and it needs no network. This file needs one, and it adds what a
-# fixture cannot: the backend is the `setuptools` that each project declares,
+# This file needs the network, and it gives what a fixture of this repository
+# cannot: the backend is the `setuptools` that each project declares,
 # and the source is the archive that the index serves.
 #
 # `./check-uv.nix` gives the reason that this runs as a derivation and not from

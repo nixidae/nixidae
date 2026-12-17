@@ -345,8 +345,7 @@ class TestParse:
     @pytest.mark.parametrize(("name", "kind"), [("git-subdirectory", "git"), ("url-subdirectory", "url")])
     def test_a_source_that_names_a_place_parses(self, name: str, kind: str) -> None:
         # `git` and `url` sources are 2 of the 1911 packages that
-        # `docs/PACKAGING-FACTS.md` measured. `test_git_and_url_sources.py`
-        # covers what the Nix half then does with each one.
+        # `docs/PACKAGING-FACTS.md` measured.
         assert any(kind in package.source for package in lock(name).packages)
 
 

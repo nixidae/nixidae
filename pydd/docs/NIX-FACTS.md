@@ -1518,18 +1518,18 @@ Four facts make the session equal to the command line:
 | `--impure` | `NixEvalSettings(pure_eval=False)` |
 
 **The client has to be the patched build, because the worker is the client.**
-`nanopynix/src/nanopynix/rpc/_worker_argv.py:70` builds the argument vector as
-`[sys.executable, "-m", WORKER_MODULE]`, and the docstring gives the reason:
+`nanopynix/src/nanopynix/rpc/_worker_argv.py:70` built the argument vector as
+`[sys.executable, "-m", WORKER_MODULE]`, and the docstring gave the reason:
 the two ends cannot be different builds, which is also why `InitRequest`
-carries no version field. `Session` offers no interpreter argument, so a client
-of the development shell cannot drive a patched worker. The process that
-evaluates has to run the interpreter of `nanopynixMaster`.
+carried no version field. `Session` offered no interpreter argument, so a
+client of the development shell could not drive a patched worker. The process
+that evaluated had to run the interpreter of `nanopynixMaster`.
 
-**The development shell of that scope is that interpreter, and it is
-editable.** `default.nix:502` defines `shell` inside the scope, so
-`nanopynixMaster.shell` is the same development shell built against the patched
-Nix. It carries pytest, ruff and pyright, and its nanopynix is an editable
-install of this checkout:
+**The development shell of that scope was that interpreter, and it was
+editable.** `default.nix:502` of the lab defined `shell` inside the scope, so
+`nanopynixMaster.shell` was the same development shell built against the
+patched Nix. It carried pytest, ruff and pyright, and its nanopynix was an
+editable install of the lab checkout. The measurement ran in the lab:
 
 ```console
 $ nix develop --impure --file . nanopynixMaster.shell \
@@ -1541,8 +1541,8 @@ $ nix develop --impure --file . nanopynixMaster.shell \
 Measured: the harness read `TMPDIR` to place its work directory, so every run
 under `nix develop` took an empty store, copied the environment again, and
 built every graph from nothing. It cost 1.6 GB of `/tmp` for each run, and the
-run took 221 s rather than 60 s. `work_directory` reads `PYDD_WORK` and a
-stable default now, and no `TMPDIR`.
+run took 221 s rather than 60 s. The lab's `work_directory` then read
+`PYDD_WORK` and a stable default, and no `TMPDIR`.
 
 **One session is 2.4 times faster than the command line.** Measured over the
 same 335 tests, with a warm store:

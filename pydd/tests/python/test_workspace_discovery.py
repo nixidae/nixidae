@@ -312,7 +312,7 @@ class TestWhatItRefusesToAnswer:
         assert names(tmp_path, {ROOT: root("bad", ["packages/*"]), "packages/x": "[project"}) is None
 
     def test_an_empty_listing(self, tmp_path: Path) -> None:
-        """`tests/sealed.nix` builds a lock document with no project behind it."""
+        """A caller that gives a lock file and no project gives an empty listing."""
         assert members(listing(tmp_path, {})) is None
 
 

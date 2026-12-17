@@ -21,14 +21,12 @@ of that repository holds the text.
 `git-subdirectory.lock` and `url-subdirectory.lock` are the two source kinds
 that name a place on the network, and both of them name one project:
 `hatchling`, which lives in `backend` of `pypa/hatch`. So the pair describes
-one project through two doors, and `test_git_and_url_sources.py` reads the
-reference out of each file rather than write the string again.
+one project through two doors.
 
-**No test of this directory reaches the network.** `test_uvlock.py` and
-`test_git_and_url_sources.py` parse the files and nothing more. The sealed
-test builds the same two shapes over fixtures of `../`, which are derivations
-of this repository, and `ddrn/PACKAGING-FACTS.md` records what a git source
-costs when a real evaluation reads one.
+**No test of this directory reaches the network.** `test_uvlock.py` parses
+the files and nothing more. `tests/projects/git-app` builds a git source end
+to end, and `docs/PACKAGING-FACTS.md` records what a git source costs when a
+real evaluation reads one.
 
 ## The file that holds one package twice
 

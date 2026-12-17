@@ -1,7 +1,7 @@
 """Reading a source distribution, which is the one file no evaluation holds.
 
-`scripts/plan-sdist.py` is the only caller today. The code lives here, and not
-there, because it is a decision about packaging and not about one planner: the
+`pydd.python._sdist_planner` is the only caller today. The code lives here, and
+not there, because it is a decision about packaging and not about one planner: the
 same question — what does this archive declare — belongs beside `build_system`
 in `_select.py`.
 

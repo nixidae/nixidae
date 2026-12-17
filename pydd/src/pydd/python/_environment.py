@@ -464,7 +464,7 @@ def make_plan(
         # **A source distribution becomes a planner, and not a build.** The
         # backend it needs is declared inside the archive, which no evaluation
         # has downloaded. `graph.nix` turns a node of kind `sdist` into a
-        # derivation that runs `scripts/plan-sdist.py`, and that planner
+        # derivation that runs `pydd.python._sdist_planner`, and that planner
         # submits the graph which builds this distribution.
         name = plan.artifact_node(chosen, chosen.kind)
         plan.member(name, f"{chosen.package}=={chosen.version}", package=chosen.package)

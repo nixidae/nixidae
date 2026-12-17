@@ -24,8 +24,7 @@
 # no reference of a lock file carries one.
 #
 # **This file is separate from `./uv.nix` so that a test can call it.**
-# `tests/test_git_and_url_sources.py` runs it over the reference of each fixture
-# lock file, and over the shapes that no fixture holds. `./uv.nix` returns a
+# `./uv.nix` returns a
 # derivation that needs a network fetch, so no test can read the parse out of
 # that.
 #
