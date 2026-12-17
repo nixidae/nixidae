@@ -211,7 +211,6 @@ jobs:
     continue-on-error: true
     env:
       CI_STEP: internal.ciSteps.${{ matrix.version }}
-      NANOPYNIX_RPC_TIMEOUT: '90'
     if: join(fromJson(needs.cases.outputs.cases)['darwin'], '') != ''
     needs:
     - cases
