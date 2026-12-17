@@ -1,0 +1,334 @@
+{#- A countryball: a flag-patterned ball with an outline and two eyes, no mouth. -#}
+{%- macro ball(id, flag, look) -%}
+<clipPath id="{{ id }}"><circle cx="60" cy="62" r="50"/></clipPath>
+<g clip-path="url(#{{ id }})">
+{%- if flag == "nl" %}
+  <rect x="0" y="0" width="120" height="46" fill="#ae1c28"/>
+  <rect x="0" y="46" width="120" height="33" fill="#fff"/>
+  <rect x="0" y="79" width="120" height="41" fill="#21468b"/>
+{%- else %}
+  <rect x="0" y="0" width="120" height="120" fill="#006aa7"/>
+  <rect x="38" y="0" width="16" height="120" fill="#fecc02"/>
+  <rect x="0" y="54" width="120" height="16" fill="#fecc02"/>
+{%- endif %}
+</g>
+<circle cx="60" cy="62" r="50" fill="none" stroke="#1a1a1a" stroke-width="3"/>
+{%- set ex = 66 if look == "right" else 32 %}
+<ellipse cx="{{ ex }}" cy="52" rx="9" ry="11" fill="#fff" stroke="#1a1a1a" stroke-width="2.5"/>
+<ellipse cx="{{ ex + 24 }}" cy="53" rx="8" ry="10" fill="#fff" stroke="#1a1a1a" stroke-width="2.5"/>
+{%- endmacro -%}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>nixidae: Python speaks Nix</title>
+<meta name="description" content="nixidae runs the Nix evaluator and store inside Python, with no subprocess. On top of that: a Nix CLI and daemon, dynamic derivations, NixOS tests without KVM, and Kubernetes deployments built from Nix.">
+<link rel="icon" href="{{ root }}nixidae.svg" type="image/svg+xml">
+<link rel="stylesheet" href="{{ root }}style.css">
+</head>
+<body>
+{% block body %}
+{%- set count = groups | map(attribute='projects') | map('length') | sum %}
+<header class="hero">
+  <nav class="top">
+    <a class="brand" href="{{ root }}"><img src="{{ root }}nixidae.svg" alt="" width="28" height="28">nixidae</a>
+    <span class="links">
+      <a href="{{ root }}#projects">Projects</a>
+      <a href="{{ root }}repo/">Repository</a>
+      <a href="https://github.com/nixidae/nixidae">GitHub</a>
+    </span>
+  </nav>
+  <div class="hero-body">
+    <img class="mark" src="{{ root }}nixidae.svg" alt="The nixidae mark: the Python snakes inside the Nix snowflake" width="200" height="200">
+    <div>
+      <p class="pill">Open source · pre-1.0 · {{ count }} projects</p>
+      <h1>Python speaks Nix.</h1>
+      <p class="lede">The Nix evaluator and store, inside Python. No subprocess, no
+      CLI output to parse.</p>
+      <p class="lede sub">On top of them: a Nix CLI and daemon, dynamic derivations,
+      NixOS tests without KVM, and Kubernetes from Nix modules.</p>
+      <p class="cta">
+        <a class="button primary" href="#see">See it</a>
+        <a class="button" href="#projects">Browse the projects</a>
+      </p>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="why">
+    <p class="eyebrow">Why</p>
+    <h2>Nix and Python, minus the glue</h2>
+    <ul class="questions">
+      <li>Why should Python reach Nix only through a subprocess?</li>
+      <li>Why parse text that was a value a moment ago?</li>
+      <li>Why should a NixOS test need KVM?</li>
+      <li>Why should Kubernetes objects be YAML, when Nix modules merge?</li>
+    </ul>
+    <p class="answer">nixidae takes these away, one library at a time.</p>
+  </section>
+
+  <section id="see">
+    <p class="eyebrow">See it</p>
+    <h2>Four ways in</h2>
+    <div class="tabs">
+      <input type="radio" name="demo" id="t-py" checked>
+      <label for="t-py">Python</label>
+      <input type="radio" name="demo" id="t-cli">
+      <label for="t-cli">CLI</label>
+      <input type="radio" name="demo" id="t-test">
+      <label for="t-test">Tests</label>
+      <input type="radio" name="demo" id="t-k8s">
+      <label for="t-k8s">Kubernetes</label>
+
+      <div class="panel" id="p-py">
+        <p class="what">The evaluator runs in your process, and a value comes back as a value.
+        <a href="huggorm/quickstart.html">huggorm quickstart →</a></p>
+        <figure class="code"><figcaption>eval.py</figcaption><pre><span class="k">import</span> json
+
+<span class="k">import</span> huggorm
+
+store = huggorm.Store(<span class="s">"dummy://"</span>)
+state = huggorm.EvalState(store)
+
+value = state.eval_expr(<span class="s">'{ greeting = "hej"; answer = 6 * 7; }'</span>, <span class="s">"/"</span>)
+print(json.loads(value.to_json()))</pre></figure>
+        <figure class="code out"><figcaption>output</figcaption><pre>{'answer': 42, 'greeting': 'hej'}</pre></figure>
+      </div>
+
+      <div class="panel" id="p-cli">
+        <p class="what">The same evaluator as a Nix CLI. The result goes to stdout as JSON; everything else goes to stderr.
+        <a href="pynix/getting-started.html">pynix, getting started →</a></p>
+        <figure class="code"><figcaption>terminal</figcaption><pre><span class="p">$</span> pynix eval --expr <span class="s">'{ greeting = "hej"; answer = 6 * 7; }'</span>
+{
+  "answer": 42,
+  "greeting": "hej"
+}</pre></figure>
+      </div>
+
+      <div class="panel" id="p-test">
+        <p class="what">Guests run as User-Mode Linux, QEMU or container processes, so a NixOS test is a derivation that passes or fails.
+        <a href="vivarium/getting-started.html">vivarium, getting started →</a></p>
+        <div>
+          <figure class="code"><figcaption>test.nix</figcaption><pre>{ pkgs, vivarium }:
+vivarium.mkTest {
+  name = <span class="s">"hello"</span>;
+  defaults.environment.systemPackages = [ pkgs.hello ];
+  nodes.server.vivarium.lan = {
+    network = <span class="s">"lan"</span>;
+    address = <span class="s">"192.168.1.1/24"</span>;
+  };
+  nodes.client.vivarium.lan = {
+    network = <span class="s">"lan"</span>;
+    address = <span class="s">"192.168.1.2/24"</span>;
+  };
+  phases.check = {
+    script = ./check.py;
+    after = [ <span class="s">"boot"</span> ];
+  };
+}</pre></figure>
+          <figure class="code"><figcaption>check.py</figcaption><pre><span class="k">from</span> vivarium_runner <span class="k">import</span> Machines
+
+
+<span class="k">async def</span> test(vms: Machines) -&gt; None:
+    <span class="k">await</span> vms.client.succeed(<span class="s">"hello"</span>)
+    <span class="k">await</span> vms.client.succeed(<span class="s">"ping -c 1 server"</span>)</pre></figure>
+        </div>
+      </div>
+
+      <div class="panel" id="p-k8s">
+        <p class="what">Kubernetes objects as Nix modules. <code>ekn validate</code> applies them to a temporary API server.
+        <a href="easykubenix/getting-started.html">easykubenix, getting started →</a></p>
+        <figure class="code"><figcaption>deployment.nix</figcaption><pre>{
+  kubernetes.objects.default.ConfigMap.my-config = {
+    stringData.<span class="s">"config.json"</span> = builtins.toJSON { key = <span class="s">"value"</span>; };
+  };
+  kubernetes.objects.default.Deployment.my-app = {
+    spec.replicas = 3;
+  };
+}</pre></figure>
+        <figure class="code out"><figcaption>terminal</figcaption><pre><span class="p">$</span> ekn --file deployment.nix validate</pre></figure>
+      </div>
+    </div>
+  </section>
+
+  <section id="unlocks">
+    <p class="eyebrow">Under the hood</p>
+    <h2>What an evaluator in your process unlocks</h2>
+    <p class="intro">huggorm binds the Nix evaluator and store, not the CLI. So Python
+    can keep the evaluator alive, extend it and reach into it.</p>
+    <div class="grid three">
+      <article class="feature">
+        <p class="stat">205 ms → 9 ms</p>
+        <h3>Warm re-evaluation</h3>
+        <p>The evaluator state stays alive between evaluations. When a file
+        changes, huggorm forgets that file and keeps the rest of the cache.
+        <code>hello.drvPath</code> from <code>import &lt;nixpkgs&gt; { }</code>
+        took 205 ms fresh and 9 ms warm.</p>
+      </article>
+      <article class="feature">
+        <p class="stat">register_primop</p>
+        <h3>Builtins written in Python</h3>
+        <p>The evaluator calls Python in the middle of an evaluation.
+        easykubenix adds <code>fromYAML</code> and <code>toYAML</code> this way,
+        and havsorm gives Nix a function that calls Salt.</p>
+      </article>
+      <article class="feature">
+        <p class="stat">SourceAccessor</p>
+        <h3>File trees from Python</h3>
+        <p>Subclass a source accessor and mount it. Nix then imports from a dict,
+        a Salt fileserver or anything else, and reads a file only when the
+        evaluator asks for it. Pure evaluation still works.</p>
+      </article>
+      <article class="feature">
+        <p class="stat">LayeredStore</p>
+        <h3>Stores written in Python</h3>
+        <p>Override some store operations in a Python class. Nix calls your
+        methods, and every other operation goes to the store below.</p>
+      </article>
+      <article class="feature">
+        <p class="stat">~26 ms</p>
+        <h3>In process, async or remote</h3>
+        <p>The same classes run in your process, on anyio, or in a worker over a
+        socket or SSH. A forkserver worker starts in about 26 ms, with its own
+        overlay store in a user namespace if you want one.</p>
+      </article>
+      <article class="feature">
+        <p class="stat">evalModules</p>
+        <h3>An editor that evaluates</h3>
+        <p>pynix-lsp keeps a live evaluator for each entry point. It reads
+        <code>config</code>, <code>options</code> and their documentation from
+        a real module-system evaluation, not from a guess.</p>
+      </article>
+    </div>
+  </section>
+
+  <section id="sbom" class="showcase">
+    <p class="eyebrow">In production</p>
+    <h2>An SBOM that knows what it is looking at</h2>
+    <p class="intro">The evaluator records every derivation it turns into a store
+    path, with its <code>meta</code>. So <a href="pynix/pynix/reference.html#pynix-sbom">pynix sbom</a>
+    knows the real package, with its license, CPE, source and patches, instead of
+    matching a name in a store path. A production Kubernetes platform built on
+    nixidae makes one CycloneDX 1.7 document of it, with Helm charts, images,
+    nodes, services and certificates beside the packages.</p>
+    <div class="stats">
+      <div><span class="n">810 / 919</span><span class="l">Nix components identified from the evaluated value</span></div>
+      <div><span class="n">3,728</span><span class="l">Go and Rust packages read from inside 37 binaries</span></div>
+      <div><span class="n">40</span><span class="l">CVEs marked resolved by the patches that fix them</span></div>
+      <div><span class="n">24,077</span><span class="l">build steps in the formulation, each fetch labelled</span></div>
+    </div>
+    <p class="fine">Measured on one cluster, 2026-11-15. Scans of the packages
+    inside binaries run as small derivations on the store that holds them, so no
+    NAR crosses the network.</p>
+  </section>
+
+  <section id="projects">
+    <p class="eyebrow">Projects</p>
+    <h2>{{ count }} projects, one lock</h2>
+    <p class="intro">Most names are snakes or puns. nixidae itself is named like a family
+    in zoology, as in Pythonidae, the pythons.</p>
+    {% for group in groups %}
+    <div class="group">
+      <h3>{{ group.title }}</h3>
+      <p class="intro">{{ group.intro }}</p>
+      <div class="grid">
+        {% for p in group.projects %}
+        <article class="card">
+          <h4><a href="{{ p.name }}/">{{ p.name }}</a></h4>
+          <p>{{ p.blurb }}</p>
+          {%- if p.trivia is defined %}
+          <p class="trivia">{{ p.trivia }}</p>
+          {%- endif %}
+          <p class="card-links">
+            <a href="{{ p.name }}/">Docs</a>
+            <a href="https://github.com/nixidae/{{ p.name }}">Source</a>
+          </p>
+        </article>
+        {% endfor %}
+      </div>
+    </div>
+    {% endfor %}
+  </section>
+
+  <section class="open">
+    <p class="eyebrow">In the open</p>
+    <h2>How it is built</h2>
+    <div class="grid two">
+      <article class="panel-card">
+        <h3>One repository</h3>
+        <p>Every project lives in <a href="https://github.com/nixidae/nixidae">nixidae/nixidae</a>,
+        so a change that crosses two projects lands in one commit, and one lock pins
+        everything they use from outside. Each project is also exported to a
+        repository of its own, <code>github.com/nixidae/&lt;project&gt;</code>.</p>
+        <p class="card-links"><a href="repo/">The layout</a>
+        <a href="https://github.com/nixidae/.github/blob/main/CONTRIBUTING.md">Contributing</a>
+        <a href="https://github.com/nixidae/nixidae/issues">Issues</a></p>
+      </article>
+      <article class="panel-card" id="llm">
+        <h3>Made with LLMs</h3>
+        <p>nixidae is LLM-ware. LLM agents, mostly Claude, write most of the code
+        and most of the documentation. I steer them. The work goes top-down: I pick
+        the shape, the agents fill it in, and I check what comes out.</p>
+        <p>Nix makes the checking cheap. The tests run as Nix builds, NixOS tests
+        run in vivarium, and CI runs the checks on every commit. A commit that an
+        agent wrote ends with an <code>Assisted-By:</code> trailer, so
+        <code>git log</code> shows which ones they are.</p>
+        <p>I do not know every line by heart, and some of it is not the code I would
+        write by hand. Some parts are better than that. Others can hide a hole that
+        looked fine in review. If you find one, please
+        <a href="https://github.com/nixidae/nixidae/issues">open an issue</a>.</p>
+      </article>
+    </div>
+    <p class="status">Everything here is pre-1.0 and moving.</p>
+  </section>
+
+  <section class="closing">
+    <h2>Try it on the Nix you already have.</h2>
+    <p class="cta">
+      <a class="button primary" href="huggorm/quickstart.html">Read the quickstart</a>
+      <a class="button" href="https://github.com/nixidae/nixidae">Source on GitHub</a>
+    </p>
+  </section>
+</main>
+{% endblock %}
+
+<footer>
+  <div class="balls">
+    <figure>
+      <svg viewBox="0 0 150 120" width="150" height="120" role="img" aria-label="Netherlandball with a small blue and yellow snake">
+        {{ ball("cb-py", "nl", "right") }}
+        <path class="snake" d="M100 108 q9 -18 18 0" stroke="#4584b6"/>
+        <path class="snake" d="M118 108 q9 18 18 0 q4 -9 4 -22" stroke="#ffd43b"/>
+        <ellipse cx="141" cy="82" rx="7" ry="6" fill="#ffd43b" stroke="#1a1a1a" stroke-width="2"/>
+        <circle cx="143" cy="80" r="1.6" fill="#1a1a1a"/>
+      </svg>
+      <figcaption class="bubble">I make snake.<small>Python, 1991</small></figcaption>
+    </figure>
+    <figure>
+      <svg viewBox="0 0 150 120" width="150" height="120" role="img" aria-label="Netherlandball with a snowflake">
+        {{ ball("cb-nix", "nl", "right") }}
+        <g class="flake" transform="translate(128 92)">
+          <path d="M0 -18 V18 M-15.6 -9 L15.6 9 M-15.6 9 L15.6 -9"/>
+        </g>
+      </svg>
+      <figcaption class="bubble">I make snowflake.<small>Nix, 2003</small></figcaption>
+    </figure>
+    <figure>
+      <svg viewBox="0 0 150 120" width="150" height="120" role="img" aria-label="Swedenball, looking at the other two">
+        {{ ball("cb-se", "se", "left") }}
+      </svg>
+      <figcaption class="bubble">I put snake in snowflake. Is lagom.<small>nixidae</small></figcaption>
+    </figure>
+  </div>
+  <p class="haiku">snake in the snowflake<br>
+  no subprocess between them<br>
+  one import away</p>
+  <p>“Python” and the Python logos are trademarks of the Python Software Foundation,
+  used with permission. The nixidae mark also uses the NixOS logo, © NixOS
+  contributors, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.
+  Nixidae is affiliated with neither foundation.</p>
+</footer>
+</body>
+</html>

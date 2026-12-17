@@ -1,11 +1,9 @@
-# nixidae
+# The nixidae repository
 
-Nix tools for Python, Kubernetes and NixOS tests. Each project is a source
-of one repository, nixidae/nixidae, and josh exports each one to a
-repository of its own. Each project has its own site:
-
-```{include} sources.md
-```
+Every nixidae project is a source of one repository, nixidae/nixidae, and
+josh exports each one to a repository of its own. These pages describe the
+repository itself. [nixidae.org](https://nixidae.org/) lists the projects, each with
+its own documentation.
 
 ```{toctree}
 :maxdepth: 1

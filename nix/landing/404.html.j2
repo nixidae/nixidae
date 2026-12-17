@@ -1,0 +1,20 @@
+{% extends "index.html.j2" %}
+{% block body %}
+<header class="hero small">
+  <nav class="top">
+    <a class="brand" href="{{ root }}"><img src="{{ root }}nixidae.svg" alt="" width="28" height="28">nixidae</a>
+    <span class="links">
+      <a href="{{ root }}#projects">Projects</a>
+      <a href="https://github.com/nixidae/nixidae">GitHub</a>
+    </span>
+  </nav>
+</header>
+<main>
+  <section>
+    <h2>Not found</h2>
+    <p>No page has this address. The documentation of each project is at
+    <code>nixidae.org/&lt;project&gt;/</code>; <a href="{{ root }}#projects">the project list</a>
+    links each one.</p>
+  </section>
+</main>
+{% endblock %}

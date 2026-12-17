@@ -201,54 +201,42 @@ rec {
   };
   shared-config-update = sharedConfig.update;
 
-  # The nixidae site: every source's docs site, under `<source>/`. A source
-  # without `docs.default` is left out.
-  docs.default = pkgs.python3Packages.callPackage ./nix/site.nix {
-    inherit (nixvenv.lib) nixvenv;
-    sites =
-      let
-        inherit (pkgs) lib;
-        sets = {
-          inherit
-            dinix
-            easykubenix
-            ghanix
-            havsorm
-            huggorm
-            kappy
-            nixkube
-            nixvenv
-            pydd
-            pynix
-            pynix-review
-            pynixd
-            vivarium
-            ;
-        };
-      in
-      lib.mapAttrs
-        (name: description: {
-          inherit description;
-          site = sets.${name}.docs.default;
-        })
-        (
-          lib.filterAttrs (name: _: sets.${name}.docs ? default) {
-            dinix = "dinit services from Nix modules: containers, user sessions and VM init.";
-            easykubenix = "Kubernetes objects as NixOS-style modules, and ekn, which applies them.";
-            ghanix = "GitHub Actions workflows as NixOS modules.";
-            havsorm = "Salt states, pillar and reactors written in Nix.";
-            huggorm = "Nix from Python: libstore, libexpr and libflake through nanobind.";
-            kappy = "The apply engine of easykubenix, as a library.";
-            nixkube = "A Nix store in Kubernetes pods, through CSI and NRI.";
-            nixvenv = "A real Python venv from nixpkgs packages.";
-            pydd = "Dynamic derivations, planned in Python.";
-            pynix = "pynix, a Nix CLI in Python.";
-            pynix-review = "What a nixpkgs change rebuilds, layered by depth.";
-            pynixd = "A Nix daemon in Python.";
-            vivarium = "NixOS integration tests that need no KVM.";
-          }
-        );
-  };
+  # The nixidae site, nixidae.org: a landing page from nix/projects.nix, and
+  # each project's docs site under `<name>/`. A project without
+  # `docs.default` is left out.
+  docs.default =
+    let
+      inherit (pkgs) lib;
+      sets = {
+        inherit
+          dinix
+          easykubenix
+          ghanix
+          havsorm
+          huggorm
+          kappy
+          nixkube
+          nixvenv
+          pydd
+          pynix
+          pynix-review
+          pynixd
+          vivarium
+          ;
+      };
+      groups = map (
+        group: group // { projects = builtins.filter (p: sets.${p.name}.docs ? default) group.projects; }
+      ) (import ./nix/projects.nix).groups;
+    in
+    pkgs.python3Packages.callPackage ./nix/site.nix {
+      inherit (nixvenv.lib) nixvenv;
+      inherit groups;
+      sites = lib.listToAttrs (
+        map (p: lib.nameValuePair p.name sets.${p.name}.docs.default) (
+          lib.concatMap (group: group.projects) groups
+        )
+      );
+    };
 
   # The one Nix formatter. nix/nixfmt.nix.
   nixFormat = import ./nix/nixfmt.nix {

@@ -1,5 +1,6 @@
-# The nixidae site: a landing page, and the docs site of each source under
-# `<source>/`. nixidae/nixidae#1105.
+# nixidae.org: the landing page (./landing, from nix/projects.nix), the
+# repository's own pages under `repo/`, and the docs site of each project under
+# `<name>/`. nixidae/nixidae#1105.
 {
   lib,
   stdenvNoCC,
@@ -7,8 +8,11 @@
   sphinx,
   myst-parser,
   furo,
+  jinja2,
   nixvenv,
-  # Each source with a site, as { description; site; }.
+  # nix/projects.nix's groups, narrowed to the projects in `sites`.
+  groups,
+  # Each project's docs site, by name.
   sites,
 }:
 let
@@ -18,23 +22,13 @@ let
       sphinx
       myst-parser
       furo
+      jinja2
     ];
-    executables = [ "sphinx-build" ];
+    executables = [
+      "sphinx-build"
+      "python"
+    ];
   };
-
-  # HTML and not a Markdown list: MyST reads a relative Markdown link as a
-  # cross-reference, and finds no page for a site it did not build. The links
-  # are relative, so that the site works at any base URL.
-  list = ''
-    <ul>
-    ${
-      lib.concatStrings (
-        lib.mapAttrsToList (name: source: ''
-          <li><a href="${name}/index.html">${name}</a>: ${source.description}</li>
-        '') sites
-      )
-    }</ul>
-  '';
 in
 stdenvNoCC.mkDerivation {
   pname = "nixidae-site";
@@ -45,18 +39,21 @@ stdenvNoCC.mkDerivation {
     fileset = lib.fileset.unions [
       ../docs
       ./shared/sphinx_shared.py
+      ./landing
+      ../dotgithub/assets/nixidae.svg
     ];
   };
 
   nativeBuildInputs = [ pythonEnv ];
 
-  inherit list;
-  passAsFile = [ "list" ];
+  projects = builtins.toJSON { inherit groups; };
+  passAsFile = [ "projects" ];
 
   buildPhase = ''
     runHook preBuild
-    cp "$listPath" docs/sources.md
-    NIXIDAE_DOCS_OFFLINE=1 sphinx-build -b html docs "$out" -W
+    python nix/landing/render.py "$projectsPath" "$out"
+    cp dotgithub/assets/nixidae.svg "$out/"
+    NIXIDAE_DOCS_OFFLINE=1 sphinx-build -b html docs "$out/repo" -W
     runHook postBuild
   '';
 
@@ -65,8 +62,8 @@ stdenvNoCC.mkDerivation {
   installPhase = ''
     runHook preInstall
     ${lib.concatStrings (
-      lib.mapAttrsToList (name: source: ''
-        cp -r --no-preserve=mode ${source.site} "$out/${name}"
+      lib.mapAttrsToList (name: site: ''
+        cp -r --no-preserve=mode ${site} "$out/${name}"
       '') sites
     )}
     runHook postInstall

@@ -17,8 +17,7 @@ from sphinx_shared import (
     templates_path as templates_path,
 )
 
-# The build writes it, and index.md includes it.
-exclude_patterns = [*shared_exclude_patterns, "sources.md"]
+exclude_patterns = shared_exclude_patterns
 
 project = "nixidae"
 copyright = "2026, Carl Andersson"  # noqa: A001 -- the name Sphinx reads

@@ -1,0 +1,293 @@
+/* The landing page of nixidae.org. The colours come from the mark: Python's
+   blue and yellow, and the light blue of the NixOS snowflake. */
+
+:root {
+  --py-blue: #306998;
+  --py-blue-light: #4584b6;
+  --py-yellow: #ffd43b;
+  --nix-blue: #7eb6e1;
+  --ink: #1b2430;
+  --muted: #5a6573;
+  --paper: #ffffff;
+  --paper-2: #f4f7fa;
+  --line: #dde4ec;
+  --link: #2b6aa0;
+  --radius: 12px;
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ink: #e6ebf1;
+    --muted: #9aa6b4;
+    --paper: #12171e;
+    --paper-2: #1a212b;
+    --line: #2a3441;
+    --link: #8cc4ef;
+  }
+}
+
+* { box-sizing: border-box; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  margin: 0;
+  font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+}
+
+a { color: var(--link); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+code {
+  font: 0.9em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 0.05em 0.35em;
+}
+
+/* Hero */
+
+.hero {
+  color: #fff;
+  background:
+    radial-gradient(circle at 85% 20%, rgba(255, 212, 59, 0.18), transparent 40%),
+    linear-gradient(135deg, #1d3f5e 0%, var(--py-blue) 45%, var(--py-blue-light) 100%);
+  padding: 0 1.5rem 4.5rem;
+}
+.hero.small { padding-bottom: 1rem; }
+
+.top {
+  max-width: 1080px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1.1rem 0;
+}
+.top a { color: #fff; }
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-weight: 700;
+  font-size: 1.15rem;
+  letter-spacing: 0.01em;
+}
+.links { display: flex; gap: 1.4rem; font-size: 0.95rem; }
+.links a { opacity: 0.85; white-space: nowrap; }
+.links a:hover { opacity: 1; text-decoration: none; }
+
+.hero-body {
+  max-width: 1080px;
+  margin: 2.5rem auto 0;
+  display: flex;
+  align-items: center;
+  gap: 3rem;
+}
+.mark {
+  flex: none;
+  filter: drop-shadow(0 10px 30px rgba(0, 0, 0, 0.3));
+}
+.hero h1 {
+  font-size: clamp(2.1rem, 4.5vw, 3.3rem);
+  line-height: 1.12;
+  margin: 0 0 1rem;
+  letter-spacing: -0.02em;
+}
+.lede { font-size: 1.25rem; max-width: 34em; margin: 0; }
+.lede.sub { font-size: 1.05rem; opacity: 0.8; margin-top: 0.6rem; }
+.pill {
+  display: inline-block;
+  margin: 0 0 1rem;
+  padding: 0.2rem 0.75rem;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 999px;
+  font-size: 0.8rem;
+  letter-spacing: 0.02em;
+  opacity: 0.9;
+}
+
+.cta { margin: 1.8rem 0 0; display: flex; gap: 0.8rem; flex-wrap: wrap; }
+.button {
+  display: inline-block;
+  padding: 0.65rem 1.2rem;
+  border-radius: 999px;
+  font-weight: 600;
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+}
+.button:hover { text-decoration: none; background: rgba(255, 255, 255, 0.1); }
+.button.primary {
+  background: var(--py-yellow);
+  border-color: var(--py-yellow);
+  color: #1d2a38;
+}
+.button.primary:hover { background: #ffdd5c; }
+
+/* Sections */
+
+main { max-width: 1080px; margin: 0 auto; padding: 0 1.5rem; }
+section { padding: 3.5rem 0 0; }
+h2 { font-size: 1.7rem; margin: 0 0 1.2rem; letter-spacing: -0.01em; }
+h3 { font-size: 1.15rem; margin: 2rem 0 0.2rem; }
+.intro { color: var(--muted); margin: 0 0 1rem; }
+.eyebrow {
+  margin: 0 0 0.3rem;
+  color: var(--py-blue-light);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+/* Why: rhetorical questions, after htmx's motivation section. */
+.questions { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.5rem; }
+.questions li { font-size: 1.2rem; padding-left: 1.4rem; position: relative; }
+.questions li::before { content: "?"; position: absolute; left: 0; color: var(--py-yellow); font-weight: 800; }
+.answer { margin: 1.2rem 0 0; font-size: 1.2rem; font-weight: 700; }
+
+/* See it: radio-button tabs, so the page needs no script. */
+.tabs { max-width: 900px; }
+.tabs > input { position: absolute; opacity: 0; pointer-events: none; }
+.tabs > label {
+  display: inline-block;
+  margin: 0 0.3rem 0.8rem 0;
+  padding: 0.4rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+.tabs > label:hover { border-color: var(--nix-blue); }
+.tabs > input:checked + label { background: var(--py-blue); border-color: var(--py-blue); color: #fff; }
+.tabs > input:focus-visible + label { outline: 2px solid var(--nix-blue); outline-offset: 2px; }
+.tabs .panel { display: none; }
+#t-py:checked ~ #p-py, #t-cli:checked ~ #p-cli, #t-test:checked ~ #p-test, #t-k8s:checked ~ #p-k8s { display: block; }
+.what { margin: 0 0 1rem; color: var(--muted); max-width: 46em; }
+.what a { font-weight: 600; white-space: nowrap; }
+.code { margin: 0 0 1rem; border-radius: var(--radius); overflow: hidden; background: #0f1720; border: 1px solid #1f2b38; }
+.code figcaption { padding: 0.45rem 1rem; font: 0.8rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #8a99aa; border-bottom: 1px solid #1f2b38; }
+.code pre { margin: 0; padding: 1rem; overflow-x: auto; color: #e3e9f0; font: 0.88rem/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.code.out pre { color: #b5c4d3; }
+.code .k { color: #7eb6e1; }
+.code .s { color: #ffd43b; }
+.code .p { color: #6b7b8c; user-select: none; }
+
+/* Under the hood */
+.grid.three { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+.feature { padding: 1.3rem 1.4rem; border-radius: var(--radius); border: 1px solid var(--line); background: var(--paper); }
+.feature h3 { margin: 0.2rem 0 0.4rem; font-size: 1.05rem; }
+.feature p { margin: 0; color: var(--muted); font-size: 0.95rem; }
+.feature .stat { color: var(--py-blue-light); font: 700 1.35rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; margin-bottom: 0.4rem; }
+
+/* In production */
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin: 1.5rem 0 1rem; }
+.stats > div { padding: 1.1rem 1.2rem; border-radius: var(--radius); background: var(--paper-2); border: 1px solid var(--line); }
+.stats .n { display: block; font-size: 1.9rem; font-weight: 800; letter-spacing: -0.02em; color: var(--ink); }
+.stats .l { display: block; color: var(--muted); font-size: 0.9rem; }
+.fine { color: var(--muted); font-size: 0.85rem; max-width: 46em; }
+.showcase .intro { max-width: 46em; }
+
+/* In the open */
+.panel-card { padding: 1.3rem 1.5rem; border-radius: var(--radius); background: var(--paper-2); border: 1px solid var(--line); }
+.panel-card h3 { margin: 0 0 0.6rem; }
+.panel-card p { margin: 0 0 0.8rem; }
+.panel-card .card-links { display: flex; gap: 1rem; font-weight: 600; font-size: 0.9rem; margin: 0; }
+
+.closing { text-align: center; padding-top: 4.5rem; }
+.closing h2 { font-size: 2rem; }
+.closing .cta { justify-content: center; }
+.closing .button { color: var(--ink); border-color: var(--line); }
+.closing .button.primary { color: #1d2a38; }
+
+.haiku { font-style: italic; color: var(--muted); text-align: center; font-size: 0.9rem; margin: 0 0 1.5rem; }
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 1rem;
+}
+.grid.two { grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); align-items: start; }
+
+.card {
+  display: flex;
+  flex-direction: column;
+  padding: 1.2rem 1.3rem 1rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+.card:hover { border-color: var(--nix-blue); }
+.card h4 { margin: 0 0 0.4rem; font-size: 1.1rem; }
+.card h4 a { color: var(--ink); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.card p { margin: 0 0 0.8rem; color: var(--muted); font-size: 0.95rem; flex: 1; }
+.card p.trivia { flex: none; font-style: italic; font-size: 0.85rem; margin-top: -0.4rem; }
+.card .card-links { flex: none; margin: 0; display: flex; gap: 1rem; font-size: 0.9rem; font-weight: 600; }
+
+.status { color: var(--muted); font-style: italic; }
+
+/* Countryballs in the footer: Python and Nix are Dutch, nixidae is Swedish. */
+.balls {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 12rem));
+  justify-content: center;
+  align-items: end;
+  gap: 1.5rem;
+  margin: 0 0 1.5rem;
+}
+.balls figure { margin: 0; display: flex; flex-direction: column; align-items: center; }
+.balls svg { width: 100%; max-width: 150px; height: auto; overflow: visible; }
+.balls figure:nth-child(1) svg { transform: rotate(-4deg); }
+.balls figure:nth-child(3) svg { transform: rotate(5deg); }
+.balls .snake { fill: none; stroke-width: 8; stroke-linecap: round; }
+.balls .flake path { fill: none; stroke: #7eb6e1; stroke-width: 6; stroke-linecap: round; }
+.bubble {
+  position: relative;
+  order: -1;
+  margin-bottom: 0.9rem;
+  padding: 0.45rem 0.8rem;
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  color: var(--ink);
+  font-size: 0.9rem;
+  text-align: center;
+}
+.bubble::after {
+  content: "";
+  position: absolute;
+  left: 40%;
+  bottom: -7px;
+  width: 12px;
+  height: 12px;
+  background: var(--paper-2);
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  transform: rotate(45deg);
+}
+.bubble small { display: block; color: var(--muted); font-size: 0.75rem; }
+
+footer {
+  max-width: 1080px;
+  margin: 4rem auto 0;
+  padding: 1.5rem;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+@media (max-width: 720px) {
+  .hero-body { flex-direction: column; align-items: flex-start; gap: 1.5rem; margin-top: 1rem; }
+  .mark { width: 120px; height: 120px; }
+  .links { gap: 0.9rem; font-size: 0.85rem; }
+  .brand { font-size: 1rem; }
+  .balls { gap: 0.6rem; }
+  .grid.two { grid-template-columns: minmax(0, 1fr); }
+  .questions li { font-size: 1.05rem; }
+  .bubble { font-size: 0.75rem; padding: 0.35rem 0.5rem; }
+}
