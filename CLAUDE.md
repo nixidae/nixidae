@@ -409,12 +409,11 @@ Standing rule (maintainer, 2026-11-09): where pynixd can do better than Nix, it 
 - `NIX-DEVIATION`: the Nix mechanism with file and line; what pynixd does; why it is worth the cost; what to measure to reverse it.
 - A divergence that makes pynixd better stays. It is complete with a measurement, a marker, a pytest, and an `EXEMPTIONS` entry in `wirelog/diff.py`. Scope the exemption: one on `response.will_build` covers seven differences of nixidae/nixidae#415 and hides an eighth with another cause (nixidae/nixidae#241).
 - No "Nix-correct mode" against a "correct-result mode": the parity run proves one. A flag is scoped to one measured entry.
-- `tests/meta/test_nix_defect_markers.py` checks each marker names its issue and a Nix file.
 - A correction from the Nix functional suite is complete when a pytest here asserts the same thing, its docstring naming the suite's file and line. Copy: `tests/unit/test_build_log_replay.py` (`build.sh:167`), `test_derived_path.py` (`build.sh:91`), `test_build_paths_goals.py` (`build.sh:8`), `test_keep_going_and_max_jobs.py` (`build.sh:247`, `:269`), `test_dispatch_order.py` (`build.sh:167`, `:176`), `test_ensure_child_logs.py` (`build.sh:167`), `tests/parity/test_wire_parity.py` (`build.sh:91`).
 
 ### Tests
 
-- `tests/functional/` end-to-end, `tests/benchmark/`, `tests/legacy/` (never modify).
+- `tests/functional/` end-to-end, `tests/benchmark/`.
 - Test stores use `STORE_PREFIX` (`/tmp/pynixd-stores`, `tests/conftest.py`); clean with `rmtree_robust_glob(f"{STORE_PREFIX}*")` in an autouse fixture. Few tests touch the root store.
 - `run_captured(cmd, ...)` returns `(rc, stdout, stderr)`; `run_logged` streams through structlog; both set `NIX_SSHOPTS`. The Nix binary: `env.str("NIX_BIN", "nix")`.
 - Simple, explicit tests; commands as plain lists. Never `@pytest.mark.asyncio`: the conftest wraps every `async def` test in `anyio.fail_after`. The configured 120 s timeout per test is enough.

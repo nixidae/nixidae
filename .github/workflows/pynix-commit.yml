@@ -410,13 +410,6 @@ jobs:
         name: test-output-${{ matrix.version }}
         path: ${{ github.workspace }}/test-gdb-output.log
     - if: ${{ !cancelled() }}
-      name: Upload Boehm GC thread registration log
-      timeout-minutes: 15
-      uses: actions/upload-artifact@main
-      with:
-        name: gc-thread-debug-${{ matrix.version }}
-        path: ${{ github.workspace }}/gc-thread-debug.log
-    - if: ${{ !cancelled() }}
       name: Upload hang reports
       timeout-minutes: 15
       uses: actions/upload-artifact@main
@@ -447,7 +440,7 @@ jobs:
       fail-fast: false
       matrix:
         version: ${{ fromJson(needs.cases.outputs.cases)['regular'] }}
-    timeout-minutes: 230
+    timeout-minutes: 215
   test-tsan:
     env:
       CI_STEP: internal.ciSteps.${{ matrix.version }}
