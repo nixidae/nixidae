@@ -246,6 +246,12 @@ let
     }
   );
 
+  controlPlaneComponents = [
+    "apiServer"
+    "controllerManager"
+    "scheduler"
+  ];
+
   clusterConfig = yaml.generate "kubeadm-cluster.yaml" (
     {
       apiVersion = "kubeadm.k8s.io/v1beta4";
@@ -271,11 +277,17 @@ let
     # Only when set: a kept cluster's fingerprint is this file, and an added
     # default key would refuse every kept environment once.
     // lib.optionalAttrs (cfg.cluster != "kubernetes") { clusterName = cfg.cluster; }
-    // lib.optionalAttrs (cfg.featureGates != { }) {
-      apiServer.extraArgs = args { feature-gates = featureGatesArg; };
-      controllerManager.extraArgs = args { feature-gates = featureGatesArg; };
-      scheduler.extraArgs = args { feature-gates = featureGatesArg; };
-    }
+    // lib.filterAttrs (_: component: component != { }) (
+      lib.genAttrs controlPlaneComponents (
+        name:
+        let
+          given =
+            lib.optionalAttrs (cfg.featureGates != { }) { feature-gates = featureGatesArg; }
+            // cfg.extraArgs.${name};
+        in
+        lib.optionalAttrs (given != { }) { extraArgs = args given; }
+      )
+    )
   );
 
   kubeletConfig = yaml.generate "kubeadm-kubelet.yaml" (
@@ -686,6 +698,24 @@ in
         stores for the workers to fetch, so one entry reaches every node.
       '';
     };
+
+    extraArgs = lib.genAttrs controlPlaneComponents (
+      name:
+      lib.mkOption {
+        type = lib.types.attrsOf lib.types.str;
+        default = { };
+        example = lib.optionalAttrs (name == "controllerManager") { allocate-node-cidrs = "false"; };
+        description = ''
+          Flags for ${name}, as kubeadm's ClusterConfiguration
+          `${name}.extraArgs` takes them: `name = "value"`, no dashes.
+
+          kubeadm validates the configuration against these, not against
+          the static pod: `controllerManager.allocate-node-cidrs = "false"`
+          is what lets a pod subnet be smaller than the node mask. Empty
+          writes nothing, so a kept cluster's configuration is unchanged.
+        '';
+      }
+    );
 
     kubeletSettings = lib.mkOption {
       type = lib.types.attrsOf lib.types.anything;
