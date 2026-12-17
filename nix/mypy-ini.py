@@ -4,7 +4,7 @@ Usage: mypy-ini.py [--floor=SOURCE/mypy.ini=X.Y]... NAME=PATH...
 
 The floor is `requires-python` in the nearest pyproject.toml at or above
 the mypy.ini; `--floor` names it for a source with no pyproject.toml.
-A mypy.ini with none above it (huggorm, nanopynix) covers several
+A mypy.ini with none above it (huggorm, pynix) covers several
 projects in one run, and mypy sets `python_version` once per run, so it
 takes the highest floor below it: the lowest version that parses all of
 them. nixidae/nixidae#1113.

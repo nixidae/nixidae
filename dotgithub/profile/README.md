@@ -31,8 +31,7 @@ Non-venomous. Bites anyway if you pass `--impure`.
 
 | Project | What it is |
 | --- | --- |
-| [**nanopynix**](https://github.com/nixidae/nanopynix) | nanobind-based Python bindings for Nix. Nix runs in an isolated worker subprocess and is driven over gRPC, so several differently configured Nix instances can run in parallel from one process. Async API for stores, evaluation and builds. |
-| [**pynix**](https://github.com/nixidae/nanopynix/tree/main/pynix) | A Nix CLI built on nanopynix — `build`, `eval`, `develop`, `repl`, `store`, `path-info`, `flake`, option search — plus a Nix language server that understands the NixOS module system. |
+| [**pynix**](https://github.com/nixidae/pynix) | A Nix CLI built on huggorm — `build`, `eval`, `develop`, `repl`, `store`, `path-info`, `flake`, option search — plus a Nix language server that understands the NixOS module system. |
 | [**pynixd**](https://github.com/nixidae/pynixd) | The Nix daemon protocol, in Python. Sits between Nix clients and remote builders over SSH: deduplicates concurrent builds, caches path queries locally, and schedules work across multiple backends. |
 | [**nixkube**](https://github.com/nixidae/nixkube) | Mounts `/nix` into Kubernetes pods through a CSI driver and an NRI plugin. Store paths, flake refs and Nix expressions become pod volumes with pod lifetime. |
 | [**easykubenix**](https://github.com/nixidae/easykubenix) | Kubernetes manifests from the NixOS module system, without generating Nix types for the whole Kubernetes API. Validation runs against an ephemeral `etcd` and `kube-apiserver`. |
@@ -46,19 +45,19 @@ Non-venomous. Bites anyway if you pass `--impure`.
 
 ```mermaid
 flowchart TD
-    nanopynix["nanopynix<br/><i>Nix, as a Python library</i>"]
+    huggorm["huggorm<br/><i>Nix, as a Python library</i>"]
     pynix["pynix<br/><i>CLI + language server</i>"]
     pynixd["pynixd<br/><i>daemon protocol proxy</i>"]
     ekn["easykubenix<br/><i>manifests from modules</i>"]
     nixkube["nixkube<br/><i>/nix inside pods</i>"]
 
-    nanopynix --> pynix
-    ekn --> pynix
+    huggorm --> pynix
+    huggorm --> ekn
     ekn --> nixkube
     pynixd -. "remote builds" .-> nixkube
 
     subgraph Python
-        nanopynix
+        huggorm
         pynix
         pynixd
     end
@@ -68,7 +67,7 @@ flowchart TD
     end
 ```
 
-`nanopynix` is the foundation: everything that needs to evaluate or build
+`huggorm` is the foundation: everything that needs to evaluate or build
 without shelling out to the `nix` binary goes through it. `pynix` is what that
 looks like as a tool you actually type. `pynixd` speaks the daemon wire
 protocol instead of the C API, so it can slot in wherever a `nix-daemon` would.
@@ -78,7 +77,7 @@ the other makes the store available to the pods they describe.
 ## Where to start
 
 - **Curious what Nix-from-Python looks like?** Read the
-  [nanopynix quickstart](https://nixidae.github.io/nanopynix/).
+  [huggorm README](https://github.com/nixidae/huggorm).
 - **Want a faster `nix repl` / better editor support?** Look at `pynix`.
 - **Running Nix builds across machines?** Look at `pynixd`.
 - **Running Nix in Kubernetes?** Look at `nixkube`.

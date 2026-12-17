@@ -6,7 +6,7 @@ in
   system ? builtins.currentSystem,
   pkgs ? import inputs.nixpkgs {
     inherit system;
-    # nixkube asks for this, and so does nanopynix. One package set for
+    # nixkube asks for this, and so does pynix. One package set for
     # everybody means the root has to ask for it too, or those two would each
     # need a set of their own and the sharing would be gone.
     config.allowUnfree = true;
@@ -90,7 +90,7 @@ rec {
   };
 
   # Every output that links huggorm, once for each lane: huggorm's lanes, plus
-  # `stable` and `latest`, which nanopynix names. `lanes.determinate.ekn` is
+  # `stable` and `latest`, which pynix names. `lanes.determinate.ekn` is
   # the `ekn` that evaluates with Determinate Nix. nixidae/nixidae#1108.
   #
   # Not here: pydd picks its lanes for their features, pynixd ships no

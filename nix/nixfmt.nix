@@ -5,7 +5,7 @@
 }:
 let
   # pynix-lsp's fixtures: carets in column-0 comments mark positions, and two
-  # files do not parse on purpose. nanopynix/treefmt.toml says more.
+  # files do not parse on purpose. pynix/treefmt.toml says more.
   # pynix's completion fixtures: some files do not parse or evaluate on purpose.
   excluded = [
     "pynix/pynix-lsp/tests/test_lsp"

@@ -7,7 +7,7 @@ no on-call rota, but questions are welcome and get answered.
 
 **Read the docs first.** Several projects publish generated documentation:
 
-- [nanopynix](https://nixidae.github.io/nanopynix/)
+- [pynix](https://nixidae.github.io/pynix/)
 - [pynixd](https://nixidae.github.io/pynixd/)
 - [easykubenix](https://nixidae.github.io/easykubenix/)
 - [nixkube](https://nixidae.github.io/nixkube/)
@@ -22,7 +22,7 @@ project in the title. Questions asked in the open help the next person with the 
 problem, which is why there is no private support channel.
 
 Ask there rather than here, or on a project's own repository. An issue on
-`nixidae/.github` about a `nanopynix` crash will just get moved.
+`nixidae/.github` about a `pynix` crash will just get moved.
 
 ## Making a question easy to answer
 

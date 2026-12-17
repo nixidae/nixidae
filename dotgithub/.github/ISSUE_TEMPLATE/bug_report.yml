@@ -57,7 +57,7 @@ body:
     attributes:
       label: Version
       description: Release, tag, or flake revision you are running.
-      placeholder: "v0.1.0, or github:nixidae/nanopynix/abc1234"
+      placeholder: "v0.1.0, or github:nixidae/pynix/abc1234"
     validations:
       required: true
 

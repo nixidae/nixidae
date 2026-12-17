@@ -110,7 +110,7 @@ file by hand.
 
 huggorm binds Nix, so everything that links huggorm comes once for each Nix
 it supports. huggorm calls these lanes: `nix_2_34`, `nix_2_35`, `git`,
-`determinate`, and a sanitizer variant of each. nanopynix adds two names,
+`determinate`, and a sanitizer variant of each. pynix adds two names,
 `stable` and `latest`.
 
 A source whose outputs link huggorm exposes `lanes.<lane>`, and the root

@@ -5,16 +5,16 @@ and `lib.projectRoot` tells the set where kappy declares its dependencies.
 
 ## Build an environment
 
-Put this in `env.nix`. nanopynix's set resolves kr8s to the version that
+Put this in `env.nix`. pynix's set resolves kr8s to the version that
 kappy tests against:
 
 ```nix
 { pkgs ? import <nixpkgs> { } }:
 let
   fetch = repo: builtins.fetchTarball "https://github.com/nixidae/${repo}/archive/main.tar.gz";
-  nanopynix = import (fetch "nanopynix") { inherit pkgs; };
+  pynix = import (fetch "pynix") { inherit pkgs; };
   kappy = (import (fetch "kappy") { inherit pkgs; }).lib;
-  pythonSet = nanopynix.lib.pythonSetWith {
+  pythonSet = pynix.lib.pythonSetWith {
     projectRoots = [ kappy.projectRoot ];
     inherit (kappy) overlay;
   };

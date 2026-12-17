@@ -6,7 +6,7 @@ lands in one commit, and one lock pins everything they use from outside.
 
 | directory | what it is |
 | --- | --- |
-| `nanopynix` | Drive Nix from Python, batteries included |
+| `pynix` | A Nix CLI in Python, and the libraries it is built from |
 | `pynixd` | The Nix daemon protocol in Python |
 | `easykubenix` | Like kubenix, but easier |
 | `kappy` | The kr8s apply engine: server-side apply, prune and converge |
@@ -54,7 +54,7 @@ lock names a commit with other changes after it.
 
 ## Building
 
-    nix build --file . nanopynix.packages.pynix
+    nix build --file . pynix.packages.pynix
     nix build --file . pynixd.packages.pynixd
     nix build --file . nixkube.docs.default
     nix build --file . vivarium.checks.lan

@@ -87,7 +87,7 @@ A source's tools (pytest, ruff, zuban, nixfmt) run in that source's dev shell, i
 - Commit each piece when it is complete and its tests pass. One commit says one thing. A subject that needs "and" is two commits.
 - `Closes #N` on its own line at the end of the body when the commit completes nixidae/nixidae#N; one line per issue. `Refs #N` for a part. GitHub closes the issue when the commit reaches `main`.
 - Never close an issue by hand ahead of the commit. A decision that ends without code gets a closing comment that says what was decided.
-- Prose (docs, comments, commit messages, error messages): ASD-STE100. One topic per sentence, active voice, simple tense, one word per meaning. nanopynix commit subjects carry a Conventional Commits prefix (`fix(tests):`); ASD-STE100 applies after it.
+- Prose (docs, comments, commit messages, error messages): ASD-STE100. One topic per sentence, active voice, simple tense, one word per meaning. pynix commit subjects carry a Conventional Commits prefix (`fix(tests):`); ASD-STE100 applies after it.
 
 ### Issues
 
@@ -100,7 +100,7 @@ A source's tools (pytest, ruff, zuban, nixfmt) run in that source's dev shell, i
 
 - `from __future__ import annotations`; never a string type hint.
 - Imports at the top. A lazy import only to break a cycle; first try moving the shared types to a neutral module.
-- Order: `__future__`, stdlib, third-party, first-party, `if TYPE_CHECKING:` (type-only imports, last; nanopynix bans it), module constants, code.
+- Order: `__future__`, stdlib, third-party, first-party, `if TYPE_CHECKING:` (type-only imports, last; pynix bans it), module constants, code.
 - Re-export: `from .m import Name as Name`, one multi-line block.
 - No `assert` outside `tests/`: `if ...: raise ...`. For the type checker, a local alias or `if x is None: raise`.
 - No `except Exception: pass`. Log the unexpected; `contextlib.suppress(...)` with a comment for the expected.
@@ -108,7 +108,7 @@ A source's tools (pytest, ruff, zuban, nixfmt) run in that source's dev shell, i
 - `pathlib.Path` for anything that is not wire protocol; to `str` as late as possible. `time.monotonic()` for a duration; `anyio.current_time()` for a value a cancel scope is measured against.
 - Concurrency is anyio and structured. `nix/shared/ruff-anyio.toml` bans the asyncio task API (`create_task`, `gather`, `wait_for`, `asyncio.Lock`, `asyncio.sleep`, ...) and names the replacement; `kr8s.asyncio` is a module path, not one of them. Every task runs in a task group some caller owns. Timeouts: `anyio.fail_after` / `move_on_after`. A site that stays unstructured carries a comment saying why.
 - Teardown under cancellation: `with anyio.CancelScope(shield=True):` around the whole teardown, bounded by `move_on_after`. Unshielded, `await process.wait()` in a `finally` never finishes and the child survives.
-- Drive Nix through nanopynix or huggorm, never the `nix` CLI from Python: `Session()`, `session.store(uri=...)`, `store.is_valid_path`, `store.query_path_info`, `store.copy_closure`, `session.settings()` (ekn's `eval.py` `push_closure_to_store` and `storecheck.py` show the shape). Kubernetes through kr8s, never raw HTTP. A binding keeps distinct answers distinct (`is_valid_path` tells absent from unreachable; an exit code does not). Grep the dependency list before concluding there is no binding.
+- Drive Nix through huggorm, never the `nix` CLI from Python: `Session()`, `session.store(uri=...)`, `store.is_valid_path`, `store.query_path_info`, `store.copy_closure`, `session.settings()` (ekn's `eval.py` `push_closure_to_store` and `storecheck.py` show the shape). Kubernetes through kr8s, never raw HTTP. A binding keeps distinct answers distinct (`is_valid_path` tells absent from unreachable; an exit code does not). Grep the dependency list before concluding there is no binding.
 
 ### Comments
 
@@ -169,7 +169,7 @@ Run from `easykubenix/`, in its dev shell: `pytest`, `zuban mypy`, `ruff check -
 
 ### Rules
 
-- `ekn/` is easykubenix's alone. nanopynix has no ekn dependency; ekn uses nanopynix through its public API only. Never import `nanopynix._*`.
+- `ekn/` is easykubenix's alone. ekn uses huggorm through its public API only. Never import `huggorm._*`.
 - ekn does not opt into beartype; only pydantic resolves annotations at run time. So `TC001`/`TC002` are on, and `ruff-strict.toml` sets `runtime-evaluated-base-classes = ["pydantic.BaseModel"]`; without it those rules move a live model field type into `if TYPE_CHECKING:` and break imports.
 - A library function that opens an API against a real cluster calls `clusterfence.require` right after `kubeclient.api(...)`, above anything that writes (`ekn.cluster.connect` is the shape). It checks `ekn.clusterUid`. Its command subclasses `cli.FencedCommand` and passes `--i-dont-know-which-cluster-this-is` on as `unidentified_cluster`. `_applyManifest` and `validate` are exempt: their apiserver is fresh in a Nix build.
 - A command's logic is a library function in its own module (`ekn.render`, `ekn.cluster`, `ekn.validation.validate`, `ekn.kubeapply`): it returns its result and raises an `EknError` subclass. `Command.run` only maps flags to arguments, writes stdout, and reports. A program that imports ekn (solid) calls the function and enters `ekn.program.program` in its `main`.
@@ -250,7 +250,7 @@ Run from `pynix/`, in its dev shell.
 - Coverage: `timeout 1200 pytest --cov --cov-report=term-missing --cov-report=`. A spawned interpreter takes part through `pynix_testing`'s `sitecustomize.py`. pytest-agent writes the ~88-line table to `.pytest-agent/runs-NNNN/reports.txt` and prints only the total; read that file, or pass `--agent-max-summary-lines=0`. Never re-run with another reporter.
 - `zuban mypy --python-executable "$(command -v python)"` from each `mypy.ini`'s directory (`checks.types` runs them all). `ruff check --fix`. `ruff check --config ruff-strict.toml --fix`: zero findings; a new one is the change's. Never `--unsafe-fixes`.
 - As CI runs them, in the sandbox: `nix build --file . --no-link --keep-going checks.lint checks.lint-strict checks.format checks.types checks.shell checks.pytest-agent checks.test-support checks.libpynix checks.pynix-isolated checks.completions`.
-- A CI suite by hand: `nix build --file . internal.ciSteps.<lane> --out-link result`, then `./result/bin/nanopynix-ci suite`.
+- A CI suite by hand: `nix build --file . internal.ciSteps.<lane> --out-link result`, then `./result/bin/pynix-ci suite`.
 - A different Nix version: `nix develop --file . lanes.<version>.shell`. `supportedNixFloor` in `default.nix` is the oldest supported Nix (2.34); CI builds 2.34, 2.35 and `git`.
 - A Nix source: `nix build --file . pkgs.nixVersions.nix_2_34.src --no-link --print-out-paths`.
 - An engine change reaches nothing until the dev shell is rebuilt: it holds a built `huggorm-bindings`. A test that fails locally and passes in CI: check `python -c "import huggorm; print('pure-eval' in huggorm.list_settings())"` (stale: 83 settings, five failures; current: 113).
