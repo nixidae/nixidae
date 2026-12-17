@@ -257,8 +257,8 @@ Run from `pynix/`, in its dev shell.
 
 ### CI
 
-- Test workflows: `ci/workflows/{commit,schedule,experiment}.nix`, rendered by nixidae's `ci-workflow-update`. The Pages workflow, `ci/workflows/on_pages.nix`, renders to `.github/workflows/on_pages.yml` through `python ci/render.py`; `tests/test_ci_workflows.py` compares and rewrites it on every run.
-- A `run:` body is one line with no `${{ ... }}`; `tests/meta/test_ci_step_policy.py` enforces both. The body is a `writeShellApplication` in `ci/steps.nix` (shellcheck reads it, it runs locally against one Nix, `runtimeInputs` names each tool), called as `nix build --file . "$CI_STEP" --out-link result` then `./result/bin/pynix-ci suite`. Values reach a step through `env:`, never an expression in a command.
+- Test workflows: `ci/workflows/{commit,schedule,experiment}.nix`, rendered by nixidae's `ci-workflow-update`. pynix's own repository runs no workflow; nixidae's Pages workflow serves the docs at https://nixidae.org/pynix/.
+- A `run:` body is one line with no `${{ ... }}`. No test enforces either on the workflows nixidae renders. The body is a `writeShellApplication` in `ci/steps.nix` (shellcheck reads it, it runs locally against one Nix, `runtimeInputs` names each tool), called as `nix build --file . "$CI_STEP" --out-link result` then `./result/bin/pynix-ci suite`. Values reach a step through `env:`, never an expression in a command.
 
 ### Rules
 

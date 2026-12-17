@@ -7,8 +7,8 @@
 # repository to go stale.
 #
 # The shape is solid-kubernetes': `stdenvNoCC.mkDerivation` running
-# `sphinx-build -b html docs "$out" -W`. GitHub Pages serves the result; see
-# .github/workflows/pages.yml.
+# `sphinx-build -b html docs "$out" -W`. nixidae's own Pages workflow serves
+# the result at https://nixidae.org/dinix/.
 {
   lib,
   stdenvNoCC,

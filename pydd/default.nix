@@ -194,39 +194,7 @@ let
     # content-addressed planner. `tools/measure-modes.py` sets it.
     measure = lib.mapAttrs (_: lib.mapAttrs (_: project: project.out.planner.planner)) projects;
 
-    # The workflow as a value, from ci/workflows/pages.nix, and as the file GitHub
-    # reads. `ghalib.toYamlScript` writes a multi-line `run:` as a literal
-    # block and quotes `'on'`; pynixd's default.nix gives the reasons.
-    ghalib = (import sources.ghanix { inherit lib; }).lib;
-    ciWorkflow = import ./ci/workflows/pages.nix {
-      inherit lib ghalib;
-      nixVersion = pkgs.nixVersions.latest.version;
-    };
-    ciWorkflowFile =
-      pkgs.runCommand "pages.yml"
-        {
-          nativeBuildInputs = [
-            (nixvenv {
-              python = pkgs.python3;
-              packages = ps: [ ps.pyyaml ];
-              executables = [ "python3" ];
-            })
-          ];
-          value = builtins.toJSON ciWorkflow;
-          passAsFile = [ "value" ];
-        }
-        ''
-          {
-            echo "# GENERATED FILE -- do not edit by hand."
-            echo "# Edit ci/workflows/pages.nix, then run: nix run --file . internal.ci-workflow-update"
-            python3 ${ghalib.toYamlScript} "$valuePath"
-          } > $out
-        '';
-    ci-workflow-update = pkgs.writeShellScriptBin "ci-workflow-update" ''
-      cp --no-preserve=mode ${ciWorkflowFile} .github/workflows/pages.yml
-    '';
-
-    # The site that GitHub Pages serves: docs/, with Sphinx.
+    # The site that nixidae.org/pydd/ serves: docs/, with Sphinx.
     pydd-docs = pkgs.python3Packages.callPackage ./nix/docs.nix {
       inherit (pkgs) graphviz;
       inherit nixvenv;
@@ -305,26 +273,6 @@ let
           "hints of pyyaml lack ${pkgs.libyaml.out}: ${toString names}";
         pkgs.runCommand "hints" { } "echo ${toString names} > $out";
 
-      # Does .github/workflows/pages.yml still say what ci/workflows/pages.nix says?
-      # Parsed, so key order and quoting cannot fail it.
-      ciWorkflow =
-        pkgs.runCommand "ci-workflow-check"
-          {
-            nativeBuildInputs = [
-              pkgs.yq-go
-              pkgs.jq
-            ];
-          }
-          ''
-            yq --output-format=json '.' ${./.github/workflows/pages.yml} | jq --sort-keys . > committed.json
-            jq --sort-keys . < ${pkgs.writeText "ci-rendered.json" (builtins.toJSON ciWorkflow)} > rendered.json
-            if ! diff --unified committed.json rendered.json; then
-              echo ".github/workflows/pages.yml and ci/workflows/pages.nix disagree." >&2
-              echo "Run: nix run --file . internal.ci-workflow-update" >&2
-              exit 1
-            fi
-            touch $out
-          '';
       tests = pkgs.callPackage ./nix/tests.nix { inherit huggorm pydd-drv nixvenv; };
     };
 
