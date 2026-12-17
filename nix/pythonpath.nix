@@ -16,7 +16,7 @@ let
     # that environment.
     "havsorm/default.nix" = "third-party environment";
     # nixidae/nixidae#866: the beartype shim reaches subprocesses this way.
-    "pynix/nanopynix-testing/src/nanopynix_testing/beartype_hook.py" = "#866";
+    "pynix/pynix-testing/src/pynix_testing/beartype_hook.py" = "#866";
     # pytest-agent supports a run from PYTHONPATH with no install metadata.
     "pytest-agent/tests/conftest.py" = "a supported install mode";
   };

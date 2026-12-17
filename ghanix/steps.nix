@@ -125,7 +125,7 @@ rec {
     # `experimentalFeatures` names what the *installed* Nix has to allow.
     #
     # A job that makes its own daemon does not need this: `_start_daemon` in
-    # `nanopynix_testing.nix_environment` pins the features on the command
+    # `pynix_testing.nix_environment` pins the features on the command
     # line, on purpose, so that daemon does not read the host at all. A job
     # that runs against the daemon of the machine has no such seam, and the
     # installer writes `nix-command flakes` and nothing else.

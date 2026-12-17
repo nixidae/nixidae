@@ -247,7 +247,7 @@ Run from `modiff/`: `nix-shell --run 'pytest; ruff check; ruff format --check; z
 Run from `pynix/`, in its dev shell.
 
 - `timeout 1200 pytest`: every suite (`testpaths` in `pytest.ini`). `pytest tests` is the self-checks and static gates alone.
-- Coverage: `timeout 1200 pytest --cov --cov-report=term-missing --cov-report=`. A spawned interpreter takes part through `nanopynix_testing`'s `sitecustomize.py`. pytest-agent writes the ~88-line table to `.pytest-agent/runs-NNNN/reports.txt` and prints only the total; read that file, or pass `--agent-max-summary-lines=0`. Never re-run with another reporter.
+- Coverage: `timeout 1200 pytest --cov --cov-report=term-missing --cov-report=`. A spawned interpreter takes part through `pynix_testing`'s `sitecustomize.py`. pytest-agent writes the ~88-line table to `.pytest-agent/runs-NNNN/reports.txt` and prints only the total; read that file, or pass `--agent-max-summary-lines=0`. Never re-run with another reporter.
 - `zuban mypy --python-executable "$(command -v python)"` from each `mypy.ini`'s directory (`checks.types` runs them all). `ruff check --fix`. `ruff check --config ruff-strict.toml --fix`: zero findings; a new one is the change's. Never `--unsafe-fixes`.
 - As CI runs them, in the sandbox: `nix build --file . --no-link --keep-going checks.lint checks.lint-strict checks.format checks.types checks.shell checks.pytest-agent checks.test-support checks.libpynix checks.pynix-isolated checks.completions`.
 - A CI suite by hand: `nix build --file . internal.ciSteps.<lane> --out-link result`, then `./result/bin/nanopynix-ci suite`.
@@ -290,7 +290,7 @@ Choose a test's directory by what it looks at:
 | `libpynix/tests/`, `test-support/tests/` | the command-line layer; the generic helpers |
 
 - Each project has its own `pytest.ini` and rootdir. Plugins register with `-p` in `pytest.ini`, never `pytest_plugins` in a conftest (legal only at the top level).
-- Shared layer: `test-support/src/test_support/` (no Nix concept), `nanopynix-testing` (the beartype hook every suite loads first). Nix fixtures: `huggorm.testing.environment`, `huggorm.testing.settings`. A helper leaves `tests/support/` when a second project needs it. Losing the beartype hook is silent; `pynix/tests/test_beartype_instrumentation.py` notices.
+- Shared layer: `test-support/src/test_support/` (no Nix concept), `pynix-testing` (the beartype hook every suite loads first). Nix fixtures: `huggorm.testing.environment`, `huggorm.testing.settings`. A helper leaves `tests/support/` when a second project needs it. Losing the beartype hook is silent; `pynix/tests/test_beartype_instrumentation.py` notices.
 - A helper gets its own test only when its bug makes no other test fail (`hang_report.py`, `subprocess_output.py`).
 - Meta test shape, copy `test_suppression_grammar.py`: a guard that the scanner found source (the CI runner works in a store copy), scanner unit tests both ways, then the conformance test naming file and line. Walk the AST, not text. Reuse `iter_python_files`.
 - A derived set compared with a declared literal carries the reason beside each entry and asserts both directions, so a stale entry fails.
