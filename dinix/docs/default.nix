@@ -87,7 +87,7 @@ in
 {
   inherit (doc) optionsCommonMark optionsJSON;
 
-  # The site GitHub Pages serves. See ./site.nix.
+  # The Sphinx site, which the nixidae site serves under `dinix/`. See ./site.nix.
   site = pkgs.callPackage ./site.nix {
     inherit (doc) optionsCommonMark;
     readme = ../README.md;

@@ -210,6 +210,7 @@ rec {
         inherit (pkgs) lib;
         sets = {
           inherit
+            dinix
             easykubenix
             ghanix
             havsorm
@@ -232,6 +233,7 @@ rec {
         })
         (
           lib.filterAttrs (name: _: sets.${name}.docs ? default) {
+            dinix = "dinit services from Nix modules: containers, user sessions and VM init.";
             easykubenix = "Kubernetes objects as NixOS-style modules, and ekn, which applies them.";
             ghanix = "GitHub Actions workflows as NixOS modules.";
             havsorm = "Salt states, pillar and reactors written in Nix.";

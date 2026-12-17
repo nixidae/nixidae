@@ -110,10 +110,15 @@ let
   tui = pkgs.callPackage ./tui/package.nix { inherit dinitClient; };
 
   # The option reference, rendered from the doc comments in options.nix.
-  docs = import ./docs {
-    inherit pkgs;
-    modules = [ ./demo.nix ];
-  };
+  docs =
+    let
+      built = import ./docs {
+        inherit pkgs;
+        modules = [ ./demo.nix ];
+      };
+    in
+    # `default` is the name the nixidae site reads in every source.
+    built // { default = built.site; };
 
   # A runnable example. The file evaluates to a dinix configuration; this wraps
   # it in a shell script that starts dinit from its tuiWrapper on a fresh
