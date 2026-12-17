@@ -5,16 +5,10 @@ no on-call rota, but questions are welcome and get answered.
 
 ## Where to ask
 
-**Read the docs first.** Several projects publish generated documentation:
-
-- [pynix](https://nixidae.github.io/pynix/)
-- [pynixd](https://nixidae.github.io/pynixd/)
-- [easykubenix](https://nixidae.github.io/easykubenix/)
-- [nixkube](https://nixidae.github.io/nixkube/)
-- [pydd](https://nixidae.github.io/pydd/)
-
-The other repositories document themselves in their `README.md` and under
-`docs/` in the repository itself.
+**Read the docs first.** [nixidae.org](https://nixidae.org/) holds the
+documentation of every project, each under its own name: for example
+[nixidae.org/pynix](https://nixidae.org/pynix/). A project without a page there
+documents itself in its `README.md` and under `docs/` in its repository.
 
 **Then open an issue** on [nixidae/nixidae](https://github.com/nixidae/nixidae/issues),
 the one tracker for every project. Use the *Question* template, and name the

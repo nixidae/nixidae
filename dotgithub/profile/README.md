@@ -14,7 +14,8 @@ paths to systems that were never designed to receive them.
 
 They live in one repository, [nixidae/nixidae](https://github.com/nixidae/nixidae),
 so a change that crosses two projects lands in one commit. Each project is also
-exported to a repository of its own. They share a
+exported to a repository of its own. [nixidae.org](https://nixidae.org/) holds
+the documentation of every project. They share a
 premise — that Nix is worth talking to from a real programming language, and
 that Python is a good one for the job.
 
