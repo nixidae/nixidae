@@ -21,7 +21,7 @@ rec {
 
     These were five step definitions in this file: a checkout, the Nix
     install, cachix, the user-namespace sysctls and the /dev/kvm udev rule.
-    nixkube had its own copies of the last two and nanopynix a third copy
+    nixkube had its own copies of the last two and pynix a third copy
     of one, which is how the copies drifted and how the job that needed the
     namespace most came to be without it -- nixkube issue #35.
 

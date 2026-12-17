@@ -99,7 +99,7 @@ whole workflow -- which no render gate here would catch.
 A file. `evalWorkflow` returns an attrset, and the caller decides where it
 lands, what gates it and what formats it:
 
-- **nanopynix** renders every workflow in one call with `ci/render.py`,
+- **pynix** renders every workflow in one call with `ci/render.py`,
   which separates rendering from writing so its pytest gate can compare
   without touching disk — the packaged CI runner runs from a read-only
   store copy. It compares against the checked-in YAML and rewrites it when

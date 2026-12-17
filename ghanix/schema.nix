@@ -1,5 +1,5 @@
 # NixOS-module-system schema for GitHub Actions workflows. Deliberately
-# generic -- nothing here is nanopynix-specific, so this file could be
+# generic -- nothing here is pynix-specific, so this file could be
 # dropped into any other Nix project rendering its own CI with the same
 # toYAML-based approach.
 #

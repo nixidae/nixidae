@@ -169,11 +169,7 @@ let
     gets the new source with no edit to this file.
 
     `projectSource` takes each entry through `lib.fileset.maybeMissing`, so an
-    entry that names nothing in the checkout adds nothing and raises nothing. Two projects
-    rely on that: `nanopynix-proto` and `greeter-proto` have no `src/` at all,
-    because protoc writes every module of theirs. Both override `src` with the
-    generated tree anyway, so what this returns for them is read at evaluation
-    time and never built.
+    entry that names nothing in the checkout adds nothing and raises nothing.
 
     `pyproject.toml` itself is always kept: pyproject.nix reads it to render
     the derivation, and hatchling reads it again inside the build.

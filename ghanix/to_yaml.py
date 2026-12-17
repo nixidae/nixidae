@@ -10,7 +10,7 @@ path, so ghanix still needs `lib` and nothing else:
 
     python3 ${ghalib.toYamlScript} "$valuePath" > out.yaml
 
-nanopynix keeps `ci/render.py`, which is a different program: it renders every
+pynix keeps `ci/render.py`, which is a different program: it renders every
 workflow in one call and separates rendering from writing, so its pytest gate
 can compare without touching disk.
 

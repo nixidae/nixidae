@@ -13,7 +13,7 @@ let
   # repository no dependency it did not already have. Before it, ci/lib.nix
   # carried its own copy of the checkout, the Nix install, cachix, the
   # user-namespace sysctls and the /dev/kvm rule -- the same five steps
-  # nixkube and nanopynix each had a copy of.
+  # nixkube and pynix each had a copy of.
   ghanix = (import sources.ghanix { inherit lib; }).lib;
 
 in

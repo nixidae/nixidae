@@ -211,7 +211,7 @@ a test.
 5. **Pausing a sandboxed run** (Carl, 2026-09-30: not worth it yet). A
    sandboxed run has no way in, so the answer today is to keep a run by
    hand close enough to a sandboxed one that its failures reproduce
-   there. Two routes for later: nanopynix's bindings could start a
+   there. Two routes for later: huggorm's bindings could start a
    build with an extra sandbox path for the control socket, or root
    could enter the sandbox's namespaces.
 

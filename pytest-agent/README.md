@@ -4,8 +4,8 @@ A pytest plugin that makes pytest runs friendly to an AI agent driving them
 from a terminal: minimal, low-noise CLI output, and everything an agent could
 need written to disk instead, split per test file and test name.
 
-This lives inside the nanopynix repo for now but has no dependency on it; it
-may get extracted into its own repo later.
+This lives inside the nixidae monorepo but has no dependency on the rest of
+it; it may get extracted into its own repo later.
 
 `SKILL.md` beside this file is the same material aimed at an agent rather than
 at a reader: what to run, in what order, and which surprises to expect. Point

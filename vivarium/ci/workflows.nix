@@ -996,7 +996,7 @@ let
   /*
     The `vivarium` CLI and its MCP server, both built on huggorm.
 
-    Its own job: they build nanopynix, which no other job needs. The MCP
+    Its own job: they build huggorm, which no other job needs. The MCP
     check drives a run that fails a phase on purpose, so it boots a UML guest.
   */
   evalJob = job {

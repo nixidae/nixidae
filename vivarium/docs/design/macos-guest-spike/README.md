@@ -682,7 +682,7 @@ of starting, so it needs more work before it is useful.
    start pushes `state.bin` out of this 24 GiB host's file cache.
 2. Make the snapshot a thing pynix can find, as `withGuest` does for the Linux
    builder: a default snapshot path, and `darwin_builder.py` moved into
-   nanopynix (`pynix darwin-builder prepare|save`). The tart image and the
+   pynix (`pynix darwin-builder prepare|save`). The tart image and the
    snapshot are machine state, not store paths: tens of GB for each macOS
    version, and the snapshot names the image's absolute path.
 3. vivarium: a darwin host. The runner assumes Linux (passt, crun, UML,

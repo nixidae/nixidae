@@ -6,7 +6,7 @@
 # no project plumbing. That is why it is a repository rather than a
 # directory, and it is the property to keep.
 #
-# Grown inside nanopynix, which is still its first consumer. The header here
+# Grown inside pynix, which is still its first consumer. The header here
 # used to say the split "would let this directory be lifted into its own
 # project unchanged". It was, and it was: these three files moved without an
 # edit to any of them.
@@ -21,7 +21,7 @@
 #
 # `evalWorkflow` returns an attrset, not text. Writing the file is still the
 # caller's job, because the callers disagree about the gate and about the
-# formatter: nanopynix compares in pytest and rewrites, nixkube runs yamlfmt
+# formatter: pynix compares in pytest and rewrites, nixkube runs yamlfmt
 # because treefmt owns the committed file. They do not disagree about the
 # writer, so `toYamlScript` is here and the two halves around it are not.
 #

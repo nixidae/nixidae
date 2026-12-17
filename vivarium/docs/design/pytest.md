@@ -271,8 +271,8 @@ the store and the project share replace its code shipping.
 
 1. Done: drive guests from host tests (above).
 2. Done: `lib.pytestCheck`. The plugin moved to the runner's package
-   (`vivarium.pytest_host`, no huggorm), so the sandbox's Python needs
-   no nanopynix. Under `VIVARIUM_RUNS` it starts each run from a built
+   (`vivarium.pytest_host`), so the sandbox's Python needs no
+   huggorm. Under `VIVARIUM_RUNS` it starts each run from a built
    `.up` and waits for `ready` with the runner's own `watch`; it stops a
    run with the control socket's `stop` in every mode.
    `checks.pytest-host`: 4 passed in 22.4 s in the sandbox.

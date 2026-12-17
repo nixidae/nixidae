@@ -506,7 +506,7 @@ rec {
 
       **One line, and `;` between the commands.** A consumer may hold a
       generated workflow to the rule that a `run:` body is one line, because
-      nothing shellchecks a body that lives in a Nix string -- nanopynix
+      nothing shellchecks a body that lives in a Nix string -- pynix
       states it in `tests/meta/test_ci_step_policy.py`. The step that puts a
       body in a package cannot serve here: this one makes room *for* Nix, so
       it runs before Nix is installed. `;` and not `&&`, so a prune that
