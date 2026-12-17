@@ -10,12 +10,15 @@ EvalState::addConstant and EvalState::addPrimOp then fill it with
 publishes 119 names under `builtins`, and each one takes a slot, so a stock
 evaluator fits with 9 slots to spare.
 
-nanopynix exposes primop registration (`nanopynix.register_primop`, which
-reaches nix::RegisterPrimOp in nanopynix-bindings/src/nix_expr.cpp), and
-createBaseEnv walks that global registry with no limit. The
-`_register_test_primops` fixture in tests/conftest.py registers 24 primops,
-which gives 143 names against 128 slots. The evaluator then writes 120 bytes
-past the end of the base environment while it constructs itself.
+huggorm exposes primop registration. `EvalState.register_primop`
+(huggorm_decl/decl/eval.py) calls `addPrimOp` on a live state, and each name
+takes a slot. The bug was found through nanopynix, whose
+`nanopynix.register_primop` reached nix::RegisterPrimOp in
+nanopynix-bindings/src/nix_expr.cpp. createBaseEnv walks that global registry
+with no limit. The `_register_test_primops` fixture in nanopynix's
+tests/conftest.py registered 24 primops, which gives 143 names against 128
+slots. The evaluator then writes 120 bytes past the end of the base
+environment while it constructs itself.
 
 AddressSanitizer, on the nix_2_34-asan build of issue #47, names the write:
 
@@ -49,9 +52,8 @@ Why the size is a constant at all, which is the part worth reading:
   whatever the size is. `allocEnv` carries a hand-written fast path for
   `size == 1`, which is where the attention to cost went.
 - Registration cannot happen during evaluation. RegisterPrimOp::primOps() is
-  read exactly once, by createBaseEnv. `nanopynix.register_primop` changes
-  that registry at run time, but only an evaluator built afterwards sees the
-  change, which is why tests/conftest.py orders the fixtures. So the count is
+  read exactly once, by createBaseEnv. A change to that registry at run time
+  reaches only an evaluator built afterwards. So the count is
   available at construction, and the correct fix upstream is to move the
   allocation into the constructor body and take the size from the registry.
 

@@ -5,7 +5,8 @@ is generated from a declaration, so surfaces cannot drift. The
 hand-written layer holds composition only, and a gate holds each
 composition to the surface it wraps.
 
-nanopynix stays until this file says otherwise. No shortcut.
+The gap column is empty, and nanopynix is retired. The rows below
+record the migration.
 
 ## Statuses
 

@@ -51,7 +51,7 @@ namespace huggorm {
  * takes SIGUSR1.
  *
  * macOS has no real-time signals. SIGINFO there: its default action is
- * to ignore it, and nothing in Python takes it. Not SIGUSR2: nanopynix's
+ * to ignore it, and nothing in Python takes it. Not SIGUSR2: pynix's
  * tests register faulthandler on it, and a cancel would then dump stacks.
  */
 inline int wake_signal()
@@ -161,7 +161,7 @@ inline Cancellations & cancellations()
  * The interrupt scope this thread is inside, or 0.
  *
  * A second key beside `thread_request`, for a caller whose unit of
- * cancellation is not its unit of logging. nanopynix arms one token
+ * cancellation is not its unit of logging. Such a caller arms one token
  * around several calls, and each call names its own request for the
  * records it raises. One slot for both would let the request replace
  * the token, and the cancel would then match nothing.

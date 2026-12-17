@@ -59,7 +59,7 @@ let
   # closure beside its own, and git then fails with
   # "version `GLIBC_ABI_DT_X86_64_PLT' not found". Measured, in the first ASAN
   # job, which never reported anything usable and was withdrawn.
-  # nanopynix's `nanopynix/tests.nix` supplies its own git and its own
+  # pynix's `nix/suite-runtime.nix` supplies its own git and its own
   # coreutils, which answers that for every variant here -- and the comment
   # on `git` there names this job as the reason it exists.
   runtime =
@@ -177,7 +177,7 @@ let
   #
   # **TSAN instruments them and the other two do not, and the asymmetry is the
   # point.** A data race that straddles nix and one of these two libraries is
-  # a defect of the way nanopynix uses the library, so it is ours to correct,
+  # a defect of the way huggorm uses the library, so it is ours to correct,
   # and an uninstrumented sqlite would hide it. Undefined behaviour inside
   # sqlite or inside boehmgc is upstream code that we cannot correct. sqlite
   # already proved this: its own build tool trips UBSan (see `sanitizerFlags`
@@ -217,7 +217,7 @@ assert lib.assertMsg (
   freeThreaded = freeThreaded != null;
   testPython = freeThreaded.tsanPython or null;
   # The attribute-name suffix each variant gets in `lanes`, and therefore
-  # the job name in nanopynix's CI.
+  # the job name in pynix's CI.
   suffix =
     if isThread then
       "tsan"
@@ -278,7 +278,7 @@ assert lib.assertMsg (
   testPrefix = lib.optionalString isThread "${util-linux}/bin/setarch -R ";
 
   # Shell text that exports what a test process under this variant needs.
-  # huggorm's suite and nanopynix's runner both source it, so the two run
+  # huggorm's suite and pynix's runner both source it, so the two run
   # under one set of rules. A value the caller already exported comes after
   # this variant's, and so overrides it.
   testEnv =
@@ -514,7 +514,7 @@ assert lib.assertMsg (
         # gctest is boehmgc's own heavily multithreaded self-test -- exactly
         # the kind of workload that hits the stop-the-world suspend issue
         # we're chasing, so it can crash the *build* itself rather than
-        # nanopynix's own test suite. Skip it here; nanopynix's own tests are
+        # the test suites. Skip it here; huggorm's and pynix's own tests are
         # what we actually want to observe under TSAN.
         doCheck = false;
       }

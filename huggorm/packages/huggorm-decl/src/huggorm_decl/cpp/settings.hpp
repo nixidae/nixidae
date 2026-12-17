@@ -38,7 +38,7 @@ namespace huggorm {
  * `target`'s own.
  *
  * By value, not by the `overridden` mark: `reset_overridden` clears
- * the mark and keeps the value, and nanopynix calls it right after
+ * the mark and keeps the value, and a caller can call it right after
  * loading nix.conf. A value equal to the default is not set, so an
  * experimental setting whose feature is off does not warn. `set`
  * answers false for a setting Nix refused, and Nix has warned already.

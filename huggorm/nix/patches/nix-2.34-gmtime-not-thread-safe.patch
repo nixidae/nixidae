@@ -10,7 +10,7 @@ Nix calls it at two places, and both format a `lastModified` timestamp:
     calls, and which the `fetchTree`/`fetchGit` primops also reach during an
     ordinary evaluation.
 
-`nix` the command evaluates on one thread and never meets this. nanopynix
+`nix` the command evaluates on one thread and never meets this. huggorm
 gives each evaluator its own thread, so two evaluators that touch a flake at
 the same time do. ThreadSanitizer reports it:
 

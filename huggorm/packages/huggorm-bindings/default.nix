@@ -12,7 +12,7 @@
   # needs libnixstore and libnixexpr and the two they rest on. Each
   # ships its own pkg-config file, which is what setup.py reads
   # (nixidae/nixidae#552). Separate arguments, so a caller with a component
-  # scope of its own (nanopynix builds one per Nix version) passes
+  # scope of its own (`mkLane` builds one per Nix version) passes
   # that scope's libraries.
   nix-util,
   nix-store,

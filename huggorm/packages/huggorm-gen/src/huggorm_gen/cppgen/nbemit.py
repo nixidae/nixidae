@@ -29,14 +29,14 @@ answer. Three such places so far, each verified rather than assumed:
 
 **`nb::is_operator()` on every comparison.** Without it a failed
 overload raises TypeError; with it, nanobind returns NotImplemented
-(`src/nb_func.cpp:530`). So `sp == None` currently raises in
-nanopynix, which breaks `in`, `==` against None, and any generic code
-that compares values of mixed type. Verified against the built
-module.
+(`src/nb_func.cpp:530`). So without it `sp == None` raises, which
+breaks `in`, `==` against None, and any generic code that compares
+values of mixed type. Verified against the built module.
 
 **Ordering, when the declaration asks for it.** `nix::StorePath`
 defaults `operator<=>` upstream, so `sorted(paths)` should work.
-Nothing in nanopynix binds `__lt__`, so today it cannot.
+`COMPARISONS` binds `__lt__` and the other orderings when the
+declaration asks for order.
 
 **A view returns by pointer, not through a lambda.** With
 `<nanobind/stl/string_view.h>` the caster copies into a Python str
@@ -2105,10 +2105,11 @@ class Emitter:
     def bind_function(self, cls: ir.ClassModel) -> str:
         """The whole `bind_<name>` function for one declared class.
 
-        A function per class, because that is the seam nanopynix already
-        has: `nanopynix_module.cpp` calls `nanopynix_bind_store(store)`
-        and friends. Generated code drops in beside hand-written code, one
-        class at a time, and NB_MODULE does not change."""
+        A function per class, because that is the seam a hand-written
+        NB_MODULE needs: it calls `bind_<name>(m)` for each class, and
+        `extension` writes an NB_MODULE that does the same. Generated code
+        drops in beside hand-written code, one class at a time, and
+        NB_MODULE does not change."""
         if not cls.bindable:
             raise TypeError(f"{cls.name}: no C++ type to bind. @binding(cxx=...) names it.")
         held = cls.held
@@ -2245,12 +2246,10 @@ class Emitter:
     def free_function(self, fn: ir.FunctionModel) -> list[str]:
         """One `m.def`, for a function that belongs to no class.
 
-        nanopynix has 72 of these and they are one shape:
-        `m.def("open_store", &open_store_uri, "uri"_a)`. The C++ helper is
-        hand-written - `open_store_uri` keeps a per-state-directory cache,
-        because two LocalStores in one process deadlock on a temp-roots
-        flock - and the declaration names it rather than pretending to
-        have written it.
+        The C++ it binds is often a hand-written helper -
+        `collect_garbage` binds `huggorm::gc_collect`, which registers the
+        calling thread before the collector stops the world - and the
+        declaration names it rather than pretending to have written it.
 
         `blocking` has no class to come from here, so a free function says
         `@blocks` for itself."""
@@ -2297,9 +2296,9 @@ class Emitter:
     def free_functions(self, fns: Sequence[ir.FunctionModel]) -> str:
         """Every free binding, in one function the module can call.
 
-        The same seam a class gets. nanopynix's NB_MODULE already calls
-        `nanopynix_bind_store(store)` and friends, so generated free
-        functions arrive the same way hand-written ones do."""
+        The same seam a class gets. `extension` writes an NB_MODULE that
+        calls `bind_functions(m)` after the `bind_<name>(m)` calls, so free
+        functions arrive the same way classes do."""
         body: list[str] = []
         for fn in fns:
             body += self.free_function(fn)

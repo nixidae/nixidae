@@ -475,7 +475,7 @@ class Method:
     # Declared with Python's own @property: an ATTRIBUTE, not a call.
     # A value's parts read as attributes and a handle's actions read
     # as methods, and which one an accessor is was never a property
-    # of its class - nanopynix presents StorePath.to_string() as a
+    # of its class - a binding can present StorePath.to_string() as a
     # method and ValidPathInfo.path as an attribute, and both are
     # values. So the declaration says it, in the word Python already
     # has for it.
@@ -2040,9 +2040,8 @@ def _holds_the_gil(node: DefinitionNode, fn: Method, *, method: bool) -> None:
 def _free(node: DefinitionNode, fn: object, vocab: dict[str, str]) -> Method:
     """One module-level function: a FREE binding, if it is marked.
 
-    nanopynix has 72 of them, `m.def("open_store", &open_store_uri,
-    "uri"_a)` and its kind. An unmarked one is refused: nothing reads
-    it."""
+    `collect_garbage`, which `@binds("huggorm::gc_collect")`, is one.
+    An unmarked one is refused: nothing reads it."""
     if isinstance(node, ast.ClassDef) or not declare.marks(fn):
         raise DeclarationError(
             node,

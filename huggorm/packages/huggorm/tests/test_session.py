@@ -236,8 +236,8 @@ async def test_warm_state_survives_its_client(server: Any, tmp_path: Any) -> Non
     session claims the token and attaches the evaluator by its id:
     `fileEvalCache` still holds the first answer, so only the SAME
     warm state gives it. A fresh state reads the new text, which is
-    the control that shows the file did change. This is the shape
-    nanopynix cannot serve: a worker bound to one session's lifetime.
+    the control that shows the file did change. A worker bound to one
+    session's lifetime cannot serve this shape.
     """
     source = tmp_path / "warm.nix"
     source.write_text("40 + 2")

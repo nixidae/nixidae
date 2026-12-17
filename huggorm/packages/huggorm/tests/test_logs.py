@@ -1635,7 +1635,7 @@ def test_the_gate_stays_up_for_a_subscription_that_is_still_live(state: Any) -> 
 
 
 def test_a_thread_level_needs_no_queue(state: Any, tmp_path: pathlib.Path, process_sink: Any) -> None:
-    """The shape nanopynix reads: one process queue, a level per call.
+    """One process queue, and a level per call.
 
     This thread subscribes to nothing, so its records fall back to the
     process queue. Its own level still decides what they are worth.

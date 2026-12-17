@@ -1475,9 +1475,9 @@ def binds(name: str) -> str:
 
     A class says `@binding(cxx=...)` because it maps onto a type. A
     free function maps onto a function, and usually one written by
-    hand: nanopynix's `open_store` names `open_store_uri`, a helper
-    that keeps a per-state-directory cache because two LocalStores in
-    one process deadlock on a temp-roots flock.
+    hand: `collect_garbage` names `huggorm::gc_collect`, a helper
+    that registers the calling thread before the collector stops the
+    world.
 
     That helper is real logic and stays hand-written C++. What the
     declaration owns is the BINDING - the Python name, the parameter

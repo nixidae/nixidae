@@ -52,9 +52,10 @@ async def wrapper_error(coro: Any) -> dict[str, str]:
 # for; a real store is a better subject because a lease over a thing
 # that actually holds resources is the case that matters.
 #
-# But NOT a real LocalStore on one tmp_path. `declare.py` records why
-# nanopynix grew a per-state-directory cache: two LocalStores in one
-# process deadlock on a temp-roots flock. This suite acquires a store
+# But NOT a real LocalStore on one tmp_path. Two LocalStores on one
+# state directory in one process share a temp-roots file, and the
+# second can wait in flock for ever. `nix/patches/nix-temp-roots-per-store.patch`
+# fixes that, but not every lane carries it. This suite acquires a store
 # many times across many connections, which is exactly that shape.
 # `dummy://` is in-memory and takes no lock, so it is the one real
 # store this suite can hold many of.

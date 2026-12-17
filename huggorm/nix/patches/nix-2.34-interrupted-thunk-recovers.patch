@@ -2,8 +2,7 @@ Let a thunk that was interrupted be forced again.
 
 A backport of NixOS/nix 5c4f498d3, "Don't memoise Interrupted errors"
 (NixOS/nix#15980), first released in 2.35.0, so only the 2.34 lane
-takes it. huggorm carries the same file, and nanopynix#309 measured it
-here.
+takes it. nanopynix#309 measured it.
 
 EvalState::handleEvalExceptionForThunk and handleEvalExceptionForApp store
 the exception of a failed evaluation in the value, with mkFailed. They keep a

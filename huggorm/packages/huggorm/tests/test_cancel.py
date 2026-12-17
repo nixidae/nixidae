@@ -214,7 +214,8 @@ def scope_id() -> Iterator[int]:
 
 def test_a_cancelled_scope_stops_a_request_inside_it(state: Any, scope_id: int, request_id: int) -> None:
     """The scope is armed first and a request is named inside it, the
-    order nanopynix uses. The request must not replace the scope.
+    order a caller with several requests per scope uses. The request
+    must not replace the scope.
 
     Perturbation: drop the `scope_cancellations()` term from the hook
     in `install_interrupt_check` and this runs the whole 10s."""

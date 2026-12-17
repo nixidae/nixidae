@@ -1,6 +1,6 @@
 {
   # Where every dependency lives. nix/sources.nix says how it finds them:
-  # the umbrella's lock, so huggorm builds the Nix nanopynix builds.
+  # the umbrella's lock, so huggorm builds the Nix pynix builds.
   sources ? import ./nix/sources.nix,
   # Another system's derivations build on a builder of it.
   system ? builtins.currentSystem,
@@ -669,7 +669,7 @@ let
         ) variants
       ) nixes;
 
-    # Every lane, by the name nanopynix's CI uses: each Nix in
+    # Every lane, by the name pynix's CI uses: each Nix in
     # `nix/versions.nix` with each variant, and each fallen-up alias.
     lanes = lanesFor variants (nixes // fallen);
 
@@ -679,7 +679,7 @@ let
     # threads call Python primops (`builtins.parallel`), which a GIL runs one
     # at a time and 3.14t runs at once.
     #
-    # Not in `lanes`: nanopynix builds a scope over each of those with its own
+    # Not in `lanes`: pynix builds a scope over each of those with its own
     # GIL interpreter, so a free-threaded lane there would rebuild the
     # bindings with the GIL and keep only the name.
     freeThreadedLanes =
@@ -1061,7 +1061,7 @@ in
     lanes
     freeThreadedLanes
     ;
-  # nanopynix's Python set builds the tree-sitter-nix bindings from this
+  # pynix's Python set builds the tree-sitter-nix bindings from this
   # file, as huggorm's own set does.
   lib.tree-sitter-nix = ./nix/tree-sitter-nix.nix;
   # The name in `lanes` of the default lane, for a consumer that picks one.

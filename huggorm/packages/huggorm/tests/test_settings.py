@@ -44,7 +44,7 @@ def test_pure_eval_from_the_config_reaches_the_state() -> None:
 
 
 def test_the_config_reaches_the_state_after_the_marks_are_reset() -> None:
-    """nanopynix resets the overridden marks right after loading, to
+    """A caller resets the overridden marks right after loading, to
     tell the file's settings from its own. The values stay, and a
     state reads the values."""
     assert has_current_time("pure-eval = true", load=True, reset=True) is False
