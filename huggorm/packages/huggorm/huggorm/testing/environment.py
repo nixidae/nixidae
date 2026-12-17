@@ -53,7 +53,7 @@ EXPERIMENTAL_FEATURES = tuple(
 #: Puts the fixtures on the store of the machine, not a chroot store. A host
 #: that cannot build in a chroot store (macOS) builds there. The machine's
 #: store is shared, so a test that writes it leaves a path behind.
-SYSTEM_STORE_ENV = "NANOPYNIX_TEST_SYSTEM_STORE"
+SYSTEM_STORE_ENV = "PYNIX_TEST_SYSTEM_STORE"
 
 LINUX_CHROOT_BUILD = pytest.mark.nix_platform("linux")
 """The test builds a derivation in a chroot store, which only Linux can do."""
