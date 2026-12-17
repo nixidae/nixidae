@@ -186,7 +186,7 @@ Run from `easykubenix/`, in its dev shell: `pytest`, `zuban mypy`, `ruff check -
 - pyinstrument is not in the release build. A consumer shell that wants to profile takes `easykubenix.passthru.eknDevEnv`, not `.ekn`.
 - Start the profiler inside the event loop; around `anyio.run` it charged 72% of a `clusterdiff` to `selectors.py:select`. `main` wraps `command.run()`; `tests/test_profile.py` holds both arms.
 - A call count is not a time: removing ~30% of a render's calls bought 3.1% of the stage. State a saving in seconds or say "calls".
-- No Python profiler sees the evaluator (a nanopynix worker process): ~2.8 s of an 8.2 s stage is attributed to nothing. Measure on a warm store, or an IFD build reads as evaluation.
+- No Python profiler sees the evaluator (huggorm's native code, on its own thread): ~2.8 s of an 8.2 s stage is attributed to nothing. Measure on a warm store, or an IFD build reads as evaluation.
 
 ## huggorm
 
@@ -258,7 +258,7 @@ Run from `pynix/`, in its dev shell.
 ### CI
 
 - Test workflows: `ci/workflows/{commit,schedule,experiment}.nix`, rendered by nixidae's `ci-workflow-update`. The Pages workflow, `ci/workflows/on_pages.nix`, renders to `.github/workflows/on_pages.yml` through `python ci/render.py`; `tests/test_ci_workflows.py` compares and rewrites it on every run.
-- A `run:` body is one line with no `${{ ... }}`; `tests/meta/test_ci_step_policy.py` enforces both. The body is a `writeShellApplication` in `ci/steps.nix` (shellcheck reads it, it runs locally against one Nix, `runtimeInputs` names each tool), called as `nix build --file . "$CI_STEP" --out-link result` then `./result/bin/nanopynix-ci suite`. Values reach a step through `env:`, never an expression in a command.
+- A `run:` body is one line with no `${{ ... }}`; `tests/meta/test_ci_step_policy.py` enforces both. The body is a `writeShellApplication` in `ci/steps.nix` (shellcheck reads it, it runs locally against one Nix, `runtimeInputs` names each tool), called as `nix build --file . "$CI_STEP" --out-link result` then `./result/bin/pynix-ci suite`. Values reach a step through `env:`, never an expression in a command.
 
 ### Rules
 

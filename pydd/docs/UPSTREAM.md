@@ -19,10 +19,10 @@ $ jj git fetch
 $ jj workspace add --name ddnix -r master@origin ~/Code/ddnix
 ```
 
-`nix/nix-master.nix` reads that directory, so an edit there reaches every
-`nanopynixMaster` build with no other step. That file gives the fallback
-behaviour and the `NANOPYNIX_NIX_MASTER_SRC` override. The scope reports the
-version `2.36.0pre-ddnix`, so a build says which source it read.
+nixidae's `nix/shared/nix-master.nix` builds Nix master as
+`nixVersions.git`, from the `nix-master` pin of `flake.lock`. It reads the pin
+and not this directory, so an edit here reaches a build only through that pin.
+The version is master's `.version` plus `pre-master`.
 
 ## Goal 1: permit `EnsurePath` inside a `builder-rpc-v0` sandbox
 
@@ -188,5 +188,5 @@ in the way.
   a real defect, and it is not on the path of the three goals above.
 - The two upstream defects that `ddrn/README.md` records. `SubmitStore::require`
   has no definition, and `Store::writeDerivation` does not prime
-  `nix::derivation::hashes`. Both have a workaround in nanopynix already, and
+  `nix::derivation::hashes`. The lab worked around both in nanopynix, and
   the second one is why the graph above takes content-addressed outputs.

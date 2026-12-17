@@ -19,7 +19,7 @@ Every workspace lands its own work with `pyjj wf land` (jj skill, `references/wo
 
 Enter a source's dev shell through direnv: `direnv exec . <command>` from the source's directory (`direnv exec . pytest`, `direnv exec . ruff check --fix`).
 
-- nanopynix: `direnv exec .` serves a cached environment, and huggorm's checkout is not a file direnv watches. After an engine change (yours, or one from an update), run `direnv reload` (a minute or two, works non-interactively). Measured: a stale shell held 83 settings and no `pure-eval`, and five tests failed that CI passed; after the reload, 113 and all pass.
+- pynix: `direnv exec .` serves a cached environment, and huggorm's checkout is not a file direnv watches. After an engine change (yours, or one from an update), run `direnv reload` (a minute or two, works non-interactively). Measured: a stale shell held 83 settings and no `pure-eval`, and five tests failed that CI passed; after the reload, 113 and all pass.
 - nixkube: `direnv allow && direnv reload`, or a new terminal.
 
 ## Output

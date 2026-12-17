@@ -127,7 +127,7 @@ and one new operation, `SubmitOutput`.
    format is a new producer of the same document, and `graph.nix` does not
    change when one arrives.
 4. **Evaluate `graph.nix` over that document, and submit the root.** The
-   evaluator runs in the sandbox, through `nanopynix`. It writes each
+   evaluator runs in the sandbox, through huggorm. It writes each
    derivation through the restricted socket, and `store.submit_output` names
    the root as the output of this build.
 
@@ -294,13 +294,9 @@ whole table of what each interpreter keeps, and the command that measured it.
 | the ATerm writer | it agrees with Nix itself | `pytest ddrn/tests` |
 | seven real projects | end to end, from lock files that uv wrote | `pytest ddrn/examples/venv-graph/tests -m network` |
 
-**A test that builds needs the development shell of the patched Nix**, because
-it drives Nix through nanopynix and a worker is the build of its client:
-
-```console
-$ nix develop --impure --file . nanopynixMaster.shell \
-    --command pytest ddrn/examples/venv-graph/tests
-```
+**A test that builds needs Nix master**, for `builder-rpc-v0`. pydd runs its
+suite with `nix build --file . checks.tests`, and `README.md`, section Tests,
+gives the other commands.
 
 
 The sealed suite reaches no index: every artefact is a derivation of this
