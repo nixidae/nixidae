@@ -83,7 +83,7 @@ jobs:
       with:
         fetch-depth: 0
     - env:
-        LAST_GREEN_BRANCH: nanopynix/last-green
+        LAST_GREEN_BRANCH: pynix/last-green
         LAST_GREEN_COMMIT: ${{ github.sha }}
       if: ${{ !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && !contains(needs.*.result, 'skipped') }}
       name: Move the last-green branch
@@ -261,7 +261,7 @@ jobs:
     - name: Verify test runner closure after build
       run: nix store verify --recursive --no-trust "$(readlink -f result)"
       timeout-minutes: 15
-    - name: Test nanopynix against Nix ${{ matrix.version }} (full suite)
+    - name: Test pynix against Nix ${{ matrix.version }} (full suite)
       run: ./result/bin/pynix-ci suite
       timeout-minutes: 60
     - if: ${{ !cancelled() }}
@@ -399,7 +399,7 @@ jobs:
     - name: Enable Nix sandbox namespaces
       run: nix run --file . internal.ciSteps.enable-sandbox-namespaces
       timeout-minutes: 10
-    - name: Test nanopynix against Nix ${{ matrix.version }} (full suite)
+    - name: Test pynix against Nix ${{ matrix.version }} (full suite)
       run: ./result/bin/pynix-ci suite
       timeout-minutes: 30
     - if: ${{ !cancelled() }}

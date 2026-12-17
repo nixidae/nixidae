@@ -305,7 +305,7 @@ jobs:
     - name: Enable Nix sandbox namespaces
       run: nix run --file . internal.ciSteps.enable-sandbox-namespaces
       timeout-minutes: 10
-    - name: Test nanopynix against Nix ${{ matrix.version }} (full suite)
+    - name: Test pynix against Nix ${{ matrix.version }} (full suite)
       run: ./result/bin/pynix-ci suite
       timeout-minutes: 30
     - if: ${{ !cancelled() }}
