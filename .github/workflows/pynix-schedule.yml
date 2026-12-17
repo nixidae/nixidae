@@ -170,7 +170,7 @@ jobs:
       run: nix run --file . internal.ciSteps.enable-sandbox-namespaces
       timeout-minutes: 10
     - name: Run ASAN-instrumented suite (${{ matrix.version }})
-      run: ./result/bin/nanopynix-ci suite
+      run: ./result/bin/pynix-ci suite
       timeout-minutes: 60
     - if: ${{ !cancelled() }}
       name: Upload ASAN output (${{ matrix.version }})
@@ -240,7 +240,7 @@ jobs:
       run: nix run --file . internal.ciSteps.enable-sandbox-namespaces
       timeout-minutes: 10
     - name: Run the suite without a collector (${{ matrix.version }})
-      run: ./result/bin/nanopynix-ci suite
+      run: ./result/bin/pynix-ci suite
       timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -306,7 +306,7 @@ jobs:
       run: nix run --file . internal.ciSteps.enable-sandbox-namespaces
       timeout-minutes: 10
     - name: Test nanopynix against Nix ${{ matrix.version }} (full suite)
-      run: ./result/bin/nanopynix-ci suite
+      run: ./result/bin/pynix-ci suite
       timeout-minutes: 30
     - if: ${{ !cancelled() }}
       name: Upload test output
@@ -410,7 +410,7 @@ jobs:
       run: nix run --file . internal.ciSteps.enable-sandbox-namespaces
       timeout-minutes: 10
     - name: Run TSAN-instrumented suite (${{ matrix.version }})
-      run: ./result/bin/nanopynix-ci suite
+      run: ./result/bin/pynix-ci suite
       timeout-minutes: 45
     - if: ${{ !cancelled() }}
       name: Upload TSAN output (${{ matrix.version }})
@@ -480,7 +480,7 @@ jobs:
       run: nix run --file . internal.ciSteps.enable-sandbox-namespaces
       timeout-minutes: 10
     - name: Run UBSAN-instrumented suite (${{ matrix.version }})
-      run: ./result/bin/nanopynix-ci suite
+      run: ./result/bin/pynix-ci suite
       timeout-minutes: 30
     - if: ${{ !cancelled() }}
       name: Upload UBSAN output (${{ matrix.version }})
