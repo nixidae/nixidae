@@ -47,10 +47,9 @@ async def wrapper_error(coro: Any) -> dict[str, str]:
 # `Store("dummy://")` is the subject, and the URI is load-bearing.
 #
 # These tests are about LEASES - who holds a handle, what pins it, when
-# it is reaped - and the object behind the handle is incidental. It
-# used to be a mock store, which is one of the things the mock was
-# for; a real store is a better subject because a lease over a thing
-# that actually holds resources is the case that matters.
+# it is reaped - and the object behind the handle is incidental. A
+# real store is a better subject than a mock, because a lease over a
+# thing that actually holds resources is the case that matters.
 #
 # But NOT a real LocalStore on one tmp_path. Two LocalStores on one
 # state directory in one process share a temp-roots file, and the

@@ -23,9 +23,9 @@ shape a named builder.
 
 ## It emits what is CORRECT, not what was written first
 
-Reproducing a hand-written file is the test, not the goal. Where the
-two disagree and this emitter is right, it says so and keeps its own
-answer. Three such places so far, each verified rather than assumed:
+The emitter does not copy the usual hand-written binding. Where the two
+disagree and this emitter is right, it keeps its own answer. Three
+such places, each verified rather than assumed:
 
 **`nb::is_operator()` on every comparison.** Without it a failed
 overload raises TypeError; with it, nanobind returns NotImplemented

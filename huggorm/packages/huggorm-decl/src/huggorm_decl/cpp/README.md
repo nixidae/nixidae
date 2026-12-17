@@ -10,9 +10,10 @@ A helper belongs here when the call is not a binding:
   store path; what Python wants is the two joined. Which separator,
   which fields get rendered, what an unset registration time means -
   each is a choice, and a choice is not a binding.
-- **lifetime the binding cannot own.** `open_store_uri` keeps one
-  LocalStore per state directory, because `nix::openStore` caches
-  nothing and two LocalStores in one process deadlock.
+- **lifetime the binding cannot own.** `NativeError`
+  (`error_info.hpp`) copies the `ErrorInfo` and not the thrown
+  exception. An `EvalBaseError` holds a reference to its `EvalState`,
+  and the Python value can outlive the state.
 - **an initialisation order.** libstore ABORTS rather than raising
   when `initNix` has not run, so `init_libstore` runs at import.
 
