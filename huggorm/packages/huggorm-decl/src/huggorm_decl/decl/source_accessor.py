@@ -1,8 +1,8 @@
 """
-nix::SourceAccessor: `huggorm_decl/cpp/source_accessor.hpp`.
+nix::SourceAccessor: ``huggorm_decl/cpp/source_accessor.hpp``.
 
 A file tree Nix reads (nixidae/nixidae#737). A subclass answers four hooks, and
-Nix reads through them wherever it takes an accessor:
+Nix reads through them wherever it takes an accessor::
 
     class Memory(SourceAccessor):
         def __init__(self, files):
@@ -17,8 +17,8 @@ Nix reads through them wherever it takes an accessor:
         def read_file(self, path):
             return self.files[path]
 
-A path is absolute within the tree: the root is `/`. A subclass made
-over another accessor forwards what it does not override, and `super()`
+A path is absolute within the tree: the root is ``/``. A subclass made
+over another accessor forwards what it does not override, and :func:`super`
 reaches the one below.
 
 In process, or EXPERIMENTALLY from a remote client that enables
@@ -96,42 +96,42 @@ class SourceAccessor:
     """A file tree Nix reads. See the module."""
 
     def __init__(self, below: Opt[SourceAccessor] = None) -> None:
-        """An accessor over `below`, or over nothing."""
+        """An accessor over *below*, or over nothing."""
 
     @virtual
     def maybe_lstat(self, path: Str) -> Opt[Stat]:
-        """What is at `path`, or None when nothing is."""
+        """What is at *path*, or None when nothing is."""
 
     if NIX_2_37:
 
         @virtual
         def read_directory(self, path: Str) -> LookupMap[Filename, Opt[FileType]]:
-            """The entries of the directory at `path`, each with its type.
+            """The entries of the directory at *path*, each with its type.
             None for a type the accessor does not know: Nix asks
-            `maybe_lstat` for it when it needs it. A name Nix refuses
-            as a directory entry (empty, `.`, `..`, a `/`) raises."""
+            :meth:`maybe_lstat` for it when it needs it. A name Nix refuses
+            as a directory entry (empty, ``.``, ``..``, a ``/``) raises."""
     else:
 
         @virtual
         def read_directory(self, path: Str) -> Map[Str, Opt[FileType]]:
-            """The entries of the directory at `path`, each with its type.
+            """The entries of the directory at *path*, each with its type.
             None for a type the accessor does not know: Nix asks
-            `maybe_lstat` for it when it needs it."""
+            :meth:`maybe_lstat` for it when it needs it."""
 
     @virtual
     def read_link(self, path: Str) -> Str:
-        """The target of the symlink at `path`."""
+        """The target of the symlink at *path*."""
 
     @virtual
     def read_file(self, path: Str) -> Bytes:
-        """The contents of the regular file at `path`. Not a symlink's
+        """The contents of the regular file at *path*. Not a symlink's
         target: Nix follows a symlink itself."""
 
     @virtual
     @batch_of("read_file")
     def read_files(self, paths: Vec[Str]) -> Vec[Bytes]:
-        """The contents of each regular file in `paths`, in order, as
-        `read_file` answers each. huggorm asks for many at once where
+        """The contents of each regular file in *paths*, in order, as
+        :meth:`read_file` answers each. huggorm asks for many at once where
         Nix reads them all, as a copy into the store does."""
 
     def fingerprint(self) -> Opt[Str]:
@@ -145,15 +145,15 @@ class SourceAccessor:
         Cxx("return self.getFingerprint(nix::CanonPath::root).second;")
 
     def lstat(self, path: Str) -> Stat:
-        """What is at `path`. Raises Nix's error when nothing is:
-        `path '«unknown»/x' does not exist`."""
+        """What is at *path*. Raises Nix's error when nothing is:
+        ``path '«unknown»/x' does not exist``."""
         Cxx("return self.lstat(nix::CanonPath(path));")
 
     @needs(Local("nix/util/nar-listing.hh"), Local("nlohmann/json.hpp"))
     def list_nar(self, path: Str, recursive: Bint = False) -> Str:
-        """The object at `path` as JSON text, as `nix nar ls --json`
-        prints it: `listNarShallow`, or `listNarDeep` when
-        `recursive`. A regular file in a NAR carries its `narOffset`."""
+        """The object at *path* as JSON text, as ``nix nar ls --json``
+        prints it: ``listNarShallow``, or ``listNarDeep`` when
+        *recursive*. A regular file in a NAR carries its ``narOffset``."""
         Cxx("""
             nix::CanonPath at{path};
             nlohmann::json j = recursive ? nlohmann::json(nix::listNarDeep(self, at))
@@ -166,11 +166,11 @@ class SourceAccessor:
 # Blocking: `supply` and `supply_shape` hash everything they are given.
 @binding(cxx="huggorm::Mount", holder="shared_ptr", threading="pool", blocking=True)
 class Mount:
-    """A tree an `EvalState` shows at a store path: what `EvalState.mount`
+    """A tree an :class:`EvalState` shows at a store path: what :meth:`EvalState.mount`
     answers.
 
     Nix cannot replace a mounted tree, so the state mounts this once and
-    `rebind` swaps the tree behind it. A client that reconnects and
+    :meth:`rebind` swaps the tree behind it. A client that reconnects and
     claims the state rebinds its mount to the accessor it holds now."""
 
     # nixidae/nixidae#738
@@ -186,7 +186,7 @@ class Mount:
         Cxx("return self.isMounted();")
 
     def rebind(self, accessor: SourceAccessor) -> None:
-        """Show `accessor`'s tree at this path from now on. It must hold
+        """Show *accessor*'s tree at this path from now on. It must hold
         the same files: the path names their content, and the evaluator
         keeps what it read through the old tree."""
         Cxx("self.rebind(accessor);")
@@ -198,7 +198,7 @@ class Mount:
         Cxx("return self.lacking();")
 
     def lacking_among(self, among: Vec[Str]) -> Vec[Str]:
-        """As `lacking`, of the paths `among` only, such as the files an
+        """As :meth:`lacking`, of the paths *among* only, such as the files an
         earlier evaluation read. A path the tree does not show is not
         lacking."""
         Cxx("return self.lackingAmong(among);")
@@ -210,7 +210,7 @@ class Mount:
         Cxx("return self.readPaths();")
 
     def supply(self, contents: Vec[Bytes]) -> U64:
-        """Keep `contents`, the bytes of files the tree was shown with,
+        """Keep *contents*, the bytes of files the tree was shown with,
         in the state, so no read asks the client for them. Answers how
         many the state holds now: past its budget it keeps no more, and
         those files are read through the tree. Bytes whose hash is no
@@ -226,16 +226,16 @@ class Mount:
 
     def shape_lacking(self) -> Vec[Str]:
         """The hashes of the shape's chunks the state does not hold, each
-        once: what `supply_shape` takes. Empty once the mount knows the
+        once: what :meth:`supply_shape` takes. Empty once the mount knows the
         whole shape, and for a mount shown with none."""
         Cxx("return self.shapeLacking();")
 
     def supply_shape(self, chunks: Vec[Bytes]) -> Bint:
-        """Take `chunks`, chunks of the shape the tree was shown with
-        (`TreeShape.chunks`), and keep them in the state for later
+        """Take *chunks*, chunks of the shape the tree was shown with
+        (:meth:`TreeShape.chunks`), and keep them in the state for later
         shows. Answers whether the mount knows the whole shape now: until
         it does, the evaluator reads the shape through the tree, and
-        `lacking` and `lacking_among` know only what the state read.
+        :meth:`lacking` and :meth:`lacking_among` know only what the state read.
         Bytes whose hash is no chunk shown are refused.
 
         BLOCKS: it hashes every chunk."""
@@ -249,11 +249,11 @@ class Mount:
 
 @needs(Local("huggorm_decl/cpp/source_accessor.hpp"))
 def filesystem_accessor(root: Path) -> SourceAccessor:
-    """The file tree at `root` on this machine, read as Nix reads one.
+    """The file tree at *root* on this machine, read as Nix reads one.
 
-    Nix's own accessor (`makeFSSourceAccessor`): it does not follow a
-    symlink, and a path cannot leave `root` through `..`. Hand it to
-    `Store.add_accessor_to_store`, or to `EvalState.mount` over a
+    Nix's own accessor (``makeFSSourceAccessor``): it does not follow a
+    symlink, and a path cannot leave *root* through ``..``. Hand it to
+    :meth:`Store.add_accessor_to_store`, or to :meth:`EvalState.mount` over a
     connection with experimental callbacks to evaluate this machine's
     files on a server."""
     # nixidae/nixidae#738
@@ -269,7 +269,7 @@ def filesystem_accessor(root: Path) -> SourceAccessor:
     Local("nix/util/nar-accessor.hh"),
 )
 def nar_accessor(nar: Path) -> SourceAccessor:
-    """The file tree inside the NAR file at `nar`, as `nix nar ls`
+    """The file tree inside the NAR file at *nar*, as ``nix nar ls``
     reads one. The whole NAR is read into memory and parsed once, so a
     file that is not a NAR raises here."""
     Cxx("""

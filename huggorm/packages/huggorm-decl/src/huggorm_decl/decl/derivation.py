@@ -1,18 +1,18 @@
 """
-nix::Derivation and its outputs: `nix/store/derivations.hh`.
+nix::Derivation and its outputs: ``nix/store/derivations.hh``.
 
-What a `.drv` file says: a builder, its arguments and environment, the
-inputs it needs, and the outputs it makes. `Store.read_derivation`
-reads one and `Store.add_derivation` writes one, which is `nix
-derivation show` and `nix derivation add`.
+What a ``.drv`` file says: a builder, its arguments and environment, the
+inputs it needs, and the outputs it makes. :meth:`Store.read_derivation`
+reads one and :meth:`Store.add_derivation` writes one, which is ``nix
+derivation show`` and ``nix derivation add``.
 
-An output is a SUM type upstream, `variant<InputAddressed, CAFixed,
-CAFloating, Deferred, Impure>`, and it crosses as one: five arms, each
-a value, tagged on the wire as `DerivedPath` is (nixidae/nixidae#596).
+An output is a SUM type upstream, ``variant<InputAddressed, CAFixed,
+CAFloating, Deferred, Impure>``, and it crosses as one: five arms, each
+a value, tagged on the wire as :data:`DerivedPath` is (nixidae/nixidae#596).
 
 A derivation is read, not rewritten, here. A caller that wants a
-modified one - `nix develop` does - edits `to_json()` and hands the
-document to `Store.add_derivation`, which is upstream's own route for
+modified one - ``nix develop`` does - edits :meth:`to_json` and hands the
+document to :meth:`Store.add_derivation`, which is upstream's own route for
 a derivation from outside the evaluator: it fills in the output paths
 and checks the invariants.
 """
@@ -90,7 +90,7 @@ class DerivationOutputCAFixed:
 @wire_value(compare="cxx")
 class DerivationOutputCAFloating:
     """A content-addressed output whose hash is known only after the
-    build. Needs the `ca-derivations` experimental feature."""
+    build. Needs the ``ca-derivations`` experimental feature."""
 
     def __init__(self, method: ContentAddressMethod, hash_algo: HashAlgorithm) -> None:
         """How the finished output will be hashed."""
@@ -114,8 +114,8 @@ class DerivationOutputCAFloating:
 @wire_value(compare="cxx", unit=True)
 class DerivationOutputDeferred:
     """An input-addressed output whose path is not known yet, because
-    an input is content-addressed and not built. Also what `nix
-    develop` makes every output of its shell derivation."""
+    an input is content-addressed and not built. Also what ``nix
+    develop`` makes every output of its shell derivation."""
 
     def __init__(self) -> None:
         """Nothing to say: the arm is the whole fact."""
@@ -131,7 +131,7 @@ class DerivationOutputDeferred:
 @wire_value(compare="cxx")
 class DerivationOutputImpure:
     """An output of an impure derivation: content-addressed, and never
-    registered as a realisation. Needs `impure-derivations`."""
+    registered as a realisation. Needs ``impure-derivations``."""
 
     def __init__(self, method: ContentAddressMethod, hash_algo: HashAlgorithm) -> None:
         """How the finished output will be hashed."""
@@ -192,15 +192,15 @@ class InputDrvNode:
     blocking=False,
 )
 class Derivation:
-    """One `.drv`, as libstore parsed it."""
+    """One ``.drv``, as libstore parsed it."""
 
     @reads("name")
     def name(self) -> Str:
-        """The name, without `.drv`."""
+        """The name, without ``.drv``."""
 
     @reads("platform")
     def system(self) -> Str:
-        """The system it builds on, such as `x86_64-linux`."""
+        """The system it builds on, such as ``x86_64-linux``."""
 
     @reads("builder")
     def builder(self) -> Str:
@@ -221,7 +221,7 @@ class Derivation:
 
     @needs(Local("huggorm_decl/cpp/derivation.hpp"))
     def input_drvs(self) -> Map[Str, InputDrvNode]:
-        """The derivations the build needs, by `.drv` base name, and
+        """The derivations the build needs, by ``.drv`` base name, and
         which of their outputs.
 
         Keyed by base name because a map is keyed by str on the
@@ -251,8 +251,8 @@ class Derivation:
     def to_json(self) -> Str:
         """The derivation as Nix's own JSON document.
 
-        One entry of what `nix derivation show` prints, and what
-        `Store.add_derivation` takes back."""
+        One entry of what ``nix derivation show`` prints, and what
+        :meth:`Store.add_derivation` takes back."""
         Cxx("return nlohmann::json(self).dump();")
 
 
@@ -264,19 +264,19 @@ class Derivation:
     blocking=False,
 )
 class BasicDerivation:
-    """A derivation with no input derivations: what a `BuildDerivation`
+    """A derivation with no input derivations: what a ``BuildDerivation``
     request carries. Its inputs are store paths only.
 
-    Not a base of `Derivation` on every lane: 2.36 makes the two
+    Not a base of :class:`Derivation` on every lane: 2.36 makes the two
     separate instantiations of one template."""
 
     @reads("name")
     def name(self) -> Str:
-        """The name, without `.drv`."""
+        """The name, without ``.drv``."""
 
     @reads("platform")
     def system(self) -> Str:
-        """The system it builds on, such as `x86_64-linux`."""
+        """The system it builds on, such as ``x86_64-linux``."""
 
     @reads("builder")
     def builder(self) -> Str:
@@ -288,7 +288,7 @@ class BasicDerivation:
 
     @reads("env")
     def env(self) -> Map[Str, Str]:
-        """The builder's environment, without `__json`."""
+        """The builder's environment, without ``__json``."""
 
     @needs(Local("huggorm_decl/cpp/derivation.hpp"))
     def input_srcs(self) -> Vec[StorePath]:
@@ -313,8 +313,8 @@ class BasicDerivation:
 @needs(Local("nix/store/derivations.hh"))
 @threading("pool")
 def derivation_name_from_path(path: StorePath) -> Str:
-    """The name of the derivation at `path`, without `.drv`:
-    `BasicDerivation::nameFromPath`, which a `BuildDerivation` request
-    reads its derivation under. Raises `NixError` for a path that names
+    """The name of the derivation at *path*, without ``.drv``:
+    ``BasicDerivation::nameFromPath``, which a ``BuildDerivation`` request
+    reads its derivation under. Raises :exc:`NixError` for a path that names
     no derivation."""
     Cxx("return std::string{nix::BasicDerivation::nameFromPath(path)};")

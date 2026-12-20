@@ -1,15 +1,15 @@
 """
-nix::NarInfo: `nix/store/nar-info.hh`.
+nix::NarInfo: ``nix/store/nar-info.hh``.
 
 What a binary cache says about one path: the path info, and where the
-compressed NAR lies. `Store.parse_nar_info` reads one from a `.narinfo`.
+compressed NAR lies. :meth:`Store.parse_nar_info` reads one from a ``.narinfo``.
 
-Its own value, not a subclass of `PathInfo`: a served class has no
-base. `path_info` is the `ValidPathInfo` part, copied whole.
+Its own value, not a subclass of :class:`PathInfo`: a served class has no
+base. :meth:`path_info` is the ``ValidPathInfo`` part, copied whole.
 
-No printer. `NarInfo::to_string` asserts a SHA-256 `FileHash` and a
+No printer. ``NarInfo::to_string`` asserts a SHA-256 ``FileHash`` and a
 compression, and the parser accepts any algorithm, so printing a
-parsed `FileHash: sha1:...` aborts the process.
+parsed ``FileHash: sha1:...`` aborts the process.
 """
 
 from huggorm_decl.decl.hash import Hash
@@ -42,7 +42,7 @@ from huggorm_dsl.declare import (
 class NarInfo:
     """A path as a binary cache describes it.
 
-    Produced, never constructed: it is what a `.narinfo` said."""
+    Produced, never constructed: it is what a ``.narinfo`` said."""
 
     # WIRE ORDER.
 
@@ -59,15 +59,15 @@ class NarInfo:
 
         @reads("compression")
         def compression(self) -> Opt[CompressionAlgorithm]:
-            """How the NAR at `url` is compressed. The parser fills
-            `bzip2` when the file names none, so a parsed one always
+            """How the NAR at :meth:`url` is compressed. The parser fills
+            ``bzip2`` when the file names none, so a parsed one always
             has it."""
     else:
 
         @reads("compression")
         def compression(self) -> Str:
-            """How the NAR at `url` is compressed, as the file wrote
-            it. Nix 2.34 does not check the word, and fills `bzip2`
+            """How the NAR at :meth:`url` is compressed, as the file wrote
+            it. Nix 2.34 does not check the word, and fills ``bzip2``
             when the file names none."""
 
     @reads("fileHash")

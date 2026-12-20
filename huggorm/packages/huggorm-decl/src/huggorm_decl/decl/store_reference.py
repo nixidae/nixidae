@@ -1,14 +1,14 @@
 """
-nix::StoreReference: `nix/store/store-reference.hh`.
+nix::StoreReference: ``nix/store/store-reference.hh``.
 
 A store URI as libstore reads it, before any store opens: which kind
-of store it names, and the query parameters. `parse_store_reference`
-makes one, and `Store.reference()` renders an opened store's.
+of store it names, and the query parameters. :func:`parse_store_reference`
+makes one, and :meth:`Store.reference` renders an opened store's.
 
-The kind is a SUM type upstream, `variant<Auto, Specified, Daemon,
-Local>`, and it crosses as one. `Daemon` and `Local` derive from
-`Specified` in C++ with a fixed scheme, and they stay arms of their
-own: `daemon` and `unix://` parse to different arms, and a caller that
+The kind is a SUM type upstream, ``variant<Auto, Specified, Daemon,
+Local>``, and it crosses as one. ``Daemon`` and ``Local`` derive from
+``Specified`` in C++ with a fixed scheme, and they stay arms of their
+own: ``daemon`` and ``unix://`` parse to different arms, and a caller that
 asks which one it got must be told.
 """
 
@@ -39,7 +39,7 @@ from huggorm_dsl.declare import (
 )
 @wire_value(compare="cxx", unit=True)
 class StoreReferenceAuto:
-    """`auto`: the store the configuration names, chosen when it opens."""
+    """``auto``: the store the configuration names, chosen when it opens."""
 
     def __init__(self) -> None:
         """Nothing to say: the arm is the whole fact."""
@@ -54,7 +54,7 @@ class StoreReferenceAuto:
 )
 @wire_value(compare="cxx", unit=True)
 class StoreReferenceDaemon:
-    """`daemon`: the local daemon's socket, with scheme `unix`."""
+    """``daemon``: the local daemon's socket, with scheme ``unix``."""
 
     def __init__(self) -> None:
         """Nothing to say: the arm is the whole fact."""
@@ -69,7 +69,7 @@ class StoreReferenceDaemon:
 )
 @wire_value(compare="cxx", unit=True)
 class StoreReferenceLocal:
-    """`local`: the store on this machine's disk, with scheme `local`."""
+    """``local``: the store on this machine's disk, with scheme ``local``."""
 
     def __init__(self) -> None:
         """Nothing to say: the arm is the whole fact."""
@@ -84,22 +84,22 @@ class StoreReferenceLocal:
 )
 @wire_value(compare="cxx")
 class StoreReferenceSpecified:
-    """A URI with a scheme, such as `ssh-ng://host` or `file:///cache`.
+    """A URI with a scheme, such as ``ssh-ng://host`` or ``file:///cache``.
 
-    A bare path parses to this too, with scheme `local` and the path
+    A bare path parses to this too, with scheme ``local`` and the path
     as its authority."""
 
     def __init__(self, scheme: Str, authority: Str = "") -> None:
-        """A scheme, and what follows `://`."""
+        """A scheme, and what follows ``://``."""
         Cxx("new (self) nix::StoreReference::Specified{scheme, authority};")
 
     @reads("scheme")
     def scheme(self) -> Str:
-        """The part before `://`."""
+        """The part before ``://``."""
 
     @reads("authority")
     def authority(self) -> Str:
-        """The part after `://`, as written: Nix does not unescape it."""
+        """The part after ``://``, as written: Nix does not unescape it."""
 
 
 StoreReferenceVariant = Annotated[
@@ -141,7 +141,7 @@ class StoreReference:
 @threading("pool")
 @needs(Local("nix/store/store-reference.hh"))
 def parse_store_reference(uri: Str) -> StoreReference:
-    """Read `uri` as libstore does before it opens a store.
+    """Read *uri* as libstore does before it opens a store.
 
-    Raises `UsageError` for a URI libstore cannot read."""
+    Raises :exc:`UsageError` for a URI libstore cannot read."""
     Cxx("return nix::StoreReference::parse(uri);")

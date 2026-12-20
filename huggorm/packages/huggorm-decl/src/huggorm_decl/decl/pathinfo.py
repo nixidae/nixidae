@@ -1,9 +1,9 @@
 """
 nix::ValidPathInfo, and everything about it, in one file.
 
-One Nix class, one declaration, named after its header. `decl/store.py`
+One Nix class, one declaration, named after its header. ``decl/store.py``
 IMPORTS this to learn the shape rather than restating it, which is what
-the old `@cxx_parts` field map did - nine keyword entries, in a second
+the old ``@cxx_parts`` field map did - nine keyword entries, in a second
 vocabulary, on the method that happens to return one (nixidae/nixidae#593).
 
 The C++ lives in bodies. The only strings here are C++.
@@ -82,11 +82,11 @@ class PathInfo:
     def store_dir(self) -> Str:
         """The store directory this object belongs to.
 
-        `/nix/store` for almost everything, a chroot store included:
+        ``/nix/store`` for almost everything, a chroot store included:
         this is the LOGICAL prefix baked into every path the store
-        holds, and `real_path` answers where the bytes actually are.
+        holds, and :meth:`real_path` answers where the bytes actually are.
 
-        On the wire because `nix::UnkeyedValidPathInfo` cannot be
+        On the wire because ``nix::UnkeyedValidPathInfo`` cannot be
         built without one, so the far side cannot rebuild a PathInfo
         without it. Upstream supports relocatable store objects, and
         different objects may carry different directories."""
@@ -95,10 +95,10 @@ class PathInfo:
     def nar_hash(self) -> Hash:
         """The hash of the path's NAR serialisation.
 
-        A `Hash`, so the algorithm is a field rather than a prefix:
-        `info.nar_hash().algorithm()` answers without splitting a
-        string, and `str(info.nar_hash())` still prints the
-        `sha256:<base32>` that `nix path-info` does."""
+        A :class:`Hash`, so the algorithm is a field rather than a prefix:
+        ``info.nar_hash().algorithm()`` answers without splitting a
+        string, and ``str(info.nar_hash())`` still prints the
+        ``sha256:<base32>`` that ``nix path-info`` does."""
 
     @reads("narSize")
     def nar_size(self) -> U64:
@@ -176,14 +176,14 @@ class PathInfo:
         """Rebuild one from the parts that crossed.
 
         The emitter writes the signature - one parameter per accessor
-        above, in that order - so this can only consume what `_parts`
+        above, in that order - so this can only consume what ``_parts``
         sent. It cannot disagree about what crosses or in what order.
 
         It CAN drop a part, which is the whole reason
-        `test_every_wire_value_survives_its_own_round_trip` exists. A
-        record's `_from_parts` was aggregate initialisation and could
+        :func:`test_every_wire_value_survives_its_own_round_trip` exists. A
+        record's :meth:`_from_parts` was aggregate initialisation and could
         not miss a field; this is a bijection a person wrote, and one
-        that never assigns `ultimate` compiles and zero-initialises it
+        that never assigns :meth:`ultimate` compiles and zero-initialises it
         (nixidae/nixidae#593).
 
         Two things make it longer than an aggregate.
@@ -192,9 +192,9 @@ class PathInfo:
         UnkeyedValidPathInfo - which in turn needs the store
         directory.
 
-        There was a third: `nar_hash`, `ca` and `sigs` used to arrive
-        as TEXT and were parsed back here, with `Hash::parseAnyPrefixed`,
-        `ContentAddress::parse` and `Signature::parse`. They arrive as
+        There was a third: :meth:`nar_hash`, :meth:`ca` and :meth:`sigs` used to arrive
+        as TEXT and were parsed back here, with ``Hash::parseAnyPrefixed``,
+        ``ContentAddress::parse`` and ``Signature::parse``. They arrive as
         themselves now, so three parses and their failure modes are
         gone - a rendering that could not be re-read was a bug this
         body could have; assigning a value it was handed is not."""

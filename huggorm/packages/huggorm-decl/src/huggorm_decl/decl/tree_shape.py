@@ -1,7 +1,7 @@
 """
-huggorm::TreeShape: `huggorm_decl/cpp/tree_shape.hpp`.
+huggorm::TreeShape: ``huggorm_decl/cpp/tree_shape.hpp``.
 
-What `EvalState.tree_shape` answers: what `EvalState.mount` takes beside
+What :meth:`EvalState.tree_shape` answers: what :meth:`EvalState.mount` takes beside
 a tree's accessor, so a server reads only file contents, and only those
 it has not read before (nixidae/nixidae#1668). A VALUE.
 """
@@ -34,9 +34,9 @@ class TreeShape:
 
     @reads("chunkHashes")
     def chunk_hashes(self) -> Vec[Str]:
-        """Each chunk's SHA-256, in hex, in the order of `chunks`."""
+        """Each chunk's SHA-256, in hex, in the order of :meth:`chunks`."""
 
     @reads("kept")
     def kept(self) -> Bint:
-        """Whether `EvalState.tree_shape` answered this from its `shapes`,
+        """Whether :meth:`EvalState.tree_shape` answered this from its ``shapes``,
         without reading the tree."""

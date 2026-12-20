@@ -1,6 +1,6 @@
 """The Nix surface, declared. One document per Nix class.
 
-Nothing in `decl/` is written for a particular output. A declaration
+Nothing in ``decl/`` is written for a particular output. A declaration
 says what a Nix class IS - its methods, their types, the C++ each one
 binds, the guards a tagged union needs - and an emitter decides what
 that means for C++, for a stub, for an async wrapper or for the wire.
@@ -94,9 +94,9 @@ def census(root: pathlib.Path, listed: tuple[tuple[str, tuple[str, ...]], ...]) 
     """Refuse a directory and a set of lists that disagree.
 
     A declaration in none of the lists is SKIPPED, and a skip reads
-    as an absence: `decl/gc.py` was written, imported, parsed and
-    emitted nothing, and `nix build bindings-src` succeeded without
-    writing `gc.cpp` (nixidae/nixidae#611). The lists are right and stay - what
+    as an absence: ``decl/gc.py`` was written, imported, parsed and
+    emitted nothing, and ``nix build bindings-src`` succeeded without
+    writing ``gc.cpp`` (nixidae/nixidae#611). The lists are right and stay - what
     was missing is the check that the directory agrees with them.
 
     Three disagreements, and they are different mistakes: a file
@@ -105,7 +105,7 @@ def census(root: pathlib.Path, listed: tuple[tuple[str, tuple[str, ...]], ...]) 
     lists and the directory disagree" does not say what to do.
 
     The glob decides what a declaration IS, and it decides it by
-    suffix: `decl/README.md` is not one, and `__pycache__` is a
+    suffix: ``decl/README.md`` is not one, and ``__pycache__`` is a
     directory. So the exclusions need no list of their own."""
     on_disk = {f.name for f in root.glob("*.py")}
     seen: dict[str, str] = {}
@@ -136,19 +136,19 @@ def corpus() -> Corpus:
 
     The one object an emitter is handed. It carries the three lists
     above and reads each document at most once, so no emitter loops
-    over `NANOBIND` itself and no two emitters can disagree about
+    over :data:`NANOBIND` itself and no two emitters can disagree about
     what the set contains.
 
     CACHED, so every emitter in one process shares the reads. A
-    `Corpus` caches within itself, which alone bought nothing: the
-    six functions in `cppgen/generate.py` are called once each by
-    `pygen`, so six fresh instances read the same nine declarations
+    :class:`Corpus` caches within itself, which alone bought nothing: the
+    six functions in ``cppgen/generate.py`` are called once each by
+    :mod:`pygen`, so six fresh instances read the same nine declarations
     six times over.
 
     Cached for the life of the process, and that is safe because
     these documents are inputs to a build rather than state it
     changes. A caller that wants a fresh read builds its own
-    `Corpus`."""
+    :class:`Corpus`."""
     # Here rather than inside Corpus, and the reason is corpus.py's
     # own: "WHICH documents make up the set is a different fact, and
     # that one stays with the documents." A Corpus is handed a set.
@@ -163,7 +163,7 @@ def declaration(name: str) -> str:
 
     Named through here rather than found relative to a caller's own
     file, because there are several callers in several directories
-    and each one guessing its way back to `decl/` is another chance
+    and each one guessing its way back to ``decl/`` is another chance
     to guess wrong."""
     return str(DECLARATIONS / (name if name.endswith(".py") else f"{name}.py"))
 
@@ -194,7 +194,7 @@ def include_dir() -> str:
     """The directory to put on the compiler's include path.
 
     The PARENT of this package, so a header is named for the package
-    that owns it - `#include "huggorm_decl/cpp/eval.hpp"` - rather
-    than by a bare `cpp/` that says nothing about where it came from.
-    nanobind's own `include_dir()` works the same way."""
+    that owns it - ``#include "huggorm_decl/cpp/eval.hpp"`` - rather
+    than by a bare ``cpp/`` that says nothing about where it came from.
+    nanobind's own :func:`include_dir` works the same way."""
     return str(pathlib.Path(__file__).resolve().parent.parent)

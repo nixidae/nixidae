@@ -1,7 +1,7 @@
 """
-Nix profiles: `nix/store/profiles.hh`.
+Nix profiles: ``nix/store/profiles.hh``.
 
-A profile is a symlink to its current generation, `<profile>-<N>-link`,
+A profile is a symlink to its current generation, ``<profile>-<N>-link``,
 and each generation link points at a store path. A generation link
 lives beside the profile, so a profile under a directory the collector
 treats as roots keeps every generation alive until it is deleted.
@@ -46,7 +46,7 @@ class Generation:
 
     @reads("path")
     def path(self) -> Path:
-        """The generation link, `<profile>-<number>-link`."""
+        """The generation link, ``<profile>-<number>-link``."""
 
     @reads("creationTime")
     def creation_time(self) -> I64:
@@ -62,7 +62,7 @@ class Generation:
 @threading("pool")
 @blocks
 def find_generations(profile: Path) -> Vec[Generation]:
-    """Every generation of `profile`, oldest first. Empty for a profile
+    """Every generation of *profile*, oldest first. Empty for a profile
     that does not exist."""
     Cxx("""
         auto gens = nix::findGenerations(profile).first;
@@ -74,7 +74,7 @@ def find_generations(profile: Path) -> Vec[Generation]:
 @threading("pool")
 @blocks
 def current_generation(profile: Path) -> Opt[U64]:
-    """The number of the generation `profile` points at, or None."""
+    """The number of the generation *profile* points at, or None."""
     Cxx("return nix::findGenerations(profile).second;")
 
 
@@ -82,15 +82,15 @@ def current_generation(profile: Path) -> Opt[U64]:
 @threading("pool")
 @blocks
 def set_profile(store: Store, profile: Path, path: StorePath) -> Path:
-    """Point `profile` at `path`, through a new generation, and return
+    """Point *profile* at *path*, through a new generation, and return
     the generation link.
 
-    What `nix ... --profile` does (`MixProfile::updateProfile`): no new
-    generation when the newest one already points at `path`, then a
+    What ``nix ... --profile`` does (``MixProfile::updateProfile``): no new
+    generation when the newest one already points at *path*, then a
     switch of the profile link. The generation link is a permanent
     root. Nix takes no lock here, and neither does this.
 
-    `store` must be a local store, as Nix requires: the generation is a
+    *store* must be a local store, as Nix requires: the generation is a
     root, and only a local store keeps roots on this file system."""
     Cxx("""
         auto * local = dynamic_cast<nix::LocalFSStore *>(&*store);
@@ -107,8 +107,8 @@ def set_profile(store: Store, profile: Path, path: StorePath) -> Path:
 @threading("pool")
 @blocks
 def switch_generation(profile: Path, number: Opt[U64] = None, dry_run: Bint = False) -> None:
-    """Point `profile` at generation `number`, or at the newest one older
-    than the current. `nix-env --switch-generation` and `--rollback`.
+    """Point *profile* at generation *number*, or at the newest one older
+    than the current. ``nix-env --switch-generation`` and ``--rollback``.
 
     It takes the profile lock, and raises when no such generation exists."""
     Cxx("nix::switchGeneration(profile, number, dry_run);")
@@ -118,8 +118,8 @@ def switch_generation(profile: Path, number: Opt[U64] = None, dry_run: Bint = Fa
 @threading("pool")
 @blocks
 def delete_old_generations(profile: Path, dry_run: Bint = False) -> None:
-    """Delete every generation but the current one. `nix-env
-    --delete-generations old`."""
+    """Delete every generation but the current one. ``nix-env
+    --delete-generations old``."""
     Cxx("nix::deleteOldGenerations(profile, dry_run);")
 
 
@@ -127,9 +127,9 @@ def delete_old_generations(profile: Path, dry_run: Bint = False) -> None:
 @threading("pool")
 @blocks
 def delete_generations_older_than(profile: Path, older_than: Str, dry_run: Bint = False) -> None:
-    """Delete the generations older than `older_than`, such as `30d`, but
+    """Delete the generations older than *older_than*, such as ``30d``, but
     never the current one, nor the newest one older than the cutoff.
-    `nix-env --delete-generations 30d`."""
+    ``nix-env --delete-generations 30d``."""
     Cxx("""
         nix::deleteGenerationsOlderThan(profile, nix::parseOlderThanTimeSpec(older_than), dry_run);
     """)

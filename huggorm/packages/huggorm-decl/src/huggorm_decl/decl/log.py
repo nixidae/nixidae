@@ -1,13 +1,13 @@
 """
 Nix's log numbers, as IntEnums a caller can name.
 
-`LogRecord.level` and `LogRecord.type` stay integers, and these name
+:attr:`LogRecord.level` and :attr:`LogRecord.type` stay integers, and these name
 the integers. An IntEnum compares equal to its number, so
-`record.level <= Verbosity.INFO` needs nothing from the record.
+``record.level <= Verbosity.INFO`` needs nothing from the record.
 
 Each number is checked against upstream's enum where a unit reads
-one: `LogRecord` names all three with `@spells`, so `eval.cpp` holds
-a `static_assert` per member and a switch with no `default`
+one: :class:`LogRecord` names all three with ``@spells``, so ``eval.cpp`` holds
+a ``static_assert`` per member and a switch with no ``default``
 (nixidae/nixidae#1052).
 """
 
@@ -71,9 +71,9 @@ class Verbosity(IntEnum):
     )
 )
 class ActivityType(IntEnum):
-    """What an activity is, as a `start` record carries it.
+    """What an activity is, as a ``start`` record carries it.
 
-    Upstream's `actLast` is a second name for the last value, so it
+    Upstream's ``actLast`` is a second name for the last value, so it
     is not a member here."""
 
     UNKNOWN = 0
@@ -98,7 +98,7 @@ class ActivityType(IntEnum):
         STRINGLY = 10113
         """An activity Nix started by name. The record carries only its
         text: the name and its metadata do not reach a logger that
-        takes an `ActivityType`."""
+        takes an :class:`ActivityType`."""
 
 
 @header(Local("nix/util/logging.hh"))
@@ -121,9 +121,9 @@ class ActivityType(IntEnum):
     )
 )
 class ResultType(IntEnum):
-    """What a `result` record reports inside an activity.
+    """What a ``result`` record reports inside an activity.
 
-    Upstream's `resLast` is a second name for the last value, so it is
+    Upstream's ``resLast`` is a second name for the last value, so it is
     not a member here."""
 
     FILE_LINKED = 100
@@ -137,10 +137,10 @@ class ResultType(IntEnum):
     FETCH_STATUS = 108
     if NIX_2_36:
         FETCH_TO_STORE = 109
-        """The store path an `ActivityType.FETCH_TO_STORE` activity
+        """The store path an :attr:`ActivityType.FETCH_TO_STORE` activity
         produced."""
     if DETERMINATE:
         STRINGLY = 10114
         """A field-only result: no type of its own, its fields as one
-        JSON object in `payload`. Determinate Nix v3.25.0 reports a hash
+        JSON object in ``payload``. Determinate Nix v3.25.0 reports a hash
         mismatch, a build result and an HTTP answer this way."""

@@ -3,18 +3,18 @@ Nix's own words, as StrEnums a caller can type.
 
 A vocabulary is not a binding, and that is why these live together
 rather than one per header. There is nothing to compile: a member IS
-the string libstore parses, so `Store.add_to_store` hands one straight
-to `ContentAddressMethod::parse` and this translates nothing. What it
+the string libstore parses, so :meth:`Store.add_to_store` hands one straight
+to ``ContentAddressMethod::parse`` and this translates nothing. What it
 buys is that an editor offers the words and a typo fails before the
 call.
 
 Collected here because the split that matters is COMPILES or does not.
-`decl/hash.py` binds nix::Hash and `decl/content_address.py` binds
+``decl/hash.py`` binds nix::Hash and ``decl/content_address.py`` binds
 nix::ContentAddress, one header each; a StrEnum compiles to nothing
 and has no extension to live in, so a file named after either header
 would have been the wrong home for the other's.
 
-A C++ enum IS behind both of these, and `enumerated=` says which
+A C++ enum IS behind both of these, and ``enumerated=`` says which
 (nixidae/nixidae#607). That does not make either one a binding - the type
 Python sees is still a StrEnum and the wire still carries the string.
 What it buys is that the compiler holds the LIST and a test holds the
@@ -58,7 +58,7 @@ class ContentAddressMethod(StrEnum):
     """How the hash that names a store path is computed.
 
     A StrEnum, so a member IS the string libstore parses. Passing
-    `ContentAddressMethod.FLAT` and passing `"flat"` are the same
+    :attr:`ContentAddressMethod.FLAT` and passing ``"flat"`` are the same
     call, which is what keeps this a convenience rather than a layer.
     """
 
@@ -67,7 +67,7 @@ class ContentAddressMethod(StrEnum):
 
     NAR = "nar"
     """The Nix Archive serialisation of a file system object. The
-    default for `nix-store --add`, and the only one that can describe
+    default for ``nix-store --add``, and the only one that can describe
     a directory."""
 
     GIT = "git"
@@ -75,12 +75,12 @@ class ContentAddressMethod(StrEnum):
 
     NOT behind an experimental feature at this entry point, which is
     worth stating because it looks like it should be.
-    `ContentAddressMethod::parse` reaches `parseFileIngestionMethod`,
-    which takes `git` with no check. `parsePrefix` is the one that
-    requires `Xp::GitHashing`, and nothing here calls it."""
+    ``ContentAddressMethod::parse`` reaches ``parseFileIngestionMethod``,
+    which takes ``git`` with no check. ``parsePrefix`` is the one that
+    requires ``Xp::GitHashing``, and nothing here calls it."""
 
     TEXT = "text"
-    """Flat hashing, with references recorded. What `builtins.toFile`
+    """Flat hashing, with references recorded. What ``builtins.toFile``
     produces."""
 
 
@@ -90,7 +90,7 @@ class HashAlgorithm(StrEnum):
     """The digest used to content-address a store object.
 
     Lives beside ContentAddressMethod rather than in a module of its
-    own: it comes from `nix/util/hash.hh`, but the only binding that
+    own: it comes from ``nix/util/hash.hh``, but the only binding that
     takes one takes it as the other's companion. It moves when
     something else needs it.
     """
@@ -102,7 +102,7 @@ class HashAlgorithm(StrEnum):
 
     SHA512 = "sha512"
     BLAKE3 = "blake3"
-    """Behind the `blake3-hashes` experimental feature - the word is
+    """Behind the ``blake3-hashes`` experimental feature - the word is
     known, the feature is off until enabled."""
 
 
@@ -132,7 +132,7 @@ class HashAlgorithm(StrEnum):
 )
 class CompressionAlgorithm(StrEnum):
     """A compression Nix reads and writes, as a binary cache's
-    `compression` setting names it."""
+    ``compression`` setting names it."""
 
     NONE = "none"
     BROTLI = "br"
@@ -175,7 +175,7 @@ class FileSerialisationMethod(StrEnum):
 )
 class FileIngestionMethod(StrEnum):
     """How a file system object is hashed: its flat contents, its NAR,
-    or Git's tree hashing. `nix hash path --mode`."""
+    or Git's tree hashing. ``nix hash path --mode``."""
 
     FLAT = "flat"
     NAR = "nar"
@@ -191,10 +191,10 @@ class FileIngestionMethod(StrEnum):
     ),
 )
 class HashFormat(StrEnum):
-    """The alphabets Nix prints a digest in. `nix hash convert --to`.
+    """The alphabets Nix prints a digest in. ``nix hash convert --to``.
 
-    `base32` is not a word here: `parseHashFormat` takes it as a
-    deprecated alias of `nix32`, and `printHashFormat` never prints it."""
+    ``base32`` is not a word here: ``parseHashFormat`` takes it as a
+    deprecated alias of ``nix32``, and ``printHashFormat`` never prints it."""
 
     BASE64 = "base64"
     NIX32 = "nix32"
@@ -288,7 +288,7 @@ class BuildSuccessStatus(StrEnum):
     by the paths they built - and THAT derivation's outputs were
     already valid.
 
-    Only reachable with `ca-derivations`, because resolving is what a
+    Only reachable with ``ca-derivations``, because resolving is what a
     content-addressed derivation does before it is built."""
 
 
@@ -320,8 +320,8 @@ class BuildFailureStatus(StrEnum):
     words, and that is a decision (nixidae/nixidae#608). Upstream's own comment
     on both enums says "Names must be disjoint with" the other, which
     WOULD license one Python vocabulary over two C++ switches. Two
-    reasons not to take it. `Enumerated` names one C++ enum, so a
-    merged list would have to say which of two `from_word` a word
+    reasons not to take it. :class:`Enumerated` names one C++ enum, so a
+    merged list would have to say which of two ``from_word`` a word
     belongs to, and the answer is the arm - which the caller already
     has. And the arms carry different things: a success has outputs
     and a failure has a message, so a caller branches whatever the
@@ -377,7 +377,7 @@ class BuildFailureStatus(StrEnum):
     Upstream calls this a certain type of OUTPUT_REJECTED and turns it
     back into one before serialising, because the protocols do not
     know this word. So a result read over a daemon connection may say
-    `output-rejected` where a local one says this."""
+    ``output-rejected`` where a local one says this."""
 
     if DETERMINATE:
         CANCELLED = "cancelled"
@@ -407,18 +407,18 @@ class TrustedFlag(StrEnum):
 
     Upstream's own note is worth repeating, because the name reads the
     other way round at first: this is whether the STORE trusts US. The
-    `trusted` setting on a store is the opposite question - whether we
+    ``trusted`` setting on a store is the opposite question - whether we
     trust the store - and the two have no bearing on each other.
 
-    An UNSCOPED enum upstream, and over `bool` at that:
-    `enum TrustedFlag : bool { NotTrusted = false, Trusted = true }`.
-    Neither fact reaches this declaration. `nix::TrustedFlag::Trusted`
+    An UNSCOPED enum upstream, and over ``bool`` at that:
+    ``enum TrustedFlag : bool { NotTrusted = false, Trusted = true }``.
+    Neither fact reaches this declaration. ``nix::TrustedFlag::Trusted``
     is how upstream itself writes one, so the emitter's usual
-    `{cxx}::{word}` spelling is right with nothing said here.
+    ``{cxx}::{word}`` spelling is right with nothing said here.
 
     Two words rather than a bool on the Python side, and that is the
     point of declaring it: the answer is a THREE-way one.
-    `Store.is_trusted_client` says None when the store cannot tell,
+    :meth:`Store.is_trusted_client` says None when the store cannot tell,
     and a bool would have to pick a side for that.
     """
 
@@ -457,42 +457,42 @@ class GCAction(StrEnum):
     """What a garbage collection should DO.
 
     Four answers, and only two of them delete anything. That is the
-    reason this is a word rather than a flag: `nix-store --gc
-    --print-dead` and `nix-store --gc` are the same call with this
+    reason this is a word rather than a flag: ``nix-store --gc
+    --print-dead`` and ``nix-store --gc`` are the same call with this
     field changed, and a caller who wants the list must not be one
     typo away from the deletion.
 
-    A scoped enum upstream - `enum class GCAction` - so
-    `nix::GCAction::gcDeleteDead` is how a body spells one, which is
-    the emitter's usual `{cxx}::{word}` with the spelling above.
+    A scoped enum upstream - ``enum class GCAction`` - so
+    ``nix::GCAction::gcDeleteDead`` is how a body spells one, which is
+    the emitter's usual ``{cxx}::{word}`` with the spelling above.
     """
 
     RETURN_LIVE = "return-live"
     """Answer with the paths reachable from the roots, and delete
     nothing.
 
-    The closure of everything something still points at. `nix-store
-    --gc --print-live`."""
+    The closure of everything something still points at. ``nix-store
+    --gc --print-live``."""
 
     RETURN_DEAD = "return-dead"
     """Answer with the paths NOT reachable from the roots, and delete
     nothing.
 
-    What a collection would remove, without removing it. `nix-store
-    --gc --print-dead`."""
+    What a collection would remove, without removing it. ``nix-store
+    --gc --print-dead``."""
 
     DELETE_DEAD = "delete-dead"
     """Delete everything the roots do not reach.
 
-    Upstream's default, and what `nix-store --gc` does with no other
+    Upstream's default, and what ``nix-store --gc`` does with no other
     argument."""
 
     DELETE_SPECIFIC = "delete-specific"
     """Delete the listed paths, and only those that nothing reaches.
 
-    The list is `GCOptions.paths_to_delete`. A path something still
-    points at survives, so this asks rather than orders - `nix-store
-    --delete` is the same operation and fails loudly on a path with
+    The list is :meth:`GCOptions.paths_to_delete`. A path something still
+    points at survives, so this asks rather than orders - ``nix-store
+    --delete`` is the same operation and fails loudly on a path with
     referrers."""
 
 
@@ -512,19 +512,19 @@ class RegistryType(StrEnum):
     Nix consults them in this order, and the first match wins."""
 
     FLAG = "flag"
-    """`--override-flake` on a command line."""
+    """``--override-flake`` on a command line."""
 
     USER = "user"
-    """`~/.config/nix/registry.json`."""
+    """``~/.config/nix/registry.json``."""
 
     SYSTEM = "system"
-    """`/etc/nix/registry.json`."""
+    """``/etc/nix/registry.json``."""
 
     GLOBAL = "global"
-    """The file the `flake-registry` setting names, usually a URL."""
+    """The file the ``flake-registry`` setting names, usually a URL."""
 
     CUSTOM = "custom"
-    """A file a command names with `--registry`."""
+    """A file a command names with ``--registry``."""
 
 
 @header(Local("nix/util/source-accessor.hh"))
@@ -546,7 +546,7 @@ class RegistryType(StrEnum):
     ),
 )
 class FileType(StrEnum):
-    """What a file system object is, as a `SourceAccessor` says."""
+    """What a file system object is, as a :class:`SourceAccessor` says."""
 
     REGULAR = "regular"
     SYMLINK = "symlink"
@@ -575,8 +575,8 @@ if DETERMINATE:
         ),
     )
     class KeyType(StrEnum):
-        """The algorithm of a signing key, as `nix key generate-secret
-        --key-type` names it. Determinate Nix alone has more than one."""
+        """The algorithm of a signing key, as ``nix key generate-secret
+        --key-type`` names it. Determinate Nix alone has more than one."""
 
         ED25519 = "ed25519"
         """What every Nix signs with, and the default."""
@@ -593,8 +593,8 @@ else:
     # (nixidae/nixidae#1297).
     @words()
     class KeyType(StrEnum):
-        """The algorithm of a signing key, as `nix key generate-secret
-        --key-type` names it. Determinate Nix alone has more than one."""
+        """The algorithm of a signing key, as ``nix key generate-secret
+        --key-type`` names it. Determinate Nix alone has more than one."""
 
         ED25519 = "ed25519"
         """What every Nix signs with, and the default."""

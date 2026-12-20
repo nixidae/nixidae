@@ -1,15 +1,15 @@
 """
-nix::GCOptions and nix::GCResults: `nix/store/gc-store.hh`.
+nix::GCOptions and nix::GCResults: ``nix/store/gc-store.hh``.
 
-The two halves of one call. `collectGarbage` takes an options struct
+The two halves of one call. ``collectGarbage`` takes an options struct
 by const reference and fills a results struct through an out
 parameter, so both are records and only one of them is a shape this
 repo already had.
 
-`GCResults` is `@produced`: libstore made it and Python reads it, like
+:class:`GCResults` is ``@produced``: libstore made it and Python reads it, like
 every other record here.
 
-`GCOptions` is the other direction, and it is the first of its kind. A
+:class:`GCOptions` is the other direction, and it is the first of its kind. A
 caller BUILDS one and hands it down. That is a class rather than four
 keyword parameters on the method, because a struct that names a
 concept Python has no word for is a class - and flattening it would
@@ -67,7 +67,7 @@ class GCSpecificPaths:
 
     An empty set collects nothing: upstream returns before it
     reads a root. Nix 2.34 reads the set only to delete it: a
-    `GCOptions` with any other action, or with `delete_referrers`,
+    :class:`GCOptions` with any other action, or with *delete_referrers*,
     refuses it there."""
 
     def __init__(self, paths: Vec[StorePath], delete_referrers: Bint = False) -> None:
@@ -110,12 +110,12 @@ GCPaths = Annotated[
 class GCOptions:
     """What to collect, and how far to go.
 
-    The whole of `nix-store --gc`'s argument surface in one object.
-    `action` decides whether anything is deleted at all, and the other
+    The whole of ``nix-store --gc``'s argument surface in one object.
+    *action* decides whether anything is deleted at all, and the other
     three narrow it.
 
     Built by a caller, which is what makes it the first of its kind
-    here. Every other record in this package is `@produced` - something
+    here. Every other record in this package is ``@produced`` - something
     libstore made and Python reads.
     """
 
@@ -128,8 +128,8 @@ class GCOptions:
     ) -> None:
         """Say what to collect. Every answer has an upstream default.
 
-        `paths_to_delete` None leaves upstream's default, the whole
-        store, and `max_freed` None leaves no limit: neither default
+        *paths_to_delete* None leaves upstream's default, the whole
+        store, and *max_freed* None leaves no limit: neither default
         has a Python literal a declaration could carry.
         """
         Cxx("""
@@ -165,7 +165,7 @@ class GCOptions:
         Upstream spells "no limit" as the largest u64, which is a
         SENTINEL rather than a size - no store holds 18 exabytes - so
         None is the honest reading and it is what crosses. Exactly the
-        shape `PathInfo.registration_time` has, where upstream spells
+        shape :attr:`PathInfo.registration_time` has, where upstream spells
         "unknown" as 0."""
         # Read back as the number, the default `GCOptions()` could not
         # cross a signed wire field: `ValueError: Value out of range:
@@ -198,8 +198,8 @@ class GCResults:
         """The roots, or the paths that were or would be deleted.
 
         Strings, not store paths, and that is upstream's own choice:
-        the field is a `StringSet`. For `RETURN_LIVE` and
-        `RETURN_DEAD` these are store paths spelled out; for the two
+        the field is a ``StringSet``. For :obj:`RETURN_LIVE` and
+        :obj:`RETURN_DEAD` these are store paths spelled out; for the two
         deleting actions they are what was removed. A root can be a
         path outside the store, so the type cannot promise more than
         a string."""
@@ -208,5 +208,5 @@ class GCResults:
     def bytes_freed(self) -> U64:
         """How many bytes the two deleting actions freed.
 
-        Zero for `RETURN_LIVE` and `RETURN_DEAD`, which delete
+        Zero for :obj:`RETURN_LIVE` and :obj:`RETURN_DEAD`, which delete
         nothing."""
