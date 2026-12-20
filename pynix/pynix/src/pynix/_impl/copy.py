@@ -8,7 +8,7 @@ module on every start, and none of these imports is needed to list an option.
 evaluator with :func:`pynix._util.huggorm_eval_session`, and the destination on
 the same session.
 
-**``--substitute-on-destination`` is not here.** ``copy_closure`` takes the
+``--substitute-on-destination`` is not here. ``copy_closure`` takes the
 keyword, so adding the flag is one line. Issue #80 puts the substituter
 protocol out of scope, and a flag that no test drives is worse than an absent
 one. Add it with the test that proves it.

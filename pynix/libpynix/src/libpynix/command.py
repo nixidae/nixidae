@@ -195,7 +195,7 @@ class Command:
 
     #: The name on the command line. Defaults to the class name in kebab case.
     #:
-    #: **``cli_name``, and not ``name``.** ``pynix store add-path`` declares an
+    #: ``cli_name``, and not ``name``. ``pynix store add-path`` declares an
     #: option called ``--name``, and an option becomes a class attribute of the
     #: command that declares it. With this called ``name``, that command's own
     #: declaration shadowed it and the subparser was registered under the repr

@@ -79,7 +79,7 @@ _NO_GLOBAL_REGISTRY = "flake-registry"
 
 #: What a completion tells ``git`` about a transfer that goes silent.
 #:
-#: **``git`` reads none of Nix's settings, because it is a separate process.**
+#: ``git`` reads none of Nix's settings, because it is a separate process.
 #: :func:`_completion_settings` bounds what curl fetches, and a ``git+https:`` flake
 #: input is fetched by ``git``, which Nix runs as a child. These two variables
 #: are git's own, and Nix passes its environment to that child.
