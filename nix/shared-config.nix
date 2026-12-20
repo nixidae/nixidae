@@ -30,6 +30,7 @@ let
     "sphinx_shared.py"
     "nixidae_sphinx.py"
     "sphinx-static/nixidae.css"
+    "sphinx-static/nixidae.js"
     "sphinx-static/nixidae.svg"
     "sphinx-templates/sidebar/nixidae.html"
     "options-reference.nix"
