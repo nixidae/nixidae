@@ -15,14 +15,14 @@ This deliberately does **not** use nixpkgs' own ``lib.optionAttrSetToDocList``
 (the function ``nixos-render-docs``/search.nixos.org use), because that
 function also renders each option's ``default``/``example`` -- which means
 *evaluating* them. Many real-world options (notably disko's) define their
-default as an expression over `config`, e.g. deriving a mount order from
+default as an expression over ``config``, e.g. deriving a mount order from
 sibling filesystem config -- something that only resolves once a whole
 system is realized, not when generating a bare index of names/types/
 descriptions. A single such option throws and aborts the *entire* bulk fetch
 (it's one Nix list, forced in one JSON pass).
 
-**The walk follows ``opt.type.getSubOptions``, so a sub-option is in the
-index.** An ``attrsOf (submodule ...)`` is one option to ``lib.collect
+The walk follows ``opt.type.getSubOptions``, so a sub-option is in the
+index. An ``attrsOf (submodule ...)`` is one option to ``lib.collect
 lib.isOption``, and the options inside the submodule are not in the tree at
 all: they are behind that function. Without the recursion, not one of 14 752
 options of a real ``nixosConfigurations`` held a ``<name>`` placeholder, and
@@ -39,13 +39,13 @@ the filter that this module already applies removes all four.
 
 A ``builtins.tryEval``/``builtins.deepSeq`` guard around just the
 ``default``/``example`` fields was tried and does **not** work: per Nix's
-own documentation for `tryEval` (`nix/src/libexpr/primops.cc`), it "only
-prevents errors created by `throw` or `assert`" -- an "attribute X missing"
-failure (exactly what an unevaluable `config`-dependent default throws) is a
-builtin-generated error, which `tryEval` explicitly does not catch, even
-combined with `deepSeq` (verified empirically: `builtins.tryEval ({}.b)`
-fails uncaught). So this walk never forces `default`/`example` at all --
-only `name`/`type`/`description`/`declarations`/`readOnly`, which are always
+own documentation for ``tryEval`` (``nix/src/libexpr/primops.cc``), it "only
+prevents errors created by ``throw`` or ``assert``" -- an "attribute X missing"
+failure (exactly what an unevaluable ``config``-dependent default throws) is a
+builtin-generated error, which ``tryEval`` explicitly does not catch, even
+combined with ``deepSeq`` (verified empirically: ``builtins.tryEval ({}.b)``
+fails uncaught). So this walk never forces ``default``/``example`` at all --
+only ``name``/``type``/``description``/``declarations``/``readOnly``, which are always
 safe, static data on the option declaration itself.
 
 **That reason covers the bulk pass, and it does not cover one option at
@@ -70,7 +70,7 @@ from pynix._nix_helpers import helper
 
 
 async def _walks(state: AsyncEvalState, lib_value: AsyncValue) -> AsyncValue:
-    """`nix/options.nix`, applied to *lib_value*."""
+    """``nix/options.nix``, applied to *lib_value*."""
     return await call(await helper(state, "options"), lib_value)
 
 

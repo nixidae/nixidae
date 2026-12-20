@@ -1,13 +1,13 @@
-"""The ranking that every `pynix` search shares.
+"""The ranking that every :mod:`pynix` search shares.
 
-`search` searches NixOS options and issue #85 searches packages. The two hold
+``search`` searches NixOS options and issue #85 searches packages. The two hold
 different records and ask the same question, so the algorithm is here and not
 in either of them.
 
 **A match holds every word of the query, and a score only puts the matches in
-order.** A fuzzy score alone cannot answer this. `partial_ratio` finds the best
+order.** A fuzzy score alone cannot answer this. :func:`partial_ratio` finds the best
 window of the text that looks like the query, and a short query has many such
-windows: over a real index of 14 752 options, `vsc` gave 27 matches and `vsco`
+windows: over a real index of 14 752 options, ``vsc`` gave 27 matches and ``vsco``
 gave 500, because a four-letter query matches three of its four letters almost
 everywhere. A caller who types one more letter must get fewer results and never
 more.
@@ -15,12 +15,12 @@ more.
 So a search runs in two stages:
 
 1. Keep the records whose haystack holds every word of the query, ignoring
-   case. Two words narrow, where one long word cannot: `vscode enable` gives
-   2 options where `vscode` gives 23.
-2. Order those by `WRatio` against the name, then by length, then by name.
-   `WRatio` scales a score down when the two strings differ greatly in length,
+   case. Two words narrow, where one long word cannot: ``vscode enable`` gives
+   2 options where ``vscode`` gives 23.
+2. Order those by :func:`WRatio` against the name, then by length, then by name.
+   :func:`WRatio` scales a score down when the two strings differ greatly in length,
    which is wrong for a filter and right for an order: it puts
-   `programs.vscode.enable` above a 60-character name holding the same word.
+   ``programs.vscode.enable`` above a 60-character name holding the same word.
 
 **The haystack and the name are separate on purpose.** A package matches on its
 attribute, its description and the binaries it installs, and none of those
@@ -29,15 +29,15 @@ every package that has one to the bottom. So the filter reads the haystack and
 the order reads the name.
 
 **A query that no haystack holds falls back to a fuzzy search**, bounded by
-`CUTOFF`. A caller who types `vscodee` has made a typo, and an empty screen
+:data:`CUTOFF`. A caller who types ``vscodee`` has made a typo, and an empty screen
 answers nothing.
 
 **A tier decides the order, and the score only breaks a tie inside one.**
-Issue #257 measured why. `WRatio` saturates at 90 for any substring hit, so
+Issue #257 measured why. :func:`WRatio` saturates at 90 for any substring hit, so
 almost every match on both sides of a search carries the same number, and the
-score cannot separate them. Over the real indexes, `'ssh'` gave `autossh` 90
-and `nix.sshServe.enable` 90; `'port'` gave `_90secondportraits` 90 and
-`boot.initrd.luks.fido2Support` 90. Only an exact match reaches 100.
+score cannot separate them. Over the real indexes, ``'ssh'`` gave ``autossh`` 90
+and ``nix.sshServe.enable`` 90; ``'port'`` gave ``_90secondportraits`` 90 and
+``boot.initrd.luks.fido2Support`` 90. Only an exact match reaches 100.
 
 So a match falls in one of four tiers, best first:
 
@@ -49,13 +49,13 @@ So a match falls in one of four tiers, best first:
    matched at all.
 
 Inside a tier the shorter name wins, then the alphabet. That rule puts
-`openssh` above `opensshWithKerberos`, and both of those really do install
-`ssh-keygen`.
+``openssh`` above ``opensshWithKerberos``, and both of those really do install
+``ssh-keygen``.
 
 **A key is not the name, and an alias is not a key.** *keys* gives the texts
 that name the record: a package passes its attribute and its pname, and an
-option passes each component of its path, so `openssh` reaches
-`services.openssh.enable` through the middle component. *aliases* gives the
+option passes each component of its path, so ``openssh`` reaches
+``services.openssh.enable`` through the middle component. *aliases* gives the
 texts that the record answers to without being called that, which for a
 package is every binary it installs.
 
@@ -75,19 +75,19 @@ from rapidfuzz import fuzz, process
 
 #: The record that a search ranks.
 #:
-#: **A `TypeVar`, and not the PEP 695 `def make_ranker[ItemT]` syntax.** This
-#: module uses future annotations, so every annotation is a string that
+#: A :class:`TypeVar`, and not the PEP 695 ``def make_ranker[ItemT]`` syntax.
+#: This module uses future annotations, so every annotation is a string that
 #: beartype resolves against the globals of the module at the first call. A
 #: type parameter of a *function* is not one of those globals, and beartype
-#: raises `BeartypeCallHintForwardRefException: Forward reference "ItemT"
-#: unimportable from module "pynix._ranking"`. A module-level name resolves.
-#: The PEP 695 syntax on a *class* is fine, and `pynix._impl._search_tui` uses
+#: raises ``BeartypeCallHintForwardRefException: Forward reference "ItemT"
+#: unimportable from module "pynix._ranking"``. A module-level name resolves.
+#: The PEP 695 syntax on a *class* is fine, and :mod:`pynix._impl._search_tui` uses
 #: it: a class carries its parameters where beartype looks.
 ItemT = TypeVar("ItemT")
 
 #: How many records a search returns. A list scrolls, so this is not the height
 #: of a window. It is the point past which a better match is not worth the time
-#: that `rapidfuzz` spends to find it.
+#: that :mod:`rapidfuzz` spends to find it.
 RESULTS = 500
 
 #: The score below which a near match does not answer, out of 100. It bounds
@@ -99,9 +99,9 @@ EXACT = 0
 
 #: An alias of the record equals the query.
 #:
-#: **A name beats an alias, and a real pair says why.** `vim` installs `vim`
-#: and `xxd`, and `xxd` installs `xxd`. A person who types `xxd` means the
-#: package of that name, so the alias of `vim` must rank below it. The two
+#: **A name beats an alias, and a real pair says why.** ``vim`` installs ``vim``
+#: and ``xxd``, and ``xxd`` installs ``xxd``. A person who types ``xxd`` means the
+#: package of that name, so the alias of ``vim`` must rank below it. The two
 #: names are the same length, so no tie-break inside one tier can decide it.
 ALIAS = 1
 
@@ -114,8 +114,8 @@ WORDS = 3
 #: Nothing above matched anywhere, and this is the near miss.
 FUZZY = 4
 
-#: The score that a tier above `WORDS` carries. Such a match needs no score:
-#: the tier already ordered it, and a fixed value keeps `WRatio` from
+#: The score that a tier above :data:`WORDS` carries. Such a match needs no score:
+#: the tier already ordered it, and a fixed value keeps :func:`WRatio` from
 #: reordering an exact match below a longer one.
 _CERTAIN = 100.0
 
@@ -123,12 +123,12 @@ _CERTAIN = 100.0
 #: the length of the name, and the name.
 #:
 #: **Two searches merge because they share this.** A search over options and a
-#: search over packages both produce it, so one `sorted` call over the two
+#: search over packages both produce it, so one :func:`sorted` call over the two
 #: lists gives one order, and neither source knows about the other.
 RankKey = tuple[int, float, int, str]
 
-#: A character above every one that a key holds, so that `query + this` bounds
-#: the prefix range that `bisect` finds. `\uffff` is not a legal code point in
+#: A character above every one that a key holds, so that ``query + this`` bounds
+#: the prefix range that :mod:`bisect` finds. ``\uffff`` is not a legal code point in
 #: a name that Nix writes, and a key that held it would only widen the range.
 _AFTER_EVERY_CHARACTER = "\uffff"
 
@@ -139,7 +139,7 @@ class Texts[RecordT]:
 
     The four belong together: each one answers a different question about the
     same record, and a search that merges two sources holds one of these for
-    each source. They were four keyword arguments until `aliases` arrived and
+    each source. They were four keyword arguments until *aliases* arrived and
     made the signature six wide.
 
     *name* names the record in a list, and breaks a tie inside a tier.
@@ -158,10 +158,10 @@ class Texts[RecordT]:
 class _Keys[RecordT]:
     """The text of every record, read once, in the shapes a query needs.
 
-    **A PEP 695 class parameter, where the functions here use a `TypeVar`.**
+    A PEP 695 class parameter, where the functions here use a :class:`TypeVar`.
     beartype resolves a parameter that a class carries, and cannot resolve one
-    that a function carries; `ItemT` above gives the measurement. The name
-    differs from `ItemT` so that a reader does not take the two for one thing.
+    that a function carries; :data:`ItemT` above gives the measurement. The name
+    differs from :data:`ItemT` so that a reader does not take the two for one thing.
     """
 
     def __init__(
@@ -280,10 +280,10 @@ def make_tiered_ranker(  # noqa: UP047 -- beartype cannot resolve a PEP 695 func
 def _scored(tiers: Mapping[int, int], names: Sequence[str], query: str) -> dict[int, tuple[int, float]]:
     """Give each match its tier and the score that breaks a tie inside it.
 
-    A tier above `WORDS` takes `_CERTAIN`, because the tier already ordered it.
-    A `WORDS` match takes its `WRatio` score, which does separate a few of them
-    even though it saturates for most: measured over the real options, `rg`
-    scored `age.secretsDir` at 60 where the rest scored 90.
+    A tier above :data:`WORDS` takes :data:`_CERTAIN`, because the tier already ordered it.
+    A :data:`WORDS` match takes its :func:`WRatio` score, which does separate a few of them
+    even though it saturates for most: measured over the real options, ``rg``
+    scored ``age.secretsDir`` at 60 where the rest scored 90.
     """
     wordy = {index: names[index] for index, tier in tiers.items() if tier == WORDS}
     scores = {

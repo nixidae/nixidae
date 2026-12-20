@@ -1,19 +1,19 @@
 """One order over the option index and the package index.
 
-`pynix search` reads whichever of the two the target offers, and a person who
+``pynix search`` reads whichever of the two the target offers, and a person who
 types one word wants one answer. So the two ranked lists become one, and each
 row says which index it came from.
 
-**The merge is a `sorted` call, and `pynix._ranking` is what makes it one.**
-Both sources rank into the same `RankKey`, which holds the tier, the score,
+The merge is a :func:`sorted` call, and :mod:`pynix._ranking` is what makes it one.
+Both sources rank into the same :data:`RankKey`, which holds the tier, the score,
 the length of the name and the name. Neither source knows about the other, and
 adding a third would need no change here beyond a name for it.
 
-Issue #257 measured why the key cannot be the `rapidfuzz` score alone:
-`WRatio` saturates at 90 for almost every substring hit, so a merged list
+Issue #257 measured why the key cannot be the :mod:`rapidfuzz` score alone:
+:func:`WRatio` saturates at 90 for almost every substring hit, so a merged list
 sorted by score is an arbitrary tie-break over hundreds of rows.
 
-**This module imports no `prompt_toolkit`.** A caller who prints a list needs
+This module imports no :mod:`prompt_toolkit`. A caller who prints a list needs
 the merge and not the screen, so the screen reads this and never the reverse.
 """
 
@@ -33,10 +33,10 @@ from pynix._ranking import RESULTS, RankKey
 #: into a third shape that then has to keep up with two.
 SearchHit = OptionRecord | SearchablePackage
 
-#: What `kind` answers for an option, and what a row of one is tagged with.
+#: What :func:`kind` answers for an option, and what a row of one is tagged with.
 OPTION = "option"
 
-#: What `kind` answers for a package.
+#: What :func:`kind` answers for a package.
 PACKAGE = "package"
 
 
@@ -48,8 +48,8 @@ def kind(hit: SearchHit) -> str:
 def name(hit: SearchHit) -> str:
     """What names *hit* in a list.
 
-    An option is its path, and a package is its attribute. `SearchablePackage`
-    already calls that `name`, and `OptionRecord` does too, so this reads one
+    An option is its path, and a package is its attribute. :class:`SearchablePackage`
+    already calls that :attr:`~SearchablePackage.name`, and :class:`OptionRecord` does too, so this reads one
     attribute -- and it stays a function, because a union has no attribute of
     its own that a type checker will accept.
     """
