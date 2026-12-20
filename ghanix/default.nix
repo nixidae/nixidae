@@ -62,19 +62,10 @@ in
   docs = lib.optionalAttrs (pkgs != null && sources != null) {
     default = pkgs.python3Packages.callPackage ./nix/docs.nix {
       inherit ((import sources.nixvenv { inherit pkgs; }).lib) nixvenv;
-      optionsReference = import ./nix/shared/options-reference.nix { inherit lib pkgs; } {
-        title = "Workflow options";
-        inherit (lib.evalModules { modules = ghalib.workflowModules; }) options;
-        prefixes = [
-          "concurrency"
-          "env"
-          "jobs"
-          "name"
-          "on"
-          "permissions"
-        ];
-        root = ./.;
-        repository = "nixidae/ghanix";
+      # ghanix takes `lib` alone, so the expression imports it with that.
+      optionsJson = import ./nix/shared/options-json.nix { inherit pkgs sources; } {
+        source = "ghanix";
+        options = "(lib.evalModules { modules = (import sources.ghanix { inherit lib; }).lib.workflowModules; }).options";
       };
     };
   };
