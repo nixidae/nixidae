@@ -74,7 +74,7 @@ stdenvNoCC.mkDerivation {
       printf '# All options\n\n'
       printf 'Every option dinix declares, rendered from `options.nix` itself. The\n'
       printf 'guide introduces the ones a configuration usually sets.\n\n'
-      cat ${optionsCommonMark}
+      ${python3.interpreter} ${../nix/shared/options_compact.py} ${optionsCommonMark}
     } > docs/options.md
 
     sphinx-build -b html docs "$out" \
