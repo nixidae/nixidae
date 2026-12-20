@@ -21,6 +21,9 @@ the library. The [issues](https://github.com/nixidae/nixidae/issues?q=label%3A%2
 one is a decision with the alternatives it rejected, and nixidae/nixidae#643 is the
 board they grew from.
 
+Bindings to Nix, in any language, are discussed in the Matrix room
+[#nix-bindings:nixos.org](https://matrix.to/#/#nix-bindings:nixos.org).
+
 ## Commands
 
 Everything runs through `nix`, from the repo root. No devshell needed,
