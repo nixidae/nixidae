@@ -45,19 +45,19 @@ something else can be bound. An intermediate type is not scaffolding
 to be thrown together: it is the surface everything above it sees, and
 the place a mistake in it surfaces is three layers away.
 
-## Where things come from
+**Where things come from**
 
 Nothing in here is the binding. Every module's C++ is written into the
 build's copy of this directory from a declaration in
-`huggorm-decl/src/huggorm_decl/decl/`, and `setup.py` compiles one
+``huggorm-decl/src/huggorm_decl/decl/``, and ``setup.py`` compiles one
 nanobind extension per declaration.
 
-One Nix header, one declaration, named after it. `nix/store/path.hh`
-is `decl/path.py` and compiles to `path`; `nix/store/store-api.hh` is
-`decl/store.py` and compiles to `store`. Nix's own layout is the map,
+One Nix header, one declaration, named after it. ``nix/store/path.hh``
+is ``decl/path.py`` and compiles to :mod:`path`; ``nix/store/store-api.hh`` is
+``decl/store.py`` and compiles to :mod:`store`. Nix's own layout is the map,
 so nobody has to learn a second one.
 
-## What IS hand-written
+**What IS hand-written**
 
 Nothing, this file included. It used to be twenty-five re-export lines
 that tracked the declarations by hand, and they are derived now: the
@@ -65,29 +65,29 @@ names come from what each declaration binds and the modules come from
 the declarations' own stems (nixidae/nixidae#601).
 
 The C++ this repo writes is not here either. It is
-`huggorm_decl/cpp/`, with the declarations that NAME it - `@binds`
+``huggorm_decl/cpp/``, with the declarations that NAME it - ``@binds``
 points at a function in there. See its README for the rule, and for
 the sharper rule about what does not belong.
 
-`errors.py` is emitted too, from `decl/errors.py`. It is pure Python
+``errors.py`` is emitted too, from ``decl/errors.py``. It is pure Python
 on purpose: a compiled module would need a reason, and a class
 statement is not one.
 
-There are no markers left. `_errors_module` and `_async_twins` stood
-here and both are gone: the emitter that writes `errors.py` decides
+There are no markers left. ``_errors_module`` and ``_async_twins`` stood
+here and both are gone: the emitter that writes ``errors.py`` decides
 where it goes, and a word's async spelling sits beside its C++ one in
-`declare.py`. Nothing in this file is read by the generator now.
+``declare.py``. Nothing in this file is read by the generator now.
 
-## What is declared and has no name of its own
+**What is declared and has no name of its own**
 
-`open_store`. It carries `@constructs(Store)`, which makes it the
+:func:`open_store`. It carries ``@constructs(Store)``, which makes it the
 store's constructor - so a caller writes
-`Store("auto")`, and the factory is bound as that constructor
+``Store("auto")``, and the factory is bound as that constructor
 rather than as a function of its own.
 
-## The mock
+**The mock**
 
-There isn't one. `fake-library/` was a C++ stand-in this repo grew
+There isn't one. ``fake-library/`` was a C++ stand-in this repo grew
 before real Nix was linked; every module here binds libstore or
 libexpr now, and the stand-in is deleted (nixidae/nixidae#597).
 """

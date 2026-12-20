@@ -198,7 +198,7 @@ POLICY_DOC = """The wire policy of every declared type.
 
 The tables the codec needs and no caller does: what a wire value and
 an error are made of, a sum type's arms, and every call's spec. Each
-type is a `Wire`, resolved by the build, so the codec parses nothing.
+type is a :class:`Wire`, resolved by the build, so the codec parses nothing.
 
 Arms in DECLARED order, because that is the order the schema numbered
 the oneof's fields in and a renumbering is a wire change. Tuples
