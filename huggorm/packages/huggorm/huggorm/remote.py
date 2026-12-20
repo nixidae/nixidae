@@ -746,7 +746,7 @@ class NixClient:
 async def connect(
     server: str | os.PathLike[str] | transport.Dialer, claim: str | None = None, *, experimental_callbacks: bool = False
 ) -> AsyncIterator[NixClient]:
-    """Connect to the server at ``path`` and bind a connection identity,
+    """Connect to the server at *server* and bind a connection identity,
     claiming escrow when a detached session's token is presented.
 
     A context manager, because a client runs a reader and a ping loop,
