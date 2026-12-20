@@ -12,6 +12,8 @@ callPackage ./shared/sphinx-site.nix { } {
   # imports modules, and an application exposes only `bin/`.
   pythonEnv = pythonSet.mkVirtualEnv "pynix-docs-env" {
     pynix = [ "docs" ];
+    # The API reference imports the language server, and with it `pygls`.
+    pynix-lsp = [ ];
   };
   # The logo the pages link, the sources `docs/conf.py` and
   # `_generate_pynix_reference.py` put on `sys.path`, and the examples the

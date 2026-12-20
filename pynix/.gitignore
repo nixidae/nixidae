@@ -39,6 +39,8 @@
 result*
 __pycache__
 docs/_build
+# The API reference pages, which autosummary writes at build time.
+/docs/api/
 .coverage
 .coverage.*
 htmlcov
