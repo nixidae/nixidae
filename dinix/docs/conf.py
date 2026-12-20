@@ -37,6 +37,15 @@ suppress_warnings = []
 
 html_theme = "furo"
 
+# site.nix assembles every page: three from files elsewhere in dinix, and the
+# option page from options.nix.
+nixidae_sources = {
+    "index": "dinix/README.md",
+    "PORTING": "dinix/PORTING.md",
+    "examples": "dinix/examples/README.md",
+}
+nixidae_generated = ["options"]
+
 # The prose uses `--` as an em dash, and the option text is code. Neither
 # should be prettified.
 smartquotes = False
