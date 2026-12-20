@@ -167,7 +167,7 @@ def param(t: TypeRef, known: Mapping[str, Class]) -> tuple[str, Caster | None]:
 
     A BOUND type - one naming another declared class - is spelled
     through that class's declaration. So ``is_valid_path(path:
-    StorePath)` becomes ``const nix::StorePath &``, and neither
+    StorePath)`` becomes ``const nix::StorePath &``, and neither
     declaration repeats the other's C++ name."""
     if t.optional or t.origin:
         spelled, caster = value(t, known)

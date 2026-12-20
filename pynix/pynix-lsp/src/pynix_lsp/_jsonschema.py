@@ -188,7 +188,7 @@ def walk(
 ) -> dict[str, Any] | None:
     """Return the schema fragment at *path*, descending one ``properties``/``additionalProperties`` hop per segment.
 
-    *root* is the document ``$ref``s resolve against, defaulting to *schema*
+    *root* is the document ``$ref``\\ s resolve against, defaulting to *schema*
     itself. Pass the full OpenAPI document (with its own ``definitions``)
     for a ``$ref``-heavy schema; irrelevant, and safely omittable, for an
     already-fully-inlined one like terranix's.

@@ -4,7 +4,7 @@ The file and the line come from huggorm's ``edit_location``, which calls
 ``findPackageFilename`` for a package. The editor is ``editorFor`` of
 ``src/libcmd/editor-for.cc``.
 
-Two differences from Nix. pynix ``exec``s the editor, so the exit status of
+Two differences from Nix. pynix ``exec``\\ s the editor, so the exit status of
 the editor is the exit status of ``pynix``; Nix waits for it and ignores its
 status. And Nix's message for a package with no position lacks its closing
 quote; this one has it.
