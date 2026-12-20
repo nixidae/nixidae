@@ -24,7 +24,6 @@ if TYPE_CHECKING:
     from sphinx.application import Sphinx
 
 project = "huggorm"
-copyright = "2026, Carl Andersson"  # noqa: A001 -- the name Sphinx reads
 
 
 def _on_builder_inited(app: Sphinx) -> None:

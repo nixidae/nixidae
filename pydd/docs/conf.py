@@ -17,7 +17,6 @@ from sphinx_shared import (
 )
 
 project = "pydd"
-copyright = "2026, Carl Andersson"
 
 extensions = [*shared_extensions, "sphinx.ext.graphviz"]
 

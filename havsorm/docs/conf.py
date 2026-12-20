@@ -17,4 +17,3 @@ from sphinx_shared import (
 )
 
 project = "havsorm"
-copyright = "2026, Carl Andersson"  # noqa: A001 -- the name Sphinx reads

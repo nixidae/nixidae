@@ -29,7 +29,6 @@ from sphinx_shared import (  # noqa: E402 -- sys.path must be extended first
 )
 
 project = "pynix"
-copyright = "2025, Carl Andersson"  # noqa: A001 -- Sphinx conf variable, not the Python builtin
 
 
 def _on_builder_inited(app: Sphinx) -> None:

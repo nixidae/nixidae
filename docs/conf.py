@@ -20,4 +20,3 @@ from sphinx_shared import (
 exclude_patterns = shared_exclude_patterns
 
 project = "nixidae"
-copyright = "2026, Carl Andersson"  # noqa: A001 -- the name Sphinx reads

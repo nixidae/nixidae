@@ -18,7 +18,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "nix" / "shared"))
 
 project = "dinix"
-copyright = "2026, Carl Andersson"
 author = "Carl Andersson"
 
 extensions = ["myst_parser", "nixidae_sphinx"]

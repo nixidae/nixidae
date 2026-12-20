@@ -28,4 +28,3 @@ graphviz_output_format = "svg"
 graphviz_dot_args = ["-Gbgcolor=white", "-Gfontname=sans-serif", "-Nfontname=sans-serif", "-Efontname=sans-serif"]
 
 project = "vivarium"
-copyright = "2026, Carl Andersson"  # noqa: A001 -- the name Sphinx reads
