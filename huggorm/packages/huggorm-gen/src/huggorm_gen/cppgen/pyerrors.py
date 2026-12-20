@@ -5,23 +5,23 @@ that had to agree. A Python class with no catch clause could never be
 raised; a catch clause naming a class the module did not define failed
 at import. Nothing checked either way.
 
-The module is a TRANSFORM, like `pyenum.py`: a declaration of
-exception classes IS the module, once the `@throws` markers and the
-`reader` lines come off. Every docstring, every base and the order are the
+The module is a TRANSFORM, like ``pyenum.py``: a declaration of
+exception classes IS the module, once the ``@throws`` markers and the
+``reader`` lines come off. Every docstring, every base and the order are the
 declaration's own nodes. It stays a transform because an exception
-class body is arbitrary Python - methods, `__init__` - and not a
+class body is arbitrary Python - methods, :meth:`__init__` - and not a
 binding fact the model could hold.
 
-The chain renders `ir.Errors`, which the reader's exception classes
+The chain renders :class:`ir.Errors`, which the reader's exception classes
 build. Its order is the part a person gets wrong: C++ picks the FIRST
 matching catch, so a base listed before its subclass swallows it.
 The model computes it from the inheritance.
 
-The module's BODY is `read.resolved`, not a raw parse (nixidae/nixidae#610). A
-raw `tree.body` holds both arms of an `if NIX_VERSION >= ...`, so the
+The module's BODY is :func:`read.resolved`, not a raw parse (nixidae/nixidae#610). A
+raw ``tree.body`` holds both arms of an ``if NIX_VERSION >= ...``, so the
 transform would copy the whole branch into the emitted file. The
 emitted module holds the classes this build's Nix has, flat, with no
-condition left to evaluate and no `NIX_VERSION` to import.
+condition left to evaluate and no :data:`NIX_VERSION` to import.
 """
 
 import ast
@@ -39,10 +39,10 @@ LANGUAGE = DeclarationError.__module__.split(".")[0]
 def _is_language_import(node: ast.stmt) -> bool:
     """Whether this statement imports the declaration language.
 
-    `from huggorm_dsl.declare import NIX_VERSION` and its kind. True
+    ``from huggorm_dsl.declare import NIX_VERSION`` and its kind. True
     for the module itself and for anything under it, because a
-    declaration reaches the vocabulary through `huggorm_dsl.declare`
-    and could reach `NIX_VERSION` through either."""
+    declaration reaches the vocabulary through :mod:`huggorm_dsl.declare`
+    and could reach :data:`NIX_VERSION` through either."""
     if isinstance(node, ast.ImportFrom):
         head = (node.module or "").split(".")[0]
         return head == LANGUAGE
@@ -54,15 +54,15 @@ def _is_language_import(node: ast.stmt) -> bool:
 def _body(tree: ast.Module) -> list[ast.stmt]:
     """The declaration's statements, and a refusal if a branch is left.
 
-    An `ast.If` means the caller passed a RAW parse. `read.resolved`
+    An :class:`ast.If` means the caller passed a RAW parse. :func:`read.resolved`
     flattens every branch - Python already chose an arm during the
-    import - so a surviving `if` is not a declaration this emitter
+    import - so a surviving ``if`` is not a declaration this emitter
     cannot handle, it is the wrong tree. Refused rather than walked
     into: walking it would answer for both arms of a branch, which is
     a build emitting a class its own Nix does not have.
 
     The check is the WIRING's gate. Nothing else can catch a caller
-    reverting to `Corpus.tree`, because the two trees are identical
+    reverting to :meth:`Corpus.tree`, because the two trees are identical
     for a declaration that does not branch - and this repo's does not,
     today."""
     for node in tree.body:
@@ -80,17 +80,17 @@ def _body(tree: ast.Module) -> list[ast.stmt]:
 def chain(errors: ir.Errors, raise_as: str) -> list[str]:
     """The translator's catch chain, most-derived first.
 
-    `raise_as` is the C++ helper that sets the Python error: it is the
+    *raise_as* is the C++ helper that sets the Python error: it is the
     one part of this that is not derived, because turning a
-    `std::exception` into a live Python exception is nanobind's
+    ``std::exception`` into a live Python exception is nanobind's
     protocol rather than anything a declaration knows.
 
-    `errors.module` is where the helper looks the class up. Passed
+    ``errors.module`` is where the helper looks the class up. Passed
     from here, so the helper names no part of the library it raises
     into: a stale copy of the name fails at RUNTIME, by falling back
     to RuntimeError (nixidae/nixidae#600).
 
-    A class with no `@throws` is not caught. That is how a Python-only
+    A class with no ``@throws`` is not caught. That is how a Python-only
     exception - one this binding raises itself and Nix never throws -
     stays in the module without inventing a catch for it.
     """
@@ -107,9 +107,9 @@ def chain(errors: ir.Errors, raise_as: str) -> list[str]:
 def _emitted_import(node: ast.stmt, package: str) -> ast.stmt:
     """An import of another declaration, pointed at what it emitted.
 
-    `from huggorm_decl.decl.path import ErrorInfo` names the type a
+    ``from huggorm_decl.decl.path import ErrorInfo`` names the type a
     part carries. The emitted module runs where the declarations are
-    not installed, and the class it means is the one `path` emitted."""
+    not installed, and the class it means is the one :mod:`~huggorm_decl.decl.path` emitted."""
     if not (isinstance(node, ast.ImportFrom) and node.module and node.module.startswith(f"{DECLARATIONS}.")):
         return node
     if not package:
@@ -124,22 +124,22 @@ def _emitted_import(node: ast.stmt, package: str) -> ast.stmt:
 def module(tree: ast.Module, doc: str, package: str = "") -> str:
     """The exception module, as the declaration with its C++ taken off.
 
-    A transform rather than a print, for `pyenum.py`'s reason: the
+    A transform rather than a print, for ``pyenum.py``'s reason: the
     output is Python and the declaration already is. What changes is
-    only what a caller must not see - the `@throws` markers and the
-    `reader` lines, which name C++ that no Python caller can act on,
+    only what a caller must not see - the ``@throws`` markers and the
+    ``reader`` lines, which name C++ that no Python caller can act on,
     and any import of the declaration LANGUAGE.
 
     The language import goes because the reason for it is gone. A
-    declaration that branches writes `from huggorm_dsl.declare import
-    NIX_VERSION` to spell the condition, and `read.resolved` has
+    declaration that branches writes ``from huggorm_dsl.declare import
+    NIX_VERSION`` to spell the condition, and :func:`read.resolved` has
     already chosen the arm - so the name is unreferenced by the time
     this runs, and carrying it would make the emitted package import
     a build-time one. Anything else the declaration imports stays: a
-    class body may legitimately name `typing`, and only the language
+    class body may legitimately name :mod:`typing`, and only the language
     is knowably build-time.
 
-    Derived rather than spelled. The package is `read`'s own, which
+    Derived rather than spelled. The package is :mod:`~huggorm_dsl.read`'s own, which
     is the same module that resolved the branch, so there is no
     second place for the name to be wrong.
     """

@@ -1,6 +1,6 @@
 """A vocabulary declaration -> a plain Python module.
 
-A vocabulary is a class of `NAME = "value"` assignments with a
+A vocabulary is a class of ``NAME = "value"`` assignments with a
 docstring under each, which is a StrEnum body line for line. The model
 carries each word, its value and its docstring as written, and the
 reader refuses a body node that is none of those - so the module
@@ -10,19 +10,19 @@ What changes is small and all of it derived:
 
 - the vocabulary decorators come off, because they said what KIND of
   declaration this is rather than anything a caller sees;
-- `StrEnum` goes on as the base, which is the whole of what `@words`
-  means: a member IS the string libstore parses;
+- :class:`StrEnum` goes on as the base, which is the whole of what
+  ``@words`` means: a member IS the string libstore parses;
 - the module gains its one import and a line naming the C++ that
   parses each vocabulary, so a reader can check the list against
   upstream.
 
 There is no C++ IN THIS MODULE and nothing to compile. That is what
 makes a vocabulary worth declaring rather than binding:
-`Store.add_to_store` hands the string straight to a Nix parser, so the
+:meth:`Store.add_to_store` hands the string straight to a Nix parser, so the
 module is a name for what libstore already accepts and a typo fails
 before the call.
 
-`enumerated=` does not change that. The C++ enum it names is emitted
+``enumerated=`` does not change that. The C++ enum it names is emitted
 into the extension that READS one, as a switch, and none of it
 reaches here - a member is still the word and nothing else.
 """
@@ -59,7 +59,7 @@ def module(vocab: ir.VocabularyModel) -> str:
 
     A module docstring, one import, and the classes. The import is
     the only line here that no declaration wrote: the bases the
-    classes use, from `enum`."""
+    classes use, from :mod:`enum`."""
     bases = sorted({enum.base for enum in vocab.enums})
     out: list[ast.stmt] = [
         _text(_doc(vocab)),
@@ -72,10 +72,10 @@ def module(vocab: ir.VocabularyModel) -> str:
 def reflow(text: str) -> str:
     """Multi-line string statements, written as blocks again.
 
-    `ast.unparse` renders every string on one line, escapes and all.
+    ``ast.unparse`` renders every string on one line, escapes and all.
     For a class docstring it makes an exception; for the docstring
     under an ATTRIBUTE it does not, and a four-line explanation comes
-    out as one line with `\n` in it. That is the module a reader
+    out as one line with ``\\n`` in it. That is the module a reader
     opens, so it is worth undoing.
 
     The content is already indented for where it sits: the
@@ -107,7 +107,7 @@ def reflow(text: str) -> str:
 def _spaced(lines: list[str]) -> list[str]:
     """A blank line after a word that carried prose.
 
-    `ast.unparse` writes a class body with no blank line in it, which
+    ``ast.unparse`` writes a class body with no blank line in it, which
     reads as a wall when every second entry is a paragraph. A word
     and its docstring are ONE thing, so the break goes after the
     docstring rather than before every word - which is also why a run
@@ -126,7 +126,7 @@ def _doc(vocab: ir.VocabularyModel) -> str:
 
     Which C++ takes each vocabulary is the one fact about the module
     that no member carries, and a reader checking the list against
-    upstream needs it. `@words(parsed_by=...)` says it once per
+    upstream needs it. ``@words(parsed_by=...)`` says it once per
     class; this collects them."""
     named = [f"{enum.name} -> {enum.parsed_by}" for enum in vocab.enums if enum.parsed_by]
     lines = [vocab.doc.strip(), "", "GENERATED from the declaration - do not edit."]

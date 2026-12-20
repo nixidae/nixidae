@@ -1,6 +1,6 @@
 """Declaration set -> the bindings package's front door.
 
-`from huggorm_bindings import StorePath` was twenty-five hand-written
+``from huggorm_bindings import StorePath`` was twenty-five hand-written
 re-export lines that tracked the declarations by hand. That is a
 MAPPING - a Python name to the module it comes from - and it is the
 same species as a hand-written C++ mapping, in a language where it
@@ -12,16 +12,16 @@ Everything the file says is already in the declarations:
 - WHICH names, from the classes each declaration binds, its free
   functions, and each vocabulary's words.
 - WHERE each one lives, from the declaration's own stem, which is the
-  same fact `generate.py` uses to name the `.cpp` beside it.
+  same fact ``generate.py`` uses to name the ``.cpp`` beside it.
 
 One name is derived by SUBTRACTION and it is the only rule here that
-is not a list. A free function marked `@constructs(cls)` is that
-class's constructor: `open_store` builds a Store, so a caller
-types `Store("auto")` and never the factory's name.
+is not a list. A free function marked ``@constructs(cls)`` is that
+class's constructor: :func:`open_store` builds a Store, so a caller
+types ``Store("auto")`` and never the factory's name.
 
-That subtraction is not a convention this file invented. `nbemit`
+That subtraction is not a convention this file invented. :mod:`~huggorm_gen.cppgen.nbemit`
 binds a producer as its class's constructor and as NO module-level
-function, so `huggorm_bindings.store` has no `open_store` in it at
+function, so :mod:`huggorm_bindings.store` has no :func:`open_store` in it at
 all - measured, by dropping the subtraction and watching the emitted
 front door fail to import. The hand-written file omitted the name
 too, and had nothing that could say why.
@@ -94,19 +94,19 @@ libexpr now, and the stand-in is deleted (nixidae/nixidae#597).
 
 
 def module(model: ir.Model) -> str:
-    """The package's `__init__.py`, as source.
+    """The package's ``__init__.py``, as source.
 
-    Built with `ast` rather than by formatting strings, like every
+    Built with :mod:`ast` rather than by formatting strings, like every
     other emitted Python here: an import is a node, and a node cannot
     be malformed.
 
-    `__all__` is sorted flat and the imports are grouped by module,
+    :data:`__all__` is sorted flat and the imports are grouped by module,
     which is the shape the hand-written file had - ruff keeps an
-    `__all__` sorted, and the grouping that matters is which
+    :data:`__all__` sorted, and the grouping that matters is which
     declaration a name came from.
 
-    Plain imports, not `X as X`. The redundant spelling is what tells
-    a typechecker a name is re-exported when there is no `__all__`;
+    Plain imports, not ``X as X``. The redundant spelling is what tells
+    a typechecker a name is re-exported when there is no :data:`__all__`;
     there is one here, and it says the same thing once.
     """
     by_module = model.exports
