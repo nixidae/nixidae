@@ -44,6 +44,7 @@ stdenvNoCC.mkDerivation {
       ./shared/sphinx_shared.py
       ./shared/nixidae_sphinx.py
       ./shared/nixidae_options.py
+      ./shared/nixidae_api.py
       ./shared/sphinx-static
       ./shared/sphinx-templates
       ./landing
