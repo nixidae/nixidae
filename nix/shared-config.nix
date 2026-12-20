@@ -34,6 +34,7 @@ let
     "sphinx-static/nixidae.js"
     "sphinx-static/nixidae.svg"
     "sphinx-templates/sidebar/nixidae.html"
+    "sphinx-templates/sidebar/nixidae-brand.html"
     "options-json.nix"
     "options_eval.py"
     "sphinx-site.nix"
