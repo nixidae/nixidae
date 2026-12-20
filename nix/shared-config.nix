@@ -35,7 +35,8 @@ let
     "sphinx-static/nixidae.svg"
     "sphinx-templates/sidebar/nixidae.html"
     "options-reference.nix"
-    "options-expr.nix"
+    "options-json.nix"
+    "options_eval.py"
     "options_compact.py"
     "sphinx-site.nix"
   ];
