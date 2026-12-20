@@ -1,17 +1,17 @@
 """
 A server this process starts, and stops with the block.
 
-`spawned` runs a server on a Unix socket. The server says when it
-listens on a pipe (`--ready-fd`), so the caller waits on that rather
+:func:`spawned` runs a server on a Unix socket. The server says when it
+listens on a pipe (``--ready-fd``), so the caller waits on that rather
 than trying the socket until it answers. A server that dies first
 closes the pipe, and the caller reads its exit status instead of a
 timeout.
 
-`spawned_stdio` runs a server on its own stdin and stdout, for one
+:func:`spawned_stdio` runs a server on its own stdin and stdout, for one
 connection. WELCOME is the ready signal, and the server exits when the
 caller closes its stdin.
 
-`spawned_process` runs a server in a `multiprocessing` child on one
+:func:`spawned_process` runs a server in a :mod:`multiprocessing` child on one
 end of a socket pair. From a forkserver that has imported the server
 already, a child starts without importing it again (measured on
 nixidae/nixidae#551).
@@ -45,7 +45,7 @@ STOP_GRACE = 5.0
 
 
 #: The server's entry point, formatted with the caller's pid. Not
-#: `-m huggorm.server`: the package imports that module, so runpy warns
+#: ``-m huggorm.server``: the package imports that module, so runpy warns
 #: on every start, into the caller's stderr.
 _MAIN = "from huggorm.spawn import die_with_parent; die_with_parent({parent}); from huggorm.server import main; main()"
 
@@ -55,9 +55,9 @@ _PR_SET_PDEATHSIG = 1
 def die_with_parent(parent: int) -> None:
     """SIGTERM this process when *parent* dies, as the server's own stop does (nixidae/nixidae#1451).
 
-    A SIGKILLed caller left its socket server running for ever: `serve` ends only on a signal. A parent that
+    A SIGKILLed caller left its socket server running for ever: :func:`serve` ends only on a signal. A parent that
     died before the signal was set is already gone, so the check after it ends this process at once. macOS has
-    no `PR_SET_PDEATHSIG`.
+    no ``PR_SET_PDEATHSIG``.
     """
     if sys.platform != "linux":
         return
@@ -76,7 +76,7 @@ class ServerExited(RuntimeError):
 
 @contextlib.asynccontextmanager
 async def spawned(options: ServerOptions | None = None) -> AsyncIterator[str]:
-    """Run `huggorm.server` set up as `options` says, on a socket in a
+    """Run :mod:`huggorm.server` set up as *options* says, on a socket in a
     private directory, and yield the socket's path once it listens.
 
     The server inherits stderr, so its reason for failing reaches the
@@ -127,12 +127,12 @@ async def spawned(options: ServerOptions | None = None) -> AsyncIterator[str]:
 async def spawned_stdio(
     options: ServerOptions | None = None, *, python: str = sys.executable
 ) -> AsyncIterator[transport.Dialer]:
-    """Run `huggorm.server --stdio` under `python`, set up as `options`
+    """Run ``huggorm.server --stdio`` under *python*, set up as *options*
     says, and yield a dialer for its one connection.
 
     The server inherits stderr. Leaving the block closes its stdin; the
     server ends its connection at EOF and exits. One that has not exited
-    after `STOP_GRACE` seconds is terminated, then killed."""
+    after :data:`STOP_GRACE` seconds is terminated, then killed."""
     process = await anyio.open_process(
         [python, "-c", _MAIN.format(parent=os.getpid()), "--stdio", *_argv(options)], stderr=None
     )
@@ -159,15 +159,15 @@ async def spawned_stdio(
 async def spawned_process(
     options: ServerOptions | None = None, *, method: str = "forkserver"
 ) -> AsyncIterator[transport.Dialer]:
-    """Run a server in a `multiprocessing` child started by `method`,
-    set up as `options` says, and yield a dialer for its one connection.
+    """Run a server in a :mod:`multiprocessing` child started by *method*,
+    set up as *options* says, and yield a dialer for its one connection.
 
-    A forkserver imports `huggorm.server` once, and each child is a fork
-    of it. `spawn` imports it in every child; it is the method that works
+    A forkserver imports :mod:`huggorm.server` once, and each child is a fork
+    of it. ``spawn`` imports it in every child; it is the method that works
     from a process that was itself forked from one with a forkserver.
 
     Leaving the block closes the socket; the child ends its connection
-    and exits. One that has not exited after `STOP_GRACE` seconds is
+    and exits. One that has not exited after :data:`STOP_GRACE` seconds is
     terminated, then killed."""
     # Any: typeshed gives `BaseContext`, for a method named at run time,
     # no `Process` and no `set_forkserver_preload`.

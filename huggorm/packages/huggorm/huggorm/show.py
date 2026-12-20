@@ -1,25 +1,25 @@
 """
 An input's tree, shown to an evaluator (nixidae/nixidae#1668).
 
-Three ways the tree reaches the evaluator, and `mounted` picks one:
+Three ways the tree reaches the evaluator, and :func:`mounted` picks one:
 
-- `Form.FETCH`: the evaluator fetches the input itself, with
-  `EvalState.mount_input`. Nothing crosses back to this process. The
+- :attr:`Form.FETCH`: the evaluator fetches the input itself, with
+  :meth:`EvalState.mount_input`. Nothing crosses back to this process. The
   way for a state in this process, and for a server that can reach the
   input: a forge, a git remote, a tarball URL.
-- `Form.CALLBACKS`: this process fetches the input and the evaluator
+- :attr:`Form.CALLBACKS`: this process fetches the input and the evaluator
   reads the tree through callbacks, one round trip for each file it
   reads whose bytes its state lacks. The way for an input on this
   machine's disk, such as a work tree with uncommitted edits, which a
-  server cannot reach. With `Reads`, the record of what earlier
+  server cannot reach. With :class:`Reads`, the record of what earlier
   evaluations read, the show first sends those files in one step.
-- `Form.CONTENTS`: as `Form.CALLBACKS`, and this process then sends
+- :attr:`Form.CONTENTS`: as :attr:`Form.CALLBACKS`, and this process then sends
   the bytes of every file the state lacks in one transfer, so no read
   calls back. It sends files the evaluation may never read.
 
-A `Tree` is this process's side of the last two: Nix's accessor over
+A :class:`Tree` is this process's side of the last two: Nix's accessor over
 the fetched input, what a mount needs to read nothing but file
-contents, and the input locked. `show` mounts it.
+contents, and the input locked. :func:`show` mounts it.
 """
 
 from __future__ import annotations
@@ -67,9 +67,9 @@ class Tree:
 @dataclass(frozen=True, slots=True)
 class Shown:
     """Where the evaluator shows the tree, and the input locked, as
-    `EvalState.mount_input` answers both. `mount` is the callback mount,
+    :meth:`EvalState.mount_input` answers both. *mount* is the callback mount,
     which a client that reconnects rebinds; a fetched tree has none.
-    `shape` is the bytes of the shape's chunks the state lacked."""
+    *shape* is the bytes of the shape's chunks the state lacked."""
 
     path: StorePath
     locked: Input
@@ -80,7 +80,7 @@ class Shown:
 
 @dataclass(frozen=True, slots=True)
 class Sent:
-    """What `send_lacking` sent: the files the state lacked, their bytes,
+    """What :func:`send_lacking` sent: the files the state lacked, their bytes,
     and how many of them the state kept within its budget."""
 
     files: int
@@ -89,15 +89,15 @@ class Sent:
 
 
 def on_this_machine(source: Input) -> bool:
-    """Whether `source` names something on this machine's disk, by the
-    URL Nix renders for it: `path:`, or a transport of `file`
-    (`git+file:`, `file:`, `tarball+file:`)."""
+    """Whether *source* names something on this machine's disk, by the
+    URL Nix renders for it: ``path:``, or a transport of ``file``
+    (``git+file:``, ``file:``, ``tarball+file:``)."""
     scheme = urllib.parse.urlsplit(source.to_url_string()).scheme
     return scheme == "path" or scheme.rpartition("+")[2] == "file"
 
 
 def form_for(state: AsyncEvalState, source: Input) -> Form:
-    """How `source` reaches `state`: a state in this process, or a
+    """How *source* reaches *state*: a state in this process, or a
     server, fetches it, unless it is on this machine's disk and the
     state is on a server."""
     remote = isinstance(state._backend, Remote)
@@ -105,10 +105,10 @@ def form_for(state: AsyncEvalState, source: Input) -> Form:
 
 
 async def fetched(state: AsyncEvalState, source: Input, shapes: FileContents | None = None) -> Tree:
-    """Fetch `source` anew on `state`, an `EvalState` in this process,
-    and describe its tree. The lock holds the tree's `narHash`, and a
-    `narHash` in `source` that differs is refused. With `shapes`
-    (`shapes_at`), a tree described before is not read again."""
+    """Fetch *source* anew on *state*, an :class:`EvalState` in this process,
+    and describe its tree. The lock holds the tree's ``narHash``, and a
+    ``narHash`` in *source* that differs is refused. With *shapes*
+    (:func:`shapes_at`), a tree described before is not read again."""
     accessor = await state.input_accessor(source)
     shape = await state.tree_shape(accessor, shapes)
     return Tree(accessor, shape, await state.lock_input(source, shape.nar_hash()))
@@ -116,18 +116,18 @@ async def fetched(state: AsyncEvalState, source: Input, shapes: FileContents | N
 
 def shapes_at(directory: pathlib.Path | None = None, budget: int = SHAPES_BUDGET) -> FileContents:
     """Where this machine keeps the shapes of trees it described, by the
-    fingerprint Nix's fetcher cache keys on: `directory`, by default
-    `cache_home() / "shapes"`. An unchanged work tree is then described
+    fingerprint Nix's fetcher cache keys on: *directory*, by default
+    ``cache_home() / "shapes"``. An unchanged work tree is then described
     without reading its files."""
     return FileContents(directory or cache_home() / "shapes", budget)
 
 
 async def show(state: AsyncEvalState, tree: Tree, *, send: bool = False, reads: Collection[str] | None = None) -> Shown:
-    """Mount `tree` on `state`. The evaluator reads only the files it
+    """Mount *tree* on *state*. The evaluator reads only the files it
     evaluates, and only those whose bytes it has not read before. With
-    `send`, this process first sends the bytes of every file the state
-    lacks. With `reads`, the paths an earlier evaluation read
-    (`Reads`), it sends only those of them the state lacks."""
+    *send*, this process first sends the bytes of every file the state
+    lacks. With *reads*, the paths an earlier evaluation read
+    (:class:`Reads`), it sends only those of them the state lacks."""
     if send and reads is not None:
         raise ValueError("a show sends every file the state lacks, or those of `reads`, not both")
     shape = tree.shape
@@ -164,8 +164,8 @@ async def show(state: AsyncEvalState, tree: Tree, *, send: bool = False, reads: 
 
 
 async def supply_shape(mount: AsyncMount, tree: Tree, lacking: Collection[str]) -> int:
-    """Send the state behind `mount` the chunks of `tree`'s shape named
-    in `lacking`, and answer their bytes."""
+    """Send the state behind *mount* the chunks of *tree*'s shape named
+    in *lacking*, and answer their bytes."""
     if not lacking:
         return 0
     wanted = set(lacking)
@@ -180,7 +180,7 @@ async def supply_shape(mount: AsyncMount, tree: Tree, lacking: Collection[str]) 
 
 
 def batches(contents: Iterable[bytes]) -> Iterator[list[bytes]]:
-    """`contents` in lists of up to `BATCH` bytes each, in order."""
+    """*contents* in lists of up to :data:`BATCH` bytes each, in order."""
     batch: list[bytes] = []
     size = 0
     for data in contents:
@@ -194,9 +194,9 @@ def batches(contents: Iterable[bytes]) -> Iterator[list[bytes]]:
 
 
 async def send_lacking(mount: AsyncMount, tree: Tree, paths: list[str]) -> Sent:
-    """Send the state behind `mount` the bytes of each file of `tree` at
-    `paths`, the files `Mount.lacking` names, so the evaluator reads
-    none of them back. Each file is read through `tree.accessor` on the
+    """Send the state behind *mount* the bytes of each file of *tree* at
+    *paths*, the files :meth:`Mount.lacking` names, so the evaluator reads
+    none of them back. Each file is read through :attr:`Tree.accessor` on the
     shared pool, off the loop."""
     reader = pooled(SourceAccessor, tree.accessor)
     limiter = anyio.CapacityLimiter(IN_FLIGHT)
@@ -234,16 +234,16 @@ async def mounted(
     reads: Reads | None = None,
     shapes: FileContents | None = None,
 ) -> Shown:
-    """Show `source`'s tree to `state`, in `form`, or the one `form_for`
-    picks. `here` is a state in this process, which fetches the input
-    for `Form.CALLBACKS` and `Form.CONTENTS`, and describes it once
-    with `shapes` (`fetched`). In the callback form, `reads` is the
-    record of what evaluations of `source` read: the show sends those
-    files at once, and `remember` adds what the next evaluation reads.
+    """Show *source*'s tree to *state*, in *form*, or the one :func:`form_for`
+    picks. *here* is a state in this process, which fetches the input
+    for :attr:`Form.CALLBACKS` and :attr:`Form.CONTENTS`, and describes it once
+    with *shapes* (:func:`fetched`). In the callback form, *reads* is the
+    record of what evaluations of *source* read: the show sends those
+    files at once, and :func:`remember` adds what the next evaluation reads.
 
     A server that cannot reach an input it was asked to fetch fails as
-    `mount_input` fails; nothing falls back to callbacks, so a caller
-    that wants them passes `form`."""
+    :meth:`mount_input` fails; nothing falls back to callbacks, so a caller
+    that wants them passes *form*."""
     chosen = form or form_for(state, source)
     if chosen is Form.FETCH:
         there = await state.mount_input(source)
@@ -258,13 +258,13 @@ async def mounted(
 
 def cache_home() -> pathlib.Path:
     """Where huggorm keeps what it learns on this machine:
-    `$XDG_CACHE_HOME/huggorm`, or `~/.cache/huggorm`."""
+    ``$XDG_CACHE_HOME/huggorm``, or ``~/.cache/huggorm``."""
     base = os.environ.get("XDG_CACHE_HOME") or pathlib.Path.home() / ".cache"
     return pathlib.Path(base) / "huggorm"
 
 
 def record_name(source: Input) -> str:
-    """The file a record of `source`'s reads lives in: its URL without
+    """The file a record of *source*'s reads lives in: its URL without
     the query, which names a revision. A new commit of the same
     repository reads mostly the same files."""
     url = urllib.parse.urlsplit(source.to_url_string())._replace(query="", fragment="").geturl()
@@ -285,12 +285,12 @@ class Reads:
 
     @classmethod
     def of(cls, source: Input, directory: pathlib.Path | None = None) -> Reads:
-        """The record of `source` in `directory`, by default
-        `cache_home() / "reads"`."""
+        """The record of *source* in *directory*, by default
+        ``cache_home() / "reads"``."""
         return cls(anyio.Path(directory or cache_home() / "reads") / record_name(source))
 
     async def load(self) -> frozenset[str]:
-        """The recorded paths; none before the first `remember`."""
+        """The recorded paths; none before the first :func:`remember`."""
         try:
             text = await self.file.read_text()
         except FileNotFoundError:
@@ -299,7 +299,7 @@ class Reads:
         return frozenset(paths)
 
     async def save(self, paths: Collection[str]) -> None:
-        """Replace the record with `paths`. A reader sees the old record
+        """Replace the record with *paths*. A reader sees the old record
         or the new one, never part of either."""
         await self.file.parent.mkdir(parents=True, exist_ok=True)
         partial = self.file.with_name(f"{self.file.name}.{os.getpid()}")
@@ -308,8 +308,8 @@ class Reads:
 
 
 async def remember(reads: Reads, tree: Tree, shown: Shown) -> frozenset[str]:
-    """Add to `reads` what the evaluator read of `tree` through
-    `shown`'s mount, and answer the record. A recorded path the tree
+    """Add to *reads* what the evaluator read of *tree* through
+    *shown*'s mount, and answer the record. A recorded path the tree
     no longer has drops out."""
     if shown.mount is None:
         raise ValueError("a tree the server fetched itself was read through no mount of this process")

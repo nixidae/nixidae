@@ -1,50 +1,50 @@
 """
-A Nix function's shape, as `inspect.Signature`.
+A Nix function's shape, as :class:`inspect.Signature`.
 
 nixidae/nixidae#571 asks which Python type is right for introspecting a Nix
 function, and this is the answer: the one Python's own tooling already
-understands. `help()`, `inspect.signature()` and an IDE's call hints
-all read a `Signature`, so a Nix lambda described as one costs a
+understands. :func:`help`, :func:`inspect.signature` and an IDE's call hints
+all read a :class:`Signature`, so a Nix lambda described as one costs a
 caller nothing to learn.
 
 Hand-written, and it has to be. The BINDING answers facts - which
 formals, which have defaults, whether there is an ellipsis - and each
-of those is one declared accessor. Assembling them into a `Signature`
+of those is one declared accessor. Assembling them into a :class:`Signature`
 is a mapping onto a Python library type, which no declaration
 describes and no emitter should learn.
 
-## What maps onto what
+What maps onto what::
 
     { a, b ? 2 }:        (*, a, b=Ellipsis)
     { a, ... }:          (*, a, **kwargs)
     x:                   (x, /)
     builtins.add         (e1, e2, /)
 
-A formal becomes KEYWORD_ONLY, because that is how `apply_auto`
-passes it - by name, out of an attribute set. A `x:` lambda's
-parameter becomes POSITIONAL_ONLY, because `f(x)` takes one value and
+A formal becomes KEYWORD_ONLY, because that is how :meth:`apply_auto`
+passes it - by name, out of an attribute set. A ``x:`` lambda's
+parameter becomes POSITIONAL_ONLY, because ``f(x)`` takes one value and
 its name is not a keyword anyone can use.
 
-## Why `Ellipsis` is the default
+Why ``Ellipsis`` is the default
 
 A Nix default is an unevaluated expression in the lambda's own
 environment, so it cannot cross as a value and should not: a caller
 needs to know a default EXISTS, which is what changes whether an
 argument is required.
 
-`Ellipsis` is the readable convention for that. `(*, a, b=Ellipsis)`
+:obj:`Ellipsis` is the readable convention for that. ``(*, a, b=Ellipsis)``
 reads as "b is optional and I am not telling you what it defaults
-to", where `None` would claim a default that Nix does not have and
-`Parameter.empty` would say the parameter is required.
+to", where ``None`` would claim a default that Nix does not have and
+:attr:`Parameter.empty` would say the parameter is required.
 
-## What it refuses
+**What it refuses**
 
-A partially-applied builtin. `builtins.add 1` still wants an
-argument and nothing in libexpr says how many - `getDoc` has no
-branch for the shape at all. A `(*args)` would be a guess dressed as
+A partially-applied builtin. ``builtins.add 1`` still wants an
+argument and nothing in libexpr says how many - ``getDoc`` has no
+branch for the shape at all. A ``(*args)`` would be a guess dressed as
 an answer, so this raises instead.
 
-## Async only
+**Async only**
 
 Every surface a caller has is async - the wrapper and the RPC client
 both - and reading a signature is several accessor calls. A sync
@@ -72,14 +72,14 @@ EXTRA = "kwargs"
 
 
 async def signature_of(value: AsyncValue | Any) -> inspect.Signature:
-    """The `inspect.Signature` of a Nix function value.
+    """The :class:`inspect.Signature` of a Nix function value.
 
-    Raises `TypeError` for a value that is not a function, and for a
+    Raises :exc:`TypeError` for a value that is not a function, and for a
     partially-applied builtin - the one function shape whose remaining
     arguments nothing can name.
 
     Several accessor calls, so several round trips over RPC. Not
-    cached and not attached as `__signature__`: a proxy is built for
+    cached and not attached as :attr:`__signature__`: a proxy is built for
     every function value that crosses, and paying for introspection
     nobody asked for would make realizing a tree of functions
     quadratic. A caller that wants it asks.
@@ -144,9 +144,9 @@ async def _lambda_signature(value: Any) -> inspect.Signature:
 async def _primop_signature(value: Any) -> inspect.Signature:
     """A builtin's, from the arity it declares.
 
-    The one place an arity is honest. Names come from `primop_args`
+    The one place an arity is honest. Names come from :meth:`primop_args`
     when it has them - and it does not always: a primop declares its
-    `args` vector independently of its `arity`, so a mismatch is
+    ``args`` vector independently of its ``arity``, so a mismatch is
     upstream's to have and this fills the gap rather than trusting
     the pair to agree.
     """
@@ -162,15 +162,15 @@ async def _primop_signature(value: Any) -> inspect.Signature:
 
 
 def _identifier(name: str, fallback: str) -> str:
-    """A name `inspect.Parameter` will accept.
+    """A name :class:`inspect.Parameter` will accept.
 
-    Nix identifiers are wider than Python's: `{ "with a space" ? 1 }`
+    Nix identifiers are wider than Python's: ``{ "with a space" ? 1 }``
     is a legal formal, and quoted formals can be keywords too.
-    `Parameter` raises on either, which would turn a signature for an
+    :class:`Parameter` raises on either, which would turn a signature for an
     unusual function into a failure to introspect it at all.
 
     So an unusable name becomes a positional fallback. The real name
-    is still readable through `formal_names`, which is the accessor
+    is still readable through :meth:`formal_names`, which is the accessor
     that answers facts; this function is building a Python object and
     Python's rules apply to it.
     """

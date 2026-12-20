@@ -3,18 +3,18 @@ The server's closure, copied to a host that lacks it, over an SSH link
 the client already holds.
 
 asyncssh forwards a Unix socket on this host to the far host's Nix
-daemon socket, and `copy_closure` pushes to a `unix://` store on it. A
-forwarded `unix://` store takes a push and fails a read, because it
-reads NAR contents from this host's /nix/store (`nix-tcp-store`
+daemon socket, and :meth:`copy_closure` pushes to a ``unix://`` store on it. A
+forwarded ``unix://`` store takes a push and fails a read, because it
+reads NAR contents from this host's /nix/store (``nix-tcp-store``
 measures it). A push reads nothing from the far side.
 
 The far daemon decides trust. The copy asks it to skip signature
 checks, and Nix's daemon ignores that from a user outside
-`trusted-users` (`src/libstore/daemon.cc`, `AddMultipleToStore`): that
+``trusted-users`` (``src/libstore/daemon.cc``, ``AddMultipleToStore``): that
 user gets Nix's own refusal of each unsigned path.
 
 The far daemon holds a temporary root on each path it received while
-the connection lives, so `shipped` keeps it open for its whole block:
+the connection lives, so :func:`shipped` keeps it open for its whole block:
 a garbage collection between the copy and the server's start would
 otherwise take the paths back.
 """
@@ -50,8 +50,8 @@ def own_files() -> tuple[str, ...]:
 
 
 def store_path_of(path: str, store_dir: str) -> str | None:
-    """The store path `path` lies in, or None for a path outside
-    `store_dir`."""
+    """The store path *path* lies in, or None for a path outside
+    *store_dir*."""
     prefix = store_dir.rstrip("/") + "/"
     if not path.startswith(prefix):
         return None
@@ -60,10 +60,10 @@ def store_path_of(path: str, store_dir: str) -> str | None:
 
 
 async def server_closure(store: AsyncStore, python: str, files: Sequence[str]) -> list[StorePath]:
-    """The closure of the store path that holds `python`.
+    """The closure of the store path that holds *python*.
 
-    Each of `files` must resolve into it. One that does not, such as a
-    package on PYTHONPATH or an editable install, raises `NotShippable`:
+    Each of *files* must resolve into it. One that does not, such as a
+    package on ``PYTHONPATH`` or an editable install, raises :exc:`NotShippable`:
     the far host would start an interpreter that cannot import it."""
     store_dir = await store.store_dir()
     top = store_path_of(python, store_dir)
@@ -89,14 +89,14 @@ async def shipped(
     socket: str = DAEMON_SOCKET,
     source: str | None = None,
 ) -> AsyncIterator[None]:
-    """Copy the closure of `python` (see `server_closure`) from the
-    store `source` names (Nix's `store` setting when None) to the Nix
-    daemon at `socket` on the far end of `connection`, and hold the
+    """Copy the closure of *python* (see :func:`server_closure`) from the
+    store *source* names (Nix's ``store`` setting when None) to the Nix
+    daemon at *socket* on the far end of *connection*, and hold the
     daemon connection open while the block runs.
 
     Paths the far store holds already are skipped. The SSH server must
-    allow Unix socket forwarding (`AllowStreamLocalForwarding`, on by
-    default in OpenSSH); `huggorm.server --ssh-listen` does not."""
+    allow Unix socket forwarding (``AllowStreamLocalForwarding``, on by
+    default in OpenSSH); ``huggorm.server --ssh-listen`` does not."""
     async with AsyncSession(source) as session:
         local = session.store()
         paths = await server_closure(local, python, files)

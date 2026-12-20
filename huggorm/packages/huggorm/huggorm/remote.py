@@ -4,17 +4,17 @@ Client side of the remote layer.
 The client owns the connection, the codec and the lifecycle calls.
 Every object it hands back is the GENERATED async class of its
 declared type, the one an in-process caller constructs, over a
-`Remote` backend. So a typechecker sees real methods with real
+:class:`Remote` backend. So a typechecker sees real methods with real
 signatures, and this module knows nothing of the domain: it looks a
-class up in `_classes.CLASSES` by the declared name.
+class up in :data:`_classes.CLASSES` by the declared name.
 
 Wire-values still come back as REAL local objects (copies,
 deserialized through the private binding helpers); proxies stay remote
 behind handles. Identical semantics to the in-process layer, different
 location.
 
-`protocol` holds the frames. One connection is one token, so `bind`
-opens the connection.
+:mod:`protocol` holds the frames. One connection is one token, so
+:meth:`bind` opens the connection.
 """
 
 from __future__ import annotations
@@ -82,7 +82,7 @@ class ConnectionExpired(RuntimeError):
     live-looking client whose every handle fails, which is the late,
     confusing failure this replaces (nixidae/nixidae#586).
 
-    Recovery is `bind()` plus re-acquiring, and that is the caller's
+    Recovery is :meth:`bind` plus re-acquiring, and that is the caller's
     decision because only the caller knows what it was holding."""
 
 
@@ -93,7 +93,7 @@ def _swept(token: str) -> ConnectionExpired:
 
 
 def handle_of(obj: Any) -> str:
-    """The handle `obj` holds on a server.
+    """The handle *obj* holds on a server.
 
     One class holds either backend, so the location is checked here
     (nixidae/nixidae#563): the server could not reach an in-process object, and
@@ -117,9 +117,9 @@ def _no_handle(_: Any) -> Any:
 class _Link:
     """One connection, and everything that ends with it.
 
-    `scope` holds the reader, the ping loop and the callbacks being
+    *scope* holds the reader, the ping loop and the callbacks being
     answered, so cancelling it ends the connection. Each link has its
-    own `peer`: the end of an old link wakes none of a new link's
+    own *peer*: the end of an old link wakes none of a new link's
     calls (nixidae/nixidae#882)."""
 
     peer: Peer
@@ -137,8 +137,8 @@ class NixClient:
     def __init__(
         self, server: str | os.PathLike[str] | transport.Dialer, *, experimental_callbacks: bool = False
     ) -> None:
-        """`server` is a Unix socket's path, or a dialer for any other
-        transport (`huggorm.transport`)."""
+        """*server* is a Unix socket's path, or a dialer for any other
+        transport (:mod:`huggorm.transport`)."""
         if callable(server):
             self.address = getattr(server, "__qualname__", "a dialer")
             self._dial: transport.Dialer = server
@@ -173,7 +173,7 @@ class NixClient:
         self._ref_lock = threading.Lock()
 
     def proxy(self, cls: type[T], handle_id: str) -> T:
-        """The object of class `cls` for one remote handle: a handle id
+        """The object of class *cls* for one remote handle: a handle id
         passed out of band, for example."""
         return cast("T", self._proxy(_declared(cls), handle_id))
 
@@ -201,7 +201,7 @@ class NixClient:
     def view(self, cls_name: str, handle_id: str, contents: Any) -> Any:
         """A realized list or attribute set: the proxy for its handle,
         with what the walk carried readable locally (nixidae/nixidae#721).
-        Tracked as `proxy` tracks, so dropping it releases the
+        Tracked as :meth:`proxy` tracks, so dropping it releases the
         handle."""
         mixin = views.AttrsView if isinstance(contents, dict) else views.ListView
         cls: Any = views.view_class(mixin, CLASSES[cls_name])
@@ -263,7 +263,7 @@ class NixClient:
     @property
     def token(self) -> str | None:
         """This connection's identity on the server. None before
-        `bind`; kept after the connection ends, so it can be claimed."""
+        :meth:`bind`; kept after the connection ends, so it can be claimed."""
         return None if self._link is None else self._link.token
 
     # -- frames ---------------------------------------------------------
@@ -314,8 +314,8 @@ class NixClient:
         """The link's tasks, under its one scope. Wakes every call
         still waiting when they end, and closes the socket.
 
-        Started with `tg.start`, so the `finally` is entered before
-        `bind` returns: a task cancelled before its first step would
+        Started with ``tg.start``, so the ``finally`` is entered before
+        :meth:`bind` returns: a task cancelled before its first step would
         skip it and leak the socket."""
 
         async def ping() -> None:
@@ -342,12 +342,12 @@ class NixClient:
 
         A client reads answers and PINGS, each in a task, and anyio
         starts a task only inside a task group - so the client has to
-        own one. That is what makes `async with` mandatory rather than
+        own one. That is what makes ``async with`` mandatory rather than
         decorative (nixidae/nixidae#572).
 
-        The group is entered here and exited in `__aexit__`, which
+        The group is entered here and exited in :meth:`__aexit__`, which
         anyio requires to be the SAME task. That rules out a client
-        handed to an `AsyncExitStack` in a pytest fixture, because
+        handed to an :class:`contextlib.AsyncExitStack` in a pytest fixture, because
         the fixture and the test do not share a task. Measured, not
         assumed: the probe failed at teardown with an exception
         group."""
@@ -359,8 +359,8 @@ class NixClient:
 
     async def __aexit__(self, *exc: Any) -> bool | None:
         """The block's own error leaves as itself. anyio's task group
-        wraps it in an ExceptionGroup, which no `except NixError` and
-        no `except SystemExit` around the block would catch."""
+        wraps it in an ExceptionGroup, which no ``except NixError`` and
+        no ``except SystemExit`` around the block would catch."""
         try:
             return await self._exit.__aexit__(*exc)
         except BaseExceptionGroup as group:
@@ -387,7 +387,7 @@ class NixClient:
 
     async def bind(self, claim_token: str | None = None) -> str:
         """Connect and take a connection identity. A detached session's
-        token as `claim_token` claims its escrowed handles. The server
+        token as *claim_token* claims its escrowed handles. The server
         reports its lease TTL so pings can keep pace with it.
 
         A second bind ends the first connection and opens a new one,
@@ -422,8 +422,8 @@ class NixClient:
         return token
 
     async def _ping_loop(self, link: _Link, interval: float) -> None:
-        """Keep `link` alive until it is swept or lost. A test awaits
-        it directly, after `stop_pinging`, as one turn of the loop."""
+        """Keep *link* alive until it is swept or lost. A test awaits
+        it directly, after :meth:`stop_pinging`, as one turn of the loop."""
         while True:
             await anyio.sleep(interval)
             try:
@@ -459,7 +459,7 @@ class NixClient:
     def stop_pinging(self) -> None:
         """Stop the ping loop, without closing the client.
 
-        A caller that wants the client gone uses `async with` and never
+        A caller that wants the client gone uses ``async with`` and never
         calls this. It stays for a test that needs the connection to go
         silent mid-body, so the server sweeps it."""
         if self._link is not None:
@@ -508,9 +508,9 @@ class NixClient:
 
     async def _answer_callback(self, n: int, client_id: int, name: str, raw: list[Any]) -> list[Any]:
         """Answer one CALL from the server with its RESULT or FAULT. In
-        its own task, so the reader keeps reading. An async method (`AsyncSourceAccessor`)
+        its own task, so the reader keeps reading. An async method (:class:`AsyncSourceAccessor`)
         is awaited, and may call the server meanwhile. A sync object's
-        runs on the shared pool (`pooled`), so it does not hold the loop
+        runs on the shared pool (:func:`pooled`), so it does not hold the loop
         (nixidae/nixidae#1688)."""
         try:
             cls, obj = self._objects[client_id]
@@ -525,7 +525,7 @@ class NixClient:
             return [Op.FAULT, n, self.faults.encode(typed_or_internal(f"callback {name}", e))]
 
     async def acquire(self, cls: type[T], *args: Any) -> T:
-        """Construct one instance of `cls` remotely, from typed
+        """Construct one instance of *cls* remotely, from typed
         constructor arguments. The arguments cross exactly like method
         arguments - same codec, same wire policies - because they are
         declared the same way."""
@@ -558,12 +558,12 @@ class NixClient:
         Walking a value one call at a time costs a round trip and a
         thread handover per node. This asks the server to walk it once
         and hand back the shape: scalars as themselves, and a list or
-        an attribute set as a read-only view (`views`) that is also the
+        an attribute set as a read-only view (:mod:`views`) that is also the
         proxy for its node, so it can be handed back to Nix. An
         attribute set iterates in name order.
 
         Nothing is forced. A thunk comes back as a proxy, and so does
-        every node the walk stopped at - past `depth`, past `budget`,
+        every node the walk stopped at - past *depth*, past *budget*,
         or already seen elsewhere in the tree. Force one and realize it
         again to go further.
 
@@ -574,7 +574,7 @@ class NixClient:
         a hundred thousand entries one level down. Zero means the
         server's default.
 
-        `force` forces each node the walk visits, inside the same
+        *force* forces each node the walk visits, inside the same
         bounds. It does not enter a derivation, and a node whose force
         throws comes back as a proxy whose first read raises that
         error, so the rest of the tree still arrives (nixidae/nixidae#721)."""
@@ -582,7 +582,7 @@ class NixClient:
         return self.codec.decode_tree(raw, self._proxy, self.view)
 
     async def value(self, state: Any, data: Any) -> Any:
-        """A value `state` makes from Python data, in one round trip
+        """A value *state* makes from Python data, in one round trip
         (nixidae/nixidae#721).
 
         Data is None, bool, int, float, str, a list or tuple, a mapping
@@ -590,7 +590,7 @@ class NixClient:
         any depth. Anything else is refused here, before anything is
         sent.
 
-        Answers as `realize` does: a list or an attribute set is a
+        Answers as :meth:`realize` does: a list or an attribute set is a
         read-only view with its own handle, and a scalar at the root is
         a handle. A handle in the data comes back as the object that was
         passed."""
@@ -618,20 +618,20 @@ class NixClient:
         A reader is a handle the server opens on the state's own
         thread, and this asks it for records until the caller stops
         iterating. Stopping releases the reader, which leaves the
-        subscription. A remote `unsubscribe_logs` leaves only what
-        `subscribe_logs` opened, so it does not end this.
+        subscription. A remote :meth:`unsubscribe_logs` leaves only what
+        :meth:`subscribe_logs` opened, so it does not end this.
 
-        It yields a BATCH, `(records, dropped)`, because the queue
-        answers a batch. `dropped` is why it is a pair: the queue is
+        It yields a BATCH, ``(records, dropped)``, because the queue
+        answers a batch. ``dropped`` is why it is a pair: the queue is
         bounded, and a client that cannot see a refusal cannot tell a
         quiet evaluation from a lost one. The count is cumulative, so
         it survives a batch the caller skipped.
 
-        `capacity` 0 and `level` None take the defaults. None rather
+        *capacity* 0 and *level* None take the defaults. None rather
         than 0, because level 0 is lvlError - a subscription somebody
         means, not an absent one.
 
-        What it does NOT see is what `process_logs` does: a record
+        What it does NOT see is what :meth:`process_logs` does: a record
         raised on a fetcher thread, a file-transfer thread or a build
         belongs to no state's thread. The two do not overlap - a
         thread that subscribed claims its records - so a caller
@@ -653,7 +653,7 @@ class NixClient:
     async def process_logs(self, capacity: int = 0, level: int | None = None) -> AsyncGenerator[tuple[list[Any], int]]:
         """Records no subscribed thread claimed, as they arrive.
 
-        The same reader with nothing to name. `logs` takes a state
+        The same reader with nothing to name. :meth:`logs` takes a state
         because the tap routes by THREAD and an EvalState owns one;
         this takes what a fetcher thread, a file-transfer thread or a
         build raised, and none of those belongs to a state
@@ -662,8 +662,8 @@ class NixClient:
         MANY readers over ONE sink: every connection that asks reads
         the same subscription through its own view.
 
-        Batches, `dropped` and the empty first batch all mean what
-        they mean in `logs`."""
+        Batches, ``dropped`` and the empty first batch all mean what
+        they mean in :meth:`logs`."""
         async for batch in self._log_batches(None, capacity, level):
             yield batch
 
@@ -692,8 +692,8 @@ class NixClient:
                 await reader.aclose()
 
     async def logs_barrier(self, obj: Any) -> int:
-        """The request id whose "finalized" record ends `obj`'s records
-        so far, on every `logs` reader of it.
+        """The request id whose "finalized" record ends *obj*'s records
+        so far, on every :meth:`logs` reader of it.
 
         The server runs one call on the state's own thread, so its
         marker is queued after everything that thread raised before.
@@ -720,11 +720,11 @@ class NixClient:
     async def invoke(self, m: Call, handle_id: str | None, args: list[Any]) -> Any:
         """Make one call.
 
-        `m` is the spec the generated method carries - a `Call`, built
+        *m* is the spec the generated method carries - a :class:`Call`, built
         at import from constants the emitter wrote. Nothing is
         resolved here: the build already did it.
 
-        `-> Any` and it cannot be otherwise: the return type differs
+        ``-> Any`` and it cannot be otherwise: the return type differs
         per call. The generated method casts it, which is where a
         caller's type comes from and where a typechecker checks it."""
         if handle_id is None:
@@ -746,7 +746,7 @@ class NixClient:
 async def connect(
     server: str | os.PathLike[str] | transport.Dialer, claim: str | None = None, *, experimental_callbacks: bool = False
 ) -> AsyncIterator[NixClient]:
-    """Connect to the server at `path` and bind a connection identity,
+    """Connect to the server at ``path`` and bind a connection identity,
     claiming escrow when a detached session's token is presented.
 
     A context manager, because a client runs a reader and a ping loop,
