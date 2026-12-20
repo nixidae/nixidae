@@ -199,6 +199,15 @@ h3 { font-size: 1.15rem; margin: 2rem 0 0.2rem; }
 .panel-card p { margin: 0 0 0.8rem; }
 .panel-card .card-links { display: flex; gap: 1rem; font-weight: 600; font-size: 0.9rem; margin: 0; }
 
+/* Backed by. Dynamist's monochrome logo must be pure black or pure white. */
+.backer-card { display: grid; grid-template-columns: 220px 1fr; gap: 2rem; align-items: center; padding: 1.6rem 1.8rem; border-radius: var(--radius); background: var(--paper-2); border: 1px solid var(--line); }
+.backer-card h2 { margin-top: 0; }
+.backer-card p { margin: 0 0 0.8rem; max-width: 46em; }
+.backer-logo { color: #000; justify-self: center; }
+.dynamist-logo { display: block; width: 200px; height: auto; }
+@media (prefers-color-scheme: dark) { .backer-logo { color: #fff; } }
+@media (max-width: 720px) { .backer-card { grid-template-columns: 1fr; gap: 1rem; } .backer-logo { justify-self: start; } }
+
 .closing { text-align: center; padding-top: 4.5rem; }
 .closing h2 { font-size: 2rem; }
 .closing .cta { justify-content: center; }

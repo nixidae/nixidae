@@ -210,9 +210,10 @@ vivarium.mkTest {
     <p class="intro">The evaluator records every derivation it turns into a store
     path, with its <code>meta</code>. So <a href="pynix/pynix/reference.html#pynix-sbom">pynix sbom</a>
     knows the real package, with its license, CPE, source and patches, instead of
-    matching a name in a store path. A production Kubernetes platform built on
-    nixidae makes one CycloneDX 1.7 document of it, with Helm charts, images,
-    nodes, services and certificates beside the packages.</p>
+    matching a name in a store path. <a href="#dynamist">SOLID Kubernetes</a>, a
+    production platform built on nixidae, makes one CycloneDX 1.7 document of it,
+    with Helm charts, images, nodes, services and certificates beside the
+    packages.</p>
     <div class="stats">
       <div><span class="n">810 / 919</span><span class="l">Nix components identified from the evaluated value</span></div>
       <div><span class="n">3,728</span><span class="l">Go and Rust packages read from inside 37 binaries</span></div>
@@ -282,6 +283,25 @@ vivarium.mkTest {
       </article>
     </div>
     <p class="status">Everything here is pre-1.0 and moving.</p>
+  </section>
+
+  <section id="dynamist" class="backer">
+    <p class="eyebrow">Backed by</p>
+    <div class="backer-card">
+      <a class="backer-logo" href="https://dynamist.se/">{% include "dynamist.svg" %}</a>
+      <div>
+        <h2>Funded by Dynamist</h2>
+        <p><a href="https://dynamist.se/">Dynamist</a> is a Swedish consultancy for
+        platform engineering and secure infrastructure. It pays for the
+        development of nixidae: building it is my day job. The projects stay open
+        source, and the work happens here in the open.</p>
+        <p>Dynamist also builds products on nixidae. SOLID Kubernetes is a
+        Kubernetes platform written as Nix modules: easykubenix renders it, kappy
+        applies it, vivarium tests it, and pynix writes its SBOM. If you want Nix
+        under your platform without building it all yourself,
+        <a href="https://dynamist.se/">talk to Dynamist</a>.</p>
+      </div>
+    </div>
   </section>
 
   <section class="closing">
