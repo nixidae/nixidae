@@ -261,7 +261,7 @@ def _store_name(path: str) -> str:
 
 
 def _sri(value: str | None) -> str | None:
-    """*value* when it is an SRI hash; a `.drv` may hold any of Nix's hash formats."""
+    """*value* when it is an SRI hash; a ``.drv`` may hold any of Nix's hash formats."""
     return value if value and "-" in value and value.split("-", 1)[0] in {"sha1", "sha256", "sha512"} else None
 
 
@@ -505,12 +505,12 @@ async def _output_paths(derivation: AsyncDerivation) -> list[str]:
 async def _recorded_sibling(store: AsyncStore, drv_store: AsyncStore, path: str, recorded: set[str]) -> str | None:
     """A recorded output of the derivation that built *path*, or None.
 
-    A build coerces an input's dev output (stdenv's `chooseDevOutputs`), so
-    the state recorded `openssl-dev` while the runtime closure holds
-    `openssl`: one value, another path. Without this, 644 of the 669 Nix
+    A build coerces an input's dev output (stdenv's ``chooseDevOutputs``), so
+    the state recorded ``openssl-dev`` while the runtime closure holds
+    ``openssl``: one value, another path. Without this, 644 of the 669 Nix
     packages with no license in sg1's SBOM had none (2026-11-26).
 
-    *store*'s deriver may be missing from *drv_store*: two `.drv` files
+    *store*'s deriver may be missing from *drv_store*: two ``.drv`` files
     whose fixed-output inputs differ only in a URL give the same output
     path, so a remote store can name another one than this evaluation
     wrote. *drv_store*'s own derivations of *path* then answer. In sg1's

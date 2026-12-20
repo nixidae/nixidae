@@ -36,7 +36,7 @@ from pynix._verbosity import DEFAULT_VERBOSITY, VerbosityInput, verbosity_of
 from pynix.errors import PynixError
 from pynix.target import EvaluationTargetError
 
-#: What `surrogateescape` decodes the bytes that are not UTF-8 to.
+#: What ``surrogateescape`` decodes the bytes that are not UTF-8 to.
 _NOT_UTF8_RUN = re.compile("([\udc80-\udcff]+)")
 _LOG_LINE_RESULTS = frozenset({huggorm.ResultType.BUILD_LOG_LINE, huggorm.ResultType.POST_BUILD_LOG_LINE})
 # nom redraws on every event; four times a second shows the same thing.
@@ -64,7 +64,7 @@ def print_json(obj: object) -> None:
 def error_exit(message: str | Text, *, cause: BaseException | None = None) -> NoReturn:
     """Print ``Error: message`` to stderr and exit(1).
 
-    **The message arrives as a `Text`, and never inside a markup string.**
+    The message arrives as a :class:`Text`, and never inside a markup string.
     Most of these messages come from Nix, which colours its own output, and
     an interpolated escape reaches the highlighter of rich as literal text.
     Measured, with ``ESC`` for the escape byte, on ``ESC[35;1mvalue ...``::
@@ -92,15 +92,15 @@ def error_exit(message: str | Text, *, cause: BaseException | None = None) -> No
 
 
 def print_nix_error(exc: huggorm.errors.NixError) -> None:
-    """``logError(e.info())``: the lines Nix prints for *exc*, in Nix's colours (see `error_exit`)."""
+    """``logError(e.info())``: the lines Nix prints for *exc*, in Nix's colours (see :func:`error_exit`)."""
     # `soft_wrap`: a build log in the message keeps Nix's own line breaks.
     error_console.print(Text.from_ansi(exc.colored), soft_wrap=True)
 
 
 def report_and_exit(exc: EvaluationTargetError) -> NoReturn:
-    """Like `error_exit`, but for an EvaluationTargetError (or subclass, e.g.
-    build.py's BuildTargetError) caught from `target.validate()`/
-    `evaluate_target()` -- chains `from exc` so --debug tracebacks keep the
+    """Like :func:`error_exit`, but for an EvaluationTargetError (or subclass, e.g.
+    build.py's BuildTargetError) caught from :meth:`target.validate`/
+    :func:`evaluate_target` -- chains ``from exc`` so --debug tracebacks keep the
     real cause."""
     error_exit(str(exc), cause=exc)
 
@@ -666,7 +666,7 @@ def filter_log_escapes(text: str) -> str:
 
 @no_runtime_type_check  # out is duck-typed against TextIO, as in forward_state_logs.
 def write_log_line(out: TextIO, line: str) -> None:
-    """Write *line* and a newline to *out*, with the bytes Nix logged (`terminal.cc:39`)."""
+    """Write *line* and a newline to *out*, with the bytes Nix logged (``terminal.cc:39``)."""
     if not isinstance(out, io.TextIOWrapper):
         out.write(f"{line}\n")
         return

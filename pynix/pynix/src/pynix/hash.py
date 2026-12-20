@@ -85,28 +85,28 @@ class ToBase(ConfiguredCommand):
 
 
 class ToBase16(ToBase):
-    """Convert a hash to base-16 representation (deprecated, use `nix hash convert` instead)"""
+    """Convert a hash to base-16 representation (deprecated, use ``nix hash convert`` instead)"""
 
     cli_name = "to-base16"
     target: ClassVar[HashFormatName] = "base16"
 
 
 class ToBase32(ToBase):
-    """Convert a hash to base-32 representation (deprecated, use `nix hash convert` instead)"""
+    """Convert a hash to base-32 representation (deprecated, use ``nix hash convert`` instead)"""
 
     cli_name = "to-base32"
     target: ClassVar[HashFormatName] = "nix32"
 
 
 class ToBase64(ToBase):
-    """Convert a hash to base-64 representation (deprecated, use `nix hash convert` instead)"""
+    """Convert a hash to base-64 representation (deprecated, use ``nix hash convert`` instead)"""
 
     cli_name = "to-base64"
     target: ClassVar[HashFormatName] = "base64"
 
 
 class ToSri(ToBase):
-    """Convert a hash to SRI representation (deprecated, use `nix hash convert` instead)"""
+    """Convert a hash to SRI representation (deprecated, use ``nix hash convert`` instead)"""
 
     cli_name = "to-sri"
     target: ClassVar[HashFormatName] = "sri"

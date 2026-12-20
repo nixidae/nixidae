@@ -343,9 +343,9 @@ class EvaluationTarget:
     def selected_attr(self) -> str | None:
         """The attribute path the caller named, or ``None`` when it named none.
 
-        The path can arrive in two places at once: `--file dir#hetztop --attr
-        config` names `hetztop.config`. A fragment of `--flake` reaches this
-        the same way, because both options carry it after a `#`.
+        The path can arrive in two places at once: ``--file dir#hetztop --attr
+        config`` names ``hetztop.config``. A fragment of ``--flake`` reaches this
+        the same way, because both options carry it after a ``#``.
         """
         source = self.file or self.flake or ""
         _, _, fragment = source.partition("#")
@@ -369,13 +369,13 @@ class EvaluationTarget:
             raise EvaluationTargetError("--arg, --argstr, --argjson and --args-json require --file")
 
 
-#: What the module system stamps on the result of `nixosSystem` and of
-#: `homeManagerConfiguration`, and the attribute of each that holds the
-#: derivation. home-manager sets its `class` in `modules/default.nix`.
+#: What the module system stamps on the result of ``nixosSystem`` and of
+#: ``homeManagerConfiguration``, and the attribute of each that holds the
+#: derivation. home-manager sets its ``class`` in ``modules/default.nix``.
 #:
-#: **Read `class`, and do not guess from the shape.** A set that holds `config`
-#: and `options` is any evaluation of the module system, and there are more of
-#: those than these two. A `class` that is not here gets the message that the
+#: Read ``class``, and do not guess from the shape. A set that holds ``config``
+#: and ``options`` is any evaluation of the module system, and there are more of
+#: those than these two. A ``class`` that is not here gets the message that the
 #: caller already had.
 CONFIGURATION_KINDS: dict[str, tuple[str, str]] = {
     "nixos": ("NixOS", "config.system.build.toplevel"),

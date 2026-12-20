@@ -169,7 +169,7 @@ class ConfiguredCommand(PynixCommand):
         #: module. See ``pynix._impl``.
         #:
         #: Declared here, and not in the class body: an annotated name in the
-        #: body is a command-line option, and `frozenset[str]` is not one.
+        #: body is a command-line option, and ``frozenset[str]`` is not one.
         self.explicit_options: frozenset[str] = frozenset(named)
         resolved = _impl.settings.pynix_defaults(**named)
         for field in owned:
