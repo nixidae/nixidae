@@ -29,6 +29,7 @@ let
   docsFiles = [
     "sphinx_shared.py"
     "nixidae_sphinx.py"
+    "nixidae_options.py"
     "sphinx-static/nixidae.css"
     "sphinx-static/nixidae.js"
     "sphinx-static/nixidae.svg"
