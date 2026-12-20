@@ -27,14 +27,14 @@ from pynix._option_values import OptionValues, Value
 from pynix._options import OptionRecord
 
 #: The style classes that the detail pane uses, over the ones that
-#: `pynix._impl._search_tui` defines for the screen itself.
+#: :mod:`pynix._impl._search_tui` defines for the screen itself.
 #:
-#: **The namespace is `option`, and never `search`.** prompt_toolkit's own
-#: default style defines `search` as `bg:ansibrightyellow ansiblack`, and it
-#: matches a class by its dotted prefix. So a class named `search.name` takes
+#: The namespace is ``option``, and never ``search``. prompt_toolkit's own
+#: default style defines ``search`` as ``bg:ansibrightyellow ansiblack``, and it
+#: matches a class by its dotted prefix. So a class named ``search.name`` takes
 #: that background, and the whole pane draws black on bright yellow. The
-#: generic layer met this first and answers it the same way, with `search-tui`.
-#: `pynix/tests/test_search_tui.py` holds the check that keeps every namespace
+#: generic layer met this first and answers it the same way, with ``search-tui``.
+#: ``pynix/tests/test_search_tui.py`` holds the check that keeps every namespace
 #: of this program clear of one that prompt_toolkit already owns.
 STYLE: dict[str, str] = {
     "option.name": "bold",
@@ -65,12 +65,12 @@ def detail(
 ) -> StyleAndTextTuples:
     """Draw one option in the detail pane under the list.
 
-    A description is MyST Markdown, and `render_markdown` is the renderer that
+    A description is MyST Markdown, and :func:`render_markdown` is the renderer that
     the REPL uses for the same text. It takes the width of the pane, which is
     the full width of the terminal since issue #261 stacked the two panes.
 
-    *values* forces the `default` and the `example`, which the index does not
-    hold. It is `None` for a search that has no evaluator to open.
+    *values* forces the ``default`` and the ``example``, which the index does not
+    hold. It is ``None`` for a search that has no evaluator to open.
     """
     fragments: StyleAndTextTuples = [
         ("class:option.name", record.name),
@@ -96,9 +96,9 @@ def _values(record: OptionRecord, width: int, query: str, values: OptionValues |
     """Draw the fields the index does not hold, or say that they are on the way.
 
     **The query decides which value is drawn.** One record stands for every
-    instance of an `attrsOf (submodule ...)` option, so
-    `systemd.services.<name>.enable` alone names no value.
-    `pynix._option_search.instance_of` binds what the reader typed against the
+    instance of an ``attrsOf (submodule ...)`` option, so
+    ``systemd.services.<name>.enable`` alone names no value.
+    :func:`pynix._option_search.instance_of` binds what the reader typed against the
     record, and the concrete path it gives is what the configuration is read
     at. A query that binds nothing asks for no value, and the pane draws the
     declaration alone.
@@ -122,7 +122,7 @@ def _field(label: str, value: Value | None, width: int) -> StyleAndTextTuples:
 
     **A failure is a line of this one field, and not of the pane.** An option
     whose default is an expression over a whole realized system cannot answer
-    here, and that is the ordinary case rather than an error of `pynix`. The
+    here, and that is the ordinary case rather than an error of :mod:`pynix`. The
     reader still gets the name, the type, the description and the example.
     """
     if value is None:

@@ -1,15 +1,15 @@
 """Render Nix documentation Markdown into terminal text.
 
-NixOS option descriptions and Nix `builtins` documentation are MyST Markdown,
+NixOS option descriptions and Nix ``builtins`` documentation are MyST Markdown,
 not plain CommonMark: they use colon fences and definition lists, and their
 code blocks hold Nix with no language tag. Rich renders none of those
 correctly on its own, so this module subclasses the Rich Markdown elements
 that get it wrong.
 
-The REPL prints this with `print_formatted_text`, and the `search` TUI puts
+The REPL prints this with :func:`print_formatted_text`, and the ``search`` TUI puts
 it in the detail pane. Both are heavy readers, and neither is a subcommand
-module: this module imports `rich` and `myst_parser`, so only a module under
-`pynix._impl` may import it. `pynix._impl` says why that rule exists.
+module: this module imports :mod:`rich` and :mod:`myst_parser`, so only a module under
+:mod:`pynix._impl` may import it. :mod:`pynix._impl` says why that rule exists.
 """
 
 from __future__ import annotations
@@ -152,8 +152,8 @@ def _renderable_inline(children: list[Token]) -> list[Token]:
 def _is_self_link(children: list[Token], index: int) -> bool:
     """Say whether the link at *index* has its own address as its text.
 
-    `hyperlinks=False` makes Rich print the address after the text. An
-    autolink, which nixpkgs writes as `<https://example.com>`, already has the
+    ``hyperlinks=False`` makes Rich print the address after the text. An
+    autolink, which nixpkgs writes as ``<https://example.com>``, already has the
     address as its text, so Rich prints the address twice. One option of
     home-manager carries an 88-character URL, and the repeat cost four lines of
     the detail pane rather than two.
@@ -173,7 +173,7 @@ def _role_as_code(token: Token) -> Token:
 
     nixpkgs writes a cross reference as a role: ``{option}`nixpkgs.pkgs```,
     ``{var}`pkgs```, ``{file}`/etc/passwd```. Rich has no element for
-    `myst_role`, so it drew none of them: the description of `_module.args`
+    ``myst_role``, so it drew none of them: the description of ``_module.args``
     read "• : The nixpkgs package set", with the name of the option missing.
 
     There is nothing to link to in a terminal, and the role means "this is a
@@ -238,12 +238,12 @@ class NixMarkdown(Markdown):
 #:
 #: **This replaced a width taken from the longest line of the source, and
 #: that is the whole point.** A NixOS option description is soft-wrapped in
-#: the `.nix` file that declares it, by whatever formatter the author ran.
+#: the ``.nix`` file that declares it, by whatever formatter the author ran.
 #: CommonMark reflows those lines correctly -- a single newline inside a
 #: paragraph is a space and not a break -- and then a render width of
-#: `longest source line + 4` put every break back where the source had it.
+#: ``longest source line + 4`` put every break back where the source had it.
 #:
-#: Measured on `nixpkgs.pkgs`, whose description holds no hard break at all:
+#: Measured on ``nixpkgs.pkgs``, whose description holds no hard break at all:
 #: the longest source line is 66, so a 160-column pane drew the paragraph at
 #: 70 columns and reproduced the source line for line. It is 21 lines here,
 #: against 24, and it reads as prose.
@@ -252,14 +252,14 @@ class NixMarkdown(Markdown):
 #: descriptions longer than 400 characters, in a 160-column pane, against
 #: the source-derived width they replaced:
 #:
-#: ===========  ==============  ==============================
+#: ============  ==============  ==============================
 #: this measure  total lines     descriptions still narrowed
-#: ===========  ==============  ==============================
+#: ============  ==============  ==============================
 #: 80            +10.5%          4742 of 24924
 #: 90            +3.0%           3054 of 24924
 #: 100           -3.2%           2060 of 24924
 #: 120           -12.6%          921 of 24924
-#: ===========  ==============  ==============================
+#: ============  ==============  ==============================
 #:
 #: 100 is where the change stops costing lines. Going wider keeps buying
 #: them, and stops being a line a reader can follow: typography puts a
@@ -267,9 +267,9 @@ class NixMarkdown(Markdown):
 MEASURE = 100
 
 
-#: The `prompt_toolkit` name of each of the 16 terminal colours, in the order
+#: The :mod:`prompt_toolkit` name of each of the 16 terminal colours, in the order
 #: that Rich numbers them. A name lets the terminal choose the shade, and
-#: `#rrggbb` does not, so a standard colour must not become a triplet.
+#: ``#rrggbb`` does not, so a standard colour must not become a triplet.
 _ANSI_NAMES = (
     "ansiblack",
     "ansired",
@@ -289,7 +289,7 @@ _ANSI_NAMES = (
     "ansiwhite",
 )
 
-#: Each flag of a Rich style, with the `prompt_toolkit` word for it.
+#: Each flag of a Rich style, with the :mod:`prompt_toolkit` word for it.
 _FLAGS = (
     ("bold", "bold"),
     ("dim", "dim"),
@@ -303,11 +303,11 @@ _FLAGS = (
 
 
 def _colour(colour: Color | None) -> str:
-    """Say what one Rich colour is called in a `prompt_toolkit` style string.
+    """Say what one Rich colour is called in a :mod:`prompt_toolkit` style string.
 
-    A style that names no colour gives `None`, and the span inherits. A style
-    that names `Color.default()` gives the DEFAULT type, which means "reset to
-    the colour of the terminal" and not "inherit". `_NixCodeBlock` asks for
+    A style that names no colour gives ``None``, and the span inherits. A style
+    that names :meth:`Color.default` gives the DEFAULT type, which means "reset to
+    the colour of the terminal" and not "inherit". :class:`_NixCodeBlock` asks for
     that one, to stop the syntax theme painting a background of its own.
     """
     if colour is None:
@@ -322,7 +322,7 @@ def _colour(colour: Color | None) -> str:
 
 
 def _style_string(style: Style | None) -> str:
-    """Turn one Rich style into a `prompt_toolkit` style string."""
+    """Turn one Rich style into a :mod:`prompt_toolkit` style string."""
     if style is None:
         return ""
     parts = [word for field, word in _FLAGS if getattr(style, field)]
@@ -339,22 +339,22 @@ def render_markdown(text: str, width: int | None = None) -> FormattedText:
     """Render Markdown into formatted text, reflowed to a readable width.
 
     *width* is how many columns the result may use. The REPL prints into the
-    whole terminal and gives no width, so the terminal decides. The `search`
+    whole terminal and gives no width, so the terminal decides. The ``search``
     interface draws into the detail pane of a stacked screen, and gives the
-    width of that pane. Either way the text is drawn no wider than `MEASURE`.
+    width of that pane. Either way the text is drawn no wider than :data:`MEASURE`.
 
     **The result carries no escape byte, and that is the reason this function
     reads segments rather than a string.** Rich wrote the style of each span
-    into ANSI escapes, and `prompt_toolkit.ANSI` parsed them back one step
+    into ANSI escapes, and :class:`prompt_toolkit.ANSI` parsed them back one step
     later. A style that Rich could write and that parser could not read was
     lost: a link became an OSC 8 escape, and the screen showed
-    `8;id=16117648;https://...` as text. `Console.render_lines` gives the same
-    spans with a `Style` object on each one, so no escape is ever written.
+    ``8;id=16117648;https://...`` as text. :meth:`Console.render_lines` gives the same
+    spans with a :class:`Style` object on each one, so no escape is ever written.
 
-    **The result is a `FormattedText` and not a plain list of tuples, and the
-    REPL can tell.** `print_formatted_text` reads a bare list as a sequence of
-    objects to print, so `:doc builtins.map` printed the repr of the fragments
-    as one line of text. `to_formatted_text` names the same reason in its own
+    The result is a :class:`FormattedText` and not a plain list of tuples, and the
+    REPL can tell. :func:`print_formatted_text` reads a bare list as a sequence of
+    objects to print, so ``:doc builtins.map`` printed the repr of the fragments
+    as one line of text. :func:`to_formatted_text` names the same reason in its own
     comment.
     """
     if width is None:

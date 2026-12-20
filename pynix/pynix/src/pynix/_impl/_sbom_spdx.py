@@ -15,13 +15,13 @@ SPEC_VERSION = "SPDX-2.3"
 
 _NOASSERTION = "NOASSERTION"
 
-#: The schemes that an SPDX `downloadLocation` takes. `mirror://` of nixpkgs is
+#: The schemes that an SPDX ``downloadLocation`` takes. ``mirror://`` of nixpkgs is
 #: not one of them, so such a source has no assertion.
 _DOWNLOAD_SCHEMES = ("http://", "https://", "ftp://", "git://", "ssh://", "svn://", "sftp://")
 
 
 def spdx_id(record: Record) -> str:
-    """The `SPDXRef-` identifier of *record*: its store path name, in the allowed characters."""
+    """The ``SPDXRef-`` identifier of *record*: its store path name, in the allowed characters."""
     return "SPDXRef-" + re.sub(r"[^-.a-zA-Z0-9]", "-", record.ref)
 
 
@@ -39,10 +39,10 @@ def _download_location(record: Record) -> str:
 def _declared_license(record: Record) -> str:
     """The license of *record* when it has exactly one SPDX identifier.
 
-    A list in `meta.license` does not say whether the licenses apply together
+    A list in ``meta.license`` does not say whether the licenses apply together
     or as a choice, so more than one gives no assertion, as in sbomnix.
     A compound license gives its expression, unless it names a license with
-    no SPDX identifier: SPDX needs each `LicenseRef-` defined in the document.
+    no SPDX identifier: SPDX needs each ``LicenseRef-`` defined in the document.
     """
     if record.license_expression and "LicenseRef-" not in record.license_expression:
         return record.license_expression
@@ -89,7 +89,7 @@ def document(
 ) -> dict[str, JsonValue]:
     """The SPDX document of *inventory*.
 
-    *created* is the time of the document, in `YYYY-MM-DDThh:mm:ssZ`.
+    *created* is the time of the document, in ``YYYY-MM-DDThh:mm:ssZ``.
     """
     records = {record.path: record for record in (inventory.target, *inventory.components)}
     target_id = spdx_id(inventory.target)

@@ -52,8 +52,8 @@ _SEARCH_PATH_MISS = (
 def _is_a_search_path_miss(exc: ThrownError) -> bool:
     """Report whether *exc* says the lookup path holds no such name.
 
-    The class alone is not enough. `builtins.throw` raises the same class, so a
-    `default.nix` that was found and then rejected its arguments would look
+    The class alone is not enough. ``builtins.throw`` raises the same class, so a
+    ``default.nix`` that was found and then rejected its arguments would look
     identical, and the fallback would report a missing flake instead of the
     real failure.
     """
@@ -66,12 +66,12 @@ async def open_file_reference(
 ) -> AsyncValue:
     """Open the first candidate of *reference* that the evaluator can resolve.
 
-    *opener* is `state.eval_file` or `repl.load_file`, so a REPL keeps its own
+    *opener* is :meth:`state.eval_file` or :meth:`repl.load_file`, so a REPL keeps its own
     ``:load`` semantics.
 
     **Only a miss in the lookup path moves to the next candidate.** A name that
     the lookup path holds, whose file then fails to evaluate, raises that
-    failure. Falling back there would answer a broken `<nixpkgs>` with a
+    failure. Falling back there would answer a broken ``<nixpkgs>`` with a
     message about a flake, which is a worse error and a wrong one.
     """
     last: ThrownError | None = None
@@ -98,7 +98,7 @@ async def open_file_reference(
 
 
 def base_attr_search() -> AttrPathSearch:
-    """The pair of `SourceExprCommand`, which `build` and `eval` use."""
+    """The pair of ``SourceExprCommand``, which ``build`` and ``eval`` use."""
     system = huggorm.current_system()
     return AttrPathSearch(
         prefixes=(f"packages.{system}.", f"legacyPackages.{system}."),
@@ -107,7 +107,7 @@ def base_attr_search() -> AttrPathSearch:
 
 
 def dev_shell_attr_search() -> AttrPathSearch:
-    """The pair of `nix develop`, from `src/nix/develop.cc`."""
+    """The pair of ``nix develop``, from ``src/nix/develop.cc``."""
     system = huggorm.current_system()
     base = base_attr_search()
     return AttrPathSearch(
@@ -117,16 +117,16 @@ def dev_shell_attr_search() -> AttrPathSearch:
 
 
 def repl_attr_search() -> AttrPathSearch:
-    """The pair of `nix repl`, from `src/nix/repl.cc`.
+    """The pair of ``nix repl``, from ``src/nix/repl.cc``.
 
-    `CmdRepl` overrides the defaults to one empty path, and it leaves the
+    ``CmdRepl`` overrides the defaults to one empty path, and it leaves the
     prefixes alone. An empty path selects the value itself.
     """
     return AttrPathSearch(prefixes=base_attr_search().prefixes, defaults=("",))
 
 
 def app_attr_search() -> AttrPathSearch:
-    """The pair of `nix run` and `nix bundle`, from `src/nix/run.cc`."""
+    """The pair of ``nix run`` and ``nix bundle``, from ``src/nix/run.cc``."""
     system = huggorm.current_system()
     base = base_attr_search()
     return AttrPathSearch(
@@ -136,7 +136,7 @@ def app_attr_search() -> AttrPathSearch:
 
 
 def formatter_attr_search() -> AttrPathSearch:
-    """The pair of `nix fmt`, from `src/nix/formatter.cc`. It has no prefix."""
+    """The pair of ``nix fmt``, from ``src/nix/formatter.cc``. It has no prefix."""
     return AttrPathSearch(prefixes=(), defaults=(f"formatter.{huggorm.current_system()}",))
 
 

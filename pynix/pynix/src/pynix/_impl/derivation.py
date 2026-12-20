@@ -24,8 +24,8 @@ from pynix.target import EvaluationTarget, EvaluationTargetError, configuration_
 
 logger = structlog.get_logger("pynix.derivation")
 
-#: The version of the document `nix derivation show` prints, and of each
-#: derivation in it (`Derivation::toJSON`).
+#: The version of the document ``nix derivation show`` prints, and of each
+#: derivation in it (``Derivation::toJSON``).
 _FORMAT_VERSION = 4
 
 

@@ -137,7 +137,7 @@ def _read_table(table: str) -> dict[str, Any]:
 
 
 def _option(name: str, value: object, where: str) -> str | bool | None:
-    """*value* as the kind of the option *name*, or a `SettingError` that names *where*."""
+    """*value* as the kind of the option *name*, or a :exc:`SettingError` that names *where*."""
     if isinstance(DEFAULTS[name], bool):
         if isinstance(value, bool):
             return value
@@ -223,7 +223,7 @@ def nix_settings(known: Collection[str], **flags: str | None) -> dict[str, str]:
 _command_options: ContextVar[tuple[tuple[str, str], ...]] = ContextVar("command_options", default=())
 
 #: The pairs Nix refused, and that a warning already named. The pairs are
-#: applied around the command and again in each session, and `nix` warns once.
+#: applied around the command and again in each session, and ``nix`` warns once.
 _refused_options: ContextVar[set[tuple[str, str]] | None] = ContextVar("refused_options", default=None)
 
 

@@ -76,10 +76,10 @@ logger = structlog.get_logger("pynix.search")
 console = Console()
 
 #: The shape of a cache file. A file of another version rebuilds, because a
-#: field that an older `pynix` did not write is a field this one needs.
+#: field that an older :mod:`pynix` did not write is a field this one needs.
 CACHE_VERSION = 2
 
-#: What `_has` calls each half, in the message it prints.
+#: What :func:`_has` calls each half, in the message it prints.
 _OPTIONS_TREE = "options tree"
 _PACKAGE_SET = "package set"
 
@@ -172,11 +172,11 @@ def _target_description(target: EvaluationTarget) -> str:
 
 
 def _fields(path: Path) -> dict[str, object] | None:
-    """The fields of the cache at *path*, or `None` for anything else.
+    """The fields of the cache at *path*, or ``None`` for anything else.
 
     A cache is a convenience, so a file that is missing, truncated or written
     by another version is not an error: the caller evaluates again.
-    `pynix._packages` reads its own cache the same way.
+    :mod:`pynix._packages` reads its own cache the same way.
     """
     try:
         payload: object = json.loads(path.read_text())
@@ -189,12 +189,12 @@ def _fields(path: Path) -> dict[str, object] | None:
 
 
 def _text(value: object) -> str | None:
-    """*value* when it is a string, and `None` for anything else."""
+    """*value* when it is a string, and ``None`` for anything else."""
     return value if isinstance(value, str) else None
 
 
 def _options_of(value: object) -> list[OptionRecord] | None:
-    """The option records in *value*, or `None` when it holds none."""
+    """The option records in *value*, or ``None`` when it holds none."""
     if not isinstance(value, list):
         return None
     records: list[OptionRecord] = []
@@ -308,20 +308,20 @@ async def _ensure_binaries_index(
 ) -> Cached:
     """Put the binaries index back in the store when the collector took it.
 
-    **`programs_db` is a store path that nothing roots.** The walk of nixpkgs
-    goes to `~/.cache/pynix/packages/` and survives anything; this one names
-    `/nix/store/...` and SQLite opens it directly, so a `nix store gc` between
+    :attr:`programs_db` is a store path that nothing roots. The walk of nixpkgs
+    goes to ``~/.cache/pynix/packages/`` and survives anything; this one names
+    ``/nix/store/...`` and SQLite opens it directly, so a ``nix store gc`` between
     two searches deletes it while the cache still says it is there.
 
     Not being rooted does not mean it cannot be guaranteed. The path came from
-    `builtins.fetchTarball` of the channel, which is a fixed-output fetch: the
+    ``builtins.fetchTarball`` of the channel, which is a fixed-output fetch: the
     same URL gives the same store path, and Nix serves it from its own tarball
     cache when it has one. So this asks the daemon for it again rather than
-    answering with less, and `add_temp_root` then holds it against a collector
+    answering with less, and :meth:`add_temp_root` then holds it against a collector
     that runs while the search reads it.
 
     The cost falls on the miss alone. A path that is still there costs one
-    `exists` and one `add_temp_root`, and no evaluator opens.
+    :meth:`exists` and one :meth:`add_temp_root`, and no evaluator opens.
     """
     if cached.programs_db is None or command.update_index:
         return cached
@@ -357,14 +357,14 @@ async def _ensure_binaries_index(
 def _binaries(command: Search, cached: Cached) -> Mapping[str, list[str]]:
     """The binaries index of this cache, or nothing when it cannot be read.
 
-    **`programs_db` is a store path, and the cache holds no root for it.** The
-    walk of nixpkgs lives in `~/.cache/pynix/packages/` and survives anything,
-    but this one names `/nix/store/...` directly, so a `nix store gc` between
+    :attr:`programs_db` is a store path, and the cache holds no root for it. The
+    walk of nixpkgs lives in ``~/.cache/pynix/packages/`` and survives anything,
+    but this one names ``/nix/store/...`` directly, so a ``nix store gc`` between
     two searches deletes it. The cache still said it was there, and SQLite
-    then raised `unable to open database file` out of `_read` with no handler
+    then raised ``unable to open database file`` out of :func:`_read` with no handler
     above it: a stale cache crashed the whole command.
 
-    Losing the index is not losing the answer. `_missing` says why a cache
+    Losing the index is not losing the answer. :func:`_missing` says why a cache
     with the walk and no binaries is complete: the binaries only add "which
     package installs this program", and asking again downloads the channel on
     every search. So this degrades, reports on stderr, and names the flag that
@@ -399,7 +399,7 @@ def _read(command: Search, target: EvaluationTarget, ask: Wanted, cached: Cached
 
 
 def _values(command: Search, target: EvaluationTarget, found: Found) -> OptionValues | None:
-    """The resolver that forces one option's `default`, on the first request.
+    """The resolver that forces one option's ``default``, on the first request.
 
     **It opens no evaluator here.** A warm search reads its whole index from
     the cache, and opening an evaluator to draw a list of names would charge
@@ -428,14 +428,14 @@ def _values(command: Search, target: EvaluationTarget, found: Found) -> OptionVa
 async def _option_trees(command: Search, target: EvaluationTarget, state: AsyncEvalState) -> Trees:
     """Evaluate *target* again, and return what the pane reads from it.
 
-    **One evaluation gives all three.** The lazy attrset of `default` and
-    `example`, the `config` that says what each option came to, and the
+    **One evaluation gives all three.** The lazy attrset of ``default`` and
+    ``example``, the ``config`` that says what each option came to, and the
     renderer that prints one value. They travel together because the ~5 s that
     the first request pays is the evaluation, and a second session for the
     second field would pay it twice.
 
-    **This reports a failure as a `NixError`, and does not exit.** The
-    interface is on the screen when this runs, so a call to `error_exit` would
+    This reports a failure as a :exc:`NixError`, and does not exit. The
+    interface is on the screen when this runs, so a call to :func:`error_exit` would
     leave a full-screen application drawn over the message. The pane says what
     went wrong instead, in the one option the reader selected.
     """
@@ -466,10 +466,10 @@ async def _option_trees(command: Search, target: EvaluationTarget, state: AsyncE
 def _use_tui(command: Search) -> bool:
     """Say whether to open the full-screen interface rather than print a list.
 
-    `--tui` and `--no-tui` answer this outright. Without one of them, the
+    ``--tui`` and ``--no-tui`` answer this outright. Without one of them, the
     interface opens for a person at a terminal who gave no query, because a
     person then has nothing to read and a search to start. A query on the
-    command line asks a question that a list answers, and `--json-output` asks
+    command line asks a question that a list answers, and ``--json-output`` asks
     for a machine-readable answer, so neither opens the interface.
     """
     if command.tui is not None:
@@ -522,7 +522,7 @@ def _has(half: Resolved | None, lib: Resolved | None, ask: Wanted, what: str) ->
     """Say whether this half of the search can run, and report when it cannot.
 
     **A flag makes a missing half an error, and the default does not.** A
-    person who wrote `--packages` and pointed at a module system that hides
+    person who wrote ``--packages`` and pointed at a module system that hides
     its package set asked for something the target does not hold, and has to
     be told. A person who wrote no flag asked for whatever is there, so the
     search answers with the other half and says nothing.
@@ -602,7 +602,7 @@ async def _index_packages(
 
 
 def _named(found: Resolved | None) -> Resolved:
-    """*found*, which `_has` already proved is there."""
+    """*found*, which :func:`_has` already proved is there."""
     if found is None:
         raise ValueError("the resolver reported this half of the search as present")
     return found
@@ -626,7 +626,7 @@ def _as_json(hit: OptionRecord | SearchablePackage) -> dict[str, object]:
 
     A package writes the binaries it installs beside its record, because that
     is what the join added and a caller who asked "which package gives me
-    `rg`" needs to read the answer back.
+    ``rg``" needs to read the answer back.
     """
     if isinstance(hit, OptionRecord):
         return {"kind": OPTION, **asdict(hit)}
@@ -646,7 +646,7 @@ def _ranked(found: Found, query: str, limit: int) -> Sequence[OptionRecord | Sea
     """The best *limit* matches of *query*, over whichever indexes are there.
 
     A search over one index calls that index's own ranker, so a caller who
-    passed `--options` reads exactly what the interface would draw.
+    passed ``--options`` reads exactly what the interface would draw.
     """
     if found.options and not found.packages:
         return rank_options(found.options, limit=limit)(query)

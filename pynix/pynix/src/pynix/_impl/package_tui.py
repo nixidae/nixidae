@@ -21,7 +21,7 @@ from pynix._impl._search_tui import SearchSource
 from pynix._package_search import SearchablePackage, rank
 
 #: The style classes that the detail pane uses, over the ones that
-#: `pynix._impl._search_tui` defines for the screen itself.
+#: :mod:`pynix._impl._search_tui` defines for the screen itself.
 STYLE: dict[str, str] = {
     "package.name": "bold",
     "package.version": "ansicyan",
@@ -46,7 +46,7 @@ def row(package: SearchablePackage) -> str:
 def detail(package: SearchablePackage, width: int, query: str = "") -> StyleAndTextTuples:
     """Draw one package in the detail pane under the list.
 
-    A `meta.description` is one line of plain text, and not the MyST that a
+    A ``meta.description`` is one line of plain text, and not the MyST that a
     NixOS option carries, so this does not run the Markdown renderer over it.
 
     *query* is what the reader typed, and a package ignores it. An option
@@ -87,8 +87,8 @@ def _names(binaries: Sequence[str], width: int) -> str:
 
     **One line held every name until this.** The window wraps, so nothing ran
     off the screen, but it wraps on the column and not on the space, so it
-    broke a name in half. Measured over `programs.sqlite` for
-    `x86_64-linux`: `magma` installs 547 programs and its one line was 10610
+    broke a name in half. Measured over ``programs.sqlite`` for
+    ``x86_64-linux``: ``magma`` installs 547 programs and its one line was 10610
     characters, which is 67 rows of a 160-column terminal with a broken name
     at each of the 66 wraps.
     """
@@ -125,7 +125,7 @@ def source(packages: Sequence[SearchablePackage], subject: str) -> SearchSource[
     """Describe the packages to the generic interface.
 
     *subject* says where the answers came from, and the footer prints it. Pass
-    `ProgramIndex.origin` in it, because a package search reads two sources
+    :attr:`ProgramIndex.origin` in it, because a package search reads two sources
     that disagree by design: the walk describes the nixpkgs the caller pinned,
     and the binaries describe one channel release.
     """

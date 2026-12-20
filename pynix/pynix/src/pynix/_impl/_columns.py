@@ -6,25 +6,25 @@ match on each row, so a 160-column terminal drew a 30-character name and left
 module answers where each cell goes.
 
 **A grid is the wrong shape for this data, and issue #272 measured why.** The
-rule used to be the one `ls` uses: take the largest number of columns whose
+rule used to be the one ``ls`` uses: take the largest number of columns whose
 own widths still fit, and size each column to the widest cell in that column.
 One cell of 86 columns therefore set the width of every row in its column, and
 two such columns needed 171 of the 160 there were. So the opening screen of
-`pynix search`, which holds every shape of name, drew a single column.
+``pynix search``, which holds every shape of name, drew a single column.
 
 The rule now is the one a paragraph uses. Put each cell on the current line
 while it fits, and start a new line when it does not. A long name then costs
 the one line it lands on, and no other. Measured on a real index of 24 941
 NixOS options, over the 500 rows an empty query returns:
 
-===============  =======  ==============  ==============
-query            width    grid            flow
-===============  =======  ==============  ==============
-(empty)          160      500 rows, 23%   139 rows, 83%
-(empty)          200      250 rows, 37%   107 rows, 86%
-`systemd`        160      500 rows, 25%   150 rows, 82%
-`services.nginx` 160      64 rows, 54%    41 rows, 84%
-===============  =======  ==============  ==============
+==================  =======  ==============  ==============
+query               width    grid            flow
+==================  =======  ==============  ==============
+(empty)             160      500 rows, 23%   139 rows, 83%
+(empty)             200      250 rows, 37%   107 rows, 86%
+``systemd``         160      500 rows, 25%   150 rows, 82%
+``services.nginx``  160      64 rows, 54%    41 rows, 84%
+==================  =======  ==============  ==============
 
 The percentage is how much of the drawn area holds a name rather than
 padding. Flow wins every row of that table, and it cuts no name to do it,
@@ -36,7 +36,7 @@ as late as possible can never lead to more lines than a break taken earlier,
 so filling each line and moving on is the fewest lines there are.
 
 **There is no cap on how many cells a line holds, and there used to be one.**
-`MAX_COLUMNS` was 6, because past that the eye had to travel further down a
+:data:`MAX_COLUMNS` was 6, because past that the eye had to travel further down a
 column than the paging it saved. That argument belongs to a grid, which a
 reader scans downwards. Nothing lines up in a flow, so nothing is scanned
 downwards, and a cap would only put back the empty right-hand margin that this
