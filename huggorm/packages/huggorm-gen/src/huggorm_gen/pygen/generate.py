@@ -1,9 +1,9 @@
 """
 CLI: read the declarations, emit the package.
 
-Glue only — the model comes from `huggorm_gen.cppgen`, its rules live
-in `huggorm_gen.contracts`, and emission lives in emitter.py. Installed as the
-`codegen-generate` entry point.
+Glue only — the model comes from :mod:`huggorm_gen.cppgen`, its rules live
+in :mod:`huggorm_gen.contracts`, and emission lives in emitter.py. Installed as the
+``codegen-generate`` entry point.
 """
 
 import argparse
@@ -59,7 +59,7 @@ VENDORED = {"_runtime.py", "_wiretypes.py", "_callspec.py", "_shapes.py"}
 def _vendor(src: pathlib.Path, dst: pathlib.Path) -> None:
     """Copy a generator module into the emitted package, WRITABLE.
 
-    `shutil.copy` carries the source's MODE. This generator is
+    :func:`shutil.copy` carries the source's MODE. This generator is
     installed into the Nix store, where every file is read-only, so a
     copied file arrives read-only too and the next run cannot
     overwrite it.

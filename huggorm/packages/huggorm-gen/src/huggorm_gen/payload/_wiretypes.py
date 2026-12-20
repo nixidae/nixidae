@@ -4,10 +4,10 @@ The wire's own facts about a type, shared by the build and the codec.
 Which builtins go in a field as themselves, which declared type goes
 in one as a builtin, how a union arm and a map entry are named, and
 how deep a union may nest. The build resolves every type into a
-`Wire` descriptor; these are the few facts both sides still state.
+:class:`Wire` descriptor; these are the few facts both sides still state.
 
-It is copied into the generated package as `_wiretypes.py`, the same
-way `_runtime.py` is, so the two sides read one definition instead of
+It is copied into the generated package as ``_wiretypes.py``, the same
+way ``_runtime.py`` is, so the two sides read one definition instead of
 two that drift.
 """
 
@@ -57,7 +57,7 @@ def _duration_in(raw: int) -> datetime.timedelta:
 class Spelled:
     """How one declared type goes in a builtin field.
 
-    `field` is the builtin, which the schema reads. `out` and `back`
+    *field* is the builtin, which the schema reads. *out* and *back*
     convert at each end, which the codec reads. Two converters, unlike
     a vocabulary: a StrEnum member IS a str, so its one constructor
     serves both directions, and a timedelta is not an int."""

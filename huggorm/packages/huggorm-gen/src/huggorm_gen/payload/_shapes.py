@@ -1,7 +1,7 @@
-"""`huggorm_dsl.shapes`, as the generator imports it.
+""":mod:`huggorm_dsl.shapes`, as the generator imports it.
 
 pygen copies that file, not this one, into the generated package as
-`_shapes.py`, so `_callspec` reads the same classes in both places.
+``_shapes.py``, so :mod:`_callspec` reads the same classes in both places.
 """
 
 from huggorm_dsl.shapes import (
