@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="630" viewBox="0 0 1200 630">
+  <!-- The link preview card, social.png. site.nix renders it with rsvg-convert,
+       next to a copy of nixidae.svg. Previewers such as Slack show no SVG. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1d3f5e"/>
+      <stop offset="0.45" stop-color="#306998"/>
+      <stop offset="1" stop-color="#4584b6"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.85" cy="0.2" r="0.45">
+      <stop offset="0" stop-color="#ffd43b" stop-opacity="0.2"/>
+      <stop offset="1" stop-color="#ffd43b" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <rect width="1200" height="630" fill="url(#glow)"/>
+  <image xlink:href="nixidae.svg" x="70" y="135" width="360" height="360"/>
+  <g font-family="DejaVu Sans" fill="#ffffff">
+    <text x="490" y="235" font-size="96" font-weight="bold">nixidae</text>
+    <text x="490" y="320" font-size="52" fill="#ffd43b" font-weight="bold">Python speaks Nix.</text>
+    <text x="490" y="400" font-size="30" fill-opacity="0.92">The Nix evaluator and store, inside Python.</text>
+    <text x="490" y="445" font-size="30" fill-opacity="0.92">No subprocess, no CLI output to parse.</text>
+    <text x="490" y="530" font-size="26" fill-opacity="0.7">nixidae.org</text>
+  </g>
+</svg>

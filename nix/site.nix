@@ -10,6 +10,9 @@
   furo,
   jinja2,
   nixvenv,
+  librsvg,
+  makeFontsConf,
+  dejavu_fonts,
   # nix/projects.nix's groups, narrowed to the projects in `sites`.
   groups,
   # Each project's docs site, by name.
@@ -44,7 +47,13 @@ stdenvNoCC.mkDerivation {
     ];
   };
 
-  nativeBuildInputs = [ pythonEnv ];
+  nativeBuildInputs = [
+    pythonEnv
+    librsvg
+  ];
+
+  # The preview card's text needs a font, and the sandbox has none.
+  FONTCONFIG_FILE = makeFontsConf { fontDirectories = [ dejavu_fonts ]; };
 
   projects = builtins.toJSON { inherit groups; };
   passAsFile = [ "projects" ];
@@ -53,6 +62,8 @@ stdenvNoCC.mkDerivation {
     runHook preBuild
     python nix/landing/render.py "$projectsPath" "$out"
     cp dotgithub/assets/nixidae.svg "$out/"
+    cp dotgithub/assets/nixidae.svg nix/landing/
+    rsvg-convert --width 1200 --height 630 --output "$out/social.png" nix/landing/social.svg
     NIXIDAE_DOCS_OFFLINE=1 sphinx-build -b html docs "$out/repo" -W
     runHook postBuild
   '';
