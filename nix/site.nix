@@ -65,6 +65,8 @@ stdenvNoCC.mkDerivation {
   buildPhase = ''
     runHook preBuild
     python nix/landing/render.py "$projectsPath" "$out"
+    # Every docs site's sidebar reads it: nixidae.js.
+    cp "$projectsPath" "$out/projects.json"
     cp dotgithub/assets/nixidae.svg "$out/"
     cp dotgithub/assets/nixidae.svg nix/landing/
     rsvg-convert --width 1200 --height 630 --output "$out/social.png" nix/landing/social.svg
