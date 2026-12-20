@@ -30,6 +30,9 @@ stdenvNoCC.mkDerivation {
       ../README.md
       ../docs
       ../../nix/shared/sphinx_shared.py
+      ../../nix/shared/nixidae_sphinx.py
+      ../../nix/shared/sphinx-static
+      ../../nix/shared/sphinx-templates
     ];
   };
 

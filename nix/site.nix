@@ -42,6 +42,9 @@ stdenvNoCC.mkDerivation {
     fileset = lib.fileset.unions [
       ../docs
       ./shared/sphinx_shared.py
+      ./shared/nixidae_sphinx.py
+      ./shared/sphinx-static
+      ./shared/sphinx-templates
       ./landing
       ../dotgithub/assets/nixidae.svg
     ];

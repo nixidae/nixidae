@@ -52,7 +52,8 @@ stdenvNoCC.mkDerivation {
   buildPhase = ''
     runHook preBuild
 
-    mkdir -p docs
+    mkdir -p docs nix
+    cp -r --no-preserve=mode ${../nix/shared} nix/shared
 
     cat ${./conf.py} > docs/conf.py
 

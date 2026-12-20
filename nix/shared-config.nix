@@ -28,6 +28,10 @@ let
 
   docsFiles = [
     "sphinx_shared.py"
+    "nixidae_sphinx.py"
+    "sphinx-static/nixidae.css"
+    "sphinx-static/nixidae.svg"
+    "sphinx-templates/sidebar/nixidae.html"
     "options-reference.nix"
     "sphinx-site.nix"
   ];
@@ -49,14 +53,20 @@ let
     );
 
   # Each copy as the path it has in the tree and the file it must equal.
-  copies =
-    sharedCopies toolFiles sources
-    ++ sharedCopies docsFiles documented
-    ++ sharedCopies [ "nix-master.nix" ] wired
-    ++ map (source: {
-      path = "${source}/nix/sources.nix";
-      original = sourcesNix source;
-    }) wired;
+  copies = [
+    # The docs sites' mark is the organisation's.
+    {
+      path = "nix/shared/sphinx-static/nixidae.svg";
+      original = ../dotgithub/assets/nixidae.svg;
+    }
+  ]
+  ++ sharedCopies toolFiles sources
+  ++ sharedCopies docsFiles documented
+  ++ sharedCopies [ "nix-master.nix" ] wired
+  ++ map (source: {
+    path = "${source}/nix/sources.nix";
+    original = sourcesNix source;
+  }) wired;
 in
 {
   # Writes every copy.

@@ -186,6 +186,7 @@ rec {
       "vivarium"
     ];
     documented = [
+      "dinix"
       "easykubenix"
       "ghanix"
       "havsorm"
