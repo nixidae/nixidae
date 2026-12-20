@@ -4,7 +4,7 @@ Writing a NixOS module is common enough to deserve first-class support
 rather than making users spell out ``config``/``options``/every lambda
 argument by hand via generic ``# pynix-lsp:`` directives (see
 ``_context.py``'s module docstring for those). A file opts in with one
-directive:
+directive::
 
     # pynix-lsp: moduleEntry = import ./flake.nix { }
 

@@ -19,18 +19,18 @@ declares them once::
 candidate on a pty, in fish, bash and zsh. argcomplete is the only one of them
 that gets all nine lines of #213 right in all three shells, and the reason is
 its protocol: the shell sends the raw command line and the cursor offset rather
-than a list of words, and it sends bash's `COMP_WORDBREAKS` so that a value
-holding `:` or `=` survives. `--store ssh://<TAB>` and `--attr=hel<TAB>` are
+than a list of words, and it sends bash's ``COMP_WORDBREAKS`` so that a value
+holding ``:`` or ``=`` survives. ``--store ssh://<TAB>`` and ``--attr=hel<TAB>`` are
 the shapes that decided it -- click answered neither in bash, and in zsh it
-replaced `--attr=hel` with `hello` and lost the option.
+replaced ``--attr=hel`` with ``hello`` and lost the option.
 
-**`argparse.SUPPRESS` is what says the caller named an option.** An option that
-nobody named is absent from the namespace, so `explicit_options` is a set
-membership test rather than a sentinel. clypi needed `UNSET` because it has no
+:data:`argparse.SUPPRESS` is what says the caller named an option. An option that
+nobody named is absent from the namespace, so :attr:`explicit_options` is a set
+membership test rather than a sentinel. clypi needed :data:`UNSET` because it has no
 equivalent, and that sentinel is gone with it.
 
-**This module is a library, and it came out of `pynix`.** Issue #222 moved it:
-`easykubenix` had copied the same 359 lines to get a second Nix CLI, and the
+This module is a library, and it came out of :mod:`pynix`. Issue #222 moved it:
+:mod:`easykubenix` had copied the same 359 lines to get a second Nix CLI, and the
 two diverged in six days. Nothing here knows about Nix. The three options that
 every Nix CLI takes are in :mod:`libpynix.nix_options`, which declares them and
 reads none of them.
@@ -62,7 +62,7 @@ type Completer = Callable[..., Sequence[str] | Mapping[str, str]]
 class Collected:
     """One flag of a field that collects: naming the flag appends *const*."""
 
-    #: Every spelling of the flag, as `("-v", "--verbose")`.
+    #: Every spelling of the flag, as ``("-v", "--verbose")``.
     flags: tuple[str, ...]
     #: What the field gains, once for each use.
     const: str
@@ -74,54 +74,54 @@ class Spec:
     """One declared option or positional, before argparse has seen it."""
 
     #: What the caller gets when they name neither the flag nor a source below
-    #: it. `MISSING` for a positional that the caller must give.
+    #: it. :data:`MISSING` for a positional that the caller must give.
     default: Any = None
     #: The help line. argparse wraps it, so it is written as one sentence.
     help: str = ""
-    #: A one-letter alias, as `-A`. Options only.
+    #: A one-letter alias, as ``-A``. Options only.
     short: str | None = None
-    #: True for a flag that also gets a `--no-` spelling.
+    #: True for a flag that also gets a ``--no-`` spelling.
     negatable: bool = False
     #: True for a positional argument.
     positional: bool = False
     #: True where the default comes from the environment or the configuration
-    #: file rather than from `default` above. `pynix._settings` resolves it.
+    #: file rather than from *default* above. :mod:`pynix._settings` resolves it.
     configured: bool = False
     #: True for an option the caller must name. Options only, and never
-    #: together with `configured`: a configured option has a source below the
+    #: together with *configured*: a configured option has a source below the
     #: command line, so requiring one at the parser would refuse a value the
     #: configuration file already gives.
     required: bool = False
-    #: What answers a Tab after this option. `None` leaves it to the shell,
+    #: What answers a Tab after this option. ``None`` leaves it to the shell,
     #: which offers file names.
     complete: Completer | None = None
     #: True for an option that takes every argument after it, as
-    #: `nix shell --command CMD ARGS...` does, on a `list[str]` field.
-    #: `parse_args` is what makes a `--` after the flag reach it. On a
+    #: ``nix shell --command CMD ARGS...`` does, on a ``list[str]`` field.
+    #: :meth:`parse_args` is what makes a ``--`` after the flag reach it. On a
     #: positional, the field takes every argument after the positionals
-    #: before it, options included, as `pynix task NAME ARGS...` does.
+    #: before it, options included, as ``pynix task NAME ARGS...`` does.
     remainder: bool = False
     #: True for a single-value option that a second use refuses. argparse
     #: keeps the last value of a repeated option and says nothing, so
-    #: `--attr a --attr b` selected `b` alone, and a caller who meant both
+    #: ``--attr a --attr b`` selected ``b`` alone, and a caller who meant both
     #: got exit 0 (nixidae/nixidae#1050).
     once: bool = False
-    #: The names of the values in the help: `"JSON"` for one value, or
-    #: `("NAME", "EXPR")` for `--arg NAME EXPR`. `None` leaves argparse to
+    #: The names of the values in the help: ``"JSON"`` for one value, or
+    #: ``("NAME", "EXPR")`` for ``--arg NAME EXPR``. ``None`` leaves argparse to
     #: spell them.
     metavar: str | tuple[str, ...] | None = None
-    #: True for an option that parses and shows nowhere: not in `--help`, not
+    #: True for an option that parses and shows nowhere: not in ``--help``, not
     #: in a completion, not in a reference. For a spelling another CLI uses,
     #: which a caller types from habit and a reader of the help needs not see.
     hidden: bool = False
-    #: Flags that each append a constant to this `list[str]` field, in
-    #: command-line order, as `-v -v --quiet` reads in order. The field has no
+    #: Flags that each append a constant to this ``list[str]`` field, in
+    #: command-line order, as ``-v -v --quiet`` reads in order. The field has no
     #: flag of its own when this is set.
     collects: tuple[Collected, ...] = ()
 
 
-#: The default of a positional that the caller must give. Not `None`, which is
-#: a legal default for an optional positional -- `pynix search` takes one.
+#: The default of a positional that the caller must give. Not ``None``, which is
+#: a legal default for an optional positional -- ``pynix search`` takes one.
 MISSING: typing.Final = object()
 
 
@@ -154,8 +154,8 @@ def opt(  # noqa: PLR0913 -- one keyword for each thing a declaration can say; c
     :attr:`Spec.remainder`. *once* refuses a second use; see :attr:`Spec.once`.
     *hidden* and *collects*: see :attr:`Spec.hidden` and :attr:`Spec.collects`.
 
-    A `list[tuple[str, str]]` field takes two values for each use, as
-    `--arg NAME EXPR` does, and collects one tuple for each.
+    A ``list[tuple[str, str]]`` field takes two values for each use, as
+    ``--arg NAME EXPR`` does, and collects one tuple for each.
     """
     if required and configured:
         raise ValueError("an option cannot be both required and configured; see Spec.required")
@@ -185,28 +185,28 @@ class Command:
     """The base of every command.
 
     A subclass declares its options as annotated class attributes and gets an
-    `__init__` that takes them as keyword arguments. `run` is what the command
-    does, and `build_parser` is what makes it reachable.
+    :meth:`__init__` that takes them as keyword arguments. :meth:`run` is what the command
+    does, and :meth:`build_parser` is what makes it reachable.
 
     A program may put its own base between this class and its commands.
-    `pynix._settings.ConfiguredCommand` is the one here that does: it resolves
-    the options that `configured=True` marks, and it declares none of its own.
+    :class:`pynix._settings.ConfiguredCommand` is the one here that does: it resolves
+    the options that ``configured=True`` marks, and it declares none of its own.
     """
 
     #: The name on the command line. Defaults to the class name in kebab case.
     #:
-    #: **`cli_name`, and not `name`.** `pynix store add-path` declares an
-    #: option called `--name`, and an option becomes a class attribute of the
-    #: command that declares it. With this called `name`, that command's own
+    #: **``cli_name``, and not ``name``.** ``pynix store add-path`` declares an
+    #: option called ``--name``, and an option becomes a class attribute of the
+    #: command that declares it. With this called ``name``, that command's own
     #: declaration shadowed it and the subparser was registered under the repr
-    #: of a `Spec`. `_RESERVED` below turns the next collision into an error.
+    #: of a :class:`Spec`. ``_RESERVED`` below turns the next collision into an error.
     cli_name: ClassVar[str] = ""
 
     #: The commands mounted under this one. Empty for a leaf.
     subcommands: ClassVar[tuple[type[Command], ...]] = ()
 
-    #: Filled by `__init_subclass__`, so a subclass of a subclass inherits the
-    #: options of its base. `ConfiguredCommand` declares none of its own; a
+    #: Filled by :meth:`__init_subclass__`, so a subclass of a subclass inherits the
+    #: options of its base. :class:`pynix._settings.ConfiguredCommand` declares none of its own; a
     #: command that inherits from it does.
     specs: ClassVar[dict[str, Spec]] = {}
 
@@ -235,9 +235,9 @@ class Command:
     def __init__(self, **values: Any) -> None:
         """Take what the caller named, and fill the rest from the declaration.
 
-        Every option is declared with `argparse.SUPPRESS`, so *values* holds
-        exactly what the caller typed. That is what `explicit_options` needs,
-        and it is the whole reason the `UNSET` sentinel of clypi is gone.
+        Every option is declared with :data:`argparse.SUPPRESS`, so *values* holds
+        exactly what the caller typed. That is what :attr:`explicit_options` needs,
+        and it is the whole reason the :data:`UNSET` sentinel of clypi is gone.
         """
         for field, spec in type(self).specs.items():
             if field in values:
@@ -255,11 +255,11 @@ class Command:
 
 
 #: The annotations that argparse has to be told about. Everything else it
-#: leaves as the string the caller typed, which is what `str` wants anyway.
+#: leaves as the string the caller typed, which is what :class:`str` wants anyway.
 _CONVERTED: typing.Final = (int, float, Path)
 
 #: The class attributes this layer owns. A command that declares an option of
-#: the same name would shadow one of them, so `Command.__init_subclass__`
+#: the same name would shadow one of them, so :meth:`Command.__init_subclass__`
 #: refuses instead.
 _RESERVED: typing.Final = frozenset({"cli_name", "subcommands", "specs", "types", "run"})
 
@@ -269,8 +269,8 @@ def _declared_default(spec: Spec, annotation: Any) -> Any:
 
     A repeated option gets a new list each time, because a shared one would be
     the default of every instance and would keep what a previous run appended.
-    A `list` declares its own empty default, so a declaration never has to
-    write `default_factory` for the one case where a literal `[]` would be
+    A :class:`list` declares its own empty default, so a declaration never has to
+    write :obj:`default_factory` for the one case where a literal ``[]`` would be
     wrong.
     """
     if spec.default in {None, MISSING} and typing.get_origin(_unwrapped(annotation)) is list:
@@ -279,10 +279,10 @@ def _declared_default(spec: Spec, annotation: Any) -> Any:
 
 
 def _unwrapped(annotation: Any) -> Any:
-    """*annotation* with `| None` and a `type X = ...` alias taken off.
+    """*annotation* with ``| None`` and a ``type X = ...`` alias taken off.
 
-    `get_origin` says nothing about what an alias stands for, so ekn's
-    `type LogLevel = Literal[...]` got no `choices` without the first branch.
+    :func:`get_origin` says nothing about what an alias stands for, so ekn's
+    ``type LogLevel = Literal[...]`` got no ``choices`` without the first branch.
     """
     if isinstance(annotation, typing.TypeAliasType):
         return _unwrapped(annotation.__value__)
@@ -294,13 +294,13 @@ def _unwrapped(annotation: Any) -> Any:
 
 
 def _converted(annotation: Any) -> type | None:
-    """The `type=` argparse needs for *annotation*, or `None` to leave it alone.
+    """The ``type=`` argparse needs for *annotation*, or ``None`` to leave it alone.
 
     **argparse hands back a string unless it is told otherwise.** Without this,
-    `--limit 20` reached `rapidfuzz` as `"20"` and it answered `TypeError: an
-    integer is required`, six frames away from the declaration that says `int`.
+    ``--limit 20`` reached :mod:`rapidfuzz` as ``"20"`` and it answered ``TypeError: an
+    integer is required``, six frames away from the declaration that says :class:`int`.
 
-    A `list[Path]` answers `Path`: argparse applies `type` to each value it
+    A ``list[Path]`` answers ``Path``: argparse applies ``type`` to each value it
     collects, so a repeated option and a repeated positional convert the same
     way a single one does.
     """
@@ -309,9 +309,9 @@ def _converted(annotation: Any) -> type | None:
 
 
 def _element(annotation: Any) -> Any:
-    """*annotation* with `| None` and a `list[...]` wrapper taken off.
+    """*annotation* with ``| None`` and a ``list[...]`` wrapper taken off.
 
-    argparse applies `type` and `choices` to each value it collects, so a
+    argparse applies ``type`` and ``choices`` to each value it collects, so a
     repeated option and a single one answer the same question about what one
     value is.
     """
@@ -323,16 +323,16 @@ def _element(annotation: Any) -> Any:
 
 
 def _choices(annotation: Any) -> tuple[Any, ...] | None:
-    """The `choices=` argparse needs for *annotation*, or `None` for none.
+    """The ``choices=`` argparse needs for *annotation*, or ``None`` for none.
 
-    **A `Literal` says the set of words, so the parser checks it and the shell
+    **A :obj:`Literal` says the set of words, so the parser checks it and the shell
     offers it.** Without this, a declaration wrote the words a second time in
-    its help text and nothing checked them: `pynix` lists the eight verbosity
-    names in prose and accepts any string. `easykubenix` reads
-    `Literal["yaml11", "yaml12"]` and gets both for free.
+    its help text and nothing checked them: :mod:`pynix` lists the eight verbosity
+    names in prose and accepts any string. :mod:`easykubenix` reads
+    ``Literal["yaml11", "yaml12"]`` and gets both for free.
 
-    A `Literal` is not in `_CONVERTED`, so an option that has choices never
-    also gets a `type`.
+    A :obj:`Literal` is not in :data:`_CONVERTED`, so an option that has choices never
+    also gets a ``type``.
     """
     inner = _element(annotation)
     return typing.get_args(inner) if typing.get_origin(inner) is typing.Literal else None
@@ -341,21 +341,21 @@ def _choices(annotation: Any) -> tuple[Any, ...] | None:
 def option_flags(field: str, spec: Spec) -> list[str]:
     """The flag spellings of *field*, longest first, as argparse wants them.
 
-    Public, and for the same reason as `command_name`:
-    `docs/_generate_pynix_reference.py` has to spell an option the same way the
+    Public, and for the same reason as :func:`command_name`:
+    ``docs/_generate_pynix_reference.py`` has to spell an option the same way the
     parser does. It spelled one itself until this function grew the rule below,
-    and then rendered `--from-` for a flag the parser calls `--from`.
+    and then rendered ``--from-`` for a flag the parser calls ``--from``.
 
     **One trailing underscore is dropped, so a flag can carry a name that
-    Python reserves.** `--from` is the name `nix copy` gives its source store,
-    and `from` is a keyword, so no class attribute can hold it. A field called
-    `from_` spells the flag `--from` and keeps the attribute `from_`, which is
-    the convention PEP 8 already gives for this case. `--class`, `--import` and
-    `--lambda` are the same problem in another program.
+    Python reserves.** ``--from`` is the name ``nix copy`` gives its source store,
+    and ``from`` is a keyword, so no class attribute can hold it. A field called
+    ``from_`` spells the flag ``--from`` and keeps the attribute ``from_``, which is
+    the convention PEP 8 already gives for this case. ``--class``, ``--import`` and
+    ``--lambda`` are the same problem in another program.
 
-    `_add` passes `dest=field` for every option, so the attribute keeps the
+    :func:`_add` passes ``dest=field`` for every option, so the attribute keeps the
     underscore that the flag drops. Without that, argparse would name the
-    attribute after the flag and `Command.__init__` would never see the value.
+    attribute after the flag and :meth:`Command.__init__` would never see the value.
     """
     flags = ["--" + field.removesuffix("_").replace("_", "-")]
     if spec.short is not None:
@@ -363,8 +363,8 @@ def option_flags(field: str, spec: Spec) -> list[str]:
     return flags
 
 
-#: Where `_Remainder` records which field took the rest of the line. The
-#: underscore keeps it out of what `dispatch` hands the command.
+#: Where :class:`_Remainder` records which field took the rest of the line. The
+#: underscore keeps it out of what :func:`dispatch` hands the command.
 _REMAINDER_FIELD = "_remainder_field"
 
 
@@ -386,7 +386,7 @@ class _Remainder(argparse.Action):
 class _AppendTuple(argparse.Action):
     """Append the values of one use as a tuple.
 
-    argparse's own `append` with `nargs` appends a list, and the field
+    argparse's own ``append`` with ``nargs`` appends a list, and the field
     declares a tuple.
     """
 
@@ -424,19 +424,19 @@ def parse_args(
     *,
     extend: Callable[[Sequence[argparse.ArgumentParser]], None] | None = None,
 ) -> argparse.Namespace:
-    """`parser.parse_args(argv)`, and a `--` after a remainder option reaches it.
+    """``parser.parse_args(argv)``, and a ``--`` after a remainder option reaches it.
 
     *extend* adds options that cost too much to declare on every start: it
     runs only when a first parse leaves an option over, gets the parsers of the
     commands that the parse reached, and the line is parsed again. pynix adds
     Nix's per-setting flags so, and a start that names none never loads them.
 
-    argparse stops an option's `REMAINDER` at `--`, by design, and calls the
-    rest unrecognized. So `--command git log -- file` would fail. The rest is
-    still in order in what `parse_known_args` leaves over, `--` included, so
+    argparse stops an option's ``REMAINDER`` at ``--``, by design, and calls the
+    rest unrecognized. So ``--command git log -- file`` would fail. The rest is
+    still in order in what :meth:`parse_known_args` leaves over, ``--`` included, so
     it goes back on the end of the field. The leftovers must start with that
-    `--`: anything else is an unknown argument from before the remainder, and
-    fails as `parse_args` fails.
+    ``--``: anything else is an unknown argument from before the remainder, and
+    fails as :func:`parse_args` fails.
     """
     if extend is not None and any(
         extra.startswith("--") and extra != "--" for extra in parser.parse_known_args(argv)[1]
@@ -480,8 +480,8 @@ def _positional_kwargs(spec: Spec, *, repeated: bool) -> dict[str, Any]:
 def _option_kwargs(field: str, spec: Spec, inner: Any, *, repeated: bool) -> dict[str, Any]:
     """The same, for an option.
 
-    **`SUPPRESS`, for every one.** An option the caller did not name is then
-    absent from the namespace, and `Command.__init__` fills it from the
+    :data:`argparse.SUPPRESS`, for every one. An option the caller did not name is then
+    absent from the namespace, and :meth:`Command.__init__` fills it from the
     declaration. That is one rule for the ordinary options and the
     configuration-backed ones together.
     """
@@ -511,15 +511,15 @@ def _option_kwargs(field: str, spec: Spec, inner: Any, *, repeated: bool) -> dic
 def _add(parser: argparse.ArgumentParser, field: str, spec: Spec, annotation: Any) -> None:
     """Add one declared option or positional to *parser*.
 
-    **`type` and `choices` are decided once, above the split.** A positional
-    got neither until issue #222 made this layer a library: every `pos()` in
-    `pynix` is a `str`, so the fault was latent there, and `easykubenix` has
-    three `Path` positionals and hit it.
+    ``type`` and ``choices`` are decided once, above the split. A positional
+    got neither until issue #222 made this layer a library: every :func:`pos` in
+    :mod:`pynix` is a :class:`str`, so the fault was latent there, and :mod:`easykubenix` has
+    three :class:`Path` positionals and hit it.
 
-    No guard for a flag on either one, and none is needed: `bool` is in
-    neither `_CONVERTED` nor a `Literal`, so both helpers answer `None` for
-    one. A `type` beside `store_true` or `BooleanOptionalAction` is an
-    argparse error, and `test_a_flag_is_not_given_a_type` keeps that true.
+    No guard for a flag on either one, and none is needed: :class:`bool` is in
+    neither :data:`_CONVERTED` nor a :obj:`Literal`, so both helpers answer ``None`` for
+    one. A ``type`` beside ``store_true`` or ``BooleanOptionalAction`` is an
+    argparse error, and ``test_a_flag_is_not_given_a_type`` keeps that true.
     """
     if spec.collects:
         for collected in spec.collects:
@@ -556,7 +556,7 @@ def _add(parser: argparse.ArgumentParser, field: str, spec: Spec, annotation: An
 def command_name(command: type[Command]) -> str:
     """The name of *command* on the command line.
 
-    Public, because `docs/_generate_pynix_reference.py` has to spell a command
+    Public, because ``docs/_generate_pynix_reference.py`` has to spell a command
     the same way the parser does.
     """
     if command.cli_name:
@@ -684,12 +684,12 @@ def build_parser(root: type[Command]) -> argparse.ArgumentParser:
     return parser
 
 
-#: Names that argcomplete must not offer. `-h` and `--help` are argparse's own
+#: Names that argcomplete must not offer. ``-h`` and ``--help`` are argparse's own
 #: and are noise beside the real candidates.
 _NOT_OFFERED: typing.Final = ("-h", "--help")
 
 #: A candidate that ends in one of these takes no space after it, because the
-#: word goes on. argcomplete's own three, and `.`, after which an attribute
+#: word goes on. argcomplete's own three, and ``.``, after which an attribute
 #: path goes on.
 CONTINUATION_CHARS: typing.Final = "=/:."
 
@@ -720,31 +720,31 @@ def complete(parser: argparse.ArgumentParser) -> None:
 
 
 def _let_a_hash_stay_in_the_line() -> None:
-    """Stop argcomplete reading a `#` as the start of a comment.
+    """Stop argcomplete reading a ``#`` as the start of a comment.
 
     **A command line is not a script, and no part of one is a comment.**
-    argcomplete lexes the line with a vendored `shlex` whose `commenters` is
-    `#`, and `argcomplete.lexers.split_line` never clears it. So everything
-    from the first `#` is dropped, and `pynix build --file .#hello --at<TAB>`
-    completed an empty word and offered every option of `pynix build`:
+    argcomplete lexes the line with a vendored :mod:`shlex` whose :attr:`commenters` is
+    ``#``, and :func:`argcomplete.lexers.split_line` never clears it. So everything
+    from the first ``#`` is dropped, and ``pynix build --file .#hello --at<TAB>``
+    completed an empty word and offered every option of ``pynix build``::
 
         >>> split_line("pynix build --file .#hello --at", 31)
         ('', '', '', ['pynix', 'build', '--file', '.'], None)
 
-    No shell reads it that way. bash treats `#` as a comment only at the start
-    of a word, `fish -c 'echo a#b'` prints `a#b`, and `#` is in no
-    `COMP_WORDBREAKS`. A flake reference is the shape a Nix program is typed
+    No shell reads it that way. bash treats ``#`` as a comment only at the start
+    of a word, ``fish -c 'echo a#b'`` prints ``a#b``, and ``#`` is in no
+    ``COMP_WORDBREAKS``. A flake reference is the shape a Nix program is typed
     with most, so this is not a corner. Issue #221.
 
     **Here, and not as a patch of the package.** The patch was one
-    substitution and it was measured to cost far more: `argcomplete` is a
-    dependency of `datamodel-code-generator`, whose test closure is
-    `httpx2`, `elasticsearch`, `ipython`, `prance` and more. Overriding
-    `argcomplete` rebuilt every one of them, and `httpx2` fails its own suite
+    substitution and it was measured to cost far more: :mod:`argcomplete` is a
+    dependency of ``datamodel-code-generator``, whose test closure is
+    :mod:`httpx2`, :mod:`elasticsearch`, :mod:`ipython`, :mod:`prance` and more. Overriding
+    :mod:`argcomplete` rebuilt every one of them, and :mod:`httpx2` fails its own suite
     on macOS. This is the cheapest place that reaches only this program.
 
     **TODO: report this upstream, and then delete these lines.** The fix
-    there is one line in `split_line` itself::
+    there is one line in :func:`split_line` itself::
 
         lexer.commenters = ""
 
@@ -753,7 +753,7 @@ def _let_a_hash_stay_in_the_line() -> None:
     files it, every program that completes a flake reference has to install
     this correction for itself, and each of them meets the defect first.
 
-    `split_line` builds the lexer itself, so there is no argument to pass. It
+    :func:`split_line` builds the lexer itself, so there is no argument to pass. It
     reads the class off the module at call time, which is what makes a
     subclass enough.
     """
@@ -808,8 +808,8 @@ _speed_up_gettext()
 def dispatch(parser: argparse.ArgumentParser, namespace: argparse.Namespace) -> Command:
     """The command the caller named, built from what they typed.
 
-    A caller who names a group and stops -- `pynix store` -- has named no
-    command that runs, and argparse leaves `_command` unset. That is a request
+    A caller who names a group and stops -- ``pynix store`` -- has named no
+    command that runs, and argparse leaves ``_command`` unset. That is a request
     for help, and the help of the group is the answer.
     """
     values = {name: value for name, value in vars(namespace).items() if not name.startswith("_")}

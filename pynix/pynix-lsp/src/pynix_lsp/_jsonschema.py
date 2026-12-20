@@ -54,7 +54,7 @@ class _RawError:
     ``jsonschema`` ships no ``py.typed`` marker, so every attribute access on
     a raw ``ValidationError`` resolves to ``Unknown`` under this repo's
     strict type-check config. Extracting them here, once, via explicit
-    ``cast``s (not a blanket suppression) means every other function in this
+    ``cast``\\ s (not a blanket suppression) means every other function in this
     module works against ordinary, fully-typed values.
     """
 

@@ -1,7 +1,7 @@
 """Per-file evaluation context for pynix's Nix language server.
 
 A file opts in to real evaluation with one or more header comments near its
-top:
+top::
 
     # pynix-lsp: cfg = (import ./flake.nix).nixosConfigurations.myhost.config.services.foo
     # pynix-lsp: options = (import ./flake.nix).nixosConfigurations.myhost.options.services.foo

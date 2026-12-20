@@ -1,7 +1,7 @@
 """terranix-specific inference for pynix's language server.
 
-`terranix <https://github.com/terranix/terranix>`_ renders Nix modules into a
-Terraform/OpenTofu ``config.tf.json``. A file opts in with one directive:
+`terranix <https://github.com/terranix/terranix>`__ renders Nix modules into a
+Terraform/OpenTofu ``config.tf.json``. A file opts in with one directive::
 
     # pynix-lsp: terranixEntry = import ./default.nix { }
 

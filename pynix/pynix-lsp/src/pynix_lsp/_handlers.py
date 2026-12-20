@@ -232,7 +232,7 @@ async def _warm_module_args(context: FileContext, source: str) -> None:
     "completion just doesn't seem to fire" symptom -- a real editor's
     completion popup has nowhere near an 8s patience budget.
 
-    Can race a fast did_open -> did_close (this file's `EvalSession` may
+    Can race a fast did_open -> did_close (this file's :class:`EvalSession` may
     already be released -- and, if this was the last file sharing it,
     closed -- by the time this finishes); caught broadly and logged at
     debug level rather than left to bubble up as an unhandled task
