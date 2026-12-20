@@ -4,6 +4,9 @@ One repository that holds fourteen projects, and the organisation's `.github`
 repository. A change that crosses two of them
 lands in one commit, and one lock pins everything they use from outside.
 
+[nixidae.org](https://nixidae.org/) introduces the projects and holds the
+documentation of each one.
+
 | directory | what it is |
 | --- | --- |
 | `pynix` | A Nix CLI in Python, and the libraries it is built from |
