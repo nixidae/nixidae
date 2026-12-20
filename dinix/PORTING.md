@@ -1,4 +1,6 @@
-# Before porting: is it already a modular service?
+# Porting a service to dinix
+
+## Before porting: is it already a modular service?
 
 [Modular Services](https://nixos.org/manual/nixos/unstable/#modular-services)
 are nixpkgs' portable service modules — a module says what to run without
@@ -31,7 +33,7 @@ kept ours: a `php.ini` of one's own, and a pool socket under the state
 directory. A path inside a generated configuration file is fixed when the file
 is generated, so it cannot be relocatable.
 
-# Porting a service from services-flake or devenv
+## From services-flake or devenv
 
 Two libraries of service modules, and the same port works from either:
 
