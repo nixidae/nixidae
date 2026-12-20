@@ -2,52 +2,52 @@
 Declaration -> nanobind C++.
 
 The one backend, and the reason the declaration exists. It reads a
-class off the typed model (`ir.ClassModel`) and writes one C++
+class off the typed model (:class:`ir.ClassModel`) and writes one C++
 function. The declaration is not C++
 and does not know it is being turned into any: an emitter reads it,
 and the declaration never learns which one.
 
-## Why a targeted emitter works where a general one does not
+**Why a targeted emitter works where a general one does not**
 
-`cgen` is the only real "C++ AST from Python" library, and it models
-DECLARATIONS: `Struct`, `FunctionDeclaration`, `Template`. Its
-expressions are strings - `Statement(text: str)`. A nanobind module
+:mod:`cgen` is the only real "C++ AST from Python" library, and it models
+DECLARATIONS: :class:`Struct`, :class:`FunctionDeclaration`, :class:`Template`. Its
+expressions are strings - ``Statement(text: str)``. A nanobind module
 body is almost entirely one expression, so cgen hands back structure
 for the part we do not need and strings for the part we do.
 
 The way out is not a better C++ library. It is a smaller target.
 Across nanopynix's 6,600 hand-written lines, 231 bindings use three
-shapes - `.def`, `.def_prop_ro`, `.def_ro` - and not one lambda
+shapes - ``.def``, ``.def_prop_ro``, ``.def_ro`` - and not one lambda
 captures anything. That is a vocabulary small enough to give every
 shape a named builder.
 
-## It emits what is CORRECT, not what was written first
+**It emits what is CORRECT, not what was written first**
 
 The emitter does not copy the usual hand-written binding. Where the two
 disagree and this emitter is right, it keeps its own answer. Three
 such places, each verified rather than assumed:
 
-**`nb::is_operator()` on every comparison.** Without it a failed
+``nb::is_operator()`` on every comparison. Without it a failed
 overload raises TypeError; with it, nanobind returns NotImplemented
-(`src/nb_func.cpp:530`). So without it `sp == None` raises, which
-breaks `in`, `==` against None, and any generic code that compares
+(``src/nb_func.cpp:530``). So without it ``sp == None`` raises, which
+breaks ``in``, ``==`` against None, and any generic code that compares
 values of mixed type. Verified against the built module.
 
-**Ordering, when the declaration asks for it.** `nix::StorePath`
-defaults `operator<=>` upstream, so `sorted(paths)` should work.
-`COMPARISONS` binds `__lt__` and the other orderings when the
+**Ordering, when the declaration asks for it.** ``nix::StorePath``
+defaults ``operator<=>`` upstream, so ``sorted(paths)`` should work.
+:data:`COMPARISONS` binds :meth:`__lt__` and the other orderings when the
 declaration asks for order.
 
 **A view returns by pointer, not through a lambda.** With
-`<nanobind/stl/string_view.h>` the caster copies into a Python str
-(`PyUnicode_FromStringAndSize`), which is the same copy a hand-written
-`std::string(...)` makes - so the lambda buys nothing and hides the
+``<nanobind/stl/string_view.h>`` the caster copies into a Python str
+(``PyUnicode_FromStringAndSize``), which is the same copy a hand-written
+``std::string(...)`` makes - so the lambda buys nothing and hides the
 method behind a closure.
 
-## What it refuses
+**What it refuses**
 
 A shape it cannot derive stops with a reason. The escape hatch is a
-method's `Cxx` body, counted and printed, because a hatch nobody
+method's :class:`Cxx` body, counted and printed, because a hatch nobody
 measures becomes the place the real code lives. C++ no method owns
 goes in a helper the declaration names.
 """
@@ -86,11 +86,11 @@ def _doc(text: str) -> str:
     """One docstring, as the C++ string literal that carries it.
 
     Flattened to a line, however the declaration wrapped it: a C++
-    literal has no continuation and gluing two is noise. `help()`
+    literal has no continuation and gluing two is noise. :func:`help`
     rewraps anyway.
 
     Empty for a declaration that wrote none, and the caller emits
-    nothing rather than an empty literal - a `__doc__` of None says
+    nothing rather than an empty literal - a :attr:`__doc__` of None says
     "undocumented" where "" says "documented as nothing"."""
     if not text or not text.strip():
         return ""
@@ -122,12 +122,12 @@ def _sites(
     walk would be the same list written twice: the includes need
     every type's caster, and the conversions need every union.
 
-    A parameter comes with its `ParamModel`, because a container that
+    A parameter comes with its :class:`ParamModel`, because a container that
     reads None arrives as an optional and only the parameter says so.
     A return yields None in its place.
 
     A free function belongs to no class, so its types reach a caller
-    of this only from the last loop - and `open_store` is the one
+    of this only from the last loop - and :func:`open_store` is the one
     that brings <nanobind/stl/shared_ptr.h> in.
     """
     for cls in classes:
@@ -148,7 +148,7 @@ _LINE_RESET = "#line HUGGORM_RESET"
 
 
 def _carried(body: Body, depth: int) -> list[str]:
-    """A declaration's C++ body, indented, between `#line` directives.
+    """A declaration's C++ body, indented, between ``#line`` directives.
 
     The compiler then reports an error in a body at the declaration's
     own file and line."""
@@ -161,9 +161,9 @@ def _carried(body: Body, depth: int) -> list[str]:
 
 def _released_bytes(fn: ir.FunctionModel, body: Body) -> list[str]:
     """A free function's body that waits and answers bytes. The body runs
-    with the GIL released and answers what the bytes hold; `to_bytes`
+    with the GIL released and answers what the bytes hold; ``to_bytes``
     builds them after, with the GIL held. A call guard would build them
-    without it, and an `nb::bytes` built so corrupts the interpreter."""
+    without it, and an ``nb::bytes`` built so corrupts the interpreter."""
     t = fn.returns
     if t is None or not (t.is_bytes or t.bytes_list):
         spelled = t.spelling if t is not None else "None"
@@ -182,7 +182,7 @@ def _released_bytes(fn: ir.FunctionModel, body: Body) -> list[str]:
 
 
 def placed_lines(text: str, name: str) -> str:
-    """`text` with each body's end marker numbered as line of `name`."""
+    """*text* with each body's end marker numbered as line of *name*."""
     lines = text.splitlines()
     for i, ln in enumerate(lines):
         if ln == _LINE_RESET:
@@ -192,8 +192,8 @@ def placed_lines(text: str, name: str) -> str:
 
 
 def _settles(cls: ir.ClassModel) -> bool:
-    """Whether every call on `cls` waits for its state's writes. See
-    `Emitter._settled`."""
+    """Whether every call on *cls* waits for its state's writes. See
+    :meth:`Emitter._settled`."""
     return cls.threading is Threading.AFFINE
 
 
@@ -201,8 +201,8 @@ def waits(cls: ir.ClassModel, m: ir.MethodModel | ir.FunctionModel) -> bool:
     """Whether this call can block, and so needs the GIL released.
 
     The class states the general case and a method overrides it in
-    either direction - `@blocks` on a class that mostly does not,
-    `@instant` on one that mostly does. Releasing the GIL is not free:
+    either direction - ``@blocks`` on a class that mostly does not,
+    ``@instant`` on one that mostly does. Releasing the GIL is not free:
     it costs two thread-state transitions, so doing it around a read
     of a string already in memory is a loss."""
     if m.instant:
@@ -213,13 +213,13 @@ def waits(cls: ir.ClassModel, m: ir.MethodModel | ir.FunctionModel) -> bool:
 def words_from_word(cls: ir.EnumModel) -> list[str]:
     """A word going TO an enum upstream gives no parser for.
 
-    `nix::BuildMode` has none, and it has no rendering either: it
+    ``nix::BuildMode`` has none, and it has no rendering either: it
     crosses Nix's own worker protocol as an integer, so the words
-    `normal`, `repair` and `check` are this binding's and not
+    ``normal``, ``repair`` and ``check`` are this binding's and not
     upstream's. There is nothing to hand the string to, so the
     mapping is written here.
 
-    ONLY when `parsed_by` is empty. Where upstream has a parser, that
+    ONLY when :attr:`parsed_by` is empty. Where upstream has a parser, that
     parser is the one to call - it is the only thing that knows a
     word is behind an experimental feature, and a second mapping
     beside it would be the same list twice.
@@ -227,11 +227,11 @@ def words_from_word(cls: ir.EnumModel) -> list[str]:
     A chain rather than a switch, because C++ cannot switch on a
     string. So this direction has NO exhaustiveness check, and it
     does not need one: it names every enumerator, which catches a
-    rename, and `as_word` beside it is the switch that catches an
+    rename, and ``as_word`` beside it is the switch that catches an
     addition.
 
     The refusal is spelled the way upstream spells its own -
-    `parseHashAlgo` throws UsageError and lists the words it takes -
+    ``parseHashAlgo`` throws UsageError and lists the words it takes -
     so a caller who mistypes gets the same shape of answer wherever
     the word came from."""
     enum = cls.cxx
@@ -251,12 +251,12 @@ def words_from_word(cls: ir.EnumModel) -> list[str]:
 def words_checked(cls: ir.EnumModel) -> list[str]:
     """A word going to C++ that has no enum and no parser for it.
 
-    `KeyType` on NixOS/nix: Determinate Nix has five key types and
+    :class:`KeyType` on NixOS/nix: Determinate Nix has five key types and
     upstream has one, so the vocabulary exists on every Nix and a
     caller asks each the same question. With nothing upstream to hand
     the word to, a body that ignores it would turn an unknown word
     into the one key type silently. So the word comes through here,
-    and the refusal is `from_word`'s."""
+    and the refusal is ``from_word``'s."""
     if cls.cxx is not None or cls.parsed_by:
         raise TypeError(f"{cls.name}: a checked word is for a vocabulary with no C++ enum and no parser")
     out = [
@@ -273,7 +273,7 @@ def _refuse_word(cls: ir.EnumModel) -> list[str]:
     """The end of a word check: the refusal, and the closing brace.
 
     The format is a literal at the throw: Nix 2.37 checks it at compile
-    time (`FormatString`, consteval), which a literal passed on through
+    time (``FormatString``, consteval), which a literal passed on through
     a helper's parameter is not."""
     listed = ", ".join(f"'{w.value}'" for w in cls.members)
     return [
@@ -289,7 +289,7 @@ def _refuse_word(cls: ir.EnumModel) -> list[str]:
 
 def _wrong_arm(owner: str, hold: str, expected: str) -> str:
     """Nix's own refusal of a value of the wrong type, which the
-    holder's `wrong_arm` throws."""
+    holder's ``wrong_arm`` throws."""
     return f"{owner}.wrong_arm({expected}, *{owner}.{hold});"
 
 
@@ -299,15 +299,15 @@ def _render(cls: ir.ClassModel, accessor: str) -> str:
     Through the PYTHON object, like the repr and the hash beside it,
     and for the same reason those are: the accessor comes back as
     whatever its own binding hands over, so this never has to know
-    what it IS. `nb::str` then asks that object to render itself, so a
+    what it IS. ``nb::str`` then asks that object to render itself, so a
     part that is a StorePath prints as a StorePath without a line here
     saying so.
 
-    It used to spell the C++ - `self.path`, or `self.to_string()` for
+    It used to spell the C++ - ``self.path``, or ``self.to_string()`` for
     a method - which held while every accessor bound a member or a
     no-argument call and stopped at the first hatched one:
-    `nix::Hash::to_string` takes a format and a flag, so the emitted
-    `self.to_string()` did not compile. The declaration's `to_string`
+    ``nix::Hash::to_string`` takes a format and a flag, so the emitted
+    ``self.to_string()`` did not compile. The declaration's ``to_string``
     is the BOUND one, and this is how to reach it."""
     return f'nb::str(h.attr("{accessor}")())'
 
@@ -315,10 +315,10 @@ def _render(cls: ir.ClassModel, accessor: str) -> str:
 def _value_semantics(cls: ir.ClassModel) -> list[str]:
     """What a wire value owes Python, in nanobind's spelling.
 
-    All of it from `@wire_value` and `@binding`, so a value prints and
+    All of it from ``@wire_value`` and ``@binding``, so a value prints and
     compares as the thing it IS without a second declaration saying so.
 
-    Every comparison carries `nb::is_operator()`. That is not a style
+    Every comparison carries ``nb::is_operator()``. That is not a style
     choice: without it, comparing against an unrelated type raises
     TypeError where Python's protocol wants NotImplemented."""
     obj = SELF
@@ -374,16 +374,16 @@ RUNTIME_HEADER = "huggorm_runtime.hpp"
 
 
 def runtime_include(package: str) -> str:
-    """The name every unit includes `RUNTIME_HEADER` by."""
+    """The name every unit includes :data:`RUNTIME_HEADER` by."""
     return f"{package}/{RUNTIME_HEADER}" if package else RUNTIME_HEADER
 
 
 def records_include(module: str, package: str) -> str:
     """The name a unit includes a module's records header by.
 
-    Named for the package, as `huggorm_decl/cpp/...` is, because a
-    hand-written helper includes one too: `cpp/logging.hpp` holds a
-    `huggorm::ErrorInfo` that `decl/path.py` declares."""
+    Named for the package, as ``huggorm_decl/cpp/...`` is, because a
+    hand-written helper includes one too: ``cpp/logging.hpp`` holds a
+    ``huggorm::ErrorInfo`` that ``decl/path.py`` declares."""
     name = f"{module}_records.hpp"
     return f"{package}/{name}" if package else name
 
@@ -392,7 +392,7 @@ def records_header(unit: ir.ModuleModel, package: str, model: ir.Model) -> str |
     """The header a module's records are emitted into, or None.
 
     A HEADER, not the unit, because a record is a C++ type another unit
-    can name: `eval`'s `LogRecord` holds `path`'s `ErrorInfo`. A struct
+    can name: ``eval``'s ``LogRecord`` holds ``path``'s ``ErrorInfo``. A struct
     emitted into its own unit is visible nowhere else (nixidae/nixidae#640)."""
     values = [c for c in unit.bindable() if c.is_value]
     if not values:
@@ -416,7 +416,7 @@ def _unhashable(t: ir.TypeRef) -> bool:
     """Whether this part holds a list or a dict at any depth.
 
     Python hashes neither, so the value's hash reads such a part
-    through `hashable`."""
+    through ``hashable``."""
     return any(n.origin in (ir.Origin.LIST, ir.Origin.DICT) for n in _nodes(t))
 
 
@@ -432,18 +432,18 @@ def _nodes(t: ir.TypeRef | None) -> Iterator[ir.TypeRef]:
 def words_conversion(cls: ir.EnumModel) -> list[str]:
     """One vocabulary coming BACK from C++, as the switch that checks it.
 
-    The direction `parsed_by` does not have. A word going to libstore
+    The direction :attr:`parsed_by` does not have. A word going to libstore
     is a string upstream parses; a word coming back is an enumerator,
     and something has to say which word it is.
 
-    That something is a SWITCH WITH NO `default`, and the missing
-    `default` is the point rather than a style. With `-Werror=switch`
+    That something is a SWITCH WITH NO ``default``, and the missing
+    ``default`` is the point rather than a style. With ``-Werror=switch``
     the compiler refuses to build the day upstream adds an
-    enumerator, and naming `nix::HashAlgorithm::MD5` refuses the day
+    enumerator, and naming ``nix::HashAlgorithm::MD5`` refuses the day
     upstream removes or renames one. Both were measured before this
     was written (nixidae/nixidae#607).
 
-    Not upstream's own `printHashAlgo`. It would render correctly and
+    Not upstream's own ``printHashAlgo``. It would render correctly and
     check nothing, and the words this repo publishes would drift from
     the enum with no diagnostic. The suite closes the other half: it
     round-trips every declared word through upstream's parser and back
@@ -451,7 +451,7 @@ def words_conversion(cls: ir.EnumModel) -> list[str]:
 
     The throw past the switch is unreachable and a compiler still
     wants it: every enumerator returns above, and control falling off
-    the end of a non-void function is what `-Wreturn-type` is for."""
+    the end of a non-void function is what ``-Wreturn-type`` is for."""
     if cls.numeric:
         return numbers_conversion(cls)
     enum = cls.cxx
@@ -468,7 +468,7 @@ def words_conversion(cls: ir.EnumModel) -> list[str]:
 
 
 def conversion_signature(cls: ir.EnumModel) -> str:
-    """The read-back conversion's signature. `generate` looks for it in
+    """The read-back conversion's signature. :func:`generate` looks for it in
     every unit, so an enum-backed vocabulary no unit converts is an
     error rather than a check that never ran."""
     enum = cls.cxx
@@ -488,12 +488,12 @@ def numbers_conversion(cls: ir.EnumModel) -> list[str]:
     """An IntEnum vocabulary, checked against the C++ enum it copies.
 
     Two checks, because a number can be wrong in two ways. A
-    `static_assert` per member refuses a value that differs from
-    upstream's. The switch with no `default` refuses the day upstream
-    adds an enumerator, as `words_conversion`'s does.
+    ``static_assert`` per member refuses a value that differs from
+    upstream's. The switch with no ``default`` refuses the day upstream
+    adds an enumerator, as :func:`words_conversion`'s does.
 
-    The cast is not optional. `nix::Verbosity` is a plain enum in 2.34
-    and an `enum class` in 2.36, and only a cast compares both with an
+    The cast is not optional. ``nix::Verbosity`` is a plain enum in 2.34
+    and an ``enum class`` in 2.36, and only a cast compares both with an
     integer."""
     enum = cls.cxx
     assert enum is not None
@@ -514,12 +514,12 @@ def _is_bare(cls: ir.UnionModel) -> bool:
 
 def _arms_type(cls: ir.UnionModel) -> str:
     """A union as the std::variant of the arms PYTHON has: what the
-    caster casts through, and what `from_arms` takes."""
+    caster casts through, and what ``from_arms`` takes."""
     return f"std::variant<{', '.join(a.cxx for a in cls.arms)}>"
 
 
 def _read(alt: ir.Alternative, held: str) -> str:
-    """The arm Python has, from `held`: the alternative the union holds."""
+    """The arm Python has, from *held*: the alternative the union holds."""
     if alt.read:
         return f"[](const auto & v) {{ {alt.read} }}({held})"
     if alt.member:
@@ -528,7 +528,7 @@ def _read(alt: ir.Alternative, held: str) -> str:
 
 
 def _write(alt: ir.Alternative, arm: str) -> str:
-    """The alternative the union holds, from `arm`: the arm Python has."""
+    """The alternative the union holds, from *arm*: the arm Python has."""
     if alt.write:
         return f"[](const auto & v) {{ {alt.write} }}({arm})"
     if alt.member:
@@ -543,7 +543,7 @@ FROM_PARTS_DOC = "Wire-deserialization helper (private, never surfaced)."
 def wire_fields(cls: ir.ClassModel) -> list[tuple[str, ir.TypeRef, str]]:
     """What this value is made of, as (name, type, how to read).
 
-    The third element is a Python expression on a handle called `h`,
+    The third element is a Python expression on a handle called ``h``,
     which is how one line covers a str, a store path and a list of
     them: the part comes back as whatever its own binding hands over,
     so nothing here knows what a part IS."""
@@ -561,10 +561,10 @@ PARTS_DOC = "Wire-serialization helper (private): one value per _wire_fields ent
 
 
 def _round_trip(cls: ir.ClassModel) -> list[str]:
-    """`_parts`, the half of the wire round trip that is a method.
+    """:meth:`_parts`, the half of the wire round trip that is a method.
 
-    The other half is `_from_parts`, and it needs no code at all: see
-    `markers`.
+    The other half is :meth:`_from_parts`, and it needs no code at all: see
+    :func:`markers`.
 
     Through the PYTHON object, like the repr and the hash beside it.
     A part of any bound type comes back as whatever that type's own
@@ -585,8 +585,8 @@ def _round_trip(cls: ir.ClassModel) -> list[str]:
 def markers(cls: ir.ClassModel) -> list[str]:
     """The class attributes the runtime reads off a compiled object.
 
-    `_copied`, which `unwrap_arg` reads to copy a value rather than hand
-    over a handle, and `_from_parts` for a constructed value. Every
+    :attr:`_copied`, which :func:`unwrap_arg` reads to copy a value rather than hand
+    over a handle, and :meth:`_from_parts` for a constructed value. Every
     other fact about a class reaches the layers above through the
     model, not through the compiled class."""
     # Written for every class, False included. False (a proxy) is the
@@ -615,7 +615,7 @@ def markers(cls: ir.ClassModel) -> list[str]:
 
 
 def _virtuals(cls: ir.ClassModel) -> tuple[ir.MethodModel, ...]:
-    """The methods a Python subclass may override (`@virtual`)."""
+    """The methods a Python subclass may override (``@virtual``)."""
     return tuple(m for m in cls.bound if m.virtual)
 
 
@@ -629,7 +629,7 @@ def _enum(t: ir.TypeRef) -> tuple[str, str]:
 
 
 def _word_map_cxx(t: ir.TypeRef) -> str:
-    """The C++ map a `dict[K, W]` answer is: the enum, maybe absent."""
+    """The C++ map a ``dict[K, W]`` answer is: the enum, maybe absent."""
     held, _ = _enum(t.inner)
     if t.inner.optional:
         held = _container(t.inner).of(held)
@@ -637,12 +637,12 @@ def _word_map_cxx(t: ir.TypeRef) -> str:
 
 
 def _container(t: ir.TypeRef) -> Cxx:
-    """The `Vec`, `Map` or `Opt` this node is."""
+    """The ``Vec``, ``Map`` or ``Opt`` this node is."""
     return fact(t.spelling, t.spelled)
 
 
 def _parsed_word(name: str, t: ir.TypeRef, parser: str, depth: int) -> list[str]:
-    """The lines that parse `<name>_`, a vocabulary's string or an optional one, into `name`."""
+    """The lines that parse ``<name>_``, a vocabulary's string or an optional one, into *name*."""
     if t.optional:
         return [
             f"{INDENT * depth}{_container(t).of(f'decltype({parser}(*{name}_))')} {name};",
@@ -654,8 +654,8 @@ def _parsed_word(name: str, t: ir.TypeRef, parser: str, depth: int) -> list[str]
 
 def _answer_cxx(m: ir.MethodModel) -> str:
     """A @virtual's C++ return type. A vocabulary is its enum, and bytes
-    are a `std::string`: the C++ side of the trampoline runs without the
-    GIL, and an `nb::bytes` needs it. The trampoline converts at the
+    are a ``std::string``: the C++ side of the trampoline runs without the
+    GIL, and an ``nb::bytes`` needs it. The trampoline converts at the
     boundary."""
     t = m.returns
     match m.answer:
@@ -679,7 +679,7 @@ def _answer_cxx(m: ir.MethodModel) -> str:
 
 
 def _taken(m: ir.MethodModel) -> list[str]:
-    """How the trampoline turns an override's `answer` into the C++
+    """How the trampoline turns an override's ``answer`` into the C++
     return: bytes and a vocabulary convert, and the rest casts."""
     t = m.returns
     match m.answer:
@@ -777,9 +777,9 @@ def _holds_bytes(t: ir.TypeRef | None) -> bool:
 
 
 def _bytes_shapes(where: str, m: ir.MethodModel) -> None:
-    """Refuse a bytes shape `_derived` has no conversion for. Bound as
-    the C++ spells it, a string crosses as `str` where the declaration
-    says `bytes`."""
+    """Refuse a bytes shape :meth:`Emitter._derived` has no conversion for. Bound as
+    the C++ spells it, a string crosses as :class:`str` where the declaration
+    says :class:`bytes`."""
     shapes: list[tuple[str, ir.TypeRef | None, bool]] = [
         (f"parameter {pr.name!r}", pr.type, pr.passes is ir.Passes.BYTES) for pr in m.params
     ]
@@ -796,13 +796,13 @@ def rethrow_as_nix(errors: ir.Errors) -> list[str]:
     the chain is.
 
     A class whose C++ type cannot be built from a message is skipped,
-    and the check is the compiler's, not a list: `EvalError` needs an
+    and the check is the compiler's, not a list: ``EvalError`` needs an
     evaluator. Its Python instance then matches a base further down.
     Anything else rethrows as the Python error it is.
 
-    The check is the throw's own expression. Not `is_constructible_v<E,
-    const char *, std::string>`: Nix 2.37 takes the format as a consteval
-    `FormatString`, which a literal builds and a `const char *` does not,
+    The check is the throw's own expression. Not ``is_constructible_v<E,
+    const char *, std::string>``: Nix 2.37 takes the format as a consteval
+    ``FormatString``, which a literal builds and a ``const char *`` does not,
     so that trait skipped every class and no error reached Nix."""
     out = [
         "#include <type_traits>",
@@ -829,21 +829,21 @@ def rethrow_as_nix(errors: ir.Errors) -> list[str]:
 
 
 def trampoline(cls: ir.ClassModel, model: ir.Model | None = None) -> list[str]:
-    """The C++ subclass that hands `cls`'s virtuals to a Python override
+    """The C++ subclass that hands *cls*'s virtuals to a Python override
     (nixidae/nixidae#621).
 
-    Not `NB_OVERRIDE`: its ticket holds the GIL for the whole scope,
+    Not ``NB_OVERRIDE``: its ticket holds the GIL for the whole scope,
     so the fall-through to the C++ implementation would run under the
     GIL. That implementation may wait on a daemon, or call back into
     Python on another thread, and nanopynix measured both as a stall
     or a deadlock. Here the ticket's scope ends before the base call.
 
-    An override falls through by calling `super()`, whose binding calls
+    An override falls through by calling :func:`super`, whose binding calls
     the C++ implementation non-virtually. A declared Nix error it raises
-    becomes that Nix exception again (`rethrow_as_nix`), so Nix's own
-    catch - `isValidPath` catching `InvalidPath` - sees what it expects.
+    becomes that Nix exception again (:func:`rethrow_as_nix`), so Nix's own
+    catch - ``isValidPath`` catching ``InvalidPath`` - sees what it expects.
 
-    The override can run on a Determinate Nix fiber, so a `FiberStack`
+    The override can run on a Determinate Nix fiber, so a ``FiberStack``
     gives Python that stack's bounds while it runs (nixidae/nixidae#1083)."""
     methods = _virtuals(cls)
     if not methods:
@@ -886,9 +886,9 @@ def trampoline(cls: ir.ClassModel, model: ir.Model | None = None) -> list[str]:
 class Emitter:
     """The binding C++ for classes that may name each other.
 
-    `unit` is the module being emitted. A name it cannot see is
-    refused, never resolved from the whole `model`. The producers are
-    the whole model's: what makes a `PathInfo` lives in another
+    *unit* is the module being emitted. A name it cannot see is
+    refused, never resolved from the whole *model*. The producers are
+    the whole model's: what makes a :class:`PathInfo` lives in another
     module."""
 
     def __init__(self, model: ir.Model, unit: ir.ModuleModel) -> None:
@@ -896,13 +896,13 @@ class Emitter:
         self.unit = unit
 
     def _produced_ctor(self, cls: ir.ClassModel, because: str = "") -> list[str]:
-        """The `__init__` of a class nothing constructs.
+        """The :meth:`__init__` of a class nothing constructs.
 
-        `because` is the sentence, for a class that is unconstructible
+        *because* is the sentence, for a class that is unconstructible
         for another reason - an abstract base is the other one.
 
         It raises, and the message names what DOES make one. Without it
-        nanobind answers `TypeError: PathInfo: no constructor defined!`,
+        nanobind answers ``TypeError: PathInfo: no constructor defined!``,
         which is true and tells a caller nothing about where to look.
         The calls are read off the return types, so none goes stale."""
         calls = list(self.model.producers.get(cls.name, ()))
@@ -1026,15 +1026,15 @@ class Emitter:
         return out
 
     def _extras(self, wait: bool, params: Sequence[ir.ParamModel]) -> str:
-        """The annotations that follow a `.def`, in nanobind's order.
+        """The annotations that follow a ``.def``, in nanobind's order.
 
-        `nb::call_guard<nb::gil_scoped_release>()` comes from one declared
-        fact: `blocking` on the class, or `@blocks` on the method. The
+        ``nb::call_guard<nb::gil_scoped_release>()`` comes from one declared
+        fact: :attr:`blocking` on the class, or ``@blocks`` on the method. The
         declaration says a call can wait; how a backend spells the release
         is the emitter's business.
 
-        `"name"_a` follows, because a parameter's name is part of the
-        Python signature rather than decoration, and `= value` after it
+        ``"name"_a`` follows, because a parameter's name is part of the
+        Python signature rather than decoration, and ``= value`` after it
         when the declaration gave a default. Dropping a default would
         silently change the signature a caller sees."""
         out = []
@@ -1053,18 +1053,18 @@ class Emitter:
         Three mechanical things a HANDLE forces, and each of them was a
         a verbatim body before this existed:
 
-        - the CALL goes through the handle - `v.get()->type_name()`;
+        - the CALL goes through the handle - ``v.get()->type_name()``;
         - a RETURN of a handle class wraps in it - the C++ hands back
           what it holds, and Python must get the handle;
         - a PARAMETER of a handle class unwraps out of it, because the
           C++ takes what the handle points at.
 
-        ...and one a plain STRUCT forces: `@reads` names a data member,
-        so there is nothing to call - `self.narSize`, not `self.narSize()`.
+        ...and one a plain STRUCT forces: ``@reads`` names a data member,
+        so there is nothing to call - ``self.narSize``, not ``self.narSize()``.
         A member read cannot be bound by pointer the way a method can,
-        because `.def` takes a function and `&T::narSize` is not one.
+        because ``.def`` takes a function and ``&T::narSize`` is not one.
 
-        None when this method needs none of the four. `_method` then
+        None when this method needs none of the four. :meth:`Emitter._method` then
         binds it by pointer, which is the shorter and better line."""
         if m.returns is not None and m.returns.optional and m.returns.required.container:
             # Neither a pointer bind nor `as_list` converts the payload
@@ -1190,7 +1190,7 @@ class Emitter:
         """The tag check an accessor on a tagged union owes its caller.
 
         Separate from HOW the rest of the body reads, so a method with a
-        declared `Cxx` body gets one too. A body is a decision about what
+        declared :class:`Cxx` body gets one too. A body is a decision about what
         to DO once the arm is known; the check that the arm IS known is
         the same either way, and writing it inside twelve bodies is what
         this exists to stop."""
@@ -1220,13 +1220,13 @@ class Emitter:
         ]
 
     def _self(self, cls: ir.ClassModel) -> tuple[str, list[str]]:
-        """A method lambda's `self` parameter, and the line that opens it.
+        """A method lambda's ``self`` parameter, and the line that opens it.
 
-        A class held through a `shared_ptr` takes `self` as one. An
+        A class held through a ``shared_ptr`` takes ``self`` as one. An
         object Python made has a live owner then, so Nix's own
-        `shared_from_this()` works inside the call, as nanobind documents.
-        By reference, `getBuilder` raised `bad_weak_ptr` on a Python
-        store once `openStore`'s owner was gone."""
+        ``shared_from_this()`` works inside the call, as nanobind documents.
+        By reference, ``getBuilder`` raised ``bad_weak_ptr`` on a Python
+        store once ``openStore``'s owner was gone."""
         if cls.holder is Holder.SHARED_PTR:
             return (
                 f"const std::shared_ptr<{cls.held}> &nb_self",
@@ -1240,19 +1240,19 @@ class Emitter:
         It started as an optional-only rule - a lambda with two return
         paths, the value and std::nullopt, cannot deduce one - and the
         same argument covers more than optionals. A body ending
-        `return {};` for an empty container cannot deduce either, and
+        ``return {};`` for an empty container cannot deduce either, and
         neither can two returns whose types merely convert. The
         declaration already said which type it is, so saying it in the
         lambda costs nothing and removes the whole class of "cannot
         deduce".
 
-        Both branches of `_method`, because the argument never was about
+        Both branches of :meth:`Emitter._method`, because the argument never was about
         who WROTE the body. A declared body had it and a derived body did
-        not, so `@reads` over a `list[T]` deduced `as_list`'s return
-        where the same accessor with a `Cxx` line spelled it - one fact,
+        not, so ``@reads`` over a ``list[T]`` deduced ``as_list``'s return
+        where the same accessor with a :class:`Cxx` line spelled it - one fact,
         stated in one branch of two.
 
-        Empty for a method that returns nothing. `force` and the
+        Empty for a method that returns nothing. :meth:`force` and the
         builders' setters do, and a lambda with no return statement is
         void.
         """
@@ -1261,15 +1261,15 @@ class Emitter:
         return f" -> {m.returns.cxx}"
 
     def _method(self, cls: ir.ClassModel, m: ir.MethodModel) -> list[str]:
-        """One `.def`, bound by POINTER wherever nanobind allows it.
+        """One ``.def``, bound by POINTER wherever nanobind allows it.
 
         A method pointer costs no lambda and no closure, and it keeps the
         C++ name visible in the emitted line - so a reader can see which
-        upstream function is bound. `m.cxx_name` is the whole of the
+        upstream function is bound. ``m.cxx_name`` is the whole of the
         mapping, and the declaration is the only place it lives.
 
         A view returns by pointer too, because the string_view caster
-        copies. `includes()` is what makes that safe, and it derives the
+        copies. :meth:`Emitter.includes` is what makes that safe, and it derives the
         header from this same declaration rather than trusting a human to
         remember."""
         # A method may return nothing - `force` and the builders' setters
@@ -1333,19 +1333,19 @@ class Emitter:
         return [f'{INDENT * 2}.def("{m.name}", &{cls.held}::{spelled}{extras}{tail})']
 
     def _settled(self, cls: ir.ClassModel, m: ir.MethodModel, body: list[str]) -> list[str]:
-        """`body`, then the wait for the state's pending store writes.
+        """*body*, then the wait for the state's pending store writes.
 
         Determinate Nix writes a derivation from a worker thread, and
-        its own C API waits after every call (`nix_api_expr.cc`). A call
+        its own C API waits after every call (``nix_api_expr.cc``). A call
         on an affine class is a call on one state, so it waits the same
-        way when it can evaluate; `settled` skips the wait otherwise.
-        The body runs in a lambda, so each `return` in it stays a
+        way when it can evaluate; ``settled`` skips the wait otherwise.
+        The body runs in a lambda, so each ``return`` in it stays a
         return of the method. Not a guard: the wait rethrows a failed
         write, and a destructor must not throw.
 
-        A call that releases the GIL (`waits`) can evaluate unless it is
-        `@inert`, and `settled<true>` marks its state so: after that,
-        `register_primop` refuses (`EvalCore::evaluated` says why)."""
+        A call that releases the GIL (:func:`waits`) can evaluate unless it is
+        ``@inert``, and ``settled<true>`` marks its state so: after that,
+        ``register_primop`` refuses (``EvalCore::evaluated`` says why)."""
         if not _settles(cls):
             return body
         evaluates = "<true>" if waits(cls, m) and not m.inert else ""
@@ -1358,7 +1358,7 @@ class Emitter:
     def _virtual_def(self, cls: ir.ClassModel, m: ir.MethodModel, tail: str) -> list[str]:
         """The binding of a @virtual: the C++ implementation, called
         QUALIFIED so the call is not virtual. A member pointer dispatches
-        through the trampoline, and `super().f()` from inside an override
+        through the trampoline, and ``super().f()`` from inside an override
         would reach that override again.
 
         It releases the GIL itself, not with a call guard, because bytes
@@ -1470,7 +1470,7 @@ class Emitter:
         """The repr and the hash every wire value owes a reader.
 
         Both from the declared PARTS, and both through the Python object.
-        `nb::repr(h.attr("path")())` asks StorePath for its own repr,
+        ``nb::repr(h.attr("path")())`` asks StorePath for its own repr,
         so a part of any type renders without this emitter knowing what it
         is - which is what lets one line cover a str, a store path and a
         list of them.
@@ -1481,10 +1481,10 @@ class Emitter:
 
         The hash agrees with equality because it hashes the same parts in
         the same order, and equality is either those parts or a C++
-        `operator==` over the members they are read from.
+        ``operator==`` over the members they are read from.
 
-        `equality=False` for a RECORD, whose `__eq__` came from
-        `_record_semantics` one line earlier. Emitting both put two
+        ``equality=False`` for a RECORD, whose :meth:`__eq__` came from
+        :meth:`Emitter._record_semantics` one line earlier. Emitting both put two
         overloads on one name: nanobind tries them in order, the typed
         one matches every same-type comparison, and the parts one never
         ran. They agreed only because the members ARE the parts."""
@@ -1543,9 +1543,9 @@ class Emitter:
         ]
 
     def _ctor(self, cls: ir.ClassModel) -> list[str]:
-        """`nb::init<...>`, with the declared parameter named for Python.
+        """``nb::init<...>``, with the declared parameter named for Python.
 
-        `"name"_a` is what makes the parameter usable as a keyword, so the
+        ``"name"_a`` is what makes the parameter usable as a keyword, so the
         declaration's parameter NAME reaches callers rather than being
         decoration."""
         init = cls.init
@@ -1598,13 +1598,13 @@ class Emitter:
         strings - and Python then held nine slots that had each been
         printed and re-parsed on the way.
 
-        Here a `nix::StorePath` stays one, `std::optional` carries
+        Here a ``nix::StorePath`` stays one, ``std::optional`` carries
         absence, and a list of paths is a list of paths. Nothing is
         printed and nothing is parsed back.
 
         An aggregate, so the constructor is the member list in order and
-        C++20's parenthesised aggregate initialisation gives `nb::init`
-        something to call. `operator==` is defaulted rather than written,
+        C++20's parenthesised aggregate initialisation gives ``nb::init``
+        something to call. ``operator==`` is defaulted rather than written,
         which is what makes the value compare as its parts."""
         # The first PARAGRAPH, on one line. A first line alone can stop
         # mid-sentence, because the declaration wraps its prose for a
@@ -1633,7 +1633,7 @@ class Emitter:
 
         A record is a struct the emitter declares, so a unit that names one
         from another module needs that module's struct, not only its
-        Python class. Sorted, for `includes`' reason."""
+        Python class. Sorted, for :meth:`Emitter.includes`' reason."""
         out = {c.module for c in classes if c.is_value}
         for _, t in _sites(classes, functions):
             for node in _nodes(t):
@@ -1670,12 +1670,12 @@ class Emitter:
         Every site, not only the returns. A unit that only TAKES a word
         needs no read-back conversion to work, and gets one anyway,
         because the read-back conversion is the switch and the switch is
-        the gate. `Store.build_paths` takes a BuildMode and returns none,
+        the gate. :meth:`Store.build_paths` takes a BuildMode and returns none,
         so without this the day upstream adds a fourth mode would pass
-        silently. The emitted function is `inline` and unused, which
+        silently. The emitted function is ``inline`` and unused, which
         costs a compiler nothing.
 
-        By name and sorted, for the reason `_unions_used` is: a
+        By name and sorted, for the reason :meth:`Emitter._unions_used` is: a
         vocabulary named twice is converted once, and the order two
         methods happen to be declared in is not an order for a
         translation unit."""
@@ -1701,7 +1701,7 @@ class Emitter:
         functions: Sequence[ir.FunctionModel],
     ) -> list[ir.EnumModel]:
         """Every vocabulary with no C++ enum and no parser that this unit
-        names, sorted by name: each gets `words_checked`."""
+        names, sorted by name: each gets :func:`words_checked`."""
         out = {
             node.name: held
             for _, t in _sites(classes, functions)
@@ -1716,26 +1716,26 @@ class Emitter:
     def conversions(self, cls: ir.UnionModel) -> list[str]:
         """One union, in both directions, from what its alias declares.
 
-        THE BODIES DO NOT SAY THIS. They call `as_arms` and `from_arms`
-        by name, and every line below comes from the `Variant(...)` the
+        THE BODIES DO NOT SAY THIS. They call ``as_arms`` and ``from_arms``
+        by name, and every line below comes from the ``Variant(...)`` the
         declaration carries - the union's C++ type, how to reach the
         std::variant inside it, and which arm the variant wraps.
 
         It was a hand-written header (nixidae/nixidae#600). Two unions wrote the
-        same visit four times, and the two `drv_path` bodies that called
+        same visit four times, and the two ``drv_path`` bodies that called
         it were identical text in two classes that differ in nothing the
         line touches. One declared fact answers all of it.
 
-        The last arm is `std::get` rather than another `std::get_if`.
+        The last arm is ``std::get`` rather than another ``std::get_if``.
         A variant holds exactly one alternative, so once every other has
-        been ruled out the last one is what is there - and `std::get`
-        says that, where a fourth `if` would leave a fall-through with
+        been ruled out the last one is what is there - and ``std::get``
+        says that, where a fourth ``if`` would leave a fall-through with
         nothing to return.
 
         That holds only while the declaration names EVERY alternative,
-        so the compiler checks the count. Nix 2.35 added `LazyAttr` to
-        `fetchers::Attr`, `std::get` met it, and the throw left a
-        `noexcept` caster: the process aborted (nixidae/nixidae#1048).
+        so the compiler checks the count. Nix 2.35 added ``LazyAttr`` to
+        ``fetchers::Attr``, ``std::get`` met it, and the throw left a
+        ``noexcept`` caster: the process aborted (nixidae/nixidae#1048).
         """
         variant = cls.variant
         assert variant is not None
@@ -1773,9 +1773,9 @@ class Emitter:
         return out
 
     def bare_check(self, cls: ir.UnionModel) -> list[str]:
-        """What a `bare` union gets instead of a conversion and a caster.
+        """What a ``bare`` union gets instead of a conversion and a caster.
 
-        The claim that the C++ type IS the arms' `std::variant`, checked by
+        The claim that the C++ type IS the arms' ``std::variant``, checked by
         the compiler. A declaration that lists the arms out of order, or
         names a union that only derives from a variant, fails here rather
         than casting through the wrong alternative."""
@@ -1790,21 +1790,21 @@ class Emitter:
     def caster(self, cls: ir.UnionModel) -> list[str]:
         """One union as a nanobind type_caster, so no body converts.
 
-        `as_arms` and `from_arms` still do the work; this is where they
+        ``as_arms`` and ``from_arms`` still do the work; this is where they
         are CALLED, once, instead of at every site that names the type.
-        The signature then says `nix::DerivedPath` - what libstore says -
-        and `store.parse_derived_path` is one call with nothing round it.
+        The signature then says ``nix::DerivedPath`` - what libstore says -
+        and ``store.parse_derived_path`` is one call with nothing round it.
 
         Composed with the caster nanobind ships for std::variant rather
         than written out. The arms already cast; the only thing missing
-        was that `nix::DerivedPath` IS a variant and nanobind's caster is
-        specialised on `std::variant` exactly, not on something deriving
+        was that ``nix::DerivedPath`` IS a variant and nanobind's caster is
+        specialised on ``std::variant`` exactly, not on something deriving
         from one.
 
         NB_TYPE_CASTER is not used, for the reason nanobind's own variant
-        caster does not use it: the macro declares `Value value;` and
+        caster does not use it: the macro declares ``Value value;`` and
         neither union is default-constructible - the opaque arm holds a
-        `nix::StorePath`, which has no default constructor. The storage is
+        ``nix::StorePath``, which has no default constructor. The storage is
         an optional instead, and the three cast operators reach through
         it.
         """
@@ -1857,12 +1857,12 @@ class Emitter:
         """What a RECORD owes Python beyond reading its own fields.
 
         Equality, and only equality. The repr and the hash beside it are
-        what EVERY wire value owes and come from `_identity_semantics`,
+        what EVERY wire value owes and come from :meth:`Emitter._identity_semantics`,
         which reads the same declared parts for a record and for a
         constructed value alike.
 
-        `__ne__` is not here and does not need to be. Python fills the
-        slot as soon as `__eq__` exists."""
+        :meth:`__ne__` is not here and does not need to be. Python fills the
+        slot as soon as :meth:`__eq__` exists."""
         held = cls.held
         return [
             f'{INDENT * 2}.def("__eq__", [](const {held} &a, const {held} &b)',
@@ -1873,13 +1873,13 @@ class Emitter:
         """The two ways a record is and is not built.
 
         A produced value is PRODUCED. Nothing a caller does should build
-        one from nothing, and `__init__` says so, naming the calls that
+        one from nothing, and :meth:`__init__` says so, naming the calls that
         make one - so a caller who guesses wrong is told where to look
         instead of getting an argument-count error.
 
         It still has to be RECONSTRUCTIBLE, because it crosses the wire
         and the far side has only the parts. So the constructor is bound
-        privately, as `_from_parts`, which is exactly the name the wire
+        privately, as :meth:`Emitter._from_parts`, which is exactly the name the wire
         layer asks for."""
         if cls.from_parts is not None:
             # A declared body: the signature still comes from the field
@@ -1911,26 +1911,26 @@ class Emitter:
         ]
 
     def _factory(self, cls: ir.ClassModel) -> list[str]:
-        """`nb::new_`, for a class something else makes.
+        """``nb::new_``, for a class something else makes.
 
         nix::Store is abstract and its implementation is chosen by a URI,
-        so there is no constructor to bind - and `Store(uri)` is still the
-        Python surface, because that is what the declaration's `__init__`
-        says. `nb::new_` is exactly that shape: a factory returning a
-        handle, bound as `__new__`.
+        so there is no constructor to bind - and ``Store(uri)`` is still the
+        Python surface, because that is what the declaration's :meth:`__init__`
+        says. ``nb::new_`` is exactly that shape: a factory returning a
+        handle, bound as :meth:`__new__`.
 
         Both halves are declared, in two places that already had to
-        agree. `@constructs(Store)` marks the factory; the free function
-        called `open_store` names the C++ it binds. So this resolves one
+        agree. ``@constructs(Store)`` marks the factory; the free function
+        called :func:`open_store` names the C++ it binds. So this resolves one
         through the other and neither declaration repeats the other's
         spelling.
 
-        The extras come from the FACTORY, not from the `__init__` beside
-        it, because the factory is what runs. `open_store` carries
-        `@blocks` - opening a daemon store connects, and a local one may
-        create its database - and it carries the default `uri="auto"`.
+        The extras come from the FACTORY, not from the :meth:`__init__` beside
+        it, because the factory is what runs. :func:`open_store` carries
+        ``@blocks`` - opening a daemon store connects, and a local one may
+        create its database - and it carries the default ``uri="auto"``.
         Reading them off the constructor instead dropped both: the call
-        held the GIL for the length of an open, and `Store()` raised
+        held the GIL for the length of an open, and ``Store()`` raised
         where the declaration said it should work."""
         made = cls.factory
         if cls.init is None or made is None:
@@ -1965,22 +1965,22 @@ class Emitter:
 
     def _lambda_head(self, fn: ir.FunctionModel, depth: int) -> tuple[str, list[str]]:
         """The opening of a lambda for a function that CARRIES its C++,
-        and the lines `_signature` opens its body with.
+        and the lines :meth:`Emitter._signature` opens its body with.
 
-        The return type is SPELLED, for the reason `_method` spells one:
+        The return type is SPELLED, for the reason :meth:`Emitter._method` spells one:
         a body whose returns merely CONVERT to the declared type, or that
-        ends `return {}`, cannot deduce it. A free body and a factory
+        ends ``return {}``, cannot deduce it. A free body and a factory
         body are the same kind of body, so they take the same rule - it
         was applied to a method and to neither of these, which is one
         rule in one place out of three.
 
         NO CURRENT BODY NEEDS IT, and that is worth writing down because
         the first version of this comment claimed otherwise. It said
-        `nix::openStore` returning a `nix::ref<Store>` would not deduce.
+        ``nix::openStore`` returning a ``nix::ref<Store>`` would not deduce.
         Dropping the spelling and rebuilding refuted that: nanobind takes
-        the `ref` and reaches the holder through its implicit conversion
-        to `shared_ptr`, and the module compiles. Two emitted lines
-        change - this one and `gc_stats` - and both compile either way.
+        the ``ref`` and reaches the holder through its implicit conversion
+        to ``shared_ptr``, and the module compiles. Two emitted lines
+        change - this one and :func:`gc_stats` - and both compile either way.
 
         So this is consistency, not a fix. It is kept because the rule is
         real for bodies a person may write next, and because one rule
@@ -1993,44 +1993,44 @@ class Emitter:
         """The C++ each part ARRIVES as, one per wire field.
 
         From the accessor's own annotation wherever there is one, because
-        that is the only place the width lives: `int` is the wire spelling
-        of both `nar_size` and `registration_time`, and they are a
-        uint64_t and an optional int64_t. `list[StorePath]` has no wire
+        that is the only place the width lives: :class:`int` is the wire spelling
+        of both :meth:`nar_size` and :meth:`registration_time`, and they are a
+        uint64_t and an optional int64_t. ``list[StorePath]`` has no wire
         spelling at all.
 
-        Every part has an accessor: `Class.parts` refuses one that does
+        Every part has an accessor: :meth:`Class.parts` refuses one that does
         not."""
         return [f.type.cxx for f in cls.wire_fields]
 
     def _rebuilt(self, f: ir.FieldModel) -> str:
         """One part, converted back to what the C++ member IS, or "".
 
-            A part arrives as the wire carries it, and a `list[T]` is a
-            vector. Where the member is a SET, aggregate initialisation does
-            not convert - `could not convert 'paths' from
-            'std::vector<std::string>' to 'nix::StringSet'` is what the
-            compiler says, and it says it about a line this emitter wrote.
+        A part arrives as the wire carries it, and a ``list[T]`` is a
+        vector. Where the member is a SET, aggregate initialisation does
+        not convert - ``could not convert 'paths' from
+        'std::vector<std::string>' to 'nix::StringSet'`` is what the
+        compiler says, and it says it about a line this emitter wrote.
 
-            Two declarations answer, and they are one fact stated at two
-            scopes. `@binding(collection=...)` on the ELEMENT class says every
-            `list[StorePath]` is a `nix::StorePathSet`. `@reads(member,
-            collection=...)` says THIS member is, and it exists for the case
-            with no element class to ask: `str` is a builtin, and
-            `nix::GCResults::paths` is a `StringSet`.
+        Two declarations answer, and they are one fact stated at two
+        scopes. ``@binding(collection=...)`` on the ELEMENT class says every
+        ``list[StorePath]`` is a ``nix::StorePathSet``. ``@reads(member,
+        collection=...)`` says THIS member is, and it exists for the case
+        with no element class to ask: :class:`str` is a builtin, and
+        ``nix::GCResults::paths`` is a ``StringSet``.
 
-            The field's own answer wins. It is the more specific of the two,
-            and a class-wide rule that could not be overridden would make the
-            exception unsayable.
+        The field's own answer wins. It is the more specific of the two,
+        and a class-wide rule that could not be overridden would make the
+        exception unsayable.
 
-        Both branches have a user. `GCResults.paths` needs the field's,
-            and `MissingPaths` needs the class's - its three path lists are
-            `StorePathSet`s, and it used to carry a declared `_from_parts`
-            whose whole body was the three `as_set` calls this now writes.
-            That body is gone, which is the point: it was a mapping, and a
-            mapping is derived.
+        Both branches have a user. ``GCResults.paths`` needs the field's,
+        and ``MissingPaths`` needs the class's - its three path lists are
+        ``StorePathSet``\\ s, and it used to carry a declared :meth:`_from_parts`
+        whose whole body was the three ``as_set`` calls this now writes.
+        That body is gone, which is the point: it was a mapping, and a
+        mapping is derived.
 
-            `PathInfo` still writes its own, for reasons that are not this
-            one - a virtual base, so it is not an aggregate at all."""
+        :class:`PathInfo` still writes its own, for reasons that are not this
+        one - a virtual base, so it is not an aggregate at all."""
         if not f.collection:
             return ""
         # The lambda's parameter is the part's NAME. `f.read` names an
@@ -2038,27 +2038,27 @@ class Emitter:
         return f"as_set<{f.collection}>({f.name})"
 
     def _from_parts(self, cls: ir.ClassModel) -> list[str]:
-        """`_from_parts`, for a value nothing constructs.
+        """:meth:`_from_parts`, for a value nothing constructs.
 
         A wire value has to be rebuildable from its parts: it crosses as a
         message and the far side has only those. Where a public
-        constructor takes exactly the parts, `markers` names the class and
+        constructor takes exactly the parts, :func:`markers` names the class and
         there is nothing to write. Where there is no public constructor,
         the C++ one still takes them - PathInfo refuses
-        `PathInfo(...)` in Python and nix::ValidPathInfo takes its fields
+        ``PathInfo(...)`` in Python and nix::ValidPathInfo takes its fields
         happily - so this calls it directly, under the private
         name the wire layer asks for.
 
         And where neither is true, the DECLARATION carries the body.
-        `nix::ValidPathInfo` has a virtual base, so it is not an aggregate
+        ``nix::ValidPathInfo`` has a virtual base, so it is not an aggregate
         and cannot be brace-initialised; its only constructor takes an
-        `UnkeyedValidPathInfo`; and two of its parts cross rendered and
+        ``UnkeyedValidPathInfo``; and two of its parts cross rendered and
         are parsed back. That is a decision rather than a binding, and it
         goes where a person writes code.
 
         The SIGNATURE stays here either way. One typed parameter per wire
         field, in the field list's order, so a declared body cannot
-        disagree with `_parts` about what crosses or in which order - it
+        disagree with :meth:`_parts` about what crosses or in which order - it
         can only consume what it is handed."""
         fields = wire_fields(cls)
         if not fields and not cls.semantics.unit:
@@ -2103,11 +2103,11 @@ class Emitter:
         ]
 
     def bind_function(self, cls: ir.ClassModel) -> str:
-        """The whole `bind_<name>` function for one declared class.
+        """The whole ``bind_<name>`` function for one declared class.
 
         A function per class, because that is the seam a hand-written
-        NB_MODULE needs: it calls `bind_<name>(m)` for each class, and
-        `extension` writes an NB_MODULE that does the same. Generated code
+        NB_MODULE needs: it calls ``bind_<name>(m)`` for each class, and
+        :func:`extension` writes an NB_MODULE that does the same. Generated code
         drops in beside hand-written code, one class at a time, and
         NB_MODULE does not change."""
         if not cls.bindable:
@@ -2244,15 +2244,15 @@ class Emitter:
         return "\n".join([*lines, *body, *markers(cls), "}"]) + "\n"
 
     def free_function(self, fn: ir.FunctionModel) -> list[str]:
-        """One `m.def`, for a function that belongs to no class.
+        """One ``m.def``, for a function that belongs to no class.
 
         The C++ it binds is often a hand-written helper -
-        `collect_garbage` binds `huggorm::gc_collect`, which registers the
+        :func:`collect_garbage` binds ``huggorm::gc_collect``, which registers the
         calling thread before the collector stops the world - and the
         declaration names it rather than pretending to have written it.
 
-        `blocking` has no class to come from here, so a free function says
-        `@blocks` for itself."""
+        :attr:`blocking` has no class to come from here, so a free function says
+        ``@blocks`` for itself."""
         if not fn.cxx_name and fn.cxx_body is None:
             raise TypeError(
                 f"{fn.name}: a free function names the C++ it binds, or "
@@ -2296,8 +2296,8 @@ class Emitter:
     def free_functions(self, fns: Sequence[ir.FunctionModel]) -> str:
         """Every free binding, in one function the module can call.
 
-        The same seam a class gets. `extension` writes an NB_MODULE that
-        calls `bind_functions(m)` after the `bind_<name>(m)` calls, so free
+        The same seam a class gets. :func:`extension` writes an NB_MODULE that
+        calls ``bind_functions(m)`` after the ``bind_<name>(m)`` calls, so free
         functions arrive the same way classes do."""
         body: list[str] = []
         for fn in fns:
@@ -2329,7 +2329,7 @@ class Emitter:
         """One translation unit: the includes, then a bind function each.
 
         Several classes, not one. A declaration file owns a module and
-        may declare more than one class in it - `decl/store.py` declares
+        may declare more than one class in it - ``decl/store.py`` declares
         three - and a nanobind extension is one translation unit, so the
         file and the unit are the same grain."""
         head = [
@@ -2390,15 +2390,15 @@ def imports(unit: ir.ModuleModel, model: ir.Model) -> list[str]:
     """The other extensions whose types this one names.
 
     nanobind keeps ONE type registry for the whole process, so a
-    `nix::StorePath` bound in `path` is the same Python class when
-    `store` returns one - but only if `path` has been imported, and
+    ``nix::StorePath`` bound in ``path`` is the same Python class when
+    ``store`` returns one - but only if ``path`` has been imported, and
     an extension cannot rely on a caller to have done that.
 
     So the module imports what it needs, and the list is derived: a
     class is visible only because the declaration imported it, and it
     needs binding only if it has C++ behind it or is a record the
     emitter declares. A vocabulary is filtered out here, which is why
-    importing `HashAlgorithm` costs nothing."""
+    importing :class:`HashAlgorithm` costs nothing."""
     return sorted(
         {
             c.module
@@ -2420,7 +2420,7 @@ def extension(
 ) -> str:
     """One whole extension module: includes, bindings, entry point.
 
-    `module` stops at the `bind_<name>` functions because that is the
+    :meth:`Emitter.module` stops at the ``bind_<name>`` functions because that is the
     seam a project with a hand-written NB_MODULE needs. This goes the
     last step and writes the NB_MODULE too, which is what a module
     with nothing hand-written about it requires.
@@ -2429,8 +2429,8 @@ def extension(
     gradually keeps its own entry point and calls the generated bind
     functions; a project that has finished takes this.
 
-    `dotted` is where the build puts the module - `path` on its own,
-    or `huggorm_bindings.path` inside a package. It is the one fact
+    *dotted* is where the build puts the module - ``path`` on its own,
+    or ``huggorm_bindings.path`` inside a package. It is the one fact
     here no declaration carries, and it is what turns a sibling
     declaration's name into an import a running interpreter can
     follow."""
@@ -2484,10 +2484,10 @@ def translator(fn: ir.FunctionModel, chain: list[str] | None = None) -> str:
     """The module's exception translator, registered once.
 
     ONCE for the module, and it runs for any binding in it. The
-    Cython route named `except +translate_nix_error` on every method
+    Cython route named ``except +translate_nix_error`` on every method
     in the pxd, so the hook ran per call; this registers it in one
     place. The C++ is shared rather than emitted:
-    `errors.hpp` maps nix::BadStorePath onto
+    ``errors.hpp`` maps nix::BadStorePath onto
     huggorm_bindings.errors.BadStorePath and strips libstore's
     terminal escapes.
 
@@ -2496,7 +2496,7 @@ def translator(fn: ir.FunctionModel, chain: list[str] | None = None) -> str:
     nanobind already maps that to RuntimeError, which is what the
     mock relies on.
 
-    `chain` is the catch chain, emitted from `decl/errors.py`. It
+    *chain* is the catch chain, emitted from ``decl/errors.py``. It
     replaces a call into hand-written C++, and the ORDER is the part
     that matters: C++ takes the first catch that matches, so a base
     listed before its subclass swallows it. Python inheritance
