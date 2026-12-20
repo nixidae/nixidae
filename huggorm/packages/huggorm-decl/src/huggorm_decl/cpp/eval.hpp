@@ -124,6 +124,19 @@ nix::ValueType value_type(const V & v)
 }
 
 /**
+ * Waits until `state` has written `drv_path`, as Nix does before it
+ * builds (`installable-attr-path.cc`): a build reads each `.drv` from the
+ * eval store. `settled` waits only after the call, too late for a build
+ * inside it (nixidae/nixidae#1966). Upstream writes in place.
+ */
+template <typename S, typename P>
+void wait_for_path(S & state, const P & drv_path)
+{
+    if constexpr (requires { state.waitForPath(drv_path); })
+        state.waitForPath(drv_path);
+}
+
+/**
  * Runs `body`, then waits for the store writes the state has queued,
  * and answers what `body` answered.
  *

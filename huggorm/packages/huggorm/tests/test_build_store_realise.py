@@ -82,6 +82,37 @@ def test_realising_copies_the_output_back(split: tuple[Any, Any, Any, str]) -> N
     assert _valid(eval_store, out)
 
 
+MANY = 200
+
+
+def _many(nonce: str) -> str:
+    return (
+        f'builtins.genList (i: "${{derivation {{ name = "fresh-{nonce}-${{toString i}}"; '
+        f'system = builtins.currentSystem; builder = "/nonexistent"; }}}}") {MANY}'
+    )
+
+
+def test_the_derivations_the_evaluation_writes_are_in_the_eval_store_before_the_build(
+    tmp_path: pathlib.Path,
+) -> None:
+    """Determinate Nix writes each `.drv` from a worker thread. The build
+    reads the `.drv` files from the eval store, so it must wait for those
+    writes: without the wait, a deploy failed with "path '...drv' is not
+    valid", and a rerun passed (nixidae/nixidae#1966)."""
+    from huggorm_bindings import EvalState, Store
+
+    evals, builds, probes = tmp_path / "evals", tmp_path / "builds", tmp_path / "probes"
+    evals.mkdir()
+    # The outputs, from a store the build never reads: the eval store gets
+    # its `.drv` files from the evaluation under test alone.
+    outs = json.loads(EvalState(Store(f"local?root={probes}")).eval_expr(_many(tmp_path.name)).to_json())
+    for out in outs:
+        _register(builds, out, b"built\n")
+    state = EvalState(Store(f"local?root={evals}"), None, Store(f"local?root={builds}"))
+
+    assert json.loads(state.eval_expr(_many(tmp_path.name)).to_json_with_outputs_built()) == outs
+
+
 def test_without_a_build_store_it_builds_in_the_eval_store(tmp_path: pathlib.Path) -> None:
     from huggorm_bindings import EvalState, Store
 

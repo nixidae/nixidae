@@ -561,6 +561,8 @@ class Value:
                     built.push_back({.drvPath = b->drvPath, .outputs = nix::OutputsSpec::Names{b->output}});
             if (built.empty())
                 return text;
+            for (auto & drv : built)
+                huggorm::wait_for_path(state, *drv.drvPath);
             std::vector<nix::DerivedPath> targets(built.begin(), built.end());
             huggorm::build_paths(*state.buildStore, targets, nix::bmNormal, state.store.get_ptr());
             nix::StringMap rewrites;
