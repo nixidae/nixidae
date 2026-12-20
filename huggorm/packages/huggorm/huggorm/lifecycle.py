@@ -5,6 +5,7 @@ Transport-agnostic by design: a transport surfaces just two things, a
 request token and periodic pings.
 
 Model (nixidae/nixidae#539):
+
 - Holders are CONNECTIONS identified by a token. Every handle crossing
   the wire (Acquire, proxy-typed returns) grants one lease to the
   caller's connection. The handle ID remains the access capability;
@@ -125,12 +126,12 @@ class HandleTable:
         return token
 
     def unbind(self, token: str, conn: Connection) -> None:
-        """One stream that bound `conn` under this token closed. The
+        """One stream that bound *conn* under this token closed. The
         record goes with the last stream, if it holds no leases
         (nixidae/nixidae#746). One that holds leases stays for the sweeper, or
         with no TTL for good: a lease lasts until a release.
 
-        `conn` is the record the stream bound, not the token's record
+        *conn* is the record the stream bound, not the token's record
         now: the sweeper can drop a silent token while its stream stays
         open, and a later bind then makes a new record that this close
         must not touch."""

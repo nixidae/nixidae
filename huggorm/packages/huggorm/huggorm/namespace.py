@@ -6,20 +6,20 @@ upper layer is a scratch directory. A build in it reads every lower
 path without a copy and writes only the upper layer. The mount lives
 in a private mount namespace, so the host store does not change.
 
-The namespace is the reason the server sets its own `sandbox` and
-`sandbox-paths`: a local overlay store is a store of its own, and the
+The namespace is the reason the server sets its own ``sandbox`` and
+``sandbox-paths``: a local overlay store is a store of its own, and the
 daemon's sandbox settings do not reach it (nixidae/nixidae#1060).
 
-`unshare(CLONE_NEWUSER)` fails with EINVAL in a process with more than
-one thread. So `enter_overlay_namespace` runs in `main()`, before the
+``unshare(CLONE_NEWUSER)`` fails with EINVAL in a process with more than
+one thread. So :func:`enter_overlay_namespace` runs in :func:`main`, before the
 event loop and before any Nix thread starts. Measured: the process has
-one thread after `import huggorm_bindings` and `huggorm.server`.
+one thread after ``import huggorm_bindings`` and :mod:`huggorm.server`.
 
-A temporary overlay (`TEMPORARY`) leaves nothing behind, whatever
-ends it. Each process that uses its root holds a shared `flock` on
-`OWNER_FILE`, and the kernel drops that lock however the process
+A temporary overlay (:data:`TEMPORARY`) leaves nothing behind, whatever
+ends it. Each process that uses its root holds a shared ``flock`` on
+:data:`OWNER_FILE`, and the kernel drops that lock however the process
 ends, SIGKILL too. The server removes the root when it exits, the
-worker that made it removes it after the server exits, and `sweep`
+worker that made it removes it after the server exits, and :func:`sweep`
 removes a root that no live process holds (nixidae/nixidae#1066).
 """
 
@@ -53,15 +53,15 @@ _MNT_DETACH = 2
 #: whose paths do not run where they are.
 STORE_DIR = "/nix/store"
 
-#: Nix refuses a `local-overlay://` URI without this feature.
+#: Nix refuses a ``local-overlay://`` URI without this feature.
 EXPERIMENTAL_FEATURE = "local-overlay-store"
 
 #: As the only mapped user the process is root in the namespace, and
 #: the build-users group has no mapping there: Nix gets EINVAL when it
 #: gives the store to that group. Nix's own tests of this store type set
 #: the first two values. The rest each need the host's real root, and
-#: give "Permission denied" with the host's nix.conf (`--load-config`,
-#: measured): `.links` and `userpool2` belong to root, and the session's
+#: give "Permission denied" with the host's nix.conf (``--load-config``,
+#: measured): ``.links`` and ``userpool2`` belong to root, and the session's
 #: cgroup is not delegated to the namespace.
 REQUIRED_SETTINGS: dict[str, str] = {
     "build-users-group": "",
@@ -78,7 +78,7 @@ TEMPORARY_PREFIX = "huggorm-overlay-"
 #: The file in a temporary root that its users hold a lock on.
 OWNER_FILE = "owner.lock"
 
-#: `sweep` leaves a root younger than this, in seconds: its maker may
+#: :func:`sweep` leaves a root younger than this, in seconds: its maker may
 #: not hold the lock yet.
 SWEEP_MIN_AGE = 60.0
 
@@ -87,7 +87,7 @@ class Temporary(enum.Enum):
     OVERLAY = "temporary"
 
 
-#: `ServerOptions(overlay=TEMPORARY)`: the worker makes the layers in a
+#: :class:`ServerOptions`\ ``(overlay=TEMPORARY)``: the worker makes the layers in a
 #: temporary root, and they go when the worker ends.
 TEMPORARY = Temporary.OVERLAY
 
@@ -99,18 +99,18 @@ _mounted_at: str | None = None
 class OverlayNamespace:
     """Where the layers of one overlay store live.
 
-    `work_dir` must be on the filesystem of `upper_dir` and not inside
+    :attr:`work_dir` must be on the filesystem of :attr:`upper_dir` and not inside
     it; OverlayFS requires both."""
 
     upper_dir: str
     work_dir: str
     state_dir: str
     log_dir: str
-    #: The store that supplies the metadata of the paths `lower_dir`
+    #: The store that supplies the metadata of the paths :attr:`lower_dir`
     #: supplies as bytes.
     lower_store: str = "daemon"
-    #: Nix compares this with the `realStoreDir` of `lower_store`
-    #: (`local-overlay-store.cc` reads `/proc/self/mounts`), so the two
+    #: Nix compares this with the ``realStoreDir`` of :attr:`lower_store`
+    #: (``local-overlay-store.cc`` reads ``/proc/self/mounts``), so the two
     #: move together. A pair that disagrees gives "overlay filesystem
     #: /nix/store mounted incorrectly".
     lower_dir: str = STORE_DIR
@@ -119,7 +119,7 @@ class OverlayNamespace:
     def under(
         cls, root: str | os.PathLike[str], *, lower_store: str = "daemon", lower_dir: str = STORE_DIR
     ) -> OverlayNamespace:
-        """The four directories under one `root`."""
+        """The four directories under one *root*."""
         base = pathlib.Path(root)
         return cls(
             upper_dir=str(base / "upper"),
@@ -131,9 +131,9 @@ class OverlayNamespace:
         )
 
     def store_uri(self) -> str:
-        """The `local-overlay://` URI of this store. The parameter names
-        are those of `local-overlay-store.hh` and the local-fs store;
-        Nix parses and validates the URI when it opens it. `work_dir`
+        """The ``local-overlay://`` URI of this store. The parameter names
+        are those of ``local-overlay-store.hh`` and the local-fs store;
+        Nix parses and validates the URI when it opens it. :attr:`work_dir`
         is absent: the mount needs it, the store does not."""
         query = urllib.parse.urlencode(
             {
@@ -147,8 +147,8 @@ class OverlayNamespace:
 
 
 def remove_layers(root: str | os.PathLike[str]) -> None:
-    """Remove `root` and the layers under it. OverlayFS leaves
-    `work/work` at mode 000 and a store leaves its paths read-only, and
+    """Remove *root* and the layers under it. OverlayFS leaves
+    ``work/work`` at mode 000 and a store leaves its paths read-only, and
     this user owns both, so it puts the bits back first.
 
     A symlink to a directory is listed with the directories, and chmod
@@ -163,7 +163,7 @@ def remove_layers(root: str | os.PathLike[str]) -> None:
 
 
 def hold(root: str | os.PathLike[str]) -> int:
-    """Take a shared lock on the temporary `root`, and return its fd.
+    """Take a shared lock on the temporary *root*, and return its fd.
     The lock lasts until the fd closes or the process ends."""
     path = os.path.join(root, OWNER_FILE)
     fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_CLOEXEC, 0o600)
@@ -187,9 +187,9 @@ def make_temporary_root() -> tuple[str, int]:
 
 
 def release(root: str | os.PathLike[str], fd: int | None) -> None:
-    """Remove the temporary `root`, then close the lock `fd`. A
+    """Remove the temporary *root*, then close the lock *fd*. A
     failure is logged and not raised, so it cannot hide the error that
-    ended the work; `sweep` tries again later."""
+    ended the work; :func:`sweep` tries again later."""
     try:
         if os.path.lexists(root):
             remove_layers(root)
@@ -202,7 +202,7 @@ def release(root: str | os.PathLike[str], fd: int | None) -> None:
 
 @contextlib.contextmanager
 def owning(root: str | os.PathLike[str]) -> Iterator[None]:
-    """Hold the temporary `root` while the block runs, then remove it.
+    """Hold the temporary *root* while the block runs, then remove it.
     An overlay this process mounted is unmounted first: OverlayFS does
     not define a change to a mounted layer."""
     fd = hold(root)
@@ -218,7 +218,7 @@ def owning(root: str | os.PathLike[str]) -> Iterator[None]:
 
 
 def sweep(parent: str | os.PathLike[str] | None = None, *, min_age: float = SWEEP_MIN_AGE) -> list[str]:
-    """Remove each temporary root of this user under `parent` (the
+    """Remove each temporary root of this user under *parent* (the
     system's temporary directory by default) that no live process
     holds, and return the roots it removed."""
     base = tempfile.gettempdir() if parent is None else os.fspath(parent)
@@ -288,7 +288,7 @@ def _mount(source: str, target: str, fstype: str | None, flags: int, data: str |
 
 def enter_overlay_namespace(spec: OverlayNamespace, *, mount_at: str = STORE_DIR) -> None:
     """Enter a private user and mount namespace, and mount the overlay
-    at `mount_at`. Call it on the only thread, before Nix opens a store.
+    at *mount_at*. Call it on the only thread, before Nix opens a store.
     The mount is visible to this process and its children alone."""
     if sys.platform != "linux":
         raise RuntimeError(f"an overlay store namespace needs Linux, not {sys.platform}")

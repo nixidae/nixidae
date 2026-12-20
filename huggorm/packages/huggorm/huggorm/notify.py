@@ -1,67 +1,67 @@
 """
 The part that NOTICES, without being asked.
 
-`watch.Watcher` decides what to forget when a path changes, and
-`Watcher.rescan()` finds a change by stat-ing every watched file. This
+:class:`watch.Watcher` decides what to forget when a path changes, and
+:meth:`Watcher.rescan` finds a change by stat-ing every watched file. This
 is the other change source: the kernel tells us instead.
 
 It is a thin adapter and that is the whole design. nixidae/nixidae#620 kept
 noticing separate from bookkeeping so a third caller of
-`Watcher.changed()` would be an addition rather than a rewrite, and
+:meth:`Watcher.changed` would be an addition rather than a rewrite, and
 this is that third caller. Nothing here decides what a change MEANS.
 
-## Directories, not files
+Directories, not files.
 
 Watches go on the parent directory of each watched file, never on the
 file. Most editors save by writing a temporary file and renaming it
 over the original, which replaces the inode - and a watch follows the
 inode, so a file watch survives the save while pointing at the file
-nobody has any more. The rename is a `MOVED_TO` in the parent, so a
+nobody has any more. The rename is a ``MOVED_TO`` in the parent, so a
 directory watch sees exactly the event a file watch misses.
 
 It costs the events for every other file in that directory. Those are
-dropped here rather than passed on: `changed()` on a path no root
+dropped here rather than passed on: :meth:`changed` on a path no root
 depends on already answers nothing, but it takes the watcher's lock
 to say so, and a directory holding a checkout raises thousands of
 them.
 
-## watchdog, on a thread of its own
+watchdog, on a thread of its own.
 
-`watchdog` is the engine: inotify on Linux, FSEvents on macOS. It
-replaced `asyncinotify`, which nixidae/nixidae#620 chose for being
+:mod:`watchdog` is the engine: inotify on Linux, FSEvents on macOS. It
+replaced ``asyncinotify``, which nixidae/nixidae#620 chose for being
 asyncio-native and which is Linux only; Carl asked for macOS, and for
 nothing past "this path changed". pynixd made the same move for the
 same reason (nixidae/nixidae#719).
 
 The observer runs on its own thread. Its handler queues each event on
-the event loop with `call_soon_threadsafe`, into a memory stream that
-`next_change()` receives from, so nothing polls. The handler never
-waits on the loop (`_Forward` says why). `close()` stops the observer
+the event loop with :meth:`call_soon_threadsafe`, into a memory stream that
+:meth:`next_change` receives from, so nothing polls. The handler never
+waits on the loop (:class:`_Forward` says why). :meth:`close` stops the observer
 and does not join it.
 
 One gap against inotify: a watched directory that is RENAMED away gives
 no event, because watchdog emits nothing for a non-recursive watch's
-`MOVE_SELF`. A deleted one does. `Watcher.rescan()` finds the rename,
+``MOVE_SELF``. A deleted one does. :meth:`Watcher.rescan` finds the rename,
 and it is still a complete change source that needs no dependency.
 
-## What it inherits, and what it adds
+What it inherits, and what it adds.
 
-Every limit in `watch.py` still holds: a `builtins.readFile` is in no
+Every limit in ``watch.py`` still holds: a ``builtins.readFile`` is in no
 cache and so in no watch, and the files are THIS machine's, so a
 remote state's are on the server.
 
-## Waiting adds watches; only `sync()` removes them
+Waiting adds watches; only :meth:`sync` removes them.
 
-`next_change()` adds the directories the watcher depends on each time
-it starts to wait, so an evaluation through `Watcher.eval_file` is
+:meth:`next_change` adds the directories the watcher depends on each time
+it starts to wait, so an evaluation through :meth:`Watcher.eval_file` is
 watched from the next wait on, with no call in between.
 
 It never removes one. A change forgets its root, so the root's
 directory drops out of what the watcher depends on until something
 evaluates the root again. Removing the watch in that gap left a
 re-evaluated root unwatched for good: three saves, one evaluation
-(nixidae/nixidae#878). Keeping it costs only events that `_paths`
-drops. An explicit `sync()` prunes.
+(nixidae/nixidae#878). Keeping it costs only events that :meth:`_paths`
+drops. An explicit :meth:`sync` prunes.
 """
 
 from __future__ import annotations
@@ -107,12 +107,12 @@ class _Forward(FileSystemEventHandler):
     """Runs on the observer's thread, and only hands events over.
 
     It NEVER WAITS ON THE LOOP. watchdog calls it with the observer's
-    lock held, and the loop takes that lock in `stop()`, `schedule()` and
-    `unschedule()`. A handler that waited (`from_thread.run_sync`)
-    deadlocked the two whenever an event raced a `close()` or a `sync()`:
-    1 run in 3 of `test_notify.py` on 3.14t. `call_soon_threadsafe`
-    queues the event and returns. Not a `BlockingPortal`: stopping one
-    needs an await, and `close()` is synchronous."""
+    lock held, and the loop takes that lock in :meth:`stop`, :meth:`schedule` and
+    :meth:`unschedule`. A handler that waited (:func:`from_thread.run_sync`)
+    deadlocked the two whenever an event raced a :meth:`close` or a :meth:`sync`:
+    1 run in 3 of ``test_notify.py`` on 3.14t. :meth:`call_soon_threadsafe`
+    queues the event and returns. Not a :class:`BlockingPortal`: stopping one
+    needs an await, and :meth:`close` is synchronous."""
 
     def __init__(self, send: MemoryObjectSendStream[FileSystemEvent], loop: asyncio.AbstractEventLoop) -> None:
         self._send = send
@@ -132,18 +132,18 @@ class _Forward(FileSystemEventHandler):
 
 
 class Notifier:
-    """A file-change source over one `Watcher`.
+    """A file-change source over one :class:`Watcher`.
 
-    Owns the observer thread, so it is a context manager:
+    Owns the observer thread, so it is a context manager::
 
         async with Notifier(watcher) as source:
             await source.eval_file("/path/to/root.nix")
             while True:
                 await source.next_change()
 
-    `next_change()` is the whole loop body, and `run()` is that loop.
+    :meth:`next_change` is the whole loop body, and :meth:`run` is that loop.
     The pair exists because a gate needs to advance ONE event and then
-    assert - a test driving `run()` could only wait and hope.
+    assert - a test driving :meth:`run` could only wait and hope.
     """
 
     def __init__(self, watcher: Watcher) -> None:
@@ -213,7 +213,7 @@ class Notifier:
         return self._observer
 
     async def _add(self, wanted: set[str]) -> list[str]:
-        """Watch every directory in `wanted` not yet watched."""
+        """Watch every directory in *wanted* not yet watched."""
         forgotten: list[str] = []
         for new in sorted(wanted - set(self._watches)):
             try:
@@ -236,7 +236,7 @@ class Notifier:
     async def eval_file(self, path: str) -> AsyncValue:
         """Evaluate a root through the watcher, then watch its files.
 
-        The convenience, not a third owner of `eval_file`: the answer
+        The convenience, not a third owner of :meth:`eval_file`: the answer
         is the watcher's. It watches now rather than at the next
         wait."""
         value = await self._watcher.eval_file(path)
@@ -269,7 +269,7 @@ class Notifier:
             return sorted(set(forgotten))
 
     async def run(self) -> None:
-        """`next_change()` forever. Cancel it to stop."""
+        """:meth:`next_change` forever. Cancel it to stop."""
         while True:
             await self.next_change()
 
@@ -305,6 +305,6 @@ class Notifier:
 def _parents(files: list[str]) -> set[str]:
     """The directories to watch, for a set of files to watch.
 
-    `Path.parent` and not `dirname`, so a bare name answers "." rather
-    than the empty string that `add_watch` would refuse."""
+    :attr:`Path.parent` and not :func:`dirname`, so a bare name answers "." rather
+    than the empty string that ``add_watch`` would refuse."""
     return {str(Path(p).parent) for p in files}
