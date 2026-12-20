@@ -1,20 +1,20 @@
 """The binary-name index that Hydra ships, and the one question it answers.
 
-**"Which package gives me `rg`?" is the thing `nix search` cannot answer**, and
-issue #85 calls it the single largest improvement a package search can make.
-`pynix/_packages.py` gets close with `meta.mainProgram`, and stops short: that
+"Which package gives me ``rg``?" is the thing ``nix search`` cannot answer,
+and issue #85 calls it the single largest improvement a package search can make.
+``pynix/_packages.py`` gets close with ``meta.mainProgram``, and stops short: that
 field names one binary, and a package installs many. Measured against the real
-index: `rg` resolves through `mainProgram`, and `ssh-keygen`, `convert`, `awk`
-and `xxd` each resolve to nothing.
+index: ``rg`` resolves through ``mainProgram``, and ``ssh-keygen``, ``convert``, ``awk``
+and ``xxd`` each resolve to nothing.
 
-Hydra publishes the answer. `programs.sqlite` sits inside `nixexprs.tar.xz`,
-holds 161 511 rows of binary name to package, and `builtins.fetchTarball`
+Hydra publishes the answer. ``programs.sqlite`` sits inside ``nixexprs.tar.xz``,
+holds 161 511 rows of binary name to package, and ``builtins.fetchTarball``
 reaches it in one call -- 13.0 s cold, and a store hit after that. The file is
 17.0 MB, its schema is three text columns, and the standard library reads it,
 so this module adds no dependency.
 
-**The rows are per system.** Measured: 83 048 for `x86_64-linux`, 77 917 for
-`aarch64-linux` and 546 for `i686-linux`. A query that ignores the system
+**The rows are per system.** Measured: 83 048 for ``x86_64-linux``, 77 917 for
+``aarch64-linux`` and 546 for ``i686-linux``. A query that ignores the system
 answers for a machine the caller does not have.
 
 **This index describes one channel release, and the package walk describes the
@@ -37,11 +37,11 @@ from pynix._evaluate import to_python
 #: Where Hydra publishes the channel artifacts.
 CHANNEL_URL = "https://channels.nixos.org"
 
-#: The expression that fetches and unpacks `nixexprs.tar.xz`.
+#: The expression that fetches and unpacks ``nixexprs.tar.xz``.
 #:
 #: **The evaluation has to be impure.** A channel artifact is mutable, so its
 #: hash is not known beforehand, and pure mode refuses: "in pure evaluation
-#: mode, 'fetchurl' requires a 'sha256' argument". `fetchTarball` puts the
+#: mode, 'fetchurl' requires a 'sha256' argument". ``fetchTarball`` puts the
 #: result in the store, so the garbage collector owns it and a second call
 #: costs nothing.
 _FETCH_NIXEXPRS = 'builtins.fetchTarball "{url}/{channel}/nixexprs.tar.xz"'
@@ -51,13 +51,13 @@ _FETCH_NIXEXPRS = 'builtins.fetchTarball "{url}/{channel}/nixexprs.tar.xz"'
 class ProgramIndex:
     """The binary names of one channel release, for one system."""
 
-    #: The `programs.sqlite` that `nixexprs.tar.xz` carries.
+    #: The ``programs.sqlite`` that ``nixexprs.tar.xz`` carries.
     path: Path
 
-    #: The system whose rows this index answers for, such as `x86_64-linux`.
+    #: The system whose rows this index answers for, such as ``x86_64-linux``.
     system: str
 
-    #: The nixpkgs release these rows describe, such as `26.11`. Empty when
+    #: The nixpkgs release these rows describe, such as ``26.11``. Empty when
     #: the caller built the index by hand rather than from a channel.
     release: str = ""
 
@@ -71,7 +71,7 @@ class ProgramIndex:
         **An answer has to say which release answered it.** Issue #85 asks for
         this, and the reason is that the two sources of a package search
         disagree by design: this index describes one channel release, and the
-        walk of `pkgs` describes the nixpkgs the caller pinned. A binary that
+        walk of ``pkgs`` describes the nixpkgs the caller pinned. A binary that
         only one of them knows is not a defect, and a reader can only tell the
         two apart if the answer says which is which.
         """
@@ -84,9 +84,9 @@ class ProgramIndex:
     def packages_for_binary(self, binary: str) -> list[str]:
         """The packages that install a binary called *binary*, by attribute.
 
-        This is the question the caller really asks. `ssh-keygen` gives
-        `openssh`, and `convert` gives `imagemagick`, and neither package
-        names that binary as its `mainProgram`.
+        This is the question the caller really asks. ``ssh-keygen`` gives
+        ``openssh``, and ``convert`` gives ``imagemagick``, and neither package
+        names that binary as its ``mainProgram``.
         """
         with self._connect() as connection:
             rows = connection.execute(
@@ -119,11 +119,11 @@ class ProgramIndex:
     def binaries_by_package(self) -> Mapping[str, list[str]]:
         """Every package of this system, with the binaries it installs.
 
-        **This is the bulk join, and `binaries_for_packages` is the page one.**
+        This is the bulk join, and :meth:`binaries_for_packages` is the page one.
         A query cannot bind 24 571 package names: SQLite bounds the number of
         variables in one statement, and the walk of nixpkgs returns more than
         that. So this reads the rows of the system in one pass and groups them
-        here. Measured: 83 048 rows for `x86_64-linux`.
+        here. Measured: 83 048 rows for ``x86_64-linux``.
         """
         found: dict[str, list[str]] = {}
         with self._connect() as connection:
@@ -141,7 +141,7 @@ class ProgramIndex:
 
 
 async def fetch_program_index(state: AsyncEvalState, system: str, channel: str = "nixos-unstable") -> ProgramIndex:
-    """Fetch the channel expressions, and point at the `programs.sqlite` in them.
+    """Fetch the channel expressions, and point at the ``programs.sqlite`` in them.
 
     The fetch runs through the evaluator, so it uses the store and the cache
     that Nix already has. A second call for an unchanged release downloads
@@ -159,17 +159,17 @@ async def fetch_program_index(state: AsyncEvalState, system: str, channel: str =
 
 
 def index_at(source: Path, system: str) -> ProgramIndex | None:
-    """The index inside the nixpkgs source at *source*, or `None`.
+    """The index inside the nixpkgs source at *source*, or ``None``.
 
     **A nixpkgs source tree usually holds none.** Hydra runs
-    `generate-programs-index` for the channel job alone, and puts the result
-    into `nixexprs.tar.xz`. A git checkout, a flake input, and the tarball
+    ``generate-programs-index`` for the channel job alone, and puts the result
+    into ``nixexprs.tar.xz``. A git checkout, a flake input, and the tarball
     that the flake registry serves are the same tree without it. Measured on
-    one NixOS machine: `<nixpkgs>` and `/etc/nixpkgs` resolve to one store
-    path, that path carries `.version` and `.git-revision`, and it carries no
+    one NixOS machine: ``<nixpkgs>`` and ``/etc/nixpkgs`` resolve to one store
+    path, that path carries ``.version`` and ``.git-revision``, and it carries no
     database.
 
-    The check costs one `stat`, and it answers for a caller who does read a
+    The check costs one ``stat``, and it answers for a caller who does read a
     channel. So :func:`program_index_for` asks this first, and fetches second.
     """
     database = source / "programs.sqlite"
@@ -206,7 +206,7 @@ async def program_index_for(
 def _read(path: Path) -> str:
     """The text of *path*, or an empty string when it is not there.
 
-    nixpkgs writes `.version` and `.git-revision` beside its own source, and
+    nixpkgs writes ``.version`` and ``.git-revision`` beside its own source, and
     a channel that stops doing so must not stop the search.
     """
     try:
