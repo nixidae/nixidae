@@ -1,19 +1,19 @@
 """The build entry point: declarations in, C++ out.
 
-`nbemit.py` is the emitter. This is the one file the BUILD runs, and
+``nbemit.py`` is the emitter. This is the one file the BUILD runs, and
 it exists so the build has a single command with a single answer to
-"which declarations, and where do their files go".
+"which declarations, and where do their files go"::
 
     python3 -m huggorm_gen.cppgen.generate <out-dir>
 
 Nothing here decides anything. The two lists below are the whole
 configuration, and each entry is a declaration that owns a module in
-`huggorm_bindings`. A declaration not listed emits nothing, and a
+:mod:`huggorm_bindings`. A declaration not listed emits nothing, and a
 module listed has no hand-written source at all.
 
-That is the state the spike was arguing for. There is no `.pyx`, no
-`.pxd` and no shim header anywhere in `huggorm_bindings`: every
-module is C++ written from a declaration, and `declared_model` is how
+That is the state the spike was arguing for. There is no ``.pyx``, no
+``.pxd`` and no shim header anywhere in :mod:`huggorm_bindings`: every
+module is C++ written from a declaration, and :func:`declared_model` is how
 the generated layer above learns what is in them - without importing
 a compiled extension or parsing a pxd.
 """
@@ -44,7 +44,7 @@ def nanobind_modules() -> tuple[str, ...]:
     """The module name of each declaration compiled through nanobind.
 
     The build loops over these to know what to emit and what to
-    compile, and `setup.py` reads the same list. One place names
+    compile, and ``setup.py`` reads the same list. One place names
     them, so a module cannot be emitted and then not compiled."""
     return corpus().module_names
 
@@ -53,7 +53,7 @@ def nanobind_modules() -> tuple[str, ...]:
 def declared_model() -> ir.Model:
     """The declaration set as the typed model, built once.
 
-    Each module resolves its own names: `Module.known` is what that
+    Each module resolves its own names: :attr:`Module.known` is what that
     translation unit can name, its imports included."""
     have = corpus()
     classes: dict[str, ir.ClassModel] = {}
@@ -83,7 +83,7 @@ def declared_model() -> ir.Model:
 
 def _errors() -> ir.Errors:
     """The exception surface. The module name is derived here for the
-    same reason `errors_module` derives it: the emitter that writes the
+    same reason :func:`errors_module` derives it: the emitter that writes the
     module decides where it goes."""
     have = corpus()
     if not have.errors:
@@ -100,14 +100,14 @@ def _errors() -> ir.Errors:
 def error_chain() -> list[str]:
     """The translator's catch chain, from the declaration.
 
-    `raise_as` stays hand-written: turning a std::exception into a
+    ``raise_as`` stays hand-written: turning a std::exception into a
     live Python exception is nanobind's protocol, not something a
     declaration knows. What is derived is WHICH classes, in WHAT
     ORDER, and WHERE to find them - the order is the part a person
     gets wrong, and the where is the part that was written twice.
 
-    `errors_module()` is the same call that names the emitted module
-    and fills `_policy.ERROR_MODULE`, so the catch chain cannot point
+    :func:`errors_module` is the same call that names the emitted module
+    and fills :data:`_policy.ERROR_MODULE`, so the catch chain cannot point
     somewhere the module is not."""
     return pyerrors.chain(declared_model().errors, "huggorm::raise_as")
 
@@ -118,7 +118,7 @@ def error_headers() -> list[declare.Include]:
     Read from the same tree, at the same moment, as the chain itself.
     A catch and the include that makes its type nameable are one
     fact, and this is the emitter learning it rather than
-    `cpp/errors.hpp` carrying it on the emitted files' behalf
+    ``cpp/errors.hpp`` carrying it on the emitted files' behalf
     (nixidae/nixidae#627)."""
     return declared_model().errors.headers
 
@@ -127,9 +127,9 @@ def errors_module() -> str:
     """Where the emitted exception module lands, as an import path.
 
     Derived, not declared. The bindings package used to carry
-    `_errors_module = "huggorm_bindings.errors"` as a marker, and
+    ``_errors_module = "huggorm_bindings.errors"`` as a marker, and
     pygen read it off the imported package. Both halves of that
-    string are already known here: `PACKAGE` is where a binding is
+    string are already known here: :data:`PACKAGE` is where a binding is
     installed, and the declaration set names the errors document.
 
     A marker is right when a fact has nowhere else to live. This one
@@ -142,7 +142,7 @@ def errors_module() -> str:
 def _code_lines(text: str) -> int:
     """Lines of C++ that are not blank and not a comment.
 
-    Prose is not the thing being counted. `cpp/eval.hpp` is 601 lines
+    Prose is not the thing being counted. ``cpp/eval.hpp`` is 601 lines
     and 304 of them explain WHY, which is this repo's standard rather
     than its debt - counting them made the number look three times
     worse than it is and, more importantly, made it look unfixable."""
@@ -169,10 +169,10 @@ CLASS_OPENS = re.compile(r'nb::class_<.*?>\(m, "([^"]+)"')
 
 
 def _sections(text: str) -> dict[str, str]:
-    """Each class's part of `text`: from its `nb::class_` to the next.
+    """Each class's part of *text*: from its ``nb::class_`` to the next.
 
     A name is checked against its own class, not one set for the
-    unit: there `Trace.pos` would hide a dropped `ErrorInfo.pos`, and
+    unit: there :attr:`Trace.pos` would hide a dropped :attr:`ErrorInfo.pos`, and
     37 of 326 methods share a name in their unit
     (nixidae/nixidae#875)."""
     opens = [(m.start(), m.group(1)) for m in CLASS_OPENS.finditer(text)]
@@ -184,7 +184,7 @@ def census_written(mod: Module, bound: Sequence[ir.ClassModel], text: str) -> No
     """Every method the reader kept is a name the emitter wrote.
 
     The SECOND of the two seams nixidae/nixidae#618 names. The reader's
-    contents check (`read._contents`) asks whether the reader kept
+    contents check (:func:`read._contents`) asks whether the reader kept
     what the declaration wrote; this asks whether the emitter wrote
     what the reader kept.
 
@@ -193,23 +193,23 @@ def census_written(mod: Module, bound: Sequence[ir.ClassModel], text: str) -> No
     compares against the import. An emitter skip is invisible to
     the reader's output, so this one compares against the TEXT the
     emitter just produced - not against a second walk of the same
-    `Class` objects, which would be two views of one decision
+    :class:`Class` objects, which would be two views of one decision
     agreeing with itself.
 
     Here rather than in a later pass because this is the one place
-    both halves exist at once: `mod` is what the emitter was handed
-    and `text` is what it wrote.
+    both halves exist at once: *mod* is what the emitter was handed
+    and *text* is what it wrote.
 
     Three exemptions, each read off the declaration rather than
-    listed, and `Module.exported` draws all three. A `@startup` hook
-    is emitted as a CALL at module init and a `@translator` as a
+    listed, and :attr:`Module.exported` draws all three. A ``@startup`` hook
+    is emitted as a CALL at module init and a ``@translator`` as a
     registration, so neither is a bound name. And a function marked
-    `@constructs(cls)` is emitted as that class's constructor:
-    `open_store` is `Store`'s `nb::new_`, and a caller writes
-    `Store(uri)`.
+    ``@constructs(cls)`` is emitted as that class's constructor:
+    :func:`open_store` is :class:`Store`'s ``nb::new_``, and a caller writes
+    ``Store(uri)``.
 
-    Only BOUND classes. `bindable` drops the ones nanobind cannot
-    bind yet and `emit_module` prints what it left out, which is a
+    Only BOUND classes. :meth:`bindable` drops the ones nanobind cannot
+    bind yet and :func:`emit_module` prints what it left out, which is a
     different fact from an emitter losing one method of a class it
     did bind."""
     wrote = set(BOUND_NAME.findall(text))
@@ -240,17 +240,17 @@ def emit_module(
     and a declaration file may declare several classes, so all of them
     land in the one unit.
 
-    Takes the `Module` rather than a file name. It used to take the
+    Takes the :class:`Module` rather than a file name. It used to take the
     name and read the file itself, which read every declaration a
-    second time - `main` had already read it to learn where the
+    second time - :func:`main` had already read it to learn where the
     output goes.
 
-    `chain` for the same reason. The catch chain is one fact about
-    the whole set, and building it here meant parsing `errors.py`
+    *chain* for the same reason. The catch chain is one fact about
+    the whole set, and building it here meant parsing ``errors.py``
     once per module.
 
-    `dotted` is where the module goes. `path` on its own is the
-    standalone shape a spike builds; `huggorm_bindings.path` is the
+    *dotted* is where the module goes. ``path`` on its own is the
+    standalone shape a spike builds; ``huggorm_bindings.path`` is the
     shape inside a package, and it is also what lets a module import
     the sibling whose types it names."""
     decl = f"{mod.name}.py"
@@ -332,9 +332,9 @@ def emit_module(
 def census_cpp(claimed: set[str]) -> None:
     """Every hand-written C++ file, counted, including the orphans.
 
-    `emit_module` counts `cpp/<module>.hpp` for the module it is
+    :func:`emit_module` counts ``cpp/<module>.hpp`` for the module it is
     emitting. That leaves any helper whose name is not a module name
-    uncounted, and two were: `errors.hpp` and `libstore.hpp`, 60 lines
+    uncounted, and two were: ``errors.hpp`` and ``libstore.hpp``, 60 lines
     between them, invisible on every build since they were written.
 
     "A hatch nobody measures becomes the place the real code lives" is
@@ -364,9 +364,9 @@ _STRICT_STRINGS = re.compile(r"#\s*include\s*<nanobind/stl/(?:string|string_view
 
 
 def strict_string_includes(sources: Iterable[pathlib.Path]) -> list[str]:
-    """Each line of `sources` that includes nanobind's strict string casters.
+    """Each line of *sources* that includes nanobind's strict string casters.
 
-    `cpp/strings.hpp` specialises the same casters. Both in one unit fail
+    ``cpp/strings.hpp`` specialises the same casters. Both in one unit fail
     to compile; nanobind's in one unit and huggorm's in another compile,
     and the two units then cast text differently, which nothing reports.
     So a build with one is refused."""
@@ -381,20 +381,20 @@ def strict_string_includes(sources: Iterable[pathlib.Path]) -> list[str]:
 def census_markers(have: Any) -> None:
     """Every declared marker, and which of them nothing uses.
 
-    `census_cpp` counts hand-written C++ because an unmeasured hatch
+    :func:`census_cpp` counts hand-written C++ because an unmeasured hatch
     becomes the place the real code lives. This counts the other
     resource the same way: a marker nothing uses is an emitter branch
     nothing runs, and it is worse than dead code because it looks
     supported.
 
-    `@abstract` is why this exists. It has a table entry, three
+    ``@abstract`` is why this exists. It has a table entry, three
     emitter branches and a test assertion, and no declaration
     has carried it since the mock went (nixidae/nixidae#597). The test
     says so in a comment, where a person finds it only by reading the
     branch that never fires - so the build says it now.
 
     Printed rather than raised. A marker waiting for its user is a
-    real state - `@abstract` is waiting for the split nixidae/nixidae#598
+    real state - ``@abstract`` is waiting for the split nixidae/nixidae#598
     describes - and failing the build would only get it deleted."""
     names = [*have.module_names, *have.vocabularies]
     if have.errors:
@@ -422,7 +422,7 @@ def _python_members(text: str) -> list[str]:
     reports, and a person answers.
 
     What it can miss is stated rather than hidden: a member reached
-    through a typedef, a template parameter or a `std::function` that
+    through a typedef, a template parameter or a ``std::function`` that
     happens to wrap a callable. What it will not do is fire on a
     parameter, a call or a comment, which is what makes it quiet
     enough to be worth reading.
@@ -443,10 +443,10 @@ def census_gc_slots(have: Any) -> None:
     """Every helper that stores a Python object, and whether anything
     declared over it says how to traverse one.
 
-    nixidae/nixidae#630 is why. A bound class that holds an `nb::object` and
-    carries no `@gc_slots` leaks itself the moment that object closes
+    nixidae/nixidae#630 is why. A bound class that holds an ``nb::object`` and
+    carries no ``@gc_slots`` leaks itself the moment that object closes
     over it - which is the NORMAL way to write the one case this repo
-    has, because a primop builds its result with `state.make_int`.
+    has, because a primop builds its result with ``state.make_int``.
     The leak is silent: the suite passes, and nanobind reports it at
     interpreter shutdown, after the last test.
 
@@ -456,16 +456,16 @@ def census_gc_slots(have: Any) -> None:
     rule is here.
 
     PER FILE rather than per class, and that is a real limit. The
-    `Evaluator` this exists for does not hold the callables itself -
-    `EvalCore` does, and nothing binds `EvalCore` - so a per-class
+    ``Evaluator`` this exists for does not hold the callables itself -
+    ``EvalCore`` does, and nothing binds ``EvalCore`` - so a per-class
     check would have to follow C++ members through a type nothing
     declares. Asking "does any declaration over this file say it" is
     the question a text scan can answer honestly.
 
-    It WOULD have caught the original: `eval.hpp` held the callable
+    It WOULD have caught the original: ``eval.hpp`` held the callable
     and no declaration anywhere carried the marker.
 
-    Printed, not raised, like `census_markers`. A helper storing a
+    Printed, not raised, like :func:`census_markers`. A helper storing a
     Python object may be perfectly safe for a reason only a person
     knows, and failing the build would get the marker added blindly
     rather than thought about."""
@@ -497,9 +497,9 @@ def census_checked(units: Sequence[str]) -> None:
 
     The conversion IS the check against upstream's enum, and a unit
     emits one only for a vocabulary it names. An IntEnum is named by
-    no signature, only by `@spells`, so a vocabulary that nothing
+    no signature, only by ``@spells``, so a vocabulary that nothing
     names is a check that never ran. Read from the emitted text, as
-    `census_written` is."""
+    :func:`census_written` is."""
     unchecked = [
         e.name
         for e in declared_model().enums.values()

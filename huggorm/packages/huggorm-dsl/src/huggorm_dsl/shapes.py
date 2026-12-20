@@ -1,9 +1,9 @@
 """The shapes a declaration and the runtime share.
 
-A declaration builds `Tree[str]`, naming each accessor. The emitter
-writes the same classes into `_policy`, and the server builds
-`Tree[Accessor]` with each accessor resolved. pygen copies this file
-into the generated package as `_shapes.py`, so the generated package
+A declaration builds ``Tree[str]``, naming each accessor. The emitter
+writes the same classes into :mod:`_policy`, and the server builds
+``Tree[Accessor]`` with each accessor resolved. pygen copies this file
+into the generated package as ``_shapes.py``, so the generated package
 never imports huggorm-dsl at run time.
 
 The standard library only, and Python 3.11 syntax: this file runs in
@@ -58,8 +58,8 @@ class Scalar(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class Leaf(Generic[A]):
-    """A node that crosses as one scalar. `wire` is its declared type,
-    which picks the arm of the value message; `read` answers it."""
+    """A node that crosses as one scalar. *wire* is its declared type,
+    which picks the arm of the value message; *read* answers it."""
 
     wire: Scalar
     read: A
@@ -72,8 +72,8 @@ class Null:
 
 @dataclass(frozen=True, slots=True)
 class Items(Generic[A]):
-    """A node that holds values by position: `size` counts them and
-    `item(i)` reads one."""
+    """A node that holds values by position: *size* counts them and
+    ``item(i)`` reads one."""
 
     size: A
     item: A
@@ -81,8 +81,8 @@ class Items(Generic[A]):
 
 @dataclass(frozen=True, slots=True)
 class Entries(Generic[A]):
-    """A node that holds values by name: `size` counts them, and
-    `name(i)` and `value(i)` read one."""
+    """A node that holds values by name: *size* counts them, and
+    ``name(i)`` and ``value(i)`` read one."""
 
     size: A
     name: A
@@ -98,17 +98,17 @@ class Tree(Generic[A]):
     child. The server walks a whole tree in one hop, so it needs all
     of this before it starts.
 
-    `kinds` maps each answer of the `kind` accessor to how that node
+    *kinds* maps each answer of the *kind* accessor to how that node
     is read. An answer it does not hold is a thunk or something else
     the declaration does not name, and it crosses as a proxy.
 
-    `identity` is what makes two nodes the same node, and it is
+    *identity* is what makes two nodes the same node, and it is
     declared rather than assumed: Python identity is not it wherever a
     binding builds a fresh wrapper per access. None falls back to
-    `id()`.
+    :func:`id`.
 
-    `force` forces a node in place, for a walk that forces. `stop` is a
-    predicate on an `Entries` node that keeps it a proxy in such a
+    *force* forces a node in place, for a walk that forces. *stop* is a
+    predicate on an :class:`Entries` node that keeps it a proxy in such a
     walk: a derivation, which a forcing walk must not enter. None means
     the type declares neither."""
 
@@ -124,10 +124,10 @@ class Builds(Generic[A]):
     """How Python data becomes a value, by the methods of the type that
     makes values.
 
-    `null` takes no argument. `leaves` maps a tree leaf's wire type to
-    the method that makes one from that scalar. `items` makes an empty
-    list and `add_item(list, value)` appends to it; `entries` and
-    `add_entry(attrs, name, value)` do the same for an attribute set."""
+    *null* takes no argument. *leaves* maps a tree leaf's wire type to
+    the method that makes one from that scalar. *items* makes an empty
+    list and ``add_item(list, value)`` appends to it; *entries* and
+    ``add_entry(attrs, name, value)`` do the same for an attribute set."""
 
     null: A
     leaves: dict[Scalar, A]
