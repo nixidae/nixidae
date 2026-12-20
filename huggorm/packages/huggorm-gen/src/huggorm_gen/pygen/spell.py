@@ -2,7 +2,7 @@
 needs imported (nixidae/nixidae#566).
 
 A surface renames only the PROXY leaves - to an async class or a
-`@calls_back` protocol - and keeps every structure around them. Every
+``@calls_back`` protocol - and keeps every structure around them. Every
 other leaf is written as itself, and its kind says where it comes
 from. So an import is decided by what a type IS, not by reading the
 emitted text back.
@@ -29,8 +29,8 @@ PROTOCOLS: Source = ("protocols", 1)
 
 
 def sibling(cls: str) -> Source:
-    """The module a class's async form lives in: `Store`'s is
-    `async_store`."""
+    """The module a class's async form lives in: :class:`Store`'s is
+    :mod:`async_store`."""
     return (f"async_{cls.lower()}", 1)
 
 
@@ -40,7 +40,7 @@ Rename = Callable[[TypeRef], tuple[str, Source | None]]
 
 
 def dotted(name: str) -> ast.expr:
-    """`pathlib.Path` as the attribute chain it is."""
+    """:class:`pathlib.Path` as the attribute chain it is."""
     head, *rest = name.split(".")
     node: ast.expr = ast.Name(id=head)
     for part in rest:
@@ -49,7 +49,7 @@ def dotted(name: str) -> ast.expr:
 
 
 def union(first: ast.expr, *rest: ast.expr) -> ast.expr:
-    """`first | ...`, left to right as Python groups it."""
+    """``first | ...``, left to right as Python groups it."""
     return functools.reduce(lambda a, b: ast.BinOp(left=a, op=ast.BitOr(), right=b), rest, first)
 
 
@@ -57,14 +57,14 @@ NONE = ast.Constant(value=None)
 
 
 def import_from(module: str, *names: str, level: int = 0) -> ast.ImportFrom:
-    """`from module import names`. ruff merges and orders them later."""
+    """``from module import names``. ruff merges and orders them later."""
     return ast.ImportFrom(module=module, names=[ast.alias(name=n) for n in names], level=level)
 
 
 class Spelling:
     """One module's renderer, and the imports what it wrote needs.
 
-    `proxy` renames a proxy leaf unless a call passes its own: one
+    *proxy* renames a proxy leaf unless a call passes its own: one
     module may spell a parameter, a constructor argument and a return
     three ways."""
 
@@ -88,7 +88,7 @@ class Spelling:
         self.modules: set[str] = set()
 
     def __call__(self, t: TypeRef, proxy: Rename | None = None, twin: bool = False, client: bool = False) -> ast.expr:
-        """`client` widens a `@calls_back` leaf to its async protocol:
+        """*client* widens a ``@calls_back`` leaf to its async protocol:
         a parameter takes one, a return never hands one back."""
         match t.origin:
             case Origin.OPTIONAL:
@@ -157,7 +157,7 @@ class Spelling:
         return self.froms.get(BINDINGS, set())
 
     def module(self, name: str) -> None:
-        """A type written dotted, `pathlib.Path`: its module is bound."""
+        """A type written dotted, :class:`pathlib.Path`: its module is bound."""
         self.modules.add(name.split(".", 1)[0])
 
     def returns(self, t: TypeRef | None, proxy: Rename | None = None, twin: bool = False) -> ast.expr:
@@ -180,7 +180,7 @@ class Spelling:
         return [ast.Import(names=[ast.alias(name=m)]) for m in self.modules]
 
     def imports(self, own: str = "") -> list[ast.stmt]:
-        """Every import what this renderer wrote needs. `own` is the
+        """Every import what this renderer wrote needs. *own* is the
         class the module defines, which it must not import."""
         return self.module_imports() + [
             import_from(module, *(names - {own}), level=level)

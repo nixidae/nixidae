@@ -1,8 +1,8 @@
 """
-Values as msgpack, by their declared `Wire`.
+Values as msgpack, by their declared :class:`Wire`.
 
 The codec turns a value into what msgpack carries natively, and back.
-Every type arrives as a `Wire` the build emitted, so this module reads
+Every type arrives as a :class:`Wire` the build emitted, so this module reads
 no type string and resolves no name.
 
 The shapes:
@@ -13,17 +13,17 @@ The shapes:
 - A list is a list. A map is a map with str keys.
 - A VALUE is the list of its declared parts, in order. An ERROR is
   the same, read off the exception's attributes.
-- A UNION is `[arm index, arm]`, the index into its declared arms.
+- A UNION is ``[arm index, arm]``, the index into its declared arms.
 - A PROXY is its handle id.
 - A CLIENT is the client's int id for an object it keeps.
-- A tree node is `[Node, ...]`: see `encode_tree`.
+- A tree node is ``[Node, ...]``: see :meth:`encode_tree`.
 
 Both ends run the same build, so no shape carries a version or a
 field name. msgpack keeps str and bytes apart, which a NAR hash and a
 store path name need.
 
 A decode checks each scalar's type before it converts it. A converter
-alone accepts too much: `bytes(5)` is five zero bytes.
+alone accepts too much: ``bytes(5)`` is five zero bytes.
 """
 
 from __future__ import annotations
@@ -87,13 +87,13 @@ _TEXT_ERRORS = "surrogateescape"
 
 
 def pack(obj: Any) -> bytes:
-    """An encoded value as bytes. `use_bin_type` keeps bytes apart
+    """An encoded value as bytes. ``use_bin_type`` keeps bytes apart
     from str."""
     return _packb(obj, use_bin_type=True, unicode_errors=_TEXT_ERRORS)
 
 
 def unpack(data: bytes) -> Any:
-    """`pack` reversed. A map key must be a str, as every encoded map
+    """:func:`pack` reversed. A map key must be a str, as every encoded map
     key is."""
     return _unpackb(data, raw=False, strict_map_key=True, use_list=True, unicode_errors=_TEXT_ERRORS)
 
@@ -106,12 +106,12 @@ def leaf(node: tree.Leaf) -> Any:
 
 def encode_data(value: Any, handle_id: Callable[[Any], str]) -> list[Any]:
     """Python data as tree nodes, for a value a state builds:
-    `[LEAF, scalar]`, `[STAYS, handle id]`, `[ITEMS, [...]]` and
-    `[ENTRIES, {...}]`. Tagged, because a str and a handle id are both
-    a msgpack str. `handle_id` names each value object the data holds.
+    ``[LEAF, scalar]``, ``[STAYS, handle id]``, ``[ITEMS, [...]]`` and
+    ``[ENTRIES, {...}]``. Tagged, because a str and a handle id are both
+    a msgpack str. *handle_id* names each value object the data holds.
 
     Refuses what Nix has no value for, before anything is sent or
-    built. A scalar matches its EXACT type: `True` is an `int` to
+    built. A scalar matches its EXACT type: ``True`` is an :class:`int` to
     isinstance, and an IntEnum is not data."""
     return _data(value, handle_id, set())
 
@@ -166,7 +166,7 @@ def _expect(raw: Any, kind: type, what: str) -> None:
 
 
 class Codec:
-    """Encodes and decodes values by their declared `Wire`."""
+    """Encodes and decodes values by their declared :class:`Wire`."""
 
     def __init__(self, bindings: ModuleType | None = None) -> None:
         self._bindings = bindings
@@ -221,8 +221,8 @@ class Codec:
         depth: int = 0,
         client_id: Callable[[str, Any], int] | None = None,
     ) -> Any:
-        """`value` as msgpack-native data. `proxy_id` names a handle
-        for a proxy, and is called for nothing else. `client_id` names
+        """*value* as msgpack-native data. *proxy_id* names a handle
+        for a proxy, and is called for nothing else. *client_id* names
         an object the client keeps, and only a client that enables
         callbacks passes one (nixidae/nixidae#738)."""
         if w is None or value is None:
@@ -276,8 +276,8 @@ class Codec:
         depth: int = 0,
         client_obj: Callable[[str, int], Any] | None = None,
     ) -> Any:
-        """`encode` reversed. `proxy_obj` turns a handle id into the
-        object it names, and is called for nothing else. `client_obj`
+        """:meth:`encode` reversed. *proxy_obj* turns a handle id into the
+        object it names, and is called for nothing else. *client_obj*
         turns a client's id into an object that calls it back, and
         only a server that enables callbacks passes one.
 
@@ -361,7 +361,7 @@ class Codec:
     # -- unions -----------------------------------------------------------
     def _union_out(self, alias: str, obj: Any, depth: int) -> list[Any]:
         """By isinstance over the declared arms, in order. A scalar arm
-        matches its EXACT type: `True` is an `int` to isinstance."""
+        matches its EXACT type: ``True`` is an :class:`int` to isinstance."""
         _not_too_deep(alias, depth)
         held = self._sync(obj)
         for i, arm in enumerate(self.unions[alias]):
@@ -411,7 +411,7 @@ class Codec:
     def decode_tree(
         self, raw: Any, proxy_obj: Callable[[str, str], Any], holder: Callable[[str, str, Any], Any]
     ) -> Any:
-        """A Python value from an encoded tree. `holder` builds a list
+        """A Python value from an encoded tree. *holder* builds a list
         or an attribute set around its handle and its decoded
         contents. An attribute set comes back sorted by name, which is
         the order Nix lists one in."""
