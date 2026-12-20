@@ -1,7 +1,7 @@
 """
 Read-only views of a realized value tree (nixidae/nixidae#721).
 
-A list or an attribute set that `realize` walked comes back as one of
+A list or an attribute set that :func:`realize` walked comes back as one of
 these. Each IS the async class of its node, on a remote backend, so
 every remote method still works and the view passes wherever that
 class does: a Nix
@@ -9,12 +9,12 @@ function called with a view gets the value behind its handle. Reads
 of what the walk carried are local and synchronous.
 
 They are read-only because the value is: a Nix value never changes,
-so the contents never go stale. To change one, copy it - `dict(view)`
-or `view | {...}` gives a plain dict, and a plain value crosses as
+so the contents never go stale. To change one, copy it - ``dict(view)``
+or ``view | {...}`` gives a plain dict, and a plain value crosses as
 data.
 
 Mixins, joined to the async class at run time, because this layer
-names no binding type. The client sets `_contents`.
+names no binding type. The client sets :attr:`_contents`.
 """
 
 from __future__ import annotations
@@ -25,10 +25,10 @@ from typing import Any
 
 
 class AttrsView:
-    """An attribute set: `view[name]`, `len`, `in`, iteration in name
-    order, `keys`, `values`, `items`.
+    """An attribute set: ``view[name]``, :func:`len`, ``in``, iteration in name
+    order, :meth:`keys`, :meth:`values`, :meth:`items`.
 
-    Not a `Mapping`: `Mapping.get` would shadow the remote `get`,
+    Not a :class:`Mapping`: :meth:`Mapping.get` would shadow the remote :meth:`get`,
     which reads an attribute through its handle."""
 
     _contents: dict[str, Any]
@@ -74,7 +74,7 @@ class AttrsView:
 
 
 class ListView:
-    """A list: `view[i]`, slices, `len`, iteration."""
+    """A list: ``view[i]``, slices, :func:`len`, iteration."""
 
     _contents: list[Any]
 
@@ -107,7 +107,7 @@ _JOINED: dict[tuple[type, type], type] = {}
 
 
 def view_class(mixin: type, base: type) -> type:
-    """The async class `base` with `mixin`'s reads, built once."""
+    """The async class *base* with *mixin*'s reads, built once."""
     key = (mixin, base)
     if key not in _JOINED:
         name = base.__name__ + mixin.__name__.removesuffix("View")

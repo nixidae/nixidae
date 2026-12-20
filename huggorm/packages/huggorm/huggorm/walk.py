@@ -3,8 +3,8 @@ Value trees in one hop: a walk that reads a whole value, and a build
 that makes one from Python data.
 
 Both run on the value's own thread, so a tree of any size costs one
-thread handover. The server runs them for a handle; `realize` and
-`value` run them for an object in this process, and hand an object on
+thread handover. The server runs them for a handle; :func:`realize` and
+:func:`value` run them for an object in this process, and hand an object on
 a server to its client.
 """
 
@@ -41,7 +41,7 @@ class TreeWalk:
     """One pass over a value that holds values, on that value's OWN
     thread.
 
-    Everything it knows about the type comes from `spec`, which the
+    Everything it knows about the type comes from *spec*, which the
     binding declares and the build emits: which accessor says what
     a node is, which accessor reads each scalar kind, and how to reach
     the elements of a list or an attribute set. Each accessor is
@@ -64,14 +64,14 @@ class TreeWalk:
       stop is a fresh wrapper, and the table keys on the wrapper;
     - a node past the depth, or one the budget ran out on.
 
-    A FORCING walk forces each node first, with the declared `force`.
+    A FORCING walk forces each node first, with the declared *force*.
     A throw keeps that node a proxy: Nix keeps the error in the value,
     so the caller's first read of it raises the same error, and the
-    rest of the tree still arrives. An `Entries` node the declared
-    `stop` answers true for stays a proxy too: a derivation, which
+    rest of the tree still arrives. An :class:`Entries` node the declared
+    :attr:`stop` answers true for stays a proxy too: a derivation, which
     forcing would instantiate.
 
-    `depth` and `budget` of zero ask for the defaults.
+    *depth* and *budget* of zero ask for the defaults.
     """
 
     def __init__(self, spec: Tree[Accessor], depth: int, budget: int, force: bool = False) -> None:
@@ -87,7 +87,7 @@ class TreeWalk:
 
         Declared, because Python identity is not it wherever a binding
         builds a fresh wrapper per access: two wrappers over one object
-        differ, and a wrapper that dies hands its id() to the next one -
+        differ, and a wrapper that dies hands its :func:`id` to the next one -
         which reads as "already seen" and truncates a tree that was
         never visited."""
         how = self.spec.identity
@@ -143,11 +143,11 @@ class TreeWalk:
 class Build:
     """Python data made into one value, on the state's OWN thread.
 
-    Every method it calls is in `spec`, which the binding declares and
+    Every method it calls is in *spec*, which the binding declares and
     the build emits, so this class names no type.
 
     Bottom-up: a Nix list or attribute set is sized when it is made, so
-    a child is complete before its parent takes it. `given` holds the
+    a child is complete before its parent takes it. *given* holds the
     objects behind the handles the data named, resolved before the hop.
 
     It answers the tree it built, so a caller reads it with no further
@@ -231,7 +231,7 @@ def _client(backend: Remote) -> NixClient:
 def _out(node: tree.Node, runner: BaseRunner, passed: dict[int, Any]) -> Any:
     """A walked or built node as the remote client answers it: a scalar
     as itself, a list or an attribute set as a view, anything else as
-    its async object. `passed` maps an object the data named to the
+    its async object. *passed* maps an object the data named to the
     async object the caller passed. An attribute set comes back sorted
     by name, which is the order Nix lists one in."""
     match node:
@@ -255,7 +255,7 @@ def _out(node: tree.Node, runner: BaseRunner, passed: dict[int, Any]) -> Any:
 async def realize(obj: Any, depth: int = 0, budget: int = 0, force: bool = False) -> Any:
     """A whole value tree in one hop, on the value's own thread.
 
-    The same call and answer as the remote client's `realize`, which
+    The same call and answer as the remote client's :meth:`NixClient.realize`, which
     an object on a server goes to: scalars as themselves, a list or an
     attribute set as a read-only view that is also the async object
     for its node, and every node the walk stopped at as its async
@@ -273,10 +273,10 @@ async def realize(obj: Any, depth: int = 0, budget: int = 0, force: bool = False
 
 
 async def value(state: Any, data: Any) -> Any:
-    """A value `state` makes from Python data, in one hop on its own
+    """A value *state* makes from Python data, in one hop on its own
     thread.
 
-    The same call and answer as the remote client's `value`, which a
+    The same call and answer as the remote client's :meth:`NixClient.value`, which a
     state on a server goes to. Data is None, bool, int, float, str, a
     list or tuple, a mapping with str keys, or a value - a realized
     view included - at any depth. A value in the data comes back as

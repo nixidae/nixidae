@@ -1,9 +1,9 @@
 """
-What a server passes for a `@supplied` parameter: one object per
+What a server passes for a ``@supplied`` parameter: one object per
 principal and class, built from a directory of that principal's own.
 
-A principal is who a connection logged in as: `key-<SHA-256 of the
-public key>` on the SSH listener, `uid-<uid>` on the Unix socket and
+A principal is who a connection logged in as: ``key-<SHA-256 of the
+public key>`` on the SSH listener, ``uid-<uid>`` on the Unix socket and
 on stdio, which admit only the server's own user. The two prefixes
 keep a key from ever naming a user's directory.
 
@@ -29,14 +29,14 @@ DEFAULT_BUDGET: Final = 4 << 30
 
 class Root(enum.Enum):
     """The directory a server picks itself, where it runs: a client's
-    `default_root()` names the client's own home, not the server's."""
+    :func:`default_root` names the client's own home, not the server's."""
 
     DEFAULT = "default"
 
 
 def default_root() -> pathlib.Path:
-    """`$STATE_DIRECTORY` (systemd's `StateDirectory=`), else the XDG
-    state directory, with `huggorm/contents` under it."""
+    """``$STATE_DIRECTORY`` (systemd's ``StateDirectory=``), else the XDG
+    state directory, with ``huggorm/contents`` under it."""
     if state := os.environ.get("STATE_DIRECTORY"):
         return pathlib.Path(state.split(":")[0]) / "huggorm" / "contents"
     xdg = os.environ.get("XDG_STATE_HOME") or str(pathlib.Path.home() / ".local" / "state")
@@ -44,7 +44,7 @@ def default_root() -> pathlib.Path:
 
 
 def key_principal(public_key: bytes) -> str:
-    """The principal of a login with the public key whose wire form is `public_key`."""
+    """The principal of a login with the public key whose wire form is *public_key*."""
     return f"key-{hashlib.sha256(public_key).hexdigest()}"
 
 
@@ -57,7 +57,7 @@ def own_principal() -> str:
 class Supplies:
     """One object per (class, principal), built at first ask.
 
-    Building one does no I/O: a `@supplied` class reads its directory
+    Building one does no I/O: a ``@supplied`` class reads its directory
     at first use, on the thread of the state that uses it."""
 
     root: pathlib.Path

@@ -1,15 +1,15 @@
 """
-`huggorm.server` listening on SSH itself, through asyncssh (nixidae/nixidae#738).
+:mod:`huggorm.server` listening on SSH itself, through asyncssh (nixidae/nixidae#738).
 
 No sshd on the server host: the server holds its host key and the
-`authorized_keys` it admits, and each SSH session's stdin and stdout
+``authorized_keys`` it admits, and each SSH session's stdin and stdout
 are one connection, served by the same dispatcher as the server's
 Unix socket. So one warm server takes clients from both, and a client
 that reconnects over SSH claims the state it detached.
 
-A client reaches it with `huggorm.ssh.connected(host, command="")` or
+A client reaches it with :func:`huggorm.ssh.connected`\\ ``(host, command="")`` or
 any SSH client that runs a session; the command a session asks for is
-not read. Needs the `ssh` extra.
+not read. Needs the ``ssh`` extra.
 """
 
 from __future__ import annotations
@@ -38,17 +38,17 @@ Serve = Callable[..., Awaitable[None]]
 
 
 class _Admits(asyncssh.SSHServer):
-    """Reads `authorized_keys` at each connection, as sshd does: a key
+    """Reads ``authorized_keys`` at each connection, as sshd does: a key
     added to the file is admitted with no restart. A file that is absent
-    admits nobody. A `from=` option holds; a `cert-authority` line
+    admits nobody. A ``from=`` option holds; a ``cert-authority`` line
     admits nobody.
 
-    `principal` names the key the client logged in with, and stays
-    None until the login completes. asyncssh validates a key once for
+    :attr:`principal` names the key the client logged in with, and stays
+    ``None`` until the login completes. asyncssh validates a key once for
     the client's query and again with its signature, and a client may
     query several keys first. The signed validation is the last one:
-    asyncssh sends the success and calls `auth_completed` straight
-    after it, with no await between (`auth.py`, `_ServerPublicKeyAuth`),
+    asyncssh sends the success and calls :meth:`auth_completed` straight
+    after it, with no await between (``auth.py``, :class:`_ServerPublicKeyAuth`),
     so the key last validated then is the key that logged in."""
 
     def __init__(self, authorized_keys: pathlib.Path) -> None:
@@ -84,7 +84,7 @@ class _Admits(asyncssh.SSHServer):
 
 
 def load_host_key(path: pathlib.Path) -> asyncssh.SSHKey:
-    """The key at `path`, or a new ed25519 key written there."""
+    """The key at *path*, or a new ed25519 key written there."""
     if path.exists():
         return asyncssh.read_private_key(str(path))
     key = asyncssh.generate_private_key("ssh-ed25519")
@@ -100,8 +100,8 @@ async def serve_ssh(
     *,
     task_status: anyio.abc.TaskStatus[int] = anyio.TASK_STATUS_IGNORED,
 ) -> None:
-    """Serve SSH sessions through `connection` (a dispatcher's) until
-    cancelled. Reports the bound port, which `listen.port` 0 leaves to
+    """Serve SSH sessions through *connection* (a dispatcher's) until
+    cancelled. Reports the bound port, which ``listen.port`` 0 leaves to
     the kernel.
 
     asyncssh runs each session on a task of its own. The session hands

@@ -1,34 +1,34 @@
 """
 The part that decides WHEN to forget.
 
-nixidae/nixidae#553 built the mechanism and left the policy: `cached_files`
-says what an evaluation cached, `forget_file` drops one entry without
+nixidae/nixidae#553 built the mechanism and left the policy: :meth:`AsyncEvalState.cached_files`
+says what an evaluation cached, :meth:`AsyncEvalState.forget_file` drops one entry without
 dropping the rest, and nothing NOTICED a change. This is what notices.
 
 Two halves, kept apart on purpose:
 
-- **Bookkeeping.** `Watcher` records what each evaluated root
+- **Bookkeeping.** :class:`Watcher` records what each evaluated root
   depends on and decides what to forget when a path changes. It has
   no timers and no threads, and every step is a call - so a test
   drives it with no sleeps.
-- **Noticing.** A source of change events calls `changed()` or
-  `rescan()`. `rescan()` is here because it needs nothing but
-  `os.stat`; a file-change source is a separate module over the same
+- **Noticing.** A source of change events calls :meth:`Watcher.changed` or
+  :meth:`Watcher.rescan`. :meth:`Watcher.rescan` is here because it needs nothing but
+  :func:`os.stat`; a file-change source is a separate module over the same
   step.
 
-Written against `AsyncEvalState`, so one watcher serves a state in
+Written against :class:`AsyncEvalState`, so one watcher serves a state in
 this process and one on a server alike.
 
-## Why a SNAPSHOT and not the closure
+**Why a SNAPSHOT and not the closure**
 
-nixidae/nixidae#553 said a root's closure is the `cached_files` diff around
-its `eval_file`. That is wrong for a file two roots share, and
+nixidae/nixidae#553 said a root's closure is the :meth:`AsyncEvalState.cached_files` diff around
+its :meth:`AsyncEvalState.eval_file`. That is wrong for a file two roots share, and
 nixidae/nixidae#620 holds the measurement: the diff says what an evaluation
 newly CACHED, not what it READ, so the second root to import a shared
 file gets a diff that does not mention it. Forgetting that diff leaves
 the root answering its old value, SILENTLY.
 
-So a root records the whole `cached_files` set as it stood when it
+So a root records the whole :meth:`AsyncEvalState.cached_files` set as it stood when it
 finished. Everything the root read was cached by then, so the snapshot
 is a superset of the closure and cannot miss.
 
@@ -37,15 +37,15 @@ some file was already cached is implicated by a change to that file
 even if it never read it. nixidae/nixidae#620 measures this. The trade is
 deliberate - the alternative is not cheaper, it is wrong - and at
 worst it degenerates to forgetting the whole evaluation cache, which
-still keeps the fetched flake inputs that `resetFileCache()` drops.
+still keeps the fetched flake inputs that ``resetFileCache()`` drops.
 
-## What it cannot see
+**What it cannot see**
 
 Three limits, and each is named here rather than left to be found.
 
-A file read by `builtins.readFile` or `builtins.path` is in no cache,
+A file read by ``builtins.readFile`` or ``builtins.path`` is in no cache,
 so no snapshot holds it and no change to it invalidates anything. That
-is libexpr's boundary, not this module's, and `EvalState.cached_files`
+is libexpr's boundary, not this module's, and :meth:`EvalState.cached_files`
 says the same thing.
 
 A file DISCOVERED by an evaluation is stamped after that evaluation
@@ -56,10 +56,10 @@ file is seen; a file already watched keeps its old stamp, which errs
 the other way. Shrinking it further needs libexpr to say what it is
 about to read, and it does not.
 
-`rescan()` stats THIS machine. The bookkeeping and `changed()` treat a
+:meth:`Watcher.rescan` stats THIS machine. The bookkeeping and :meth:`Watcher.changed` treat a
 path as a string and work over RPC unchanged, but a remote state's
 files are on the server. A watcher that polls has to share a
-filesystem with its evaluator; one driven by `changed()` does not.
+filesystem with its evaluator; one driven by :meth:`Watcher.changed` does not.
 """
 
 from __future__ import annotations
@@ -93,9 +93,9 @@ def _watchable(paths: Iterable[str]) -> list[str]:
 class Watcher:
     """Records what each root depends on, and forgets it when it changes.
 
-    One watcher per `EvalState`, because a snapshot is only a snapshot
-    if nothing else evaluates at the same time. `eval_file` here takes
-    a lock and the state's own `eval_file` does not, so a caller who
+    One watcher per :class:`EvalState`, because a snapshot is only a snapshot
+    if nothing else evaluates at the same time. :meth:`eval_file` here takes
+    a lock and the state's own :meth:`AsyncEvalState.eval_file` does not, so a caller who
     reaches past this object POISONS the bookkeeping - the root it
     evaluated is unrecorded, and the roots recorded before it get
     snapshots that do not mention its files.
@@ -136,7 +136,7 @@ class Watcher:
     async def eval_file(self, path: str) -> AsyncValue:
         """Evaluate a file and record what the state then held.
 
-        The same answer as the state's own `eval_file`, including the
+        The same answer as the state's own :meth:`AsyncEvalState.eval_file`, including the
         cheap second time - recording a snapshot does not evaluate
         anything, it reads the cache's key set.
         """
@@ -169,7 +169,7 @@ class Watcher:
         nothing did.
 
         Nothing else could. A failed evaluation records no snapshot,
-        so `changed()` can never implicate that root again - the
+        so :meth:`Watcher.changed` can never implicate that root again - the
         wedge is permanent and silent, which is this repo's named
         failure mode with no absence to look at.
 
@@ -187,7 +187,7 @@ class Watcher:
             await self._state.forget_file(stale)
 
     async def changed(self, path: str) -> list[str]:
-        """Forget every root that could depend on `path`. Returns them.
+        """Forget every root that could depend on *path*. Returns them.
 
         The explicit step, and the one a change source calls. It does
         not stat anything: the caller has already decided the file
@@ -208,13 +208,13 @@ class Watcher:
 
         A file that DISAPPEARED counts as changed. The evaluation that
         cached it read it, so its absence is a different answer - and
-        `forget_file` on a path the state cannot read is safe, because
+        :meth:`AsyncEvalState.forget_file` on a path the state cannot read is safe, because
         the failure surfaces on the next evaluation rather than here.
 
         THIS MACHINE'S filesystem, which is the one limit that does
-        not hold for the rest of the class. `changed()` and the
+        not hold for the rest of the class. :meth:`Watcher.changed` and the
         bookkeeping work over RPC unchanged, because a path is just a
-        string to them. `rescan` calls `os.stat`, so a remote state
+        string to them. :meth:`Watcher.rescan` calls :func:`os.stat`, so a remote state
         whose files live on the server is not what it measures. A
         watcher using it has to share a filesystem with the evaluator.
         """
@@ -232,10 +232,10 @@ class Watcher:
     async def _forget(self, path: str) -> list[str]:
         """The policy. Called with the lock held.
 
-        Forgets the UNION of every snapshot naming `path`, not the
-        snapshots' intersection and not `path` alone. A root's
+        Forgets the UNION of every snapshot naming *path*, not the
+        snapshots' intersection and not *path* alone. A root's
         snapshot holds its whole closure including the files between
-        it and `path`, and forgetting only the ends would leave a
+        it and *path*, and forgetting only the ends would leave a
         middle file cached - which is the same silent staleness one
         level down.
         """
@@ -266,9 +266,9 @@ class Watcher:
 
 
 def _stamp(path: str) -> tuple[int, int]:
-    """A file's identity for change detection, or (-1, -1) if absent.
+    """A file's identity for change detection, or ``(-1, -1)`` if absent.
 
-    `st_mtime_ns` and `st_size` together. mtime alone misses a write
+    :attr:`~os.stat_result.st_mtime_ns` and :attr:`~os.stat_result.st_size` together. mtime alone misses a write
     that lands inside one filesystem timestamp tick, which a test does
     routinely and an editor does occasionally.
 

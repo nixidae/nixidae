@@ -1,11 +1,11 @@
 """A command that takes the three options every Nix CLI takes.
 
-`file_option`, `flake_option` and `attr_option` declare `--file`, `--flake`
-and `--attr`. They declare them and read none of them, so this file needs no
+:func:`file_option`, :func:`flake_option` and :func:`attr_option` declare ``--file``, ``--flake``
+and ``--attr``. They declare them and read none of them, so this file needs no
 evaluator: it prints what the caller named. A real program hands the three to
-whatever resolves a target -- `pynix.target` is the one in this repository.
+whatever resolves a target -- :mod:`pynix.target` is the one in this repository.
 
-`libpynix/tests/test_documented_examples.py` runs this file.
+``libpynix/tests/test_documented_examples.py`` runs this file.
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ from libpynix import Command, attr_option, build_parser, dispatch, file_option, 
 class Nix(Command):
     """The base that every command of this program inherits.
 
-    A program puts its own base between `Command` and its commands, and this
+    A program puts its own base between :class:`Command` and its commands, and this
     is where the options that cross every command belong.
     """
 

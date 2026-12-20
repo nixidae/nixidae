@@ -4,14 +4,14 @@ A command-line program often has two good output shapes for one question. A
 person reads a full-screen interface, scrolls it and narrows the query. An AI
 agent reads a list on stdout, and a full-screen interface gives that agent an
 unusable screen of control codes. So a program that offers both has to pick
-one, and `human_at_terminal` is the question it asks.
+one, and :func:`human_at_terminal` is the question it asks.
 
-**The table below is a copy of the one in `pytest_agent._harness_detect`.**
-Neither project can import the other: `pytest-agent` is a pytest plugin that
+The table below is a copy of the one in :mod:`pytest_agent._harness_detect`.
+Neither project can import the other: ``pytest-agent`` is a pytest plugin that
 depends on pytest, and no program takes that at run time to draw a screen;
 this project is the command-line layer of a Nix CLI, and a general pytest
 plugin must not depend on it. A third distribution for 30 lines of
-`os.environ` costs more than the copy does.
+:attr:`os.environ` costs more than the copy does.
 
 The copy is safe to let drift. A missing entry means one harness sees a
 full-screen interface it did not want, and the fix is one more string.
@@ -57,7 +57,7 @@ HARNESS_ENV_VARS: tuple[str, ...] = (
 
 
 def detect_agent_harness() -> str | None:
-    """Return the name of the first harness variable that is set, or `None`.
+    """Return the name of the first harness variable that is set, or ``None``.
 
     The caller gets the name and not a boolean, so that a diagnostic message
     can say which harness it found.

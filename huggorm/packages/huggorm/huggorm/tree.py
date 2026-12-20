@@ -14,7 +14,7 @@ from typing import Any
 
 @dataclass(frozen=True, slots=True)
 class Leaf:
-    """A forced scalar. `wire` is its declared type."""
+    """A forced scalar. *wire* is its declared type."""
 
     wire: str
     value: Any
@@ -23,7 +23,7 @@ class Leaf:
 @dataclass(frozen=True, slots=True)
 class Stays:
     """A node that stays remote: a thunk, a repeat, or one past the
-    walk's bounds. `cls` names it, because a handle does not."""
+    walk's bounds. *cls* names it, because a handle does not."""
 
     cls: str
     obj: Any
@@ -31,7 +31,7 @@ class Stays:
 
 @dataclass(frozen=True, slots=True)
 class Items:
-    """A list. `obj` is the node itself, which crosses as a handle
+    """A list. *obj* is the node itself, which crosses as a handle
     beside its items, so a caller can hand it back (nixidae/nixidae#721)."""
 
     cls: str
@@ -41,7 +41,7 @@ class Items:
 
 @dataclass(frozen=True, slots=True)
 class Entries:
-    """An attribute set, with its own handle as `Items` has."""
+    """An attribute set, with its own handle as :class:`Items` has."""
 
     cls: str
     obj: Any

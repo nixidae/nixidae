@@ -1,6 +1,6 @@
 """The smallest program this library builds: one command, one option.
 
-`libpynix/tests/test_documented_examples.py` runs this file, so a change to
+``libpynix/tests/test_documented_examples.py`` runs this file, so a change to
 the library that breaks it fails the suite. That is the reason the
 documentation points at a script rather than repeating it as a snippet.
 """
@@ -16,12 +16,12 @@ from libpynix import Command, build_parser, complete, dispatch, opt
 class Greet(Command):
     """Print a greeting.
 
-    The first line of this docstring is what `--help` prints beside the name
-    of the command, and the whole docstring is what `greet --help` prints.
+    The first line of this docstring is what ``--help`` prints beside the name
+    of the command, and the whole docstring is what ``greet --help`` prints.
     """
 
     #: An annotated class attribute is an option. The annotation decides what
-    #: the parser does with the value, and `opt` says the rest.
+    #: the parser does with the value, and :func:`opt` says the rest.
     name: str = opt("world", short="n", help="Who to greet.")
     loud: bool = opt(False, help="Shout it.")
 
