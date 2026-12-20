@@ -2,8 +2,8 @@
   callPackage,
   graphviz,
   nixvenv,
-  testOptions,
-  guestOptions,
+  # The options pages' JSON, by source. See ../default.nix.
+  optionsJson,
 }:
 callPackage ./shared/sphinx-site.nix { inherit nixvenv; } {
   name = "vivarium";
@@ -16,8 +16,5 @@ callPackage ./shared/sphinx-site.nix { inherit nixvenv; } {
     ../examples/routeros-lab/README.md
     ../examples/routeros-lab/topology.dot
   ];
-  pages = {
-    "test-options.md" = testOptions;
-    "guest-options.md" = guestOptions;
-  };
+  inherit optionsJson;
 }

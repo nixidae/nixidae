@@ -104,49 +104,35 @@ let
   # The GitHub Actions workflows, as values. nixidae renders them.
   ci = import ./ci { inherit lib sources; };
 
-  optionsReference = import ./nix/shared/options-reference.nix { inherit lib pkgs; };
+  # The options the docs pages render.
+  docsOptions = {
+    # What `mkTest` evaluates, without a guest.
+    test =
+      (lib.evalModules {
+        modules = [
+          ./modules/run.nix
+          ./modules/recipes
+        ];
+        specialArgs = {
+          inherit pkgs;
+          hostPkgs = pkgs;
+        };
+      }).options;
+    # The subtree only: some NixOS defaults throw when read.
+    guest = (mkNode { }).options.vivarium;
+  };
+  optionsJson = lib.genAttrs [ "test" "guest" ] (
+    name:
+    import ./nix/shared/options-json.nix { inherit pkgs sources; } {
+      source = "vivarium";
+      options = "self.internal.docsOptions.${name}";
+      inherit system;
+    }
+  );
   docs = pkgs.python3Packages.callPackage ./nix/docs.nix {
     # The program: `graphviz` in this scope is the Python library.
     inherit (pkgs) graphviz;
-    inherit nixvenv;
-    # What `mkTest` evaluates, without a guest.
-    testOptions = optionsReference {
-      title = "Test options";
-      inherit
-        (lib.evalModules {
-          modules = [
-            ./modules/run.nix
-            ./modules/recipes
-          ];
-          specialArgs = {
-            inherit pkgs;
-            hostPkgs = pkgs;
-          };
-        })
-        options
-        ;
-      prefixes = [
-        "backend"
-        "defaults"
-        "interactive"
-        "knobs"
-        "name"
-        "nodes"
-        "phases"
-        "pythonPath"
-        "settings"
-        "vivarium."
-      ];
-      root = ./.;
-      repository = "nixidae/vivarium";
-    };
-    guestOptions = optionsReference {
-      title = "Guest options";
-      inherit (mkNode { }) options;
-      prefixes = [ "vivarium." ];
-      root = ./.;
-      repository = "nixidae/vivarium";
-    };
+    inherit nixvenv optionsJson;
   };
 
   /*
@@ -257,6 +243,7 @@ lib.fix (self: {
   examples.routeros-lab.drawing = pkgs.callPackage ./examples/routeros-lab/drawing.nix { };
 
   internal = {
+    inherit docsOptions;
     inherit (tests.internal)
       demo
       store
