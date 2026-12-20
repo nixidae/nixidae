@@ -74,6 +74,9 @@ subprojects/
 *~
 .DS_Store
 
+# The API reference pages, which docs/conf.py writes at build time.
+/docs/api/
+
 # Pytest / tools
 .pytest_cache/
 .mypy_cache/

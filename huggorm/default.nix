@@ -1032,7 +1032,14 @@ let
         uds-local-fs-check
         ;
     };
-    docs.default = pkgs.python3Packages.callPackage ./nix/docs.nix { inherit nixvenv; };
+    docs.default = pkgs.python3Packages.callPackage ./nix/docs.nix {
+      inherit nixvenv;
+      packages = [
+        huggorm-bindings
+        huggorm-generated
+        huggorm
+      ];
+    };
 
     shell = pkgs.mkShell {
       packages = [

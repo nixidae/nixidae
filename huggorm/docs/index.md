@@ -10,5 +10,6 @@ form also runs in a worker process or on another host.
 
 getting-started
 quickstart
+api/index
 parity
 ```
