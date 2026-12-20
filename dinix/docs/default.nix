@@ -15,6 +15,8 @@
 # `environmentDependent` in solid-kubernetes/docs/options.nix also does.
 {
   pkgs ? import <nixpkgs> { },
+  # For the options page, which huggorm evaluates from them.
+  sources,
   modules ? [ ../demo.nix ],
 }:
 let
@@ -89,7 +91,15 @@ in
 
   # The Sphinx site, which the nixidae site serves under `dinix/`. See ./site.nix.
   site = pkgs.callPackage ./site.nix {
-    inherit (doc) optionsCommonMark;
+    # dinix takes no `sources`, so the expression imports it the way this file does.
+    optionsJson = import ../nix/shared/options-json.nix { inherit pkgs sources; } {
+      source = "dinix";
+      options = ''
+        builtins.removeAttrs (import sources.dinix {
+          pkgs = import sources.nixpkgs { inherit system; };
+          modules = [ (sources.dinix + "/demo.nix") ];
+        }).eval.options [ "_module" ]'';
+    };
     readme = ../README.md;
     porting = ../PORTING.md;
     examplesReadme = ../examples/README.md;

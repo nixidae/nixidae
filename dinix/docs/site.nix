@@ -13,8 +13,8 @@
   lib,
   stdenvNoCC,
   python3,
-  # The rendered option reference. See ./default.nix.
-  optionsCommonMark,
+  # The options page's JSON. See ./default.nix.
+  optionsJson,
   readme,
   porting,
   examplesReadme,
@@ -48,6 +48,7 @@ stdenvNoCC.mkDerivation {
 
   dontUnpack = true;
   nativeBuildInputs = [ pythonEnv ];
+  env.NIXIDAE_OPTIONS_JSON = builtins.toJSON { default = toString optionsJson; };
 
   buildPhase = ''
     runHook preBuild
@@ -74,7 +75,7 @@ stdenvNoCC.mkDerivation {
       printf '# All options\n\n'
       printf 'Every option dinix declares, rendered from `options.nix` itself. The\n'
       printf 'guide introduces the ones a configuration usually sets.\n\n'
-      ${python3.interpreter} ${../nix/shared/options_compact.py} ${optionsCommonMark}
+      printf '```{nix-options}\n```\n'
     } > docs/options.md
 
     sphinx-build -b html docs "$out" \

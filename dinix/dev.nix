@@ -113,7 +113,7 @@ let
   docs =
     let
       built = import ./docs {
-        inherit pkgs;
+        inherit pkgs sources;
         modules = [ ./demo.nix ];
       };
     in
