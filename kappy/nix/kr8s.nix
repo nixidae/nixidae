@@ -74,7 +74,7 @@ buildPythonPackage {
   meta = with lib; {
     description = "A Python client library for Kubernetes";
     homepage = "https://github.com/kr8s-org/kr8s";
-    license = licenses.mit;
+    license = licenses.bsd3;
     maintainers = with maintainers; [ lillecarl ];
   };
 }
