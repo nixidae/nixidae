@@ -168,12 +168,35 @@ vivarium.mkTest {
     </div>
   </section>
 
-  <section id="unlocks">
-    <p class="eyebrow">Under the hood</p>
-    <h2>What an evaluator in your process unlocks</h2>
+  <section id="huggorm" class="showcase">
+    <p class="eyebrow">huggorm</p>
+    <h2>Nix's own C++, bound to Python</h2>
     <p class="intro">huggorm binds the Nix evaluator and store, not the CLI. So Python
-    can keep the evaluator alive, extend it and reach into it.</p>
+    can keep the evaluator alive, extend it and reach into it. pynix, pynixd,
+    easykubenix, pydd and vivarium all run on it.</p>
     <div class="grid three">
+      <article class="feature">
+        <p class="stat">1 → 4</p>
+        <h3>One declaration, four surfaces</h3>
+        <p>A Python declaration names a Nix type and its methods once. The build
+        generates the C++ binding, the type stubs, the wire policy and the async
+        class from it, so the four cannot drift apart.</p>
+      </article>
+      <article class="feature">
+        <p class="stat">2.34 → git</p>
+        <h3>The Nix you already have</h3>
+        <p>huggorm builds against Nix 2.34, 2.35 and 2.36, Nix from git, and
+        Determinate Nix. A declaration branches on the version where the C++
+        API changed.</p>
+      </article>
+      <article class="feature">
+        <p class="stat">libflake</p>
+        <h3>Store, evaluator and flakes</h3>
+        <p>Store operations, GC roots and garbage collection, evaluation, the
+        REPL, flake locks and the registry. huggorm covers everything the
+        binding before it had, and that binding is retired.
+        <a href="huggorm/parity.html">The parity table →</a></p>
+      </article>
       <article class="feature">
         <p class="stat">205 ms → 9 ms</p>
         <h3>Warm re-evaluation</h3>
@@ -217,6 +240,8 @@ vivarium.mkTest {
         a real module-system evaluation, not from a guess.</p>
       </article>
     </div>
+    <p class="fine"><a href="huggorm/quickstart.html">huggorm quickstart →</a>
+    · <a href="huggorm/api/index.html">API reference →</a></p>
   </section>
 
   <section id="pynixd" class="showcase">
