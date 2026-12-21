@@ -1,13 +1,7 @@
-# kr8s, from the umbrella's fork rather than from upstream.
-#
-# The fork carries changes meant for upstreaming and nothing else -- see
-# nixidae's nix/sources.nix and easykubenix issue #29. The largest is
-# server-side apply, which upstream has no form for at all, so `ekn` had to
-# build the request out of `call_api` by hand. Read `git log main..develop`
-# for the rest.
-#
-# `develop` sits past upstream `main`, which is itself past the v0.20.15
-# this used to pin. Same version line, no release between them.
+# kr8s from nixidae/kr8s `octopus-good`: upstream `main` plus one branch per
+# fix, each meant as an upstream pull request. The largest is server-side
+# apply (kr8s-org/kr8s#721), which upstream lacks. `git log main..octopus`
+# in that repository lists the rest.
 {
   lib,
   buildPythonPackage,
