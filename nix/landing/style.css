@@ -183,6 +183,7 @@ h3 { font-size: 1.15rem; margin: 2rem 0 0.2rem; }
 .feature { padding: 1.3rem 1.4rem; border-radius: var(--radius); border: 1px solid var(--line); background: var(--paper); }
 .feature h3 { margin: 0.2rem 0 0.4rem; font-size: 1.05rem; }
 .feature p { margin: 0; color: var(--muted); font-size: 0.95rem; }
+.feature a { white-space: nowrap; }
 .feature .stat { color: var(--py-blue-light); font: 700 1.35rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; margin-bottom: 0.4rem; }
 
 /* In production */

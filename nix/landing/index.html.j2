@@ -219,6 +219,63 @@ vivarium.mkTest {
     </div>
   </section>
 
+  <section id="pynixd" class="showcase">
+    <p class="eyebrow">pynixd</p>
+    <h2>A Nix daemon, written in Python</h2>
+    <p class="intro">pynixd speaks the daemon protocol to every Nix client. Beside
+    nix-daemon, it schedules builds across machines. On a store of its own, it is
+    the whole daemon: store database, sandbox, builds and garbage collection, all
+    in Python. Then we try out ideas that nix-daemon does not have.</p>
+    <div class="grid three">
+      <article class="feature">
+        <p class="stat">1 build / drv</p>
+        <h3>Scheduling across machines</h3>
+        <p>Ten clients that ask for one derivation get one build. pynixd ranks
+        each store by the inputs it already holds, its idle CPU, its pressure and
+        its build history, and a failing store cools down before it gets more.</p>
+      </article>
+      <article class="feature">
+        <p class="stat">PSI avg10</p>
+        <h3>A build limit that follows pressure</h3>
+        <p>The number of builds on a machine moves the way TCP moves a window:
+        slow start, then back off when Linux reports CPU or IO pressure. pynixd
+        reads a remote builder's pressure too.</p>
+      </article>
+      <article class="feature">
+        <p class="stat">size × idle time</p>
+        <h3>Garbage collection by last use</h3>
+        <p>pynixd records when a client last named each path. When the disk
+        fills, large paths that nobody used for a long time go first. A path can
+        go to an S3 bucket before it leaves the disk.</p>
+      </article>
+      <article class="feature">
+        <p class="stat">derivation_plugins</p>
+        <h3>Plugins for derivations</h3>
+        <p>A derivation asks for a plugin by a system feature, and Python decides
+        how its sandbox looks: network, bind mounts, state that lasts. The
+        built-in <code>containerfile</code> plugin builds a Dockerfile with
+        buildah. <a href="pynixd/design/containerfile.html">How it works →</a></p>
+      </article>
+      <article class="feature">
+        <p class="stat">SCM_RIGHTS</p>
+        <h3>Upgrades that keep builds alive</h3>
+        <p>On a NixOS switch, the old pynixd gives its listening sockets to the new
+        one, then finishes its running builds. A plain restart would kill them.</p>
+      </article>
+      <article class="feature">
+        <p class="stat">pynixd state</p>
+        <h3>Experiments, with labels</h3>
+        <p>A store on an S3 bucket, builds in libkrun microVMs or Kubernetes pods,
+        a store database on PostgreSQL, builders started on demand, a Remote
+        Execution API server. Each one is a switch, and <code>pynixd state</code>
+        lists the ones that are on. <a href="pynixd/architecture.html#experiments">All of them →</a></p>
+      </article>
+    </div>
+    <p class="fine">By default, a pynixd store at <code>/</code> relays writes and
+    builds to nix-daemon. A relocated store, or one with <code>managed</code> set,
+    runs without nix-daemon. <a href="pynixd/getting-started.html">pynixd, getting started →</a></p>
+  </section>
+
   <section id="sbom" class="showcase">
     <p class="eyebrow">In production</p>
     <h2>An SBOM that knows what it is looking at</h2>
