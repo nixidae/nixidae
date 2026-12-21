@@ -118,16 +118,16 @@
     "kr8s": {
       "flake": false,
       "locked": {
-        "lastModified": 1797300138,
+        "lastModified": 1797849851,
         "narHash": "sha256-w4PMko0Plpow0VfUPJaZnOyq/5RbljVFQmQ/YynOHes=",
-        "owner": "Lillecarl",
+        "owner": "nixidae",
         "repo": "kr8s",
-        "rev": "c6ec05e4480ba89a83f190755cb713651564b0ad",
+        "rev": "dc030048f8af0f2b767fea7a8cbb8556414d9743",
         "type": "github"
       },
       "original": {
-        "owner": "Lillecarl",
-        "ref": "develop",
+        "owner": "nixidae",
+        "ref": "octopus-good",
         "repo": "kr8s",
         "type": "github"
       }

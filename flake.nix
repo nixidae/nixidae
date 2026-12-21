@@ -34,8 +34,9 @@
       url = "github:Lillecarl/anyio/fixes-4.14.2";
       flake = false;
     };
+    # kr8s: one branch per fix on upstream main; `octopus-good` is a snapshot of the `octopus` merge.
     kr8s = {
-      url = "github:Lillecarl/kr8s/develop";
+      url = "github:nixidae/kr8s/octopus-good";
       flake = false;
     };
     containerd = {
