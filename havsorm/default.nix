@@ -251,7 +251,10 @@ in
   nixosModules.default = ./nix/nixos.nix;
   easykubenixModules = { };
   checks = { inherit (internal) suite bundle fleet; };
-  docs.default = pkgs.python3Packages.callPackage ./nix/docs.nix { inherit nixvenv; };
+  docs.default = pkgs.python3Packages.callPackage ./nix/docs.nix {
+    inherit nixvenv;
+    inherit (internal) havsorm salt;
+  };
   ciTestWorkflows = { };
   inherit internal;
 }

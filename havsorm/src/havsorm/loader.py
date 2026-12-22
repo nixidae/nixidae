@@ -1,7 +1,7 @@
 """What Salt's loader gives a havsorm module, and what a state gives back, typed.
 
-The loader sets `__opts__`, `__grains__` and `__salt__` on a module after
-the import. A module declares the ones it reads, with these types:
+The loader sets ``__opts__``, ``__grains__`` and ``__salt__`` on a module after
+the import. A module declares the ones it reads, with these types::
 
     __opts__: Opts
 """
@@ -25,7 +25,7 @@ class StateReturn(TypedDict):
 
     name: str
     result: bool | None
-    """None: `test=True`, and the state would change something."""
+    """None: ``test=True``, and the state would change something."""
     # A state reports any value it changed.
     changes: dict[str, Any]
     comment: str
@@ -37,7 +37,7 @@ DEFAULT_STORE: Final = "auto"
 
 @dataclass(frozen=True, slots=True)
 class Config:
-    """The `havsorm:` section of the minion or master config."""
+    """The ``havsorm:`` section of the minion or master config."""
 
     eval_store: str = DEFAULT_EVAL_STORE
     """The store an evaluation may read and write."""

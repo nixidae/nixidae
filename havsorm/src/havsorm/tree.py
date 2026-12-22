@@ -1,11 +1,11 @@
 """A saltenv's fileserver tree, as a Nix source accessor.
 
 The evaluator reads every file of an SLS's imports through Salt's file
-client, so `import ./lib.nix` works against a master as it does with
+client, so ``import ./lib.nix`` works against a master as it does with
 local file_roots. The file list is read once per tree, and a file is
 fetched the first time Nix reads it.
 
-Imported only from `render`: it loads huggorm's bindings.
+Imported only from :func:`~havsorm.renderers.nix.render`: it loads huggorm's bindings.
 """
 
 import hashlib
@@ -21,7 +21,7 @@ _BASE32 = "0123456789abcdfghijklmnpqrsvwxyz"
 
 
 class CpClient:
-    """The `cp` execution functions, as the file client methods SaltTree
+    """The ``cp`` execution functions, as the file client methods SaltTree
     calls. For a render the loader gave no file client."""
 
     def __init__(self, salt: dict[str, Callable[..., Any]]) -> None:
@@ -45,7 +45,7 @@ class CpClient:
 
 
 class SaltTree(SourceAccessor):
-    """The files of one saltenv, as a Salt file client serves them. `/` is
+    """The files of one saltenv, as a Salt file client serves them. ``/`` is
     the root of the saltenv.
 
     The client is the render's own: in a state render it serves
@@ -58,7 +58,7 @@ class SaltTree(SourceAccessor):
         self.refresh(client)
 
     def refresh(self, client: Any) -> None:
-        """List the saltenv again, through `client`, and drop every file
+        """List the saltenv again, through *client*, and drop every file
         read so far. A warm evaluator keeps one tree mounted for its
         life, because Nix ignores a second mount at the same path."""
         self._client = client
@@ -69,7 +69,7 @@ class SaltTree(SourceAccessor):
         self._data: dict[str, bytes] = {}
 
     def digest(self, path: str) -> str | None:
-        """The sha256 of the file at `path` as the fileserver serves it
+        """The sha256 of the file at *path* as the fileserver serves it
         now, or None for a path it does not serve."""
         if path not in self._files:
             return None
@@ -117,7 +117,7 @@ class SaltTree(SourceAccessor):
 def mount_point(saltenv: str) -> StorePath:
     """A store path for a saltenv's tree.
 
-    `mount` trusts a path it is given and reads nothing to hash the tree.
+    ``mount`` trusts a path it is given and reads nothing to hash the tree.
     The tree has no hash before it is read, so the path is a name: one per
     saltenv, which no store holds.
     """
@@ -129,8 +129,8 @@ def mount_point(saltenv: str) -> StorePath:
 
 
 def sls_dir(sls: str, tmplpath: str | None) -> str:
-    """The directory of an SLS within its saltenv: `a.b` is `a/b.sls` or
-    `a/b/init.sls`, and the cached path says which."""
+    """The directory of an SLS within its saltenv: ``a.b`` is ``a/b.sls`` or
+    ``a/b/init.sls``, and the cached path says which."""
     rel = sls.replace(".", "/")
     if tmplpath and os.path.normpath(tmplpath).endswith(os.path.join(rel, "init.sls")):
         return rel

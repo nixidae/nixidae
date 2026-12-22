@@ -1,7 +1,8 @@
 # Getting started
 
 `packages.saltEnv` is a Python with Salt and havsorm. Its `bin/` holds
-`salt-call`, `salt-minion` and the other Salt commands.
+`salt-call`, `salt-minion` and the other Salt commands. Nix builds it. havsorm and
+huggorm are not on PyPI yet, so `salt-pip install havsorm` does not work.
 
 ## Build Salt with havsorm
 
@@ -41,6 +42,8 @@ local:
       Result: True
 ```
 
-[How to use](usage.md) shows the rest: pillar from a Nix file, calls to
-Salt from Nix, reactors, and the states for the Nix store and NixOS
-hosts.
+## Next steps
+
+- [](sls.md) explains the function's arguments, and how to call Salt from Nix.
+- [](nixos.md) runs a minion with havsorm as a NixOS service.
+- [](packages.md) installs programs from a Nix store on any Linux.

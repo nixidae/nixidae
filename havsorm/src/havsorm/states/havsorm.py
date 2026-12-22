@@ -1,5 +1,7 @@
 """Nix store state, the Salt way: each state says what changed, honours
-`test=True`, and works as a requisite.
+``test=True``, and works as a requisite.
+
+::
 
     hello:
       havsorm.realised:
@@ -20,7 +22,7 @@ __salt__: Functions
 
 
 def realised(name: str, root: str | None = None, store: str | None = None) -> StateReturn:
-    """The store holds `name`, substituted if it did not, and `root` keeps
+    """The store holds *name*, substituted if it did not, and *root* keeps
     it from the collector."""
     ret: StateReturn = {"name": name, "result": True, "changes": {}, "comment": ""}
     try:
@@ -53,9 +55,11 @@ def realised(name: str, root: str | None = None, store: str | None = None) -> St
 
 
 def profile(name: str, path: str, store: str | None = None) -> StateReturn:
-    """The profile `name` points at `path`, substituted if the store did
-    not hold it. A change makes a new generation, as `nix ... --profile`
+    """The profile *name* points at *path*, substituted if the store did
+    not hold it. A change makes a new generation, as ``nix ... --profile``
     does, so the old one stays for a rollback until it is collected.
+
+    ::
 
         salt-env:
           havsorm.profile:
@@ -79,9 +83,11 @@ def profile(name: str, path: str, store: str | None = None) -> StateReturn:
 
 
 def generations_deleted(name: str, older_than: str | None = None) -> StateReturn:
-    """The profile `name` keeps no generation but the current one, or none
-    older than `older_than`, such as `30d`. The store paths stay until
+    """The profile *name* keeps no generation but the current one, or none
+    older than *older_than*, such as ``30d``. The store paths stay until
     the collector runs.
+
+    ::
 
         salt-env-history:
           havsorm.generations_deleted:
@@ -109,14 +115,14 @@ def generations_deleted(name: str, older_than: str | None = None) -> StateReturn
 def unit(
     name: str, path: str, root: str | None = None, unit_dir: str = "/etc/systemd/system", store: str | None = None
 ) -> StateReturn:
-    """The systemd unit `name` is the file `path` in the Nix store.
+    """The systemd unit *name* is the file *path* in the Nix store.
 
     The store path that holds the file is substituted if needed, with
     everything it references, so the binaries the unit names are there.
-    It is rooted at `root`, by default `/nix/var/nix/gcroots/salt/<name>`:
-    the link in `unit_dir` is no root, and the collector would delete
+    It is rooted at *root*, by default ``/nix/var/nix/gcroots/salt/<name>``:
+    the link in *unit_dir* is no root, and the collector would delete
     the unit's closure under a running service. A changed link reloads
-    systemd. Restart the service the way Salt does for any unit file:
+    systemd. Restart the service the way Salt does for any unit file::
 
         nginx-unit:
           havsorm.unit:
@@ -177,15 +183,17 @@ def system(
     install_bootloader: bool = False,
     store: str | None = None,
 ) -> StateReturn:
-    """A NixOS host runs the system `name`, a store path a builder made
-    (`config.system.build.toplevel`), as `nixos-rebuild switch` makes it.
+    """A NixOS host runs the system *name*, a store path a builder made
+    (``config.system.build.toplevel``), as ``nixos-rebuild switch`` makes it.
 
     The minion substitutes the system's closure, makes a new generation
-    of the system profile, and runs `switch-to-configuration`. With
-    `action: boot` the profile changes and the running system does not;
-    with `action: test` the running system changes and the profile does
-    not. `test=True` runs `dry-activate` when the store holds the system,
+    of the system profile, and runs ``switch-to-configuration``. With
+    ``action: boot`` the profile changes and the running system does not;
+    with ``action: test`` the running system changes and the profile does
+    not. ``test=True`` runs ``dry-activate`` when the store holds the system,
     and says which units the switch would restart.
+
+    ::
 
         web:
           havsorm.system:
@@ -226,8 +234,8 @@ def rolled_back(
     name: str, generation: int | None = None, action: str = "switch", profile: str = "/nix/var/nix/profiles/system"
 ) -> StateReturn:
     """The system profile points at the generation before the current
-    one, or at `generation`, and the host runs it. For an orchestration's
-    `onfail`, after a `havsorm.system` that broke the host:
+    one, or at *generation*, and the host runs it. For an orchestration's
+    ``onfail``, after a ``havsorm.system`` that broke the host::
 
         web-rollback:
           salt.function:
@@ -238,7 +246,7 @@ def rolled_back(
               - salt: web-deploy
 
     Every run of it steps back one generation, so it is not idempotent
-    without `generation`.
+    without *generation*.
     """
     ret: StateReturn = {"name": name, "result": True, "changes": {}, "comment": ""}
     try:
@@ -262,7 +270,7 @@ _UNITS = {"": 1, "K": 1 << 10, "M": 1 << 20, "G": 1 << 30, "T": 1 << 40}
 
 
 def _bytes(size: int | str) -> int:
-    """`10G` and friends, binary multiples, as Nix's min-free reads them."""
+    """``10G`` and friends, binary multiples, as Nix's min-free reads them."""
     if isinstance(size, int):
         return size
     text = str(size).strip().upper()
@@ -274,10 +282,12 @@ def garbage_collected(
     name: str, keep_free: int | str | None = None, max_freed: int | str | None = None, store: str | None = None
 ) -> StateReturn:
     """The store holds no path that no root reaches, or, with
-    `keep_free`, its file system has at least that much free.
+    *keep_free*, its file system has at least that much free.
 
     A collection deletes only what no root reaches, so profiles, units
     and realised paths survive it.
+
+    ::
 
         nix-store:
           havsorm.garbage_collected:
@@ -323,12 +333,14 @@ def store_present(
     store: str | None = None,
 ) -> StateReturn:
     """Nix is installed: the store exists, the default profile points at
-    Nix, `nix.conf` holds `settings`, and nix-daemon runs from Nix's own
+    Nix, ``nix.conf`` holds *settings*, and nix-daemon runs from Nix's own
     units. No installer script and no distribution package: the minion
     opens the store and substitutes Nix's closure itself.
 
-    `path` is Nix's store path. Without it, Nix's release names one for
-    `version` (default: the Nix havsorm links) and this system.
+    *path* is Nix's store path. Without it, Nix's release names one for
+    *version* (default: the Nix havsorm links) and this system.
+
+    ::
 
         nix:
           havsorm.store_present:
@@ -337,7 +349,7 @@ def store_present(
                 experimental-features: nix-command flakes
                 build-users-group: nixbld
 
-    Build users are Salt's `group.present` and `user.present`, as for
+    Build users are Salt's ``group.present`` and ``user.present``, as for
     any service account.
     """
     ret: StateReturn = {"name": name, "result": True, "changes": {}, "comment": ""}

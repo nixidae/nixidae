@@ -68,7 +68,7 @@ let
     (import (pkgs.path + "/nixos/lib/eval-config.nix") {
       system = null;
       modules = [
-        (load (sources.${source} + "/docs/getting-started/${file}"))
+        (load (sources.${source} + "/docs/${file}"))
         {
           nixpkgs.pkgs = pkgs;
           boot.isContainer = true;
@@ -86,11 +86,12 @@ let
   files = source: "${sources.${source}}/docs/getting-started";
 
   evaluated = {
+    havsorm = system "havsorm" "nixos/configuration.nix";
     kappy = example "kappy" "env.nix";
     nixkube = (example "nixkube" "deployment.nix").manifestJSONFile;
     pydd = example "pydd" "env.nix";
-    pynix = system "pynix" "configuration.nix";
-    pynixd = system "pynixd" "configuration.nix";
+    pynix = system "pynix" "getting-started/configuration.nix";
+    pynixd = system "pynixd" "getting-started/configuration.nix";
     vivarium = example "vivarium" "test.nix";
   };
 in
