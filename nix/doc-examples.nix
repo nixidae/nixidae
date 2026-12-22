@@ -111,6 +111,21 @@ let
   nixvenvProject = load (sources.nixvenv + "/docs/project") { inherit pkgs; };
   ghanixRender = load (sources.ghanix + "/docs/render/workflows.nix") { inherit pkgs; };
   easykubenixReadme = deployment.extend { modules = [ (readme "easykubenix") ]; };
+  easykubenixGuide =
+    files:
+    deployment.extend {
+      modules = map (file: load (sources.easykubenix + "/docs/guides/${file}.nix")) (
+        [ "apply" ] ++ files
+      );
+    };
+  easykubenixTofu = easykubenixGuide [
+    "gitops"
+    "opentofu"
+  ];
+  easykubenixRoot = (load sources.easykubenix { inherit pkgs sources; }).lib.easykubenix {
+    class = "root";
+    modules = [ (load (sources.easykubenix + "/docs/guides/root.nix")) ];
+  };
 
   files = source: "${sources.${source}}/docs/getting-started";
 
@@ -137,6 +152,14 @@ let
     );
     pynixd = system "pynixd" "getting-started/configuration.nix";
     vivarium = example "vivarium" "test.nix";
+    easykubenix-root = easykubenixRoot.config.units.node1.nixos.config.system.build.toplevel;
+    easykubenix-sops = pkgs.writeText "units.json" (
+      builtins.toJSON
+        (easykubenixGuide [
+          "gitops"
+          "sops"
+        ]).config.kubernetes.deploymentUnits.shop.rawFiles
+    );
   }
   // lib.mapAttrs' (
     name: system: lib.nameValuePair "pynixd-${name}" system.build.toplevel
@@ -231,4 +254,11 @@ pkgs.runCommand "nixidae-doc-examples"
     cp ${deployment.manifestYAMLFile} $out/easykubenix.yaml
     grep "mode: production" $out/easykubenix.yaml
     ls -d ${easykubenixReadme.config.validation.schemaCheck}
+
+    echo "easykubenix: the guides fit the schemas"
+    ls -d ${(easykubenixGuide [ "gitops" ]).config.validation.schemaCheck}
+    ls -d ${(easykubenixGuide [ "secrets" ]).config.validation.schemaCheck}
+    ls -d ${easykubenixTofu.config.deployment.units.names.instance.config.tofu.schemaCheck}
+    grep FallbackToLogsOnError ${(easykubenixGuide [ "helm" ]).manifestYAMLFile}
+    grep "units: cluster names node1" ${easykubenixRoot.config.units.cluster.kubernetes.internal.manifestYAMLFile}
   ''
