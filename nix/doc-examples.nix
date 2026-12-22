@@ -32,13 +32,17 @@ let
     let
       value = import path;
     in
-    if lib.elem path (lib.attrValues sources) then
+    if path == "nixpkgs" then
+      { }: pkgs
+    else if lib.elem path (lib.attrValues sources) then
       args: value (lib.optionalAttrs ((lib.functionArgs value) ? sources) { inherit sources; } // args)
     else
       value;
 
   load = builtins.scopedImport {
     inherit fetchTarball;
+    # What `<name>` calls. A CI runner has no NIX_PATH.
+    __findFile = _: name: name;
     import = importSource;
     builtins = builtins // {
       inherit fetchTarball;
