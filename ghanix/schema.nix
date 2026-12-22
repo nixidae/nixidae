@@ -986,6 +986,30 @@ in
   # The schema `evalWorkflow` evaluates against, for its option reference.
   inherit workflowModules;
 
+  /**
+    Check a workflow against the schema, and return it as a plain value.
+
+    A key that a workflow does not declare is an evaluation error. A job and a
+    step accept any key.
+
+    # Inputs
+
+    `on`
+    : The events that start the workflow, such as `{ push = { }; }`
+
+    `jobs`
+    : Attribute set of jobs. A job takes GitHub's keys, and `ghanix`, which
+      adds steps by name.
+
+    `name`, `run-name`, `env`, `permissions`, `concurrency`
+    : GitHub's keys of the same names. Default: absent from the result.
+
+    # Type
+
+    ```
+    evalWorkflow :: AttrSet -> AttrSet
+    ```
+  */
   evalWorkflow =
     {
       on,

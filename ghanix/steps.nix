@@ -4,14 +4,32 @@
 # plain step/list values that get fed into it.
 { lib }:
 rec {
-  # `if` is a Nix keyword, so it can't be a formal-argument name -- callers
-  # pass the condition as `cond` and this helper renders it under the
-  # literal (quoted) attribute name "if". Works for both step attrs and
-  # job attrs.
+  /**
+    A step or a job with an `if`. `null` leaves it as it is.
+
+    `if` is a Nix keyword, so a function cannot take an argument of that name.
+
+    # Example
+
+    ```nix
+    withCond "github.ref == 'refs/heads/main'" { run = "./deploy"; }
+    => { "if" = "github.ref == 'refs/heads/main'"; run = "./deploy"; }
+    ```
+  */
   withCond = cond: attrs: if cond == null then attrs else attrs // { "if" = cond; };
 
-  # Put a cap on one step. `schema.nix` gives the reason a step carries its
-  # own cap beside the cap of the job.
+  # `schema.nix` gives the reason a step carries its own cap beside the cap of
+  # the job.
+  /**
+    A step or a job with a time limit in minutes.
+
+    # Example
+
+    ```nix
+    withTimeout 20 { run = "nix build"; }
+    => { run = "nix build"; timeout-minutes = 20; }
+    ```
+  */
   withTimeout = minutes: attrs: attrs // { timeout-minutes = minutes; };
 
   # What a runner image ships that a Nix job never uses -- the toolchains
@@ -104,8 +122,27 @@ rec {
   # catch a step that stopped and not a step that is slow. A caller that knows
   # better passes `timeoutMinutes`.
   steps = {
-    # `fetchDepth = 0` fetches the whole history. The default checkout is a
-    # single commit, so a job that reads a range of commits needs this.
+    /**
+      Check the repository out with `actions/checkout`.
+
+      # Inputs
+
+      `ref`
+      : Ref to check out. Default: the ref that started the run.
+
+      `fetchDepth`
+      : Number of commits to fetch. `0` fetches the whole history. Default: one
+        commit, so a job that reads a range of commits sets this.
+
+      `timeoutMinutes`
+      : Cap on the step in minutes (default `10`)
+
+      # Example
+
+      ```nix
+      steps.checkout { fetchDepth = 0; }
+      ```
+    */
     checkout =
       {
         ref ? null,
@@ -122,42 +159,51 @@ rec {
           // lib.optionalAttrs (fetchDepth != null) { fetch-depth = fetchDepth; };
       };
 
-    # `experimentalFeatures` names what the *installed* Nix has to allow.
-    #
-    # A job that makes its own daemon does not need this: `_start_daemon` in
-    # `pynix_testing.nix_environment` pins the features on the command
-    # line, on purpose, so that daemon does not read the host at all. A job
-    # that runs against the daemon of the machine has no such seam, and the
-    # installer writes `nix-command flakes` and nothing else.
-    #
-    # `settings` is everything else the installed Nix should hold, as
-    # nix.conf keys. Substituters, public keys and `trusted-users` belong
-    # there: a daemon ignores a substituter that a non-trusted user asks
-    # for, so a project with a cache of its own needs both. A key named
-    # there replaces the default for that key.
-    #
-    # `access-tokens` is a default because the limit it lifts is shared.
-    # Anonymous api.github.com allows 60 calls an hour per IP, and GitHub's
-    # runners share one NAT pool, so strangers spend that budget too. The
-    # token makes it 1000 an hour per repository. Every `github:` input a
-    # job resolves costs a call, and a fresh runner starts with an empty
-    # tarball cache, so a wide matrix reaches 60 on its own. See nanopynix
-    # issue #301.
-    #
-    # `github.token` is minted per job by GitHub and expires with the job.
-    # It is not `secrets.GITHUB_TOKEN` wiring anyone configures, and a
-    # fork's pull request gets one too.
-    #
-    # `uidRange` lets a derivation ask for the `uid-range` system feature:
-    # the build runs as root with 65536 ids and a cgroup of its own, which
-    # systemd as PID 1 in a container needs (nixpkgs' nspawn tests,
-    # user-mode-nixos' container guests). The feature goes in
-    # `extra-system-features`, so the runner keeps the defaults Nix
-    # detects -- `kvm` among them, which an ARM runner must not claim.
-    #
-    # `devNet` puts /dev/net in every build's sandbox, as nixpkgs' `devnet`
-    # feature asks: a build can then make tap devices, which a container
-    # guest's uplink and LAN are.
+    # `extra-system-features` keeps the defaults that Nix detects, `kvm` among
+    # them, which an ARM runner must not claim. nixidae/nixidae#386 has the
+    # measurement behind `access-tokens`.
+    /**
+      Install Nix with `cachix/install-nix-action`.
+
+      The installed Nix gets the job's `github.token` in `access-tokens`. Without a
+      token, GitHub allows 60 calls in an hour for one address, and the runners
+      share their addresses.
+
+      # Inputs
+
+      `experimentalFeatures`
+      : Features that the installed Nix allows (default `nix-command` and `flakes`)
+
+      `settings`
+      : More nix.conf keys, as an attribute set. A list joins on spaces. A key here
+        replaces the default for that key. The daemon ignores a substituter that a
+        user who is not trusted asks for, so a project with a cache of its own names
+        the cache, its public key and `trusted-users` here.
+
+      `version`
+      : Nix version to install, such as `"2.34.8"`. Default: what the action
+        installs.
+
+      `uidRange`
+      : Offer the `uid-range` system feature (default `false`). A build that asks
+        for it runs as root with 65536 ids and a cgroup of its own, which systemd in
+        a container needs.
+
+      `devNet`
+      : Put `/dev/net` in the sandbox of every build, so that a build can make tap
+        devices (default `false`)
+
+      `timeoutMinutes`
+      : Cap on the step in minutes (default `15`)
+
+      # Example
+
+      ```nix
+      steps.installNix {
+        settings.trusted-users = [ "root" "runner" ];
+      }
+      ```
+    */
     installNix =
       {
         timeoutMinutes ? 15,
@@ -192,20 +238,34 @@ rec {
         };
       };
 
-    /*
-      Install pynixd as the machine's only Nix daemon: nixidae/nixidae#1365.
+    /**
+      Install pynixd as the only Nix daemon of the machine.
 
-      `tarball` is the directory that holds `pynixd-<system>.tar.zst`
-      (`.tar.xz` on darwin), a URL
-      that curl reads (`file://` too). The tarball unpacks into /nix, and
-      its installer starts pynixd under systemd, or launchd on macOS, with
-      no nix-daemon. The
-      runner user is a trusted user, and the profile's `bin` goes on PATH
-      for every later step.
+      The tarball unpacks into `/nix`. Its installer starts pynixd under systemd, or
+      under launchd on macOS, with no nix-daemon. The runner's user is a trusted
+      user, and `nix` is on PATH for every later step.
 
-      The other arguments mean what they mean to `installNix`, and become
-      the same nix.conf lines. The installer writes its own build-user
-      lines after them, so `experimentalFeatures` cannot turn those off.
+      # Inputs
+
+      `tarball`
+      : Directory or URL that holds `pynixd-<machine>-linux.tar.zst`, or
+        `pynixd-aarch64-darwin.tar.xz` for macOS. curl reads it, so a local
+        directory is a `file://` URL.
+
+      `experimentalFeatures`, `settings`, `uidRange`, `devNet`
+      : As for `installNix`. The installer writes its own build-user lines after
+        these, so `experimentalFeatures` cannot turn those off.
+
+      `ghaCache`
+      : Use the GitHub Actions cache as a store (default `false`). The step
+        `ghaCacheCredentials` comes before this one.
+
+      `macosVolume`
+      : Format of the volume for `/nix` on macOS: `"case-insensitive"` (default) or
+        `"case-sensitive"`
+
+      `timeoutMinutes`
+      : Cap on the step in minutes (default `10`)
     */
     installPynixd =
       {
@@ -278,14 +338,13 @@ rec {
         '';
       };
 
-    /*
-      Hand the job's GitHub Actions cache token to pynixd: nixidae/nixidae#1377.
+    /**
+      Hand the job's GitHub Actions cache token to pynixd. This is a step, not a
+      function.
 
-      The runner gives `ACTIONS_RUNTIME_TOKEN` and `ACTIONS_RESULTS_URL` to
-      an action's process and to no `run:` step, so a script action writes
-      them to a 0600 file that `installPynixd` moves to root's. Not
-      `core.exportVariable`: that puts the token in every later step's
-      environment.
+      The runner gives the token to an action and to no `run:` step. This action
+      writes it to a file with mode 0600, which `installPynixd` moves to root's
+      files. The token does not reach the environment of later steps.
     */
     ghaCacheCredentials = {
       name = "Hand the GitHub Actions cache token to pynixd";
@@ -297,11 +356,13 @@ rec {
       ];
     };
 
-    /*
-      Wait until pynixd has uploaded every output the job built to the
-      GitHub Actions cache. The runner goes away with the job, and the
-      queue with it. Runs after a failed step too: what did build is worth
-      keeping. Prints what each cache did as JSON.
+    /**
+      Wait until pynixd has uploaded every output that the job built to the GitHub
+      Actions cache, and print what each cache did as JSON. This is a step, not a
+      function.
+
+      It is the last step of a job, because the runner and its upload queue go away
+      together. It runs after a failed step too.
     */
     ghaCacheWait = {
       name = "Wait for pynixd's GitHub Actions cache uploads";
@@ -310,6 +371,33 @@ rec {
       run = "pynixd gha-cache wait --socket /nix/var/nix/daemon-socket/socket";
     };
 
+    /**
+      Use a cachix cache, and push what the job builds to it. The token is the
+      secret `CACHIX_AUTH_TOKEN`.
+
+      # Inputs
+
+      `name`
+      : Name of the cache (default `"lillecarl"`, nixidae's own)
+
+      `useDaemon`
+      : Push while the job builds (default `false`: push at the end of the job)
+
+      `pushFilter`
+      : Regular expression of store paths that the action does not push
+
+      `skipPush`
+      : `true` reads from the cache only
+
+      `timeoutMinutes`
+      : Cap on the step in minutes (default `15`)
+
+      # Example
+
+      ```nix
+      steps.cachix { name = "my-cache"; }
+      ```
+    */
     cachix =
       {
         name ? "lillecarl",
@@ -329,24 +417,20 @@ rec {
         // lib.optionalAttrs (skipPush != null) { inherit skipPush; };
       };
 
-    /*
+    # passt isolates itself with `unshare(CLONE_NEWUSER)` before it serves a
+    # guest's uplink. Denied, it exits at startup, and the guest reports, minutes
+    # later, a name that does not resolve.
+    /**
       Let the runner open an unprivileged user namespace.
 
-      Ubuntu's AppArmor policy denies one by default, and two things here
-      need it. The Nix sandbox is the obvious one. passt is the other: it
-      isolates itself with `unshare(CLONE_NEWUSER)` before it serves a
-      guest's uplink, so on a runner it exits at startup and every guest
-      boots with no network -- reported, minutes later, as a name that
-      would not resolve.
+      Ubuntu's AppArmor policy denies one by default. The Nix sandbox needs one, and
+      so does passt, which gives a vivarium guest its network. The step opens a
+      namespace at the end, so a refusal fails here and not in a later test.
 
-      The `unshare` proves the sysctls took, here rather than in the first
-      test that needs them.
+      # Inputs
 
-      A `run` body rather than an action, and this file used to hold a
-      comment saying such a body did not belong here. It was right about
-      the risk and wrong about the cost: the alternative was the same four
-      lines written out in three repositories, which is how one of them
-      came to be missing.
+      `timeoutMinutes`
+      : Cap on the step in minutes (default `5`)
     */
     userNamespaces =
       {
@@ -362,22 +446,55 @@ rec {
         ];
       };
 
-    /*
+    # The configuration is the daemon's and not the machine's. A process that
+    # opens a local store reads /etc/nix/nix.conf, and with the builder there it
+    # dialled the remote as the runner's user, with a key only root may read: 17
+    # tests of pynixd failed that way.
+    #
+    # `trusted=1` on the substituter: the remote store signs nothing, and Nix
+    # then takes its paths unsigned (`substitution-goal.cc:116`).
+    /**
       Build on, and substitute from, a remote store over `ssh-ng://`.
 
-      After `installNix`, because it restarts the daemon the installer
-      started. The key is a secret, and a run without it -- a fork's pull
-      request, an actor not in `actors` -- skips the step and builds on the
+      It comes after `installNix`, because it restarts the daemon. A run without the
+      secret, such as a pull request from a fork, skips the step and builds on the
       runner alone.
 
-      **The daemon's configuration, and not the machine's.** A process that
-      opens a local store of its own reads /etc/nix/nix.conf, and with the
-      builder there it dialled the remote as the runner user, with a key
-      only root may read: 17 tests of pynixd failed that way. The daemon
-      reads a `nix.conf` of its own, which includes the machine's.
+      # Inputs
 
-      `trusted=1` on the substituter: the remote store signs nothing, and
-      Nix then takes its paths unsigned (`substitution-goal.cc:116`).
+      `uri`
+      : The store, such as `"ssh-ng://nix@builder.example.org"`
+
+      `hostKey`
+      : The host's public key in base64, as `builders` in nix.conf takes it
+
+      `secret`
+      : Name of the GitHub secret that holds the private SSH key
+
+      `actors`
+      : GitHub users whose runs use the builder
+
+      `systems`
+      : Systems that it builds (default `[ "x86_64-linux" ]`)
+
+      `maxJobs`
+      : Builds at the same time (default `16`)
+
+      `speedFactor`
+      : Preference over other builders (default `2`)
+
+      `supportedFeatures`
+      : System features that it offers (default none)
+
+      `substituterPriority`
+      : Priority as a substituter. A lower number comes first (default `2`).
+
+      `enable`
+      : Read by the option `ghanix.nix.remoteBuilder` only. This function ignores
+        it, so a caller can pass the same set to both.
+
+      `timeoutMinutes`
+      : Cap on the step in minutes (default `5`)
     */
     remoteBuilder =
       {
@@ -432,17 +549,17 @@ rec {
         '';
       };
 
-    /*
-      Let the runner user open /dev/kvm.
+    # A backend that asks for `accel=kvm` and never `accel=kvm:tcg` would fall
+    # back to emulation in silence on an ARM runner.
+    /**
+      Let the runner's user open `/dev/kvm`, which QEMU needs.
 
-      The device is there on an x64 runner and the user is not in the `kvm`
-      group, so without this QEMU exits with "Could not access KVM kernel
-      module: Permission denied".
+      For x64 runners only: GitHub's ARM runners have no `/dev/kvm`.
 
-      x64 only. GitHub's ARM runners have no /dev/kvm at all, and a backend
-      that asks for `accel=kvm` and never `accel=kvm:tcg` would otherwise
-      fall back to emulation in silence -- a one-minute test becoming a
-      timeout nobody can explain.
+      # Inputs
+
+      `timeoutMinutes`
+      : Cap on the step in minutes (default `5`)
     */
     openKvm =
       {
@@ -459,16 +576,23 @@ rec {
         ];
       };
 
-    /*
+    # Each `run:` step is a child of `Runner.Worker`, so raising that process's
+    # limits raises them for every step it starts afterwards. `$PPID` is that
+    # process, and the step prints its name. The last `prlimit` reads them back.
+    #
+    # `&&`, so a refusal fails the step here and not as ENFILE inside a guest an
+    # hour later.
+    /**
       Raise resource limits for every later step.
 
-      Each `run:` step is a child of `Runner.Worker`, so raising that
-      process's limits raises them for every step it starts afterwards.
-      `$PPID` is that process, and the step prints its name, so a log shows
-      which process got the limits. The last `prlimit` reads them back.
+      # Inputs
 
-      `&&`, so a refusal fails the step here rather than as ENFILE inside a
-      guest an hour later.
+      `values`
+      : Attribute set of `prlimit` option names to values, such as
+        `{ nofile = 1048576; }`
+
+      `timeoutMinutes`
+      : Cap on the step in minutes (default `5`)
     */
     limits =
       {
@@ -491,26 +615,23 @@ rec {
         ];
       };
 
-    /*
-      A runner starts with about 25 GiB free, and a large closure does not
-      fit beside toolchains no job here uses.
+    # `rm -f` gets a glob that matches nothing as a literal, and says nothing,
+    # which `julia*` relies on.
+    #
+    # One line, and `;` between the commands. Nothing shellchecks a body in a Nix
+    # string, so a consumer may refuse a longer one. The step runs before Nix is
+    # installed, so it cannot come from a package. `;` and not `&&`, so a prune
+    # that fails still leaves the second `df` to report the number.
+    /**
+      Delete what a Linux runner's image ships and a Nix job does not use, and prune
+      its docker store. A runner starts with about 25 GiB free.
 
-      `docker system prune` as well: the image ships a populated docker
-      store, and a job that never runs a container is still paying for it.
+      The step prints `df` before and after. It does nothing on macOS.
 
-      `df` on both sides, because the number is the only thing that says
-      whether this is still worth a step.
+      # Inputs
 
-      A glob that matches nothing is passed to `rm` literally, and `-f`
-      makes that silent -- which is what `julia*` relies on.
-
-      **One line, and `;` between the commands.** A consumer may hold a
-      generated workflow to the rule that a `run:` body is one line, because
-      nothing shellchecks a body that lives in a Nix string -- pynix
-      states it in `tests/meta/test_ci_step_policy.py`. The step that puts a
-      body in a package cannot serve here: this one makes room *for* Nix, so
-      it runs before Nix is installed. `;` and not `&&`, so a prune that
-      fails still leaves the second `df` to report the number.
+      `timeoutMinutes`
+      : Cap on the step in minutes (default `10`)
     */
     freeDiskSpace =
       {
@@ -539,6 +660,18 @@ rec {
         ];
       };
 
+    /**
+      Check that every path in the closure of `./result` has the content that its
+      hash names.
+
+      # Inputs
+
+      `name`
+      : Name of the step
+
+      `timeoutMinutes`
+      : Cap on the step in minutes (default `15`)
+    */
     verifyClosure =
       {
         name,
@@ -550,6 +683,27 @@ rec {
         run = ''nix store verify --recursive --no-trust "$(readlink -f result)"'';
       };
 
+    /**
+      Upload a file or a directory as an artifact of the run.
+
+      # Inputs
+
+      `artifactName`
+      : Name of the artifact
+
+      `path`
+      : What to upload
+
+      `name`
+      : Name of the step
+
+      `cond`
+      : The step's `if`. Default: `!cancelled()`, so a failed job keeps its
+        evidence.
+
+      `timeoutMinutes`
+      : Cap on the step in minutes (default `15`)
+    */
     uploadArtifact =
       {
         name ? null,
@@ -570,19 +724,35 @@ rec {
         }
       );
 
-    /*
-      Publish a built documentation tree to GitHub Pages.
+    /**
+      Copy a built documentation tree to `public/`, for `uploadPages`.
 
-      Three steps, because the middle one is an action that reads a
-      directory and a store path is not one it can read: everything under
-      /nix/store is read-only, and `actions/upload-pages-artifact` needs to
-      walk and tar a tree it can open. `--no-preserve=mode,ownership` is
-      what makes the copy writable.
+      The action needs a tree that it can write, and a store path is read-only.
 
-      Both repositories that publish docs had these three written out, with
-      the actions pinned at different versions -- `@v3` and `@v4` in one,
-      `@main` in the other. `@main` here, which is what every other action
-      this file names uses.
+      # Inputs
+
+      `path`
+      : The built tree (default `"result"`)
+
+      `timeoutMinutes`
+      : Cap on the step in minutes (default `5`)
+
+      # Example
+
+      The three steps that publish a site:
+
+      ```nix
+      jobs.docs = {
+        permissions = { pages = "write"; id-token = "write"; };
+        environment.name = "github-pages";
+        steps = [
+          { run = "nix build --file . docs"; }
+          (steps.preparePages { })
+          (steps.uploadPages { })
+          (steps.deployPages { })
+        ];
+      };
+      ```
     */
     preparePages =
       {
@@ -598,6 +768,14 @@ rec {
         ];
       };
 
+    /**
+      Upload `public/` as the artifact that GitHub Pages deploys.
+
+      # Inputs
+
+      `timeoutMinutes`
+      : Cap on the step in minutes (default `10`)
+    */
     uploadPages =
       {
         timeoutMinutes ? 10,
@@ -608,9 +786,21 @@ rec {
         "with".path = "public";
       };
 
-    # Needs `permissions.pages = "write"` and `id-token = "write"` on the
-    # job, and an `environment` naming github-pages. Those are job-level and
-    # stay with the caller.
+    /**
+      Deploy the uploaded artifact to GitHub Pages.
+
+      The job needs `permissions.pages = "write"`, `permissions.id-token = "write"`
+      and the environment `github-pages`.
+
+      # Inputs
+
+      `id`
+      : The step's id. Its output `page_url` holds the address (default
+        `"deployment"`).
+
+      `timeoutMinutes`
+      : Cap on the step in minutes (default `10`)
+    */
     deployPages =
       {
         id ? "deployment",
@@ -623,6 +813,20 @@ rec {
         timeout-minutes = timeoutMinutes;
       };
 
+    /**
+      Download an artifact that an earlier job of the run uploaded.
+
+      # Inputs
+
+      `artifactName`
+      : Name of the artifact
+
+      `path`
+      : Where to put it. Default: the working directory.
+
+      `timeoutMinutes`
+      : Cap on the step in minutes (default `10`)
+    */
     downloadArtifact =
       {
         artifactName,

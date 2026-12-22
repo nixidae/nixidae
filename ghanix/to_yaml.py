@@ -2,17 +2,12 @@
 
 `evalWorkflow` returns a value and writing it is the caller's job, because the
 callers disagree about the gate and about the formatter. They do not disagree
-about the writer: nixkube's copy and pynixd's held the same three decisions
-below, and nothing made them agree. Issue #1.
+about the writer.
 
 A caller reaches it as `ghalib.toYamlScript`, which is a path and not a store
 path, so ghanix still needs `lib` and nothing else:
 
     python3 ${ghalib.toYamlScript} "$valuePath" > out.yaml
-
-pynix keeps `ci/render.py`, which is a different program: it renders every
-workflow in one call and separates rendering from writing, so its pytest gate
-can compare without touching disk.
 
 `pkgs.formats.yaml` is remarshal, which writes a multi-line string as one
 escaped double-quoted scalar. A `run:` body holding a ten-line shell script
