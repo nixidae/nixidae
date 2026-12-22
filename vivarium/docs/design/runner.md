@@ -26,8 +26,8 @@ The long record up to 2026-09-30 is `history/running-anywhere.md`.
   every `/etc/hosts`. A guest may name another guest, its address and
   a secret shared in Nix (a fixed `kubeadm` token, for example). So
   setups that retry by themselves form inside the guests, and the host
-  only waits and checks. This drops the rule in `modules/k8s.nix` that a
-  node knows only about itself.
+  only waits and checks. `modules/k8s.nix` keeps a rule of its own: a
+  node there knows only about itself, and the test joins the nodes.
 - **Recipes are modules** that add a phase, the guest configuration it
   needs and its knobs.
 - **Knobs are module options** that read the environment
@@ -100,7 +100,8 @@ Outputs:
 | `.driverDebug` | none | by hand, and pauses on the first failure with the guests up; the MCP server starts this one |
 | `.nodes`, `.config` | the evaluated guests and test | same (`.nodes` built) |
 | `.extend { modules; }` | the test with more modules | same |
-| `.uml`, `.qemu`, `.container` | none | helpers over `.extend`: every node on that backend |
+| `.uml`, `.qemu`, `.krun`, `.container` | none | helpers over `.extend`: every node on that backend |
+| `.up` | none | an environment: the phases, then the guests stay up until `ctl stop` |
 | `.phases` | none | kept: the phases in order, without booting |
 
 Both drivers take the same flags at run time: `--break PHASE`,
@@ -180,35 +181,37 @@ a test.
 
 ## Agent experience
 
-- `vivarium monitor --quiet` prints only `paused`, `failed`, `finished`
-  and `exited`, and exits at the verdict; the Monitor tool delivers each
-  line as it comes, so an agent needs no exit at a pause. MCP `start`
-  returns it as `monitor`, and the whole stream as `monitor_all`
-  (`mcp-check`). Built.
+- `vivarium monitor --quiet` prints only `paused`, `ready`, `failed`,
+  `finished` and `exited`. It exits at the verdict, and also at a pause
+  (exit 4), because a pause waits for someone to act; `--through-pauses`
+  goes on. MCP `start` returns it as `monitor`, and the whole stream as
+  `monitor_all` (`mcp-check`). Built.
+- An MCP reply has a budget. Each long text in it is clipped, and the
+  whole reply goes to a file under `<out>/mcp/`, which the clipped text
+  names. One `events` reply carries at most 40,000 characters. Built: a
+  failed nixkube case returned 233k characters before.
 - An "evaluated" signal tells an agent when it can edit the working copy
   again. The part that runs the evaluation sends it (MCP `start`,
-  `vivarium-eval run`), because `events.jsonl` does not exist yet then.
+  `vivarium run`), because `events.jsonl` does not exist yet then. Not
+  built: `vivarium run` prints that it evaluated and built, in one line.
 
 ## Open
 
 1. **Python inside a guest:** wanted? The agent is a Python process
    already; `exec` today runs on the host.
-2. **A size budget for MCP replies.** A failed nixkube case returned
-   233k characters. Proposed: 16k a reply, 2k an event, the rest in a
-   file the reply names.
-3. **Reusable modules go in `defaults`** (Carl's idea). Every guest
+2. **Reusable modules go in `defaults`** (Carl's idea). Every guest
    imports a reusable module through `defaults`, and the module brings
    its own scripts. An option that must differ per guest has no default,
    so each guest sets it or evaluation fails. Open: how a guest-level
    NixOS module adds a script to the run. The run would collect it from
    each guest's evaluated configuration.
-4. **Is a phase a systemd unit?** (Carl's idea.) Most work runs in the
+3. **Is a phase a systemd unit?** (Carl's idea.) Most work runs in the
    guests under systemd, and the host waits and checks. A unit that
    needs another guest to be ready waits for a file that the runner
    writes, not for a retry to succeed: a worker's `kubeadm join` unit
    starts only when a join token file exists, and the runner writes that
    file through the agent once the control plane is ready.
-5. **Pausing a sandboxed run** (Carl, 2026-09-30: not worth it yet). A
+4. **Pausing a sandboxed run** (Carl, 2026-09-30: not worth it yet). A
    sandboxed run has no way in, so the answer today is to keep a run by
    hand close enough to a sandboxed one that its failures reproduce
    there. Two routes for later: huggorm's bindings could start a
@@ -223,10 +226,12 @@ a test.
   `events.jsonl` and no guest needs a network or a new library. Built
   when the first test needs it.
 
-- **Several isolated segments per guest**, for network topology tests:
-  a list of networks, one interface each, as nixos-test's
-  `virtualisation.vlans`. The uplink reaches the internet: each guest
-  through a relay of its own, or every guest through the run's router.
+## Networks
+
+A guest joins any number of isolated segments, one interface each, as
+with nixos-test's `virtualisation.vlans` (`vivarium.interfaces`,
+`checks.segments`). The uplink reaches the internet: each guest through a
+relay of its own, or through the run's router.
 
 ## Not measured
 
@@ -258,7 +263,3 @@ the kernel, did not.
 Unchanged: the backend value `"uml"` and the `.uml` output,
 `pkgs/uml-kernel` and `umlKernel`, the UML `/init` (`uml-init`), and the kernel's
 `CONFIG_UML_*` symbols.
-
-## Order of work
-
-1. The remaining agent-experience items: the MCP reply budget first.

@@ -4,7 +4,8 @@ User asked whether `pytest` in a dev shell should drive vivarium: a
 plugin that evaluates and boots guests through huggorm, with guests as
 fixtures, scenarios on a class, and forked "hot" guests for speed. This
 note holds what was measured and checked, the options, and a
-recommendation. Nothing here is built yet.
+recommendation. Much of it is built since: the last "Order of work" below
+says what. [The pytest guide](../guides/pytest.md) is how to use it.
 
 ## What exists
 
@@ -14,7 +15,8 @@ recommendation. Nothing here is built yet.
   tests and fixtures go back to the session's loop through a
   `BlockingPortal`. This is "vivarium outside, pytest inside".
 - `Session` boots a step at a time: `boot(only)`, `ensure(names)`,
-  `launch(template, name)` and `terminate(name)` (the cloud API, #1408),
+  `launch(template, name)` and `terminate(name)` (the cloud API,
+  nixidae/nixidae#1408),
   `switch`, `reload`, `teardown`.
 - `vivarium-eval` (`vivarium` CLI): huggorm evaluates `--file`, builds
   `.driver`, runs it.
@@ -175,7 +177,7 @@ checkpoint; CRIU on a UML process is not tried.
 
 - Evaluation at every `pytest` start: 3.6-5.2 s. A cache keyed by the
   machine file's inputs helps; huggorm's long-lived evaluation service
-  (#553) removes it.
+  (nixidae/nixidae#553) can remove it. The plugin does not use it.
 - Two front doors drift. Shared `Session` and fixtures keep the gap
   small; a check runs one suite both ways.
 - A shared guest hides order dependencies between tests. A function
@@ -233,7 +235,7 @@ identifiers, so it is `vivarium(...)` with keywords, not
 `vivarium.clean`.
 
 **A pool in the run.** The run keeps spare booted guests from its
-templates (the cloud API's `launch` and `terminate`, #1408).
+templates (the cloud API's `launch` and `terminate`, nixidae/nixidae#1408).
 `machines.sock` gains `acquire(template, clean)` and `release(name,
 dirty)`. A function-scoped fixture is then an `acquire` and a
 `release`, with no boot in the test's time while the pool has a spare.

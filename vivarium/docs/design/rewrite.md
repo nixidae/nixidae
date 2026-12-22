@@ -1,7 +1,9 @@
 # The rewrite: diagnosis and proposal
 
-Status: a proposal, 2026-11-08. Nothing here is decided. `runner.md` holds
-what is decided; when a part of this is agreed, it moves there.
+Status: a proposal of 2026-11-08, carried out since. The user chose route B
+that day, and "Order of work" at the end says what is done and what is
+open. Sections 1 to 5 describe the code before that work: most of the
+faults they name are gone.
 
 Evidence comes from two places:
 
@@ -114,13 +116,13 @@ Measured causes, from the sessions:
 | cause | cost | state |
 | --- | --- | --- |
 | `settings` in every guest's Nix database, so a source edit rebuilt every image | 4m48s for a no-change rebuild | fixed, nixidae/nixidae#1182 |
-| shutdown waits on "Save Transient machine-id to Disk" | about 96 s a run | open, #1182 |
+| shutdown waits on "Save Transient machine-id to Disk" | about 96 s a run | did not come back after the fix above, nixidae/nixidae#1182 |
 | `cp -r` of a source tree into `/work` | about 28 s each | open |
 | `bring_up`'s `until` slept 10 s between 0.1 s checks | umlTest 1088 s to 701 s at 1 s | fixed |
 | `vm.succeed` after a reboot waits its whole 130 s timeout | 520 of 577 s in boot-counting | fixed in the test only |
-| fixed 300 s deadlines, no progress signal | a stall reads as slow | open, #1092 |
-| no phase timeout | a hung phase waits for the user | open |
-| `--only` boots every guest | the whole boot for one phase | open |
+| fixed 300 s deadlines, no progress signal | a stall reads as slow | open, nixidae/nixidae#1092 |
+| no phase timeout | a hung phase waits for the user | fixed: a phase's `timeout` |
+| `--only` boots every guest | the whole boot for one phase | fixed: only the guests its phases need |
 | a 60 GiB sparse root image sent to a remote builder | 14 and 30+ minute stalls | fixed |
 
 The heaviest workload is pynixd's guest test. One session ran it 174
@@ -163,7 +165,9 @@ Part of this is agent habit. Most of it is reach:
   paused run then reads "completed (exit code 0)". Seen in five
   sessions.
 - `ctl exec` dies when its client goes away (nixidae/nixidae#1166), and
-  the agent channel died after 159 large answers (#1178).
+  the agent channel died after 159 large answers (nixidae/nixidae#1178).
+
+Every issue in this list is closed: 851, 852, 860, 1166 and 1178.
 
 The user's 2026-11-05 question ("a workflow where we don't have to wait
 for the negative controls ... "pyjj run" or something maybe?") and
@@ -177,7 +181,7 @@ What worked with no workaround (havsorm, 2026-10-11): `phases.<n>.nodes`,
 
 The gaps:
 
-- `--only` drops `after` edges (nixidae/nixidae#661). nixkube wrote its
+- `--only` drops `after` edges (nixidae/nixidae#661, fixed). nixkube wrote its
   own `phaseFilter` in Nix with a `NIXKUBE_UML_PHASES` knob that re-wires
   the edges, and `--break host` then paused before `cluster`
   (2026-10-26).
@@ -333,7 +337,8 @@ the guest kinds move with no consumer change beyond an `imports` line.
 
 ### Rejected, and why
 
-- **A guest adds a phase to the run** (`runner.md` open item 3). The
+- **A guest adds a phase to the run** (`runner.md`, "Reusable modules go
+  in `defaults`"). The
   run would then depend on the guests and the guests on the run. A
   recipe that reads the guests does the same job in one direction, and
   a consumer overrides it in one place, with `lib.mkForce` on the run.

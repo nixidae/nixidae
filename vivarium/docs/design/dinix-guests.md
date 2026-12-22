@@ -6,8 +6,8 @@ modules. For tests that want a clean, fast box and no NixOS services:
 pytest's per-test boxes (nixidae/nixidae#1413, `pytest.md`) first.
 
 `vivarium.kinds.dinix` boots under krun and in a container, and passes
-`checks.dinix` and `checks.dinix.container`. QEMU, UML, the uplink and
-the unit queries are not done (Order of work, below).
+`checks.dinix` and `checks.dinix.container`. QEMU, UML and the unit
+queries are not done (Order of work, below).
 
 In a container, crun execs dinix's `containerWrapper` (`dinit
 --container`) as PID 1, named by `vivarium.boot.init`. The OCI config
@@ -176,10 +176,12 @@ and `memory` before quoting a box's cost.
 - **No journal.** The journal events vivarium streams come from
   journald. dinit keeps a log buffer a service can read
   (`dinitctl catlog`); the console carries the rest.
-- **The uplink.** The vsock relay and its namespace are NixOS units
-  today. Written once as nixpkgs modular services, which dinix
-  implements, they run under systemd and dinit alike. The kernel needs
-  veth, network namespaces, nftables with tproxy and socket matching.
+- **The uplink.** The vsock relay and its namespace are written twice:
+  as NixOS units (`modules/router.nix`) and as dinix services
+  (`modules/dinix-guest.nix`). Written once as nixpkgs modular services,
+  which dinix implements, they would run under systemd and dinit alike.
+  The kernel needs veth, network namespaces, nftables with tproxy and
+  socket matching.
 - **Memory.** Free page reporting needs only the kernel; DAMON reclaim
   needs `CONFIG_DAMON`, which libkrunfw lacks.
 - **`switch_to` and `add_closure`** are NixOS's. `add_paths` works:
