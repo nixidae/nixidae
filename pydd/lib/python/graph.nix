@@ -133,7 +133,7 @@ let
   # into that one only when `accumulateRoles` finds
   # `NIX_CC_WRAPPER_TARGET_HOST_<salt>`. The setup hook of the wrapper exports
   # that variable, and a node of this graph runs no setup hook. So a plain
-  # `NIX_LDFLAGS` here reaches nothing, and `docs/PACKAGING-FACTS.md` records
+  # `NIX_LDFLAGS` here reaches nothing, and `docs/facts.md` records
   # the measurement that found it.
   #
   # `customize_compiler` of `setuptools._distutils` reads the two below, and
@@ -162,7 +162,7 @@ let
         # and the `dev` output of each library, and each one enters the closure
         # of the environment. `stdenv` of nixpkgs strips a binary for the same
         # reason, and a node of this graph runs no `stdenv`.
-        # `docs/PACKAGING-FACTS.md` gives the measurement.
+        # `docs/facts.md` gives the measurement.
         CPPFLAGS = "-g0 ${join " " (root: "-isystem ${root}/include")}";
         LDFLAGS = join " " (root: "-L${root}/lib");
         PKG_CONFIG_PATH = join ":" (root: "${root}/lib/pkgconfig");

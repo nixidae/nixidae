@@ -12,28 +12,81 @@
 {
   pkgs,
   pydd,
-  # The script, as a path.
+  /**
+    The path of the script.
+  */
   script,
-  # The lock that `uv lock --script` writes beside the script.
+  /**
+    The lock that `uv lock --script` writes beside the script.
+  */
   lockFile ? script + ".lock",
-  # The name of the program, and of the environment.
+  /**
+    The name of the program and of the environment. The default is the file name without `.py`.
+  */
   name ? pkgs.lib.removeSuffix ".py" (baseNameOf script),
+  /**
+    The package of the lock that installs every wheel. pydd's own lock supplies it when the project's does not.
+  */
   installer ? "installer",
+  /**
+    Packages to build from their sdist, even when a wheel fits.
+  */
   noBinary ? [ ],
+  /**
+    The interpreter that the environment runs.
+
+    Keep the default on a machine that already holds `pkgs.python3`: another
+    interpreter is a second one in the store.
+  */
   python ? pkgs.python3,
+  /**
+    Values of PEP 508 marker keys that replace the computed ones, such as
+    `{ platform_release = "6.12"; }`. A build does not know the kernel of the
+    machine that runs the environment, so `platform_release` and
+    `platform_version` are empty without this.
+  */
   markers ? { },
+  /**
+    What a package needs to build from source, by package name, as
+    `{ psutil = [ pkgs.stdenv.cc ]; }`. It replaces the hints of that package.
+    A node runs no setup hook, so name each output that the build reads.
+  */
   buildTools ? { },
-  # Whether a package built from source takes its native inputs from the
-  # matching package of `python.pkgs`, as in `./uv.nix`.
+  /**
+    Whether a package built from source takes its native inputs from the same package in `python.pkgs`.
+  */
   nixpkgsHints ? true,
+  /**
+    Packages to take from nixpkgs instead of the index, as
+    `{ pyzmq = pkgs.python3Packages.pyzmq; }`. The lock still decides that the
+    package is in the environment, and nothing compares the two versions.
+  */
   fromNixpkgs ? { },
-  # Per-package node overrides, as in `./uv.nix`.
+  /**
+    Changes to the build of one package, as
+    `{ numpy.env.NPY_DISABLE_SVML = "1"; }`. The keys are those of
+    `[tool.pydd.overrides.<package>]`, in camelCase, and this argument wins per
+    key.
+  */
   overrides ? { },
-  # The escape hatch; `./planner.nix` gives the contract at `builders`.
+  /**
+    A function for each package that no other argument can build.
+
+    It takes one artefact, `{ package, version, filename, kind, src }`, and
+    returns a derivation that holds `lib/python<version>/site-packages`, such
+    as one from `python.pkgs.buildPythonPackage`. `null` keeps pydd's own
+    node.
+  */
   builders ? { },
+  /**
+    Whether an evaluator in a planner may build to import. pydd's planners write derivations and build none.
+  */
   allowImportFromDerivation ? false,
-  # Whether the planner falls back to pydd's lock of the installer and the
-  # common build backends, as in `./uv.nix`.
+  /**
+    Whether pydd's own lock supplies the installer and the common build
+    backends that the project's lock does not hold. No lock file records a
+    build backend.
+  */
   buildSystems ? true,
 }:
 let

@@ -44,14 +44,41 @@
 let
   # The spelling in `pyproject.toml`, and the spelling in Nix.
   keys = {
+    /**
+      Environment variables of the build, as strings.
+    */
     env = "env";
+    /**
+      The PEP 517 `config_settings` of the build backend, as `{ setup-args = ["-Dblas=openblas"] }`.
+    */
     config-settings = "configSettings";
+    /**
+      Patches of the source. In `pyproject.toml`, each is a path relative to the project. On a wheel, they apply in its `site-packages`.
+    */
     patches = "patches";
+    /**
+      Shell that runs in the source, before the build backend.
+    */
     pre-build = "preBuild";
+    /**
+      Shell that runs after the install, with the output as `$out`. On a wheel, it runs in its `site-packages`.
+    */
     post-install = "postInstall";
+    /**
+      `false` leaves the RUNPATH of the built libraries as it is.
+    */
     fixup = "fixup";
+    /**
+      What the build needs, as in `buildTools`. In `pyproject.toml`, names of nixpkgs attributes, as `"libffi.dev"`.
+    */
     build-tools = "buildTools";
+    /**
+      `{ add, drop }`: dependencies of the package to add and to drop. An added name must be in the lock, which pins its version.
+    */
     dependencies = "dependencies";
+    /**
+      One file that replaces every artefact of the package: `{ url, hash }`, a path, or a derivation. The version stays that of the lock.
+    */
     artifact = "artifact";
   };
 

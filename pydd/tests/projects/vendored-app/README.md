@@ -23,7 +23,7 @@ wheels = [
 **The location is on the source, and the row of the artefact carries no
 address.** A package of an index gives a `url` on each row of `wheels` and on
 `sdist`. Here the wheel row gives the file name and the hash, and the `sdist`
-table gives the hash alone. `PACKAGING-FACTS.md` records the three shapes that
+table gives the hash alone. `facts.md` records the three shapes that
 `WheelWireSource` of uv defines.
 
 `archived` needs a build, so `flit-core` is in the `build` dependency group. The

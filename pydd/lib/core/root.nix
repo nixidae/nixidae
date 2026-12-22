@@ -4,8 +4,8 @@
 # It has no `meta`, no `override`, no `overrideAttrs` and no hook. Measured:
 # `nix run` over that string fails with `attribute 'type' does not exist`, and
 # an attribute set that names `outPath` and `drvPath` by hand fails with `path
-# "/0a988..." is not in the Nix store`. `docs/NIX-FACTS.md` holds both, under
-# "A dynamic output carries no `meta`".
+# "/0a988..." is not in the Nix store`. `docs/facts.md` holds both, under
+# "A dynamic output is a string, with no `meta`".
 #
 # So the root is a `stdenvNoCC.mkDerivation` whose output is a tree of symbolic
 # links into the dynamic output. Its directories are its own, so `postInstall`

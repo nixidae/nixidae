@@ -3,7 +3,7 @@
 **A lock file records the declaration it was resolved from, and a project can
 grow past it.** A user who adds a dependency to `pyproject.toml` and does not
 run `uv lock` has a lock file that resolves the old declaration. uv refuses
-such a file: `Lock::satisfies` compares the two and gives one of 21
+such a file: `Lock::satisfies` compares the two and gives one of 25
 `SatisfiesResult` values. This lab would otherwise build the old environment
 and say nothing, which is the worst answer of the three.
 
@@ -14,7 +14,7 @@ and say nothing, which is the worst answer of the three.
     build = [{ name = "installer", specifier = ">=1.0.1" }]
 
 This module makes the part of that comparison that is exact, and it refuses to
-guess at the rest. `docs/PACKAGING-FACTS.md` records what each part costs.
+guess at the rest. `docs/facts.md` records what each part costs.
 
 ## What this compares, and why only this
 

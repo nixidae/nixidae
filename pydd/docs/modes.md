@@ -4,6 +4,11 @@ pydd builds one Python environment in nine modes. The plan is the same in
 each mode. A mode decides what the planner may do, how the plan becomes
 derivations, and how a source distribution is built.
 
+**To use pydd, you need one of them.** [Getting
+started](getting-started.md#choose-a-mode) says which. `lib` has `cli`,
+`huggorm`, `drv`, `out` and `recursive`; the other four are for comparison,
+and only the tests build them.
+
 **Modes that build a source node the same way give the same environment,
 and a test proves it.** `nix run --file . internal.test-projects` builds each of the
 19 test projects in every mode, in two groups. It fails when two modes of a
@@ -223,8 +228,8 @@ nixpkgs, so a wheel-only lock pays nothing.
 (`huggorm`, `out`, `out-stdenv`) carries about 509 MiB; one that writes
 through `nix` or `pydd-drv` carries 305 to 323 MiB.
 
-The test projects lock at most a few packages. The ddrn lab measured lock
-files of up to 1911 packages (`PACKAGING-FACTS.md`), and a large lock is
+The test projects lock at most a few packages. Locks of real projects
+[hold a hundred and more](facts.md#fact-menu-cost), and a large lock is
 where the modes can differ: one process per node in `cli` and `drv`, one
 evaluator in `huggorm`, and host evaluation of every wheel in `out`. That
 measurement is still to do.

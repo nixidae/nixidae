@@ -1,4 +1,7 @@
-# A third ecosystem: npm
+# The npm planner
+
+[npm projects](guides/npm.md) is the guide. This page says how the planner
+works.
 
 The npm lane plans a project from its `package-lock.json`. Like the Rust
 lane, it uses only `pydd.core` and the root wrapper `lib/core/root.nix`.

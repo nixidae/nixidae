@@ -2,8 +2,8 @@
 
 This page lists every PyPA specification that changes what pydd installs or
 builds, and gives each one a status. It is the record for nixidae/nixidae#486
-(uv) and nixidae/nixidae#488 (Poetry). `PACKAGING-FACTS.md` holds the
-measurements; this page holds the inventory.
+(uv) and nixidae/nixidae#488 (Poetry). [Facts](facts.md) has the
+measurements; this page has the inventory.
 
 The source of each row is <https://packaging.python.org/en/latest/specifications/>,
 read on 2026-10-19, and the code that the row names.

@@ -10,7 +10,7 @@
 #
 # `uv2nix` makes the opposite choice. It re-implements PEP 440 and PEP 508 in
 # the Nix language (`pyproject.nix/lib/pep440.nix`, `lib/pep508.nix`) and
-# resolves the lock file during evaluation. `docs/PACKAGING-FACTS.md` gives the
+# resolves the lock file during evaluation. `docs/facts.md` gives the
 # measurement that decided this lab against that: a menu of every artefact of a
 # 1911-package lock file costs 632 KB and 1.2 s, so a filter buys nothing.
 #
@@ -21,178 +21,133 @@
 #
 {
   pkgs,
-  # The pydd library. Its `writer` chooses the path; `./planner.nix` names both.
   pydd,
-  # The uv project to build. It holds `pyproject.toml` and `uv.lock`.
+  /**
+    The directory of the uv project. It holds `pyproject.toml` and `uv.lock`.
+  */
   project,
-  # Which packages of the lock file to install, and which extras and which
-  # dependency groups of each one to enable.
-  #
-  # **`uv.lock` records none of these three decisions.** `uv sync` takes them
-  # on its command line, and this argument is the same decision. `null` means
-  # every workspace member, with `extras` and `groups` below deciding the rest.
+  /**
+    The packages of the lock to install, and the extras and groups of each one,
+    as `{ my-app = [ "docs" ]; my-lib = [ ]; }`. `null` takes every workspace
+    member, with `extras` and `groups`.
+  */
   select ? null,
-  # Which extras of each member to enable, when `select` says nothing.
-  #
-  # **uv keeps no default for an extra in `pyproject.toml`**, and it reads
-  # `DefaultExtras::default()` in `sync.rs` with the project left unread. So
-  # `null` here is `uv sync` with no flag, which takes no extra.
-  #
-  # `"all"` is `uv sync --all-extras`, and it reads the keys of
-  # `[project.optional-dependencies]` of each member.
-  # `[ "docs" "test" ]` names them, for every member, the way `--extra` does.
+  /**
+    The extras of every member to install. `null` takes none, as `uv sync` does.
+    `"all"` is `uv sync --all-extras`. A list names them.
+  */
   extras ? null,
-  # Which dependency groups of each member to enable, when `select` says
-  # nothing.
-  #
-  # **uv does keep a default for a group.** `default_dependency_groups` of
-  # `crates/uv/src/commands/project/mod.rs` reads `tool.uv.default-groups` of
-  # the project, and it gives `[ "dev" ]` when that table says nothing. So
-  # `null` here is `uv sync` with no flag, and it is **not** "no group at all".
-  # That table also takes the literal `"all"`.
-  #
-  # `"all"` is `uv sync --all-groups`. `[ "docs" ]` names them.
+  /**
+    The dependency groups of every member to install. `null` takes
+    `tool.uv.default-groups`, or `[ "dev" ]` without that key, as `uv sync`
+    does. `"all"` is `uv sync --all-groups`. A list names them, and `[ ]` takes
+    none.
+  */
   groups ? null,
-  # The wheel installer that every graph bootstraps with. It comes out of the
-  # same lock file as everything else, so one file pins the whole build.
-  # `projects/README.md` gives the `uv add` command that puts it there.
+  /**
+    The package of the lock that installs every wheel. pydd's own lock supplies it when the project's does not.
+  */
   installer ? "installer",
-  # What a PEP 660 editable install of a local project redirects to. A literal
-  # path names one tree forever. A reference to a variable, which is the
-  # default, keeps the environment the same bytes for every tree.
-  # `./planner.nix` gives the whole reason at its `editables` argument.
+  /**
+    What an editable install of a local project points at.
+
+    The default is a variable, so one environment serves every checkout, and
+    `shell` sets it. A literal path makes an environment for that one tree.
+  */
   editableRoot ? "$PYDD_EDITABLE_ROOT",
-  # Each member to install from its own source distribution, by package name.
-  # Every other `editable` source installs as a PEP 660 editable.
-  #
-  # **These are the two forms that uv itself writes.** `uv sync` installs a
-  # member as an editable, so the environment follows the tree. `uv build`
-  # writes the archive that an index serves, and a user who installs from that
-  # archive gets whatever the backend put in it. `projects/README.md` gives the
-  # measurement of what that is, and it is not the whole tree.
-  #
-  # A `directory` source and a git source take neither form. uv installs both
-  # of those as a wheel, so this reader does too.
-  #
-  # **`null` reads `[tool.pydd] from-sdist` of the project**, the way `select`,
-  # `extras` and `groups` read the project for their own decision. A list
-  # replaces that table, and `[ ]` is therefore "no member ships an archive".
+  /**
+    The members to install from their own source distribution, by package name.
+    The environment then holds what the project would publish. Every other
+    member is an editable install. `null` reads `[tool.pydd] from-sdist`.
+  */
   fromSdist ? null,
+  /**
+    The name of the environment. `null` takes the name of the project.
+  */
   venvName ? null,
-  # The interpreter that the environment runs. `./planner.nix` gives the whole
-  # reason at its `python` argument, and the short one is this: the interpreter
-  # is the whole runtime closure, and a smaller one costs a build of CPython
-  # and adds a second interpreter to every store that holds `pkgs.python3`.
+  /**
+    The interpreter that the environment runs.
+
+    Keep the default on a machine that already holds `pkgs.python3`: another
+    interpreter is a second one in the store.
+  */
   python ? pkgs.python3,
+  /**
+    Values of PEP 508 marker keys that replace the computed ones, such as
+    `{ platform_release = "6.12"; }`. A build does not know the kernel of the
+    machine that runs the environment, so `platform_release` and
+    `platform_version` are empty without this.
+  */
   markers ? { },
-  # Each package that nixpkgs supplies instead of the index, as
-  # `{ pyzmq = pkgs.python3Packages.pyzmq; }`. `./planner.nix` gives the whole
-  # reason at its `fromNixpkgs` argument, and the short one is this: a manylinux
-  # wheel carries a copy of every library that it links against, and a package
-  # of nixpkgs links against the store.
-  #
-  # **The lock file still resolves the package.** The override decides where
-  # the code comes from, and not whether the package is in the environment, so
-  # the edges of `uv.lock` still name it and its dependencies still resolve.
-  #
-  # **The project declares the same thing in `[tool.pydd.from-nixpkgs]`**, with
-  # the attribute name as a string, and this argument replaces the declaration
-  # of each package that it names.
+  /**
+    Packages to take from nixpkgs instead of the index, as
+    `{ pyzmq = pkgs.python3Packages.pyzmq; }`. The lock still decides that the
+    package is in the environment, and nothing compares the two versions.
+
+    `[tool.pydd.from-nixpkgs]` declares the same in the project.
+  */
   fromNixpkgs ? { },
-  # What one package needs to build, by package name, as
-  # `{ psutil = [ pkgs.stdenv.cc ]; }`. `./planner.nix` gives the whole reason
-  # at its `buildTools` argument, and the short one is this: a source
-  # distribution that holds C code needs a compiler, and no other node does.
-  #
-  # **The project declares the same thing in `pyproject.toml`**, under
-  # `[tool.pydd.build-tools]`, and this argument replaces the declaration of
-  # each package that it names. `declaredBuildTools` below gives the table and
-  # the reason to prefer it.
+  /**
+    What a package needs to build from source, by package name, as
+    `{ psutil = [ pkgs.stdenv.cc ]; }`. It replaces the hints of that package.
+    A node runs no setup hook, so name each output that the build reads.
+
+    `[tool.pydd.build-tools]` declares the same in the project.
+  */
   buildTools ? { },
-  # Whether a package built from source takes its native inputs from the
-  # matching package of `python.pkgs`, when neither `buildTools` nor
-  # `[tool.pydd.build-tools]` names it. `./hints.nix` gives the rule.
+  /**
+    Whether a package built from source takes its native inputs from the same package in `python.pkgs`.
+  */
   nixpkgsHints ? true,
-  # Per-package node overrides, as `{ numpy = { configSettings = { ... }; }; }`.
-  # `./overrides.nix` gives the keys. **The project declares the same thing in
-  # `[tool.pydd.overrides.<package>]`**, and this argument wins per key.
+  /**
+    Changes to the build of one package, as
+    `{ numpy.env.NPY_DISABLE_SVML = "1"; }`. The keys are those of
+    `[tool.pydd.overrides.<package>]`, in camelCase, and this argument wins per
+    key.
+  */
   overrides ? { },
-  # A function per package that makes the node of one artefact: the escape
-  # hatch. `./planner.nix` gives the whole contract at its `builders` argument.
+  /**
+    A function for each package that no other argument can build.
+
+    It takes one artefact, `{ package, version, filename, kind, src }`, and
+    returns a derivation that holds `lib/python<version>/site-packages`, such
+    as one from `python.pkgs.buildPythonPackage`. `null` keeps pydd's own
+    node.
+  */
   builders ? { },
-  # Whether an evaluator in a planner may build to import. `false` by
-  # default, and `.override { allowImportFromDerivation = true; }` on the
-  # result reaches every planner.
+  /**
+    Whether an evaluator in a planner may build to import. pydd's planners write derivations and build none.
+  */
   allowImportFromDerivation ? false,
-  # Whether the planner falls back to pydd's lock of the installer and the
-  # common build backends (`./build-systems`) where `uv.lock` holds none. uv
-  # resolves build dependencies apart from the project, so a lock in the wild
-  # holds none of them.
+  /**
+    Whether pydd's own lock supplies the installer and the common build
+    backends that the project's lock does not hold. No lock file records a
+    build backend.
+  */
   buildSystems ? true,
-  # Whether uv itself checks the lock file, in a derivation of its own, before
-  # the planner runs.
-  #
-  # **The planner is the check, and this is the backstop.** `_freshness`
-  # compares the lock file with the `pyproject.toml` of each member, and with
-  # the directories of the workspace. `Lock::satisfies` of uv holds 21 ways for
-  # a lock file to be stale, and those two comparisons are the ones a build
-  # reaches. This argument runs `uv lock --check` over the project and gives
-  # the other nineteen.
-  #
-  # It costs two things, so it is off by default:
-  #
-  # - **The whole project tree enters the store.** The rest of this file reads
-  #   two files of the project, so an edit of any other file changes nothing.
-  #   With this argument on, every edit of every file makes a new store path
-  #   and a new check.
-  # - **uv builds a package to read a dynamic version.** A project with
-  #   `dynamic = ["version"]` needs its backend, and the check has no network,
-  #   so uv fails for a reason that is not a stale lock file.
-  #
-  # The check itself costs 27 ms, measured over `projects/workspace` with a
-  # cold cache.
+  /**
+    Whether uv itself checks the lock file before the planner runs, with
+    `uv lock --check --offline`.
+
+    The planner already refuses a lock file whose requirements or workspace
+    members differ from the project. uv also sees an edit of a marker. The
+    check reads the whole project, so an edit of any file runs it again. A
+    project with a dynamic version needs its build backend for the check, and
+    the check then fails.
+  */
   uvCheck ? false,
-  # Which members to render as an application, by package name. One name, a
-  # list of them, or `null` for the environment itself.
-  #
-  # **A virtual environment is not a program.** It carries `bin/python`,
-  # `bin/activate` and the console script of every member, so a NixOS
-  # configuration that puts one in `environment.systemPackages` shadows the
-  # interpreter of the system with the one of the environment. An application
-  # is the tree of the named members, with each entry a link into that same
-  # environment:
-  #
-  #     application = "ws-cli";              ->  bin/ws-cli, and nothing else
-  #     application = [ "ws-cli" "ws-web" ]; ->  the programs of both members
-  #
-  # **A list is one output, and not one for each name.** A project that ships
-  # three programs ships them together, and three separate applications would
-  # each hold a link into the same environment.
-  #
-  # **The closure does not shrink**, because every link names a path inside the
-  # environment. What changes is what reaches the PATH of a user. The
-  # `environment` attribute of the result gives that environment, for a
-  # development shell of the same project.
-  #
-  # `pyproject.nix` calls this `util.mkApplication`, and it takes the same two
-  # inputs: the environment for the content, and the `$out` of the one package
-  # for the shape.
+  /**
+    The members whose programs the result holds, as one name or a list.
+
+    The result then has only the programs of those members in `bin`, without
+    `python` and `activate`. `null` gives the whole environment.
+  */
   application ? null,
-  # The program that `meta.mainProgram` of the `app` attribute names.
-  #
-  # **`builtins.outputOf` gives a string, and a string carries no `meta`.** So
-  # the `app` attribute of the result is a derivation whose whole content is one
-  # symbolic link to the application, and `meta.mainProgram` of that derivation
-  # is what this argument names. `docs/NIX-FACTS.md` gives the measurement,
-  # under "A dynamic output carries no `meta`".
-  #
-  # `null` takes the sole name of `application`, which is right whenever the
-  # console script of a member carries the name of that member. **The wrapper
-  # verifies the name rather than trust it**, so a package whose entry point is
-  # called something else fails the build and names what the application holds.
-  #
-  # An `application` of several members has no sole name, so `app` then carries
-  # no `mainProgram` unless this argument gives one.
+  /**
+    The program that `nix run` starts. `null` takes the name in `application`,
+    when it is one name. The build fails when the result holds no such
+    program.
+  */
   mainProgram ? null,
 }@arguments:
 
@@ -462,12 +417,11 @@ let
   #
   # and `nix build --file uv.nix env --arg project ./.` needs no second
   # argument. uv2nix asks for an overlay in the Nix language for the same
-  # decision, and `docs/PACKAGING-FACTS.md` records what that costs a user.
+  # decision.
   #
   # **A value is a lookup, and it is not a rule.** The dots walk `pkgs`, so
   # `libffi.dev` names the `dev` output of one package. Nothing here globs,
-  # compares a version or evaluates a marker: those belong to the planner, and
-  # `docs/PACKAGING-FACTS.md` gives the boundary.
+  # compares a version or evaluates a marker: those belong to the planner.
   #
   # **The key is a package name, and no check reads it here.** A name that this
   # target does not install is not a mistake: one lock file resolves to more
@@ -602,7 +556,7 @@ let
   # nothing to defer. Every other input of this lab is lazy: `pkgs.fetchurl`
   # instantiates for nothing and downloads only what the planner chooses. A
   # lock file that holds a git source pays a fetch for it whether or not the
-  # resolution installs the package. `docs/PACKAGING-FACTS.md` records the
+  # resolution installs the package. `docs/facts.md` records the
   # measurement, and it records what uv would have to write to remove the cost.
   gitTree =
     package:

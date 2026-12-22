@@ -91,7 +91,7 @@ class Request:
     different lock format has to produce.
 
     **It records no build system.** Neither `uv.lock` nor `poetry.lock` does,
-    and `docs/PACKAGING-FACTS.md` gives the measurement. A source distribution
+    and `docs/facts.md` gives the measurement. A source distribution
     therefore becomes a node of kind `sdist`, which is a planner and not a
     build, and that planner reads the declaration out of the archive.
     """
@@ -434,7 +434,7 @@ def make_plan(
         # **nixpkgs answers first, and the index is not consulted at all.** The
         # entry names a package that Nix already built for this system, so
         # no wheel is chosen, no artefact is fetched and `auto-patchelf` never
-        # runs. `docs/PACKAGING-FACTS.md` gives the reason to want this: a
+        # runs. `docs/facts.md` gives the reason to want this: a
         # manylinux wheel carries its own copy of every library it links
         # against, and nixpkgs links against the store.
         supplied = request.from_nixpkgs.get(canonicalize_name(requirement.name))

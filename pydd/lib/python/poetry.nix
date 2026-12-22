@@ -11,41 +11,100 @@
 # sdist under the tag `source`. So this reader takes packages of PyPI only.
 {
   pkgs,
-  # The pydd library. Its `writer` chooses the path; `./planner.nix` names both.
   pydd,
-  # The Poetry project to build. It holds `pyproject.toml` and `poetry.lock`.
+  /**
+    The directory of the Poetry project. It holds `pyproject.toml` and
+    `poetry.lock`, at lock version 2.1 or later.
+  */
   project,
-  # The dependency groups to install. `null` is the runtime dependencies,
-  # which is what `poetry install --only main` installs.
+  /**
+    The dependency groups to install. `null` takes the runtime dependencies, as
+    `poetry install --only main` does.
+  */
   groups ? null,
-  # The extras of the project to enable.
+  /**
+    The extras of the project to install.
+  */
   extras ? [ ],
-  # The installer, which a dependency group puts in the lock.
+  /**
+    The package of the lock that installs every wheel. pydd's own lock supplies it when the project's does not.
+  */
   installer ? "installer",
-  # What an editable install of the project redirects to.
+  /**
+    What an editable install of a local project points at.
+
+    The default is a variable, so one environment serves every checkout, and
+    `shell` sets it. A literal path makes an environment for that one tree.
+  */
   editableRoot ? "$PYDD_EDITABLE_ROOT",
-  # Which form to install the project in: `editable`, `wheel` or `sdist`.
+  /**
+    How to install the project itself: `"editable"`, `"wheel"`, or `"sdist"`
+    for a wheel built from its own source distribution.
+  */
   mode ? "editable",
-  # Packages to build from their sdist even when a wheel fits.
+  /**
+    Packages to build from their sdist, even when a wheel fits.
+  */
   noBinary ? [ ],
+  /**
+    The name of the environment. `null` takes the name of the project.
+  */
   venvName ? null,
+  /**
+    The interpreter that the environment runs.
+
+    Keep the default on a machine that already holds `pkgs.python3`: another
+    interpreter is a second one in the store.
+  */
   python ? pkgs.python3,
+  /**
+    Values of PEP 508 marker keys that replace the computed ones, such as
+    `{ platform_release = "6.12"; }`. A build does not know the kernel of the
+    machine that runs the environment, so `platform_release` and
+    `platform_version` are empty without this.
+  */
   markers ? { },
+  /**
+    What a package needs to build from source, by package name, as
+    `{ psutil = [ pkgs.stdenv.cc ]; }`. It replaces the hints of that package.
+    A node runs no setup hook, so name each output that the build reads.
+  */
   buildTools ? { },
-  # Whether a package built from source takes its native inputs from the
-  # matching package of `python.pkgs`. `./hints.nix` gives the rule, and
-  # `buildTools` replaces it per package.
+  /**
+    Whether a package built from source takes its native inputs from the same package in `python.pkgs`.
+  */
   nixpkgsHints ? true,
+  /**
+    Packages to take from nixpkgs instead of the index, as
+    `{ pyzmq = pkgs.python3Packages.pyzmq; }`. The lock still decides that the
+    package is in the environment, and nothing compares the two versions.
+  */
   fromNixpkgs ? { },
-  # Per-package node overrides. `./overrides.nix` gives the keys, and
-  # `[tool.pydd.overrides.<package>]` declares the same; this argument wins.
+  /**
+    Changes to the build of one package, as
+    `{ numpy.env.NPY_DISABLE_SVML = "1"; }`. The keys are those of
+    `[tool.pydd.overrides.<package>]`, in camelCase, and this argument wins per
+    key.
+  */
   overrides ? { },
-  # The escape hatch; `./planner.nix` gives the contract at `builders`.
+  /**
+    A function for each package that no other argument can build.
+
+    It takes one artefact, `{ package, version, filename, kind, src }`, and
+    returns a derivation that holds `lib/python<version>/site-packages`, such
+    as one from `python.pkgs.buildPythonPackage`. `null` keeps pydd's own
+    node.
+  */
   builders ? { },
-  # Whether an evaluator in a planner may build to import, as in `./uv.nix`.
+  /**
+    Whether an evaluator in a planner may build to import. pydd's planners write derivations and build none.
+  */
   allowImportFromDerivation ? false,
-  # Whether the planner falls back to pydd's lock of the installer and the
-  # common build backends, as in `./uv.nix`.
+  /**
+    Whether pydd's own lock supplies the installer and the common build
+    backends that the project's lock does not hold. No lock file records a
+    build backend.
+  */
   buildSystems ? true,
 }:
 let

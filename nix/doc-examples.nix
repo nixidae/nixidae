@@ -106,6 +106,18 @@ let
       upgrades = [ "upgrades" ];
     };
 
+  # A plan runs only in a builder with recursive-nix, which this check is not.
+  pyddGuides = lib.genAttrs [ "python" "cargo" "npm" "planner" ] (
+    guide: load (sources.pydd + "/docs/guides/${guide}")
+  );
+  # Each mode that the getting-started page offers.
+  pyddModes = lib.mapAttrs' (
+    mode: pydd:
+    lib.nameValuePair "pydd-mode-${mode}" (
+      pydd.python.uv { project = sources.pydd + "/docs/getting-started"; }
+    )
+  ) (load sources.pydd { inherit sources; }).lib;
+
   deployment = example "easykubenix" "deployment.nix";
 
   nixvenvProject = load (sources.nixvenv + "/docs/project") { inherit pkgs; };
@@ -146,6 +158,12 @@ let
     modiff = (example "modiff" "configuration.nix").config.unit;
     nixkube = (example "nixkube" "deployment.nix").manifestJSONFile;
     pydd = example "pydd" "env.nix";
+    pydd-python = pyddGuides.python.app;
+    pydd-shell = pyddGuides.python.shell;
+    pydd-cargo = pyddGuides.cargo;
+    pydd-cargo-tests = pyddGuides.cargo.tests;
+    pydd-npm = pyddGuides.npm;
+    pydd-planner = pyddGuides.planner.planner;
     pynix = system "pynix" "getting-started/configuration.nix";
     pynix-lsp = system "pynix" "language-server/configuration.nix";
     pynix-tasks-fmt = pynixTasks.fmt;
@@ -168,7 +186,8 @@ let
   }
   // lib.mapAttrs' (
     name: system: lib.nameValuePair "pynixd-${name}" system.build.toplevel
-  ) pynixdGuides;
+  ) pynixdGuides
+  // pyddModes;
 
   pynixdSettings = lib.mapAttrs (
     _: system: system.build.etc + "/etc/pynixd/pynixd.json"

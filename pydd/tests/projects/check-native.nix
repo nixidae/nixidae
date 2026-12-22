@@ -25,7 +25,7 @@
   #
   # `pkg-config` is in that table because `cffi` asks it first. The build
   # succeeds with no `pkg-config` at all, because `cffi` falls back to
-  # `CPPFLAGS` and `LDFLAGS`, and `docs/PACKAGING-FACTS.md` records that
+  # `CPPFLAGS` and `LDFLAGS`, and `docs/facts.md` records that
   # measurement.
   buildTools ? { },
   # What runs in the environment, and fails the check by exiting non-zero.

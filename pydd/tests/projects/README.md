@@ -35,7 +35,7 @@ dependencies than the lock file resolved. pyproject.toml adds
 ```
 
 Run `uv lock` in the directory of the project, and build again.
-`docs/PACKAGING-FACTS.md` gives what the comparison covers, and the one edit
+`docs/facts.md` gives what the comparison covers, and the one edit
 that it lets through.
 
 **`pure-app` and `workspace` also hold a `pylock.toml`**, which
@@ -167,8 +167,8 @@ the rest. `hatchling` alone expands to six packages.
 **`hatchling` needs `editables` for a PEP 660 build, and asks for it through
 its hook.** `get_requires_for_build_editable` answers `editables~=0.3`, and
 pydd's own lock of build systems holds it, so this project names it nowhere.
-`docs/PACKAGING-FACTS.md` gives the measurement, under "hatchling needs
-`editables` and declares four other packages".
+`docs/facts.md` names the line of hatchling, under "A backend can ask for
+more, and only when it is built".
 
 ### The same project, shipped rather than linked
 
@@ -348,7 +348,7 @@ interpreter. The wheel that fits is the first one, and PEP 384 is the reason: a
 The tag set of `_select.py` was written by hand and held `cp314-abi3` alone,
 so it matched nothing and the planner fell back to the source distribution.
 `target_tags` now calls `packaging.tags.cpython_tags`, which takes the target
-as an argument. `docs/PACKAGING-FACTS.md` gives the whole finding.
+as an argument. `docs/facts.md` gives the whole finding.
 
 ### The same project, with `pyzmq` from nixpkgs
 
@@ -419,7 +419,7 @@ one:
 1. **The fetch happens during the evaluation, and it is the one input of this
    lab that is not lazy.** A commit identifies a tree and is not a hash of one,
    so there is no fixed-output derivation to instantiate.
-   `docs/PACKAGING-FACTS.md` gives the cost, and the one line of `uv.lock` that
+   `docs/facts.md` gives the cost, and the one line of `uv.lock` that
    would remove it.
 2. **The install holds the code.** A git checkout is not a tree that the user
    edits, so nothing redirects to it. The report names a module inside the
@@ -574,7 +574,7 @@ wheels = [
 the root of the workspace, the path of the registry and the path of the row. A
 reader that joined the row to the project would look for
 `crated-1.0.0.tar.gz` at the top of this directory, where there is no such
-file. `docs/PACKAGING-FACTS.md` names the two lines of uv that join the three.
+file. `docs/facts.md` names the two lines of uv that join the three.
 
 Neither row carries a hash, because a flat registry of a directory serves the
 file itself. That costs nothing: `uv.nix` copies the file with `builtins.path`.
@@ -638,7 +638,7 @@ The two entries differ:
 **`pkg-config` is not necessary here, and the entry is honest about that.**
 `cffi` asks `pkg-config` first and falls back to `CPPFLAGS` and `LDFLAGS`, so
 the build succeeds with no `pkg-config` at all.
-`docs/PACKAGING-FACTS.md` records that measurement.
+`docs/facts.md` records that measurement.
 
 ## `script-app`
 

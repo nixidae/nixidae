@@ -19,21 +19,29 @@ let
 
   npm =
     {
-      # The directory that holds `package.json` and the lock: a package, or
-      # the root of a workspace.
+      /**
+        The directory that holds `package.json` and the lock: a package, or the root of a workspace.
+      */
       project,
-      # A directory that holds `project` and every file the lock names
-      # outside it.
+      /**
+        A directory that holds `project` and every file that the lock names outside it.
+      */
       root ? project,
+      /**
+        The content of `package.json`.
+      */
       manifest ? lib.importJSON (project + "/package.json"),
-      # The name of the root. A store path takes no `@` and no `/`, so a
-      # scoped package `@scope/tool` gives `scope-tool`.
+      /**
+        The name of the result. The default is the package's name, and `scope-tool` for `@scope/tool`.
+      */
       name ? lib.replaceStrings [ "@" "/" ] [ "" "-" ] (
         manifest.name
           or (throw "pydd.node.npm: ${toString project}/package.json names no package. Pass `name`.")
       ),
-      # The program that `meta.mainProgram` names, or `null`. By default the
-      # program of the project's own name, or its only program.
+      /**
+        The program that `nix run` starts. The default is the program with the name
+        of the project, or its only program.
+      */
       program ?
         let
           bins =
@@ -48,57 +56,75 @@ let
           builtins.head (builtins.attrNames bins)
         else
           null,
+      /**
+        The Node that runs the scripts and the programs.
+      */
       nodejs ? pkgs.nodejs,
-      # npm's `--omit`: what the result leaves out. The build has every package.
+      /**
+        What the result leaves out, as npm's `--omit`. The build has every package.
+      */
       omit ? [ "dev" ],
-      # The scripts of `package.json` that the root runs before it omits
-      # anything, in the project and in each workspace member that has them.
+      /**
+        The scripts of `package.json` that the build runs, in the project and in
+        each workspace member that has them.
+      */
       scripts ? [ "build" ],
-      # What the install script of a package builds with, by package name, as
-      # `{ canvas = [ pkgs.pkg-config pkgs.cairo.dev pkgs.cairo ]; }`. Each
-      # entry reaches the script as `pydd.rust.cargo` gives a crate its tools:
-      # `bin` on `PATH`, `lib/pkgconfig` on `PKG_CONFIG_PATH`, `lib` on
-      # `LIBRARY_PATH`, `include` in `CFLAGS` and `CXXFLAGS`. Name each output
-      # that the build reads, because a node runs no setup hook.
+      /**
+        What the install script of a package builds with, by package name, as
+        `{ canvas = [ pkgs.pkg-config pkgs.cairo.dev pkgs.cairo ]; }`. A node runs
+        no setup hook, so name each output that the build reads.
+      */
       buildTools ? { },
-      # More of a package, by package name: `env`, as
-      # `{ sharp.env.SHARP_FORCE_GLOBAL_LIBVIPS = "1"; }`, and `src`, a
-      # tarball or a directory that replaces the package wherever the lock
-      # installs it, as a patched or prebuilt copy.
+      /**
+        Changes to one package, by package name. `env` sets variables of its
+        install script, as `{ sharp.env.SHARP_FORCE_GLOBAL_LIBVIPS = "1"; }`.
+        `src` is a tarball or a directory that replaces the package wherever the
+        lock installs it.
+      */
       overrides ? { },
-      # The hash of each git dependency, as `{ "isarray-2.0.5" = "sha256-..."; }`:
-      # the archive of the commit, unpacked, as `fetchFromGitHub` takes it.
-      # `nix store prefetch-file --unpack <url>` prints it, and the planner's
-      # error names the URL.
+      /**
+        The hash of each git dependency, as `{ "isarray-2.0.5" = "sha256-..."; }`:
+        the hash of the unpacked archive of the commit.
+        `nix store prefetch-file --unpack <url>` prints it, and the planner's error
+        names the URL.
+      */
       outputHashes ? { },
-      # The lock that the planner reads: npm's, pnpm's, bun's or Yarn's. By
-      # default the first of them that `project` holds.
+      /**
+        The lock to read. The default is the first that `project` holds of
+        `package-lock.json`, `pnpm-lock.yaml`, `bun.lock` and `yarn.lock`.
+      */
       lockfile ? lib.findFirst (file: builtins.pathExists (project + "/${file}")) null [
         "package-lock.json"
         "pnpm-lock.yaml"
         "bun.lock"
         "yarn.lock"
       ],
-      # The npm hashes of a Yarn 2+ lock, which `pydd-yarn-integrity` writes
-      # (`packages.yarn-integrity`). By default `yarn-integrity.json` beside
-      # the lock. A file outside `project` suits a project fetched from
-      # upstream.
+      /**
+        The npm hashes of a Yarn 2+ lock, which `pydd-yarn-integrity`
+        (`packages.yarn-integrity`) writes. The default is `yarn-integrity.json`
+        beside the lock, when it exists.
+      */
       yarnIntegrity ?
         let
           file = project + "/yarn-integrity.json";
         in
         if builtins.pathExists file then file else null,
-      # More packages whose install scripts run, by name. pnpm and bun run
-      # only the scripts that the project allows (`allowBuilds`,
-      # `onlyBuiltDependencies`, `trustedDependencies`), and Yarn v1's lock
-      # records no scripts.
+      /**
+        More packages whose install scripts run, by name. pnpm and bun run only the
+        scripts that the project allows, and the lock of Yarn v1 records no
+        scripts.
+      */
       installScripts ? [ ],
-      # The workspace members to install and build, by path, as
-      # `[ "apps/server" ]`: each one, every member it links to, and the
-      # project, as `pnpm --filter <member>...` takes them. `null`: all.
+      /**
+        The workspace members to install and build, by path, as
+        `[ "apps/server" ]`: each one, every member that it links to, and the
+        project. `null` takes all.
+      */
       members ? null,
-      # The tool of the lock, on `PATH` for the root's scripts: a bun project's
-      # `build` runs `bun run ...`. `null`: npm only.
+      /**
+        The tool that is on `PATH` for the project's scripts, beside npm. The
+        default is the tool of the lock: pnpm, bun or Yarn.
+      */
       packageManager ?
         {
           "pnpm-lock.yaml" = pkgs.pnpm;
@@ -111,9 +137,11 @@ let
               pkgs.yarn-berry;
         }
         .${lockfile} or null,
-      # The environment of the root's `scripts`, as
-      # `{ VITE_API_URL = "/api"; }`. A package's install script takes
-      # `overrides.<name>.env` instead.
+      /**
+        The environment of the project's `scripts`, as
+        `{ VITE_API_URL = "/api"; }`. The install script of a package takes
+        `overrides.<name>.env`.
+      */
       scriptEnv ? { },
     }:
     assert lib.assertMsg (lockfile != null) (

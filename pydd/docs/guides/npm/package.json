@@ -1,0 +1,9 @@
+{
+  "name": "hello",
+  "version": "0.1.0",
+  "license": "MIT",
+  "bin": { "hello": "dist/hello.cjs" },
+  "scripts": { "build": "esbuild hello.js --bundle --platform=node --outfile=dist/hello.cjs --banner:js='#!/usr/bin/env node'" },
+  "dependencies": { "ms": "^2.1.3" },
+  "devDependencies": { "esbuild": "^0.25.0" }
+}

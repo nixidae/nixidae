@@ -4,7 +4,7 @@
 declares its build system inside the archive, and the archive is a file that
 some derivation has to download first. So the backend is not known when the
 outer plan runs, and `uv.lock` and `poetry.lock` do not record it either.
-`docs/PACKAGING-FACTS.md` gives the measurement behind that statement.
+`docs/facts.md` gives the measurement behind that statement.
 
 The outer planner therefore registers **this planner** as a node of its graph,
 rather than a build. The archive is an input of this derivation, so Nix
