@@ -282,6 +282,27 @@ def test_pnpm_file_ref_with_peers_is_no_alias() -> None:
     assert pnpm_key("text", ref) == f"text@{ref}"
 
 
+def test_pnpm_file_tarball_takes_its_version_from_the_lock(tmp_path: Path) -> None:
+    """A `file:` tarball's key names the file, and a `:` is illegal in a store path. T3 Code's lock has one."""
+    (tmp_path / "package.json").write_text("{}")
+    tarball = "file:deps/words-0.2.2-t3.9.tgz"
+    data = {
+        "lockfileVersion": "9.0",
+        "importers": {".": {"dependencies": {"words": {"specifier": tarball, "version": f"{tarball}(react@19.3.0)"}}}},
+        "packages": {
+            f"words@{tarball}": {
+                "resolution": {"integrity": "sha512-AAAA", "tarball": tarball},
+                "version": "0.2.2-t3.9",
+            },
+        },
+        "snapshots": {f"words@{tarball}(react@19.3.0)": {}},
+    }
+    graph, _ = read_pnpm(str(tmp_path), data)
+    words = graph.versions[f"words@{tarball}(react@19.3.0)"]
+    assert words.version == "0.2.2-t3.9"
+    assert words.resolved == tarball
+
+
 def test_members_keep_the_members_they_link_to() -> None:
     project = str(PROJECTS / "pnpm-workspace")
     app = read(project, "pnpm-lock.yaml", members=["packages/app"])

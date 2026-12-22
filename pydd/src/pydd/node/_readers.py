@@ -388,9 +388,12 @@ def read_pnpm(directory: str, data: Document) -> tuple[Graph, set[str]]:
         versions[key] = Version(
             name=name,
             # A directory has no version in the lock, and its key names the directory.
+            # A `file:` tarball's key names the file; its version is in the lock.
             version=(
                 manifest(directory, meta["resolution"]["directory"]).get("version", "0")
                 if meta["resolution"].get("type") == "directory"
+                else meta.get("version", "0")
+                if ref.startswith("file:")
                 else peel(ref)
             ),
             resolved=pnpm_resolved(name, peel(ref), meta["resolution"]),
