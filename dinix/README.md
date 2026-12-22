@@ -83,7 +83,7 @@ module reaches them through `lib.optionalAttrs (options ? dinit)` and still
 evaluates where dinit is absent — the same way nixpkgs' own `php` module
 carries its systemd and finit sections.
 
-[Issue #15](https://github.com/Lillecarl/dinix/issues/15) collects what the
+[nixidae/nixidae#1435](https://github.com/nixidae/nixidae/issues/1435) collects what the
 interface cannot express yet. `tests/collections/modular.nix` and
 `tests/collections/php-upstream.nix` run nixpkgs' own modules unmodified, so
 the implementation is measured against them rather than against itself.
@@ -424,7 +424,7 @@ place. busybox is enough.
 
 Not ported yet: `createDatabase`, `initialDatabases` and `initialScript`. All
 three run SQL through `psql` after the server is up, which is a second
-question — see [issue #12](https://github.com/Lillecarl/dinix/issues/12).
+question — see [nixidae/nixidae#1434](https://github.com/nixidae/nixidae/issues/1434).
 
 ## Memcached
 

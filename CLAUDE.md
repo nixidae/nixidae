@@ -68,9 +68,10 @@ Without jj: commit the work, rebase onto `origin/main`, run `nix run --file . lo
 ```sh
 nix build --file . checks.ciWorkflows checks.callFlake checks.licenses checks.pythonpath checks.mypyIni checks.sharedConfig checks.nixfmt checks.statix
 nix run --file . lock-subtrees -- --check
+nix build --file . docs.default       # when docs changed: every site, and every link inside them
 ```
 
-Each source's own gates are in its section below.
+`docs/documentation.md`: what a README and a site hold, and how to check them. Each source's own gates are in its section below.
 
 ## Personal instructions
 

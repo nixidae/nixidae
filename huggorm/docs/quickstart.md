@@ -199,4 +199,4 @@ field rather than printed at you.
 
 `README.md` is contributor-facing: how the four layers are built, what
 the build refuses, and how to add a binding. The
-[issues](https://github.com/nixidae/huggorm/issues) hold one design decision each.
+[issues](https://github.com/nixidae/nixidae/issues?q=label%3A%22source%3A%20huggorm%22) hold one design decision each.
