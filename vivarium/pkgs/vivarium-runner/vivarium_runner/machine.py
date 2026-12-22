@@ -905,7 +905,8 @@ class Machine:
         raise MachineError(f"[{self.name}] pid {pid} survived SIGKILL")
 
     async def wait(self, timeout: float | None = 90) -> int:
-        """Wait for the UML process to exit; returns its exit code."""
+        """Wait for the guest's process to exit; returns its exit code, or
+        -1 after *timeout*, when the process gets SIGTERM."""
         if self._process is None:
             raise MachineError(f"[{self.name}] not started")
         try:
@@ -1055,9 +1056,9 @@ class Machine:
         something to read -- is unreadable as a report line and says
         nothing the program name does not.
 
-        *env* is added to this one command's environment, and is how a
-        declared impurity reaches the guest -- ``vms.env`` on the host,
-        chosen by the script, and never the whole host environment.
+        *env* is added to this one command's environment. It is how a
+        value from outside reaches the guest: the script reads
+        ``vms.knobs`` and passes on what it chooses.
         """
         timeout = timeout or self.command_timeout
         if self._control is None:
@@ -1274,8 +1275,7 @@ class Machine:
         """Where *guest_port* answers from the host over *protocol*
         (``tcp`` or ``udp``), as ``address:port``.
 
-        Empty when nothing forwards it -- which is the answer worth
-        having, since it cannot be fixed without rebooting the guest.
+        Empty when nothing forwards it; :meth:`open_inbound` then does.
         """
         return forward.reachable(self.forward, guest_port, protocol)
 
@@ -1405,15 +1405,15 @@ class Machine:
         holding a page cache gives up almost nothing until
         :meth:`drop_caches` has run.
 
-        Both backends have a limit here and they are not the same one.
-        UML's console allocates ``GFP_ATOMIC``, which cannot reclaim, and
+        UML and QEMU guests take it (:attr:`can_resize`), each with its own
+        limit. UML's console allocates ``GFP_ATOMIC``, which cannot reclaim, and
         stops at the first page it cannot get while still reporting
         success. QEMU's balloon asks the guest, which will reclaim to
         answer and takes its time about it.
 
         Not the way to make the *host* stop paying: free page reporting
-        already does that, on both backends, within seconds and without
-        being asked. This is for squeezing a guest on purpose.
+        already does that, within seconds and without being asked. This is
+        for squeezing a guest on purpose.
         """
         await self._balloon(-memory_bytes(amount))
 

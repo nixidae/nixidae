@@ -71,7 +71,7 @@ vivarium rm N / vivarium clean      # delete one stopped environment / every one
 
 - `up` is `run --hold` detached; the runner's `--hold` (MCP `start(hold=True)`) pauses at `ready` after the last phase passes. `ctl stop` at ready ends the run with its verdict (exit 0), not `stopped`.
 - Way in, written before boot: `$OUT/access.json` (each guest's ssh and forwards), `ssh -F $OUT/ssh_config <guest>` (root, `vivarium.rootPassword`; only a guest whose `vivarium.inbound` lists `{ guest = config.vivarium.sshPort; }`), `$OUT/access/` (what phases write via `vms.access`; `bring_up` writes `access/kubeconfig`).
-- A host port reaches only `vivarium.inbound`, fixed at boot; `{ guest = N; }` (no `host`) takes any free port, named in `access.json` and `vm.reachable(N, protocol)`. A fixed `host` another process holds fails the boot; `--random-ports` (MCP `start`'s default, every sandboxed check) binds any free port. `ctl`, `switch`, `reload` work at ready as at a pause; `continue` at ready runs what a reload added and holds again; only `stop` ends it.
+- A host port reaches only `vivarium.inbound`, plus what `vivarium switch` or `await vm.open_inbound(N)` opens later; `{ guest = N; }` (no `host`) takes any free port, named in `access.json` and `vm.reachable(N, protocol)`. A fixed `host` another process holds fails the boot; `--random-ports` (MCP `start`'s default, every sandboxed check) binds any free port. `ctl`, `switch`, `reload` work at ready as at a pause; `continue` at ready runs what a reload added and holds again; only `stop` ends it.
 - Plain Nix: `nix run --file . <test>.up -- --out DIR`, in the foreground.
 - `checks.k8s-host`: a one-node cluster, ready to `up`.
 - Several control planes (`role = "control-plane"` on more than one node) need `router.enable = true`: the router balances the API endpoint, `10.0.2.4:6443` (`controlPlaneEndpoint`), over every `/readyz` that answers; `access/kubeconfig` goes through the router. `persist` is the same on every control plane. `checks.k8s-ha`.
@@ -127,7 +127,7 @@ In `--out` (by hand) or `result/` / `.attempt` (sandboxed):
 | --- | --- |
 | `run.json` | written before the first guest boots: `vivarium` (the CLI), `socket`, `pid`, `commands` |
 | `events.jsonl` | every event, with `kind`, `machine`, `phase`, `seconds`. Query with `jq`, not grep |
-| `phases.json` | each phase's state and why one was skipped |
+| `phases.json` | each phase's state, a failed one's error, an `unneeded` one's reason; why one was skipped is in its `phase_finished` event (`.data.reason`) |
 | `console/<guest>.log` | one guest's console |
 | `log` | everything, readable |
 | `report.json` | where the time went: `.slowest`, `.by_command` |

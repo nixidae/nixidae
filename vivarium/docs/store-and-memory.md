@@ -27,7 +27,7 @@ disk is unlinked before QEMU starts and handed over as file descriptors,
 and virtiofsd is given a socket that was unlinked as soon as it was
 connected. So a `SIGKILL`, or closing the terminal, frees the disk with
 the process rather than leaving a gigabyte in `/tmp`. Measured: `/tmp` is
-unchanged across a full run on either backend.
+unchanged across a full run under UML and under QEMU.
 
 The guest's `/nix/var` is its own, never the host's. Nix inside the guest
 knows the paths `vivarium.nixDatabase` covers, and nothing else.
@@ -81,7 +81,7 @@ Two measured limits worth knowing before they surprise you:
 
 ## What a guest's memory costs the host
 
-A guest's memory is one sparse file on either backend — UML maps an
+Under UML and QEMU, a guest's memory is one sparse file: UML maps an
 unlinked temporary file, QEMU a `memory-backend-memfd`. So
 `vivarium.memory` is not what the guest costs: the host pays for the
 blocks that file has allocated, which start near zero and grow towards

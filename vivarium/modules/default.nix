@@ -201,14 +201,15 @@ in
         under rootless crun on the host's own kernel: no kernel boot, but
         no kernel of its own either, and the host needs user namespaces,
         subordinate ids and a writable cgroup. Its relay reaches the
-        egress over unix sockets, and its LAN shares a segment with the
-        other two.
+        egress over unix sockets. One segment can hold guests of every
+        backend.
 
         The guest is the same NixOS configuration either way, and so is
         the test script. What changes is the kernel and how `/nix`
-        arrives: UML builds its own kernel and mounts the store over
-        hostfs, QEMU uses the host's kernel with an initrd and mounts it
-        over virtiofs.
+        arrives: UML has a kernel of its own and mounts the store over
+        hostfs. QEMU and krun boot the guest's NixOS kernel with an initrd
+        and mount the store over virtiofs. A container runs on the host's
+        kernel and gets the store as a bind mount.
       '';
     };
 
@@ -291,8 +292,7 @@ in
         A ceiling rather than a cost, under UML. The guest's memory is
         a sparse file and the guest punches holes in it as it frees
         pages, so the host pays for what a guest is using rather than
-        for what it has ever used. `vm.host_memory_kib()` is that
-        number; see the README.
+        for what it has ever used. `vm.host_memory_kib()` is that number.
 
         Under UML, below about 192M the guest runs out of memory while
         systemd and Python are both resident.
@@ -361,9 +361,9 @@ in
         memory", so a guest process can corrupt the guest kernel's own
         structures.
 
-        This is not the lever for a panic in the memory manager, whatever
-        that suggests: issue #8 panics on both userspaces, and the cause
-        was io_uring. See modules/guest.nix.
+        This is not the lever for a panic in the memory manager:
+        nixidae/nixidae#428 panics on both userspaces, and the cause was
+        io_uring. See modules/guest.nix.
       '';
     };
 
@@ -587,9 +587,9 @@ in
       type = lib.types.ints.positive;
       default = 512;
       description = ''
-        Size of the root image in MiB.  It holds almost nothing -- the
-        Nix store comes from the host over hostfs -- so this only has to
-        cover what the guest writes at runtime.
+        Size of the guest's root disk in MiB. The Nix store comes from the
+        host, so this only has to cover what the guest writes. A container
+        guest's root is a directory with no size of its own.
       '';
     };
 
@@ -598,7 +598,7 @@ in
       default = 65000;
       example = 1500;
       description = ''
-        MTU of both `vec` interfaces.
+        MTU of `vec0`, and of each interface whose segment sets no `mtu`.
 
         A segment is a socketpair, and AF_UNIX only lets about ten
         frames sit in one before the sender blocks, so frame size is
@@ -612,8 +612,8 @@ in
         and uses twice the memory to do it.
 
         Set this to 1500 for a test that cares about behaving like real
-        Ethernet.  It cannot be changed from inside the guest: the
-        driver leaves `max_mtu` at 1500, so this is the only way up.
+        Ethernet. A UML guest cannot raise it from inside: the driver
+        leaves `max_mtu` at 1500.
       '';
     };
 
@@ -1046,10 +1046,10 @@ in
       example = "mgmt";
       description = ''
         The Ethernet segment the uplink (`vec0`) joins instead of the
-        egress: an out-of-band management network a peer serves with DHCP
-        (see the `servicesNode` helper; nixidae/nixidae#958). The guest
-        leases its management address there. It then has no egress, and
-        so no forwards. QEMU only.
+        egress: an out-of-band management network that a peer serves with
+        DHCP (nixidae/nixidae#958; `checks.oob`). The guest leases its
+        management address there. It then has no egress, and so no
+        forwards.
       '';
     };
 
@@ -1144,9 +1144,9 @@ in
         default = null;
         example = "192.168.99.2/24";
         description = ''
-          Static address and prefix for `vec1`.  There is no DHCP server
-          on a segment, so machines that need to talk to each other need
-          one of these each.
+          Static address and prefix for `vec1`. Only a segment with a
+          `router` has a DHCP server, so on any other one each guest that
+          talks to a peer needs an address here.
         '';
       };
 

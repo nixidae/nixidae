@@ -62,5 +62,6 @@ $ pynix build --file . --attr internal.umlKernelCcache --namespaced --sandbox-pa
 $ nix run --file . ci-workflow-update   # in nixidae, after an edit of ci/workflows.nix
 ```
 
-The workflow runs once a day and by hand, not on a push. The UML kernel is the
-one slow build, about half an hour, and a cache holds it after that.
+The workflow runs once a day and by hand, not on a push. Two builds are slow,
+and a cache holds each one after that: the UML kernel, from 8 to 46 minutes on
+a runner, and the kernel of a dinix guest, about an hour.

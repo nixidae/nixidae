@@ -1089,7 +1089,7 @@ class Session:
 
             status       0 or 1, as text
             report.json  where the time went
-            phases.json  what each phase did, and why it was skipped
+            phases.json  each phase's state, its error, and the reason of `vms.skip`
             artifacts/   what the guests wrote to /artifacts
         """
         self.out.mkdir(parents=True, exist_ok=True)

@@ -303,8 +303,7 @@ class UplinkNetwork:
     """The guest's own address on its uplink, and what answers behind it.
 
     nix/uplink.nix writes them, for the relay and the router alike.
-    Every guest gets the same address: each has an uplink of its own, and
-    the host reaches a guest through its own 127.0.0.x.
+    Every guest with a relay of its own gets the same address.
     """
 
     address: str

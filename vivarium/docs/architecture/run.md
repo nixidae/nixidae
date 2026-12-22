@@ -137,7 +137,9 @@ it by hand at a pause does not cause a second pause.
 | `pending` | the phase never started | no |
 
 An `always` phase is not skipped by a failure before it, and it stops
-the skip from reaching the phases after it (`dependents`).
+the skip from reaching the phases after it (`dependents`). When a failed
+phase runs again by hand and passes, the phases it skipped are `pending`
+again (`unskipped`).
 
 ## The control socket
 

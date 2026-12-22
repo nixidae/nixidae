@@ -107,8 +107,9 @@ one: its guests resolve names and reach a cache, so a test can pass by hand
 and fail as a check.
 
 `--offline` gives the run a network namespace with only `lo`, and binds
-the egress's outbound sockets to loopback. The guest keeps its address and
-the host's way in; only the way out goes.
+the egress's outbound sockets to loopback. The guest keeps its address, and
+`vivarium ctl` still reaches it. The forwards are in that namespace too, so
+the host cannot reach the addresses in `access.json`.
 
 ## Choose what reaches the terminal
 
@@ -220,6 +221,4 @@ Mac's processor, so a Linux builder for that system must be in
 $ nix run --file . mine.krun.driver -- --out ./out
 ```
 
-Every guest's forwards are on 127.0.0.1, which they share: a port that
-is taken moves to the next free one, and the run says where. A run
-killed with SIGKILL leaves its guests up (nixidae/nixidae#1415).
+A run killed with SIGKILL leaves its guests up (nixidae/nixidae#1415).

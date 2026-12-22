@@ -1,6 +1,9 @@
 # What a run leaves behind
 
-A check writes this directory to `$out`, and a run by hand to `--out`:
+A run by hand writes this directory to `--out`, and a check to its
+[`.attempt`](#a-failed-check-keeps-its-run). The check itself links the
+evidence from there: `log`, `events.jsonl`, `console/`, `phases.json`,
+`junit.xml`, `report.json`, `artifacts/`, and the whole run as `attempt`.
 
 ```
 run.json        how to reach the run: CLI, socket, commands, pid, the test
@@ -19,10 +22,15 @@ status          0 or 1
 log             everything, readable, never filtered
 events.jsonl    everything, one JSON object per line
 console/        one file per guest, its own output
-phases.json     what each phase did, and why it was skipped
+phases.json     each phase's state, the error of a failed one, and the reason
+                of one that ended with `vms.skip`
 junit.xml       for CI
 report.json     where the time went
 artifacts/      what the guests wrote to /artifacts
+pcap/           the frames of each captured segment
+run.lock        held while the run is live
+state.json      a named environment only: what its phases keep across runs
+disks/          a named environment only: what its guests keep across runs
 ```
 
 An event in `events.jsonl` carries its guest, its phase and its seconds as
@@ -37,6 +45,8 @@ cluster   0.009  exit 1
 The run appends to it as it goes, so a run you killed has everything up to
 that moment. [Find out what went wrong](guides/run-a-test.md#find-out-what-went-wrong)
 has more queries, and `vivarium logs` reads the same file.
+
+## A failed check keeps its run
 
 A test derivation never holds a failed run: it fails. The run is in
 `<test>.attempt`, which never fails:

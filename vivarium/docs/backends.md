@@ -10,7 +10,7 @@ files run as `checks.lan` and as `checks.lan.qemu`.
 | processors | one; `vivarium.cpus` with `vivarium.uml.smp` | the host's cores (`vivarium.cpus`) | the host's cores (`vivarium.cpus`) | the host's |
 | kernel | built for `ARCH=um`, all built in | the guest's NixOS kernel, with an initrd | the same as `qemu` | the host's |
 | the store | hostfs | virtiofs | virtiofs with a DAX window | a bind mount |
-| default RAM | 256M | 512M | 512M | no fixed size |
+| default RAM | 256M | 512M | the host's free memory, as a ceiling | no fixed size |
 | screen, `shrink`, `grow` | `shrink`, `grow` | all three | none | none |
 
 `krun` is a libkrun microVM booting `qemu`'s kernel, initrd and disk. Its
@@ -92,7 +92,7 @@ The uplink is the guest's `vec0` (`vivarium.uplink.proxy`):
 | --- | --- | --- | --- | --- |
 | `vsock` | `uml`, `qemu`, `krun`; two unix sockets on `container` | yes | yes (`lan-vsock` on `uml`, `krun` and `container`) | yes (`lan-vsock`, `forward-vsock`) |
 | `router` | guests on any backend; the router on `uml`, `qemu` or `krun` | yes | yes (`router`, `lan-router`, `forward-router`) | yes, a krun router |
-| `uplink.segment` | `uml`, `qemu` | yes | yes (`oob`, `oob-uml`) | not measured |
+| `uplink.segment` | any | yes | yes (`oob`, `oob-uml`, `oob.krun`, `oob.container`) | not measured |
 
 What a guest gets when its run sets nothing:
 

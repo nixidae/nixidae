@@ -38,7 +38,7 @@ in
   # Under UML there is no firmware, no bootloader and no initrd: the
   # kernel jumps straight into /init on the root image (see image.nix),
   # nothing is modular, and there is no /lib/modules. A QEMU guest boots
-  # the host's own kernel, where every virtio driver is a module, so it
+  # the stock NixOS kernel, where every virtio driver is a module, so it
   # keeps the initrd and the modprobe script. See qemu.nix.
   boot.initrd.enable = lib.mkIf (cfg.backend == "uml") false;
   boot.loader.grub.enable = false;

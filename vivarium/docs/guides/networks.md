@@ -81,9 +81,10 @@ has measurements.
 ## Reach a guest from the host
 
 A guest's uplink is `10.0.2.15/24`, with its relay as the router on
-`10.0.2.2` and answering DNS on `10.0.2.3`. Every guest gets the same
+`10.0.2.2` and answering DNS on `10.0.2.3`. Every such guest gets the same
 address: each has a relay of its own, and two guests that must reach each
-other do it on a segment.
+other do it on a segment. In a run with a router guest, each guest has an
+address of its own on the uplink, and the guests reach each other there.
 
 `vivarium.uplink.proxy = "vsock"` is the uplink of a NixOS guest on every
 backend (nixidae/nixidae#1404, nixidae/nixidae#1522). The relay runs in
@@ -97,9 +98,10 @@ A cloud image, an appliance or a network system cannot run the relay, so it
 sits behind the run's router. A run that sets `router.enable = false` and holds such a
 guest with an uplink fails to evaluate.
 
-So `vivarium.inbound` lists the guest ports before boot, one entry each.
-Nothing else reaches the guest from the host, ssh included: the default is
-empty.
+So `vivarium.inbound` lists the guest ports, one entry each. Nothing else
+reaches the guest from the host, ssh included: the default is empty. While the
+run goes, `vivarium switch` takes a changed list, and a phase adds a port with
+`Machine.open_inbound` and removes it with `close_inbound`.
 
 ```nix
 vivarium.inbound = [
@@ -271,7 +273,6 @@ nodes.d.vivarium.interfaces.lab.segment = "lab";
 - A lab guest reaches the host's loopback through the gateway `10.0.2.2`,
   as an uplink guest does. The egress knows each flow's network by its
   vsock port, and refuses a lab's flow to a host port that a forward of
-  this run binds. On macOS every forward shares `127.0.0.1`;
-  `checks.router-network` puts forwards there on Linux too, and shows
-  that a lab does not reach them. The egress knows only its own run's
-  forwards: on macOS a lab still reaches another run's forwards there.
+  this run binds (`checks.router-network`). The egress knows only its own
+  run's forwards: a lab still reaches another run's forwards on
+  `127.0.0.1`.

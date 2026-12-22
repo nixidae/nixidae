@@ -443,8 +443,8 @@ in
       description = ''
         Python packages the phase scripts import beyond `vivarium_runner`.
 
-        The run's `vivarium` program runs in one venv that holds these,
-        each guest's `vivarium.python.packages` and the runner. The type
+        `vivarium-runner` runs in one venv that holds these, each guest's
+        `vivarium.python.packages` and the runner itself. The type
         check reads the same venv, so what a script imports at run time
         is what zuban checks it against.
 

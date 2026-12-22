@@ -236,7 +236,7 @@ a test.
 
 ## The name
 
-The project is **vivarium** (issue #18; Carl, 2026-09-30). The umbrella
+The project is **vivarium** (nixidae/nixidae#536; Carl, 2026-09-30). The umbrella
 is nixidae, and a vivarium is where it keeps its guests. The names that
 belong to the project changed. The names that belong to User-Mode Linux,
 the kernel, did not.

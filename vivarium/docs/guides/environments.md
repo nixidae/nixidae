@@ -67,8 +67,8 @@ The way in is in the environment's directory, written before any guest boots:
   certificate, not the forward address. The run empties `access/` when
   the guests go down.
 
-A host port reaches only what `vivarium.inbound` names, and forwards are
-fixed when a guest boots. An entry with no `host`, such as
+A host port reaches only what `vivarium.inbound` names, or what a phase or
+`vivarium switch` opens later. An entry with no `host`, such as
 `{ guest = 6443; }`, takes any free host port; `access.json` says which.
 A fixed `host` that another process holds fails the boot and names the
 port. `--random-ports` binds any free port for every entry, as a
@@ -296,12 +296,14 @@ the guests booted, such as the programs of a manifest applied again.
 $ vivarium give k8s-host /nix/store/...-my-tool   # or: --out DIR; `-` reads paths from stdin
 {
   "cp": [
-    "/nix/store/...-my-tool"
+    "/nix/store/...-my-tool",
+    "/nix/store/...-vivarium-closure"
   ]
 }
 ```
 
-stdout is the paths new to each guest. `--node N` (repeatable) gives to
+stdout is the paths new to each guest, the list of the closure among them.
+`--node N` (repeatable) gives to
 those guests only; the default is every guest with a Nix database. It
 reads the host's store through the Nix daemon, so it runs on the host,
 not in a build (`internal.give`). The paths stay until the guest stops:
