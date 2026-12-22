@@ -394,7 +394,7 @@ Builds: a global `BuildQueue` and a DAG-aware `Scheduler`. `BuildPaths` and `Bui
 - HTTP cache: a NAR transfer that fails after `200 OK` closes the connection; no full buffering.
 - Types: `if TYPE_CHECKING:` for cross-module imports, runtime imports never after it. Concurrency: `Server` owns a task group (`async with Server(...)`), `Server._spawn(fn, *args)` starts into it, `Server.start()` alone cannot run loops. A loop catches what it expects; an unexpected error ends the daemon and systemd restarts it. Unstructured sites are rare: `loop.call_later` for write lingering, asyncssh. `time.monotonic()`, not `loop.time()`. Concurrent results in a test: `tests/_conftest/all_of.py`.
 - `tests/client` drives `nix daemon` and pynixd through huggorm's `AsyncStore` (Nix's own client code) with hypothesis-generated operations, and compares each result or error (`tests/client/ops.py`). An operation the binding has, and the suite lacks, goes in `ops.py` as a `Query` or an op class. A divergence where pynixd is better gets a marker and its own test, never a looser comparison.
-- `GLOSSARY.md` defines Nix and pynixd terms; extend it with each new pattern or term.
+- `docs/glossary.md` defines Nix and pynixd terms; extend it with each new pattern or term.
 
 ### Divergence markers
 
