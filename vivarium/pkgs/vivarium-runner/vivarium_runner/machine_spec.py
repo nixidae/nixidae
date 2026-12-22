@@ -223,7 +223,7 @@ class LaunchSpec:
 
 @dataclass(frozen=True)
 class Interface:
-    """One of `vivarium.interfaces`: a link to a segment, named in the guest."""
+    """One of ``vivarium.interfaces``: a link to a segment, named in the guest."""
 
     name: str
     nic: int
@@ -231,7 +231,7 @@ class Interface:
     addresses: tuple[str, ...]
     mac: str
     mtu: int
-    """Its segment's `mtu`, else the guest's `vivarium.mtu`."""
+    """Its segment's ``mtu``, else the guest's ``vivarium.mtu``."""
 
     @classmethod
     def from_json(cls, data: InterfaceJson) -> Interface:

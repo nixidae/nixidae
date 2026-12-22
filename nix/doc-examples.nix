@@ -175,6 +175,8 @@ let
     );
     pynixd = system "pynixd" "getting-started/configuration.nix";
     vivarium = example "vivarium" "test.nix";
+    vivarium-nixos-test = load (sources.vivarium + "/docs/guides/nixos-tests/simple-vm.nix") { };
+    vivarium-cluster = (load (sources.vivarium + "/docs/guides/clusters/cluster.nix") { }).demo;
     easykubenix-root = easykubenixRoot.config.units.node1.nixos.config.system.build.toplevel;
     easykubenix-sops = pkgs.writeText "units.json" (
       builtins.toJSON

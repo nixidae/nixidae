@@ -32,17 +32,23 @@ let
     vivarium-eval = ./.;
   };
 
+  docsProjects = projects // {
+    vivarium-k8s = ../vivarium-k8s;
+  };
+
+  projectsOverlay =
+    roots: pySelf: _pyPrev:
+    lib.mapAttrs (
+      _: projectRoot:
+      pySelf.callPackage (ps.mkProject {
+        inherit projectRoot;
+        python = huggormLane.python3;
+      }) { }
+    ) roots;
+
   pythonSet = huggormLane.pythonSetWith {
     projectRoots = lib.attrValues projects;
-    overlay =
-      pySelf: _pyPrev:
-      lib.mapAttrs (
-        _: projectRoot:
-        pySelf.callPackage (ps.mkProject {
-          inherit projectRoot;
-          python = huggormLane.python3;
-        }) { }
-      ) projects;
+    overlay = projectsOverlay projects;
   };
 
   app = mkApp {
@@ -56,6 +62,26 @@ let
   # A Python with `vivarium`, the pytest plugin and pytest: what a dev
   # shell puts on PATH to run `pytest` against guests (nixidae/nixidae#1413).
   env = pythonSet.mkVirtualEnv "vivarium-env" { vivarium-eval = [ ]; };
+
+  # What the docs site imports: the command's parser, `Machine`, `vivarium_k8s`.
+  docsEnv =
+    (huggormLane.pythonSetWith {
+      projectRoots = lib.attrValues docsProjects;
+      overlay = projectsOverlay docsProjects;
+      nixpkgsRoots = with huggormLane.python3.pkgs; [
+        sphinx
+        myst-parser
+        furo
+      ];
+    }).mkVirtualEnv
+      "vivarium-docs-env"
+      {
+        vivarium-eval = [ ];
+        vivarium-k8s = [ ];
+        sphinx = [ ];
+        myst-parser = [ ];
+        furo = [ ];
+      };
 
   # pyproject-nix builds a wheel and runs nothing, so the tests and the
   # type check are run here, in the same environment the app gets.
@@ -89,6 +115,11 @@ app.overrideAttrs (old: {
     mainProgram = "vivarium";
   };
   passthru = (old.passthru or { }) // {
-    inherit env tests pythonSet;
+    inherit
+      docsEnv
+      env
+      tests
+      pythonSet
+      ;
   };
 })

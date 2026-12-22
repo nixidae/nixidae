@@ -7,26 +7,70 @@ the guests, runs your checks and tears everything down.
 The default guest is a User-Mode Linux kernel, which runs as an ordinary
 process. It needs no `/dev/kvm` and no root, so a test runs in the Nix
 build sandbox. A guest can also be a QEMU or libkrun virtual machine, or
-a container.
+a container, and one run can mix them.
 
 ```{toctree}
-:maxdepth: 2
-:caption: Contents
+:maxdepth: 1
+:caption: Start
 
 getting-started
 examples
-howto
-reference
-test-options
-guest-options
-architecture/index
 ```
 
 ```{toctree}
 :maxdepth: 1
-:caption: Design
+:caption: Guides
 
+guides/run-a-test
+guides/write-phases
+guides/debug-a-run
+guides/nixos-tests
+guides/pytest
+guides/environments
+guides/clusters
+guides/networks
+guides/other-systems
+guides/agents
+All tasks, by name <howto>
+```
+
+```{toctree}
+:maxdepth: 1
+:caption: Reference
+
+command
+python-api
+library
+test-options
+guest-options
+run-output
+backends
+```
+
+```{toctree}
+:maxdepth: 1
+:caption: Explanation
+
+store-and-memory
+kubernetes
+architecture/index
 design/runner
+```
+
+```{toctree}
+:maxdepth: 1
+:caption: Contributing
+
+contributing
+```
+
+What was measured, tried or proposed, kept for contributors. Each page says
+in its first lines what is built.
+
+```{toctree}
+:maxdepth: 1
+:caption: Proposals and records
+
 design/rewrite
 design/console-guests
 design/router-lab

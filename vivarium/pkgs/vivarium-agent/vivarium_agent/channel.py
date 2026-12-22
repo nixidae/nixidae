@@ -38,7 +38,7 @@ class SystemState(TypedDict):
 
 
 class ProcessInfo(TypedDict):
-    """One entry of ``/proc``: see `agent.Agent.exposed_processes`."""
+    """One process in the guest, from ``/proc``."""
 
     pid: int
     ppid: int

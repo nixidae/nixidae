@@ -2,8 +2,8 @@
 
 These pages tell how vivarium works inside: which code does each step,
 and in which order. They are for a person who changes vivarium, and for
-a review of it. The [how-to guide](../howto.md) and the
-[reference](../reference.md) tell how to use it.
+a review of it. The guides, from [](../guides/run-a-test.md) on, tell how to
+use it.
 
 Each statement names the file that does the work. Each box in a graph
 names its file and its definition in the graph's source,

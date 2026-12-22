@@ -132,7 +132,8 @@ let
   docs = pkgs.python3Packages.callPackage ./nix/docs.nix {
     # The program: `graphviz` in this scope is the Python library.
     inherit (pkgs) graphviz;
-    inherit nixvenv optionsJson;
+    inherit optionsJson;
+    inherit (vivarium-eval) docsEnv;
   };
 
   /*

@@ -22,6 +22,8 @@ required-imports = ["from __future__ import annotations"]
 
 [lint.extend-per-file-ignores]
 "{docs,examples,lab,recipes,tests}/**" = ["T201", "S101", "PLC0415", "PTH"]
+# An example that a page shows has only the lines a reader needs.
+"docs/{getting-started,guides}/**" = ["I002"]
 "pkgs/*/tests/**" = ["T201", "S101", "PLC0415", "PTH"]
 "pkgs/vyos-footer.py" = ["T201"]
 "{modules/k8s-cni,modules/k8s-join,nix/typecheck,nix/verdict}.py" = ["T201"]

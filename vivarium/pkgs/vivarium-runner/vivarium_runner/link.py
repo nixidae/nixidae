@@ -59,9 +59,9 @@ def route(spec: MachineSpec, device: str) -> Route:
 
 @dataclass(frozen=True, slots=True)
 class LinkControl:
-    """One device's cable: `Machine.link`.
+    """One device's cable: :meth:`Machine.link <vivarium_runner.Machine.link>`.
 
-    A change lasts until the next `set` or `reset`, or until the device
+    A change lasts until the next :meth:`set` or :meth:`reset`, or until the device
     goes away; a device that comes back gets the link Nix declares.
     """
 

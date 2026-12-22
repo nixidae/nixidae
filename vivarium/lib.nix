@@ -84,15 +84,15 @@ rec {
   k8s = pkgs.callPackage ./pkgs/vivarium-k8s { vivarium-runner = runner; };
 
   /**
-    The router's LoadBalancer controller, `vivarium-lb`, a guest program.
-    `vivarium.recipes.kubernetes.loadBalancer` runs it.
-  */
-  /**
     cert-manager's binaries, images and manifest, for
     `vivarium.recipes.kubernetes.certManager`.
   */
   certManager = guestPkgs.callPackage ./pkgs/cert-manager { };
 
+  /**
+    The router's LoadBalancer controller, `vivarium-lb`, a guest program.
+    `vivarium.recipes.kubernetes.loadBalancer` runs it.
+  */
   lb = guestPkgs.callPackage ./pkgs/vivarium-lb {
     kr8s = guestPkgs.python3Packages.callPackage "${sources.kappy}/nix/kr8s.nix" {
       src = sources.kr8s;
@@ -415,18 +415,14 @@ rec {
     };
 
   /**
-    A guest: an ordinary NixOS configuration plus ./modules.
+    A guest on its own: a NixOS configuration with the `vivarium` options.
 
         mkNode { vivarium.backend = "qemu"; }
-
-    `eval-config.nix` and not `lib.nixosSystem`. That name only exists on the
-    lib a flake gets from nixpkgs' own `flake.nix`; `pkgs.lib` is the library
-    itself and has never carried it. This is what the flake wrapper calls, and
-    `system = null` is how it says that `nixpkgs.pkgs` below decides the
-    platform.
   */
   mkNode =
     module:
+    # `eval-config.nix` and not `lib.nixosSystem`, which only the lib of
+    # nixpkgs' flake has. `system = null`: `nixpkgs.pkgs` decides the platform.
     import (guestPkgs.path + "/nixos/lib/eval-config.nix") {
       inherit lib;
       system = null;
@@ -440,7 +436,10 @@ rec {
     };
 
   /**
-    nixos-test's shape, mapped onto `mkTest`; see nixos-test.nix.
+    A `nixosTest` test as a `mkTest` run: the path of its file, or the test
+    as an attribute set.
+
+        fromNixosTest (pkgs.path + "/nixos/tests/simple-vm.nix")
   */
   fromNixosTest = import ./nixos-test.nix { inherit pkgs lib mkTest; };
 
@@ -549,7 +548,7 @@ rec {
         .nodes, .config     the evaluated guests and run
         .systems            each guest's NixOS evaluation, for `extendModules`
         .extend { modules; }  the run with more modules
-        .uml, .qemu, .container  every guest on that backend
+        .uml, .qemu, .krun, .container  every guest on that backend
 
     A phase script exports one coroutine:
 

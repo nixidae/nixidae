@@ -778,48 +778,48 @@ async def bring_up(
 
     Returns the control plane machine.
 
-    *cluster* is the `services.vivarium-k8s.cluster` to bring up. The
+    *cluster* is the ``services.vivarium-k8s.cluster`` to bring up. The
     default is the cluster of *cp_name*, or the run's one cluster. A run
-    with several brings each up with its own call; phases whose `nodes`
+    with several brings each up with its own call; phases whose ``nodes``
     are different clusters bring them up at the same time.
 
-    `services.vivarium-k8s.images` decides how the nodes start, and must be
-    the same on every node.  Under `"nix"` the node imports every image at
-    boot and each one is symlinks into `/nix/store`, so this waits for that
-    import and gives kube-proxy the store.  Under `"pull"` there is no
+    ``services.vivarium-k8s.images`` decides how the nodes start, and must be
+    the same on every node.  Under ``"nix"`` the node imports every image at
+    boot and each one is symlinks into ``/nix/store``, so this waits for that
+    import and gives kube-proxy the store.  Under ``"pull"`` there is no
     import to wait for -- waiting would hang until the deadline on a unit
     nobody created -- and nothing needs patching.  It waits for a name to
     resolve instead, which is the thing a pulling node cannot start
-    without.  See `wait_for_dns`.
+    without.  See :func:`wait_for_dns`.
 
     *schedulable* removes the control planes' taint.  The default decides by
     size: a cluster of control planes has nowhere else to put a pod, and
     one with workers should keep the control planes for the control plane.
 
-    *cp_name* runs `kubeadm init`, or the first control plane by name when
+    *cp_name* runs ``kubeadm init``, or the first control plane by name when
     no control plane has that name; the others join it with
-    `--control-plane`, behind the endpoint the run's router balances
-    (`vivarium.recipes.kubernetes`, nixidae/nixidae#1592).
+    ``--control-plane``, behind the endpoint the run's router balances
+    (``vivarium.recipes.kubernetes``, nixidae/nixidae#1592).
 
-    *addons* are the addon pods to wait for, as label selectors.  Pass `()`
-    for a cluster that runs neither -- see `DEFAULT_ADDONS`.  It has to
-    agree with `services.vivarium-k8s.skipAddons`, which decides what kubeadm
+    *addons* are the addon pods to wait for, as label selectors.  Pass ``()``
+    for a cluster that runs neither -- see ``DEFAULT_ADDONS``.  It has to
+    agree with ``services.vivarium-k8s.skipAddons``, which decides what kubeadm
     installs in the first place: waiting for a pod nobody created hangs
     until the deadline, and not waiting for one that exists lets a test
     start before cluster DNS answers.
 
-    The nodes are what `vivarium.recipes.kubernetes` wrote to
-    `vms.settings`: every guest with `services.vivarium-k8s` enabled. The
+    The nodes are what ``vivarium.recipes.kubernetes`` wrote to
+    ``vms.settings``: every guest with ``services.vivarium-k8s`` enabled. The
     rest of the run, a cache guest for one, is left alone.
 
-    A cluster kept with `services.vivarium-k8s.persist` skips `kubeadm
-    init` and the kube-proxy patch, and joins only a worker that kept
-    nothing, in place of its old Node: see `kept_cluster`. It deletes a
+    A cluster kept with ``services.vivarium-k8s.persist`` skips ``kubeadm
+    init`` and the kube-proxy patch, and joins only a worker that kept
+    nothing, in place of its old Node: see ``kept_cluster``. It deletes a
     Node that no guest of this run is. The rest runs
     again and leaves what is already done, since the guests' roots, the
     host's forwards and the router start blank each run.
 
-    Nodes with `services.vivarium-k8s.cni = "external"` get no pod network
+    Nodes with ``services.vivarium-k8s.cni = "external"`` get no pod network
     from here: the test deploys its own CNI. Until it does, no node is
     Ready and no pod-network pod runs, CoreDNS included, so this returns
     without waiting for either; host-network addons such as kube-proxy are
@@ -954,11 +954,11 @@ async def add_node(vms: Machines, template: str, name: str) -> Machine:
     """Launch *name* from *template* and join it to the running cluster as
     a worker; return it once its Node is Ready.
 
-    *template* is one of `templates`: a template with
-    `services.vivarium-k8s.enable`. The instance registers its address on
+    *template* is one of :func:`templates`: a template with
+    ``services.vivarium-k8s.enable``. The instance registers its address on
     the lan, which the runner gives it at launch, and every node routes to
     its pods. A resumed environment deletes its Node, since no guest is it
-    then (`bring_up`).
+    then (:func:`bring_up`).
     """
     facts = templates(vms)
     if template not in facts:
@@ -1003,7 +1003,7 @@ async def _route(vm: Machine, peer: Machine, cidr: str | None) -> None:
 
 
 async def remove_node(vms: Machines, name: str, cluster: str | None = None) -> None:
-    """Delete the Node of *name*, an instance `add_node` launched, its
+    """Delete the Node of *name*, an instance :func:`add_node` launched, its
     routes on the other nodes, and the instance. *cluster* is the one it
     joined; the default is the run's one cluster."""
     cp = _control_plane(vms, _which_cluster(vms, cluster))
@@ -1028,17 +1028,17 @@ IMPORT_TIMEOUT = 10 * 60
 
 async def load_images(vms: Machines, tarballs: Sequence[str | Path], on: Sequence[str] = ()) -> dict[str, list[str]]:
     """Import *tarballs* into the container runtime of the nodes *on*, by
-    default every node: `docker save` or OCI archives, gzipped or not, each
+    default every node: ``docker save`` or OCI archives, gzipped or not, each
     image whole. Returns the images each node now has, by node. A node
     whose runtime holds every image of a tarball under the same ID skips
     that tarball.
 
     A tarball in the host's store reaches a node through its store view;
-    one outside it is linked into the node's `/artifacts` and removed after
+    one outside it is linked into the node's ``/artifacts`` and removed after
     the import. A pod that runs a loaded image asks for its tag with
-    `imagePullPolicy: IfNotPresent` or `Never`, as on kind. An image whose
-    layers point into `/nix/store` (`includeStorePaths = false`) is no case
-    for this: give it to `services.vivarium-k8s.extraImages`.
+    ``imagePullPolicy: IfNotPresent`` or ``Never``, as on kind. An image whose
+    layers point into ``/nix/store`` (``includeStorePaths = false``) is no case
+    for this: give it to ``services.vivarium-k8s.extraImages``.
     """
     targets = list(on) or list(nodes(vms))
     absent = sorted(set(targets) - set(vms))

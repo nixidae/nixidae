@@ -1,0 +1,303 @@
+# Write the phases
+
+A phase is a Python file with one coroutine, `test(vms)`. `vms` holds the
+guests. This page shows what a phase does most often;
+[](../python-api.md) lists every method.
+
+## Run a command in a guest
+
+```python
+done = await vm.succeed("ip -json addr")  # raises unless it exits 0
+addresses = json.loads(done.stdout)
+done = await vm.execute("test -e /etc/x")  # an exit code never raises
+missing = done.returncode != 0
+await vm.fail("test -e /etc/x")  # raises if it exits 0
+```
+
+Each returns a `CommandResult`: `returncode`, `stdout` and `stderr`. Each
+stream loses its trailing newlines. A warning on stderr does not break a
+parser of stdout. To read the two streams as one text, put `2>&1` in the
+command and read `stdout`.
+
+## Wait for a guest's state
+
+Do not write a retry loop in a phase. Each `Machine` has these:
+
+```python
+await vm.wait_until_succeeds("ping -c 1 10.0.0.1", 90)  # until it exits 0
+await vm.wait_until_fails("ping -c 1 10.0.0.1", 90)  # until it exits non-zero
+
+
+async def up() -> dict[str, Any] | None:  # None: not yet
+    peers = json.loads((await vm.succeed("vtysh -c 'show bgp summary json'")).stdout)
+    return peers if all(p["state"] == "Established" for p in peers["peers"].values()) else None
+
+
+peers = await vm.until("BGP up", up, 90)  # the first answer that is not None
+await vm.never("a route back", route_back, 10)  # fails if it is not None within 10 s
+await vms.until("BGP up", lambda vm: up_on(vm), 90)  # every guest at once
+```
+
+- `until` returns the first answer that is not `None`. `False` and `{}`
+  are answers.
+- At the timeout, `until` raises `MachineError`. Pass `evidence=` (an
+  async function that returns text), and the error holds what it says.
+- `never` always takes its whole timeout when it passes.
+- A command past its own timeout raises `GuestTimeout`, a `MachineError`.
+  The guest kills the command's process group, children included.
+  `wait_until_succeeds` counts the attempt as failed and goes on.
+  `wait_until_fails` raises it: a command that timed out did not exit.
+- `vms.until` takes a check that gets the guest. `machines=` limits it to
+  some guests. Its error names each guest that did not come good.
+- Each wait is one step in `report.json`.
+
+## Order the phases
+
+```nix
+phases.cluster = { script = ./cluster.py; after = [ "boot" ]; };
+phases.check = { script = ./check.py; after = [ "cluster" ]; };
+```
+
+A phase whose `after` failed is **skipped**, and a phase that depends on
+nothing still runs. So one run tells you about every independent failure
+and not only about the first one.
+
+A run with a skipped phase fails: nobody knows what that phase would
+have done.
+
+An `after` that names a phase the test does not have is an evaluation
+error.
+
+Phases that name different guests in `nodes` run at the same time. A
+phase with no `nodes` holds every guest.
+
+## Run a phase whatever failed
+
+`after` means two things: run later, and do not run if that phase failed.
+A phase that collects evidence wants only the first:
+
+```nix
+phases.evidence = {
+  script = ./collect.py;
+  after = [ "check" ];
+  always = true;
+};
+```
+
+A failure does not pass on through such a phase: a phase after it still
+runs.
+
+## Limit a phase's time
+
+```nix
+phases.cluster = {
+  script = ./cluster.py;
+  after = [ "boot" ];
+  timeout = 600;
+};
+```
+
+At 600 seconds the phase fails with `PhaseTimeout`, and what runs after
+it is skipped. In a pytest phase the running test fails and no other test
+starts. An async fixture's teardown still runs, with no limit. Without
+`timeout` a phase has no limit.
+
+## Use pytest for a phase
+
+A phase can be a directory of pytest tests instead of a script:
+
+```nix
+phases.cases = {
+  pytest.tests = ./tests/guest;
+  after = [ "boot" ];
+};
+```
+
+```python
+# tests/guest/test_web.py
+from vivarium_runner import Machine
+
+
+async def test_answers(web: Machine) -> None:
+    await web.succeed("curl --fail localhost")
+```
+
+Each guest is a fixture by its name, and `vms` is all of them. Each test
+is a case of its own in `junit.xml`. Words after `--` on the command line
+go to pytest: `-- -k answers`. To start guests from a `pytest` that you
+run yourself, see [](pytest.md).
+
+## Use a recipe
+
+A recipe is a module. It brings a phase, the guest configuration that
+phase needs, and the knobs it reads. One line enables it, and you override
+any part of it as an option.
+
+```nix
+vivarium.recipes.boot.enable = false;           # off
+phases.boot.script = ./my-own-boot.py;     # replaced
+```
+
+`boot` is on by default: it waits for every guest to reach a running
+system and names the failed units when one does not.
+
+`suites` runs pytest inside a guest, one phase per suite:
+
+```nix
+vivarium.recipes.suites.unit = {
+  tests = "tests/unit";
+  directory = "/work";
+  user = "tester";
+  after = [ "prepare" ];
+};
+```
+
+The suite's JUnit becomes cases of the run, its output goes to
+`artifacts/<guest>/unit.log`, and `vivarium run ... -- -k name` reaches
+its pytest. Suites on different guests run at the same time.
+
+No recipe collects the journal: every guest streams it to the host
+while it runs (`vivarium.journal`, on by default), so it survives a
+guest that is killed, and each entry is an event in `events.jsonl`
+with its machine, unit, phase and pytest test.
+
+`cache` adds a guest that serves the run's store paths to the others.
+`kubernetes` makes guests into [cluster nodes](clusters.md), and `lab`
+gives them [names and HTTPS](environments.md#reach-guests-by-name-over-https).
+[](../test-options.md) lists the options of each.
+
+## Give a run a value from outside
+
+A knob is a value that the caller of a run sets in the environment:
+
+```nix
+knobs.selection = {
+  env = "VIVARIUM_SELECTION";
+  default = "every-case";
+};
+```
+
+```console
+$ VIVARIUM_SELECTION=just-mounts nix run --file . mine.driver -- --out ./out
+```
+
+A phase reads `vms.knobs["selection"]` and passes it on, for
+example with `succeed(cmd, env={...})`. Nothing in a guest's environment
+carries it unless a phase passes it on.
+
+Nix resolves a knob when it evaluates, so a knob can change what is
+built: a phase order, a guest's memory, an image. A run with another value
+is another derivation. Pure evaluation reads no environment, so there a
+knob has its default.
+
+The run prints each knob, its value and where the value came from before
+anything boots, so a misspelled variable shows.
+
+## Switch a guest to another configuration
+
+Declare each configuration on the node. Each one is the node plus a
+module:
+
+```nix
+nodes.one.vivarium.configurations.two = {
+  services.nginx.enable = true;
+};
+```
+
+A phase switches the running guest, as `nixos-rebuild` does:
+
+```python
+await vms.one.switch_to("two")  # switch: profile, then activate
+await vms.one.switch_to("two", "test")  # activate only
+await vms.one.switch_to()  # back to the booted system
+done = await vms.one.switch_to("two", check=False)  # done.returncode 4: a unit failed
+```
+
+Host Nix evaluates each configuration. The guest has no nixpkgs. A QEMU
+or krun guest that reboots comes back on the system of its last `switch`
+or `boot` (`checks.reboot`). A UML or container guest does not reboot: it
+stops.
+
+## Use a guest's screen
+
+Give the guest a screen. It must be a QEMU guest:
+
+```nix
+nodes.desk = {
+  vivarium.backend = "qemu";
+  vivarium.display.enable = true;   # 1024x768; set width and height to change it
+};
+```
+
+Then, in a phase or through `exec`:
+
+```python
+await desk.wait_for_text(r"login:")  # OCR; returns where the text is
+await desk.send_chars("root\n")  # types on a US layout
+await desk.send_key("ctrl-alt-f2")  # QEMU's sendkey names
+await desk.click_text(r"^OK$")  # waits for it, clicks its middle
+await desk.click(512, 384, button="right")  # pixels from the top left
+await desk.drag((10, 10), (300, 200))
+path = await desk.screenshot("after-login")  # a PNG in artifacts/desk/screenshots/
+```
+
+The MCP server's `screenshot(run, machine)` tool returns the image, so
+an agent sees the screen and then acts on it through `exec`.
+
+OCR misreads. Wait for lowercase words where you can: tesseract read
+`VIVARIUM` in the console font as `UIUARIUM`. When a wait times out, the
+error holds what OCR read and the path of a screenshot.
+
+`vivarium.display.enable` gives a QEMU guest a `virtio-gpu` screen, an
+absolute pointer (`virtio-tablet`) and a getty on tty1. Every method
+goes through QEMU's monitor, so it works whatever the guest runs:
+
+| method | through |
+| --- | --- |
+| `screenshot`, and the OCR in `read_screen`, `screen_text`, `find_text`, `wait_for_text`, `click_text` | `screendump`, then nixos-test's tesseract and magick preprocessing |
+| `send_key`, `send_chars` | the human monitor's `sendkey`, on q35's PS/2 keyboard |
+| `move`, `click`, `press`, `release`, `drag`, `scroll` | `input-send-event` |
+
+Two facts, measured:
+
+- q35 has a VMware mouse, and the guest's driver makes it QEMU's
+  current absolute pointer. Every `abs` event then went to it, and the
+  tablet saw none. The runner adds `vmport=off` when a guest has a
+  display.
+- OCR reads PPM, not PNG: nixos-test's `imagemagick_light` has no PNG
+  codec. `screenshot` writes PNG.
+
+`nix build --file . checks.screen` proves each claim with a negative control;
+CI runs it on the QEMU lane. Under UML and containers, `vivarium.display`
+fails the evaluation, and a method fails naming the option.
+
+## Declare what a guest needs from the host
+
+Before any guest boots, the runner checks what each guest needs from
+the host, templates included. A run that lacks something stops there,
+and says so for each item: what is missing, why the guest needs it and
+how to give it.
+
+```console
+[vivarium] this host cannot run the guests; nothing booted:
+  kvm (/dev/kvm does not exist): QEMU and libkrun run the guest on KVM (guests: one)
+    fix: load kvm_intel or kvm_amd on the host; ...
+```
+
+A QEMU or krun guest needs `/dev/kvm`, and a container guest needs what
+`container.probe()` checks: user namespaces, subordinate ids, a cgroup.
+A guest module declares more with `vivarium.needs`:
+
+```nix
+vivarium.needs.br-netfilter = {
+  on = "kernel";   # the kernel the guest runs on: checked only for a container guest
+  kind = "path";   # or "device": a node the runner can read and write
+  path = "/proc/sys/net/bridge/bridge-nf-call-iptables";
+  why = "kube-proxy's rules never see traffic between pods on one node";
+  remedy = "load br_netfilter on the host (modprobe br_netfilter)";
+};
+```
+
+`on = "host"` is checked for every guest. Check the function, not a
+module name: a built-in module can have no `/sys/module` entry. A module
+the kernel loads on use, such as a link type, needs no entry.

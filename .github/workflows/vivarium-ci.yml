@@ -110,7 +110,7 @@ jobs:
         name: lillecarl
         useDaemon: false
     - name: Check the generated files, ruff, the scripts, the Python types, the docs, the images and the kubeadm config
-      run: nix build --no-link --print-build-logs --keep-going --file . checks.ruff checks.check-scripts checks.docs checks.docs-site checks.link-refusals checks.persist-refusals checks.check-python checks.check-k8s-images checks.check-k8s-config checks.ci-set packages.agent.tests
+      run: nix build --no-link --print-build-logs --keep-going --file . checks.ruff checks.check-scripts checks.docs checks.link-refusals checks.persist-refusals checks.check-python checks.check-k8s-images checks.check-k8s-config checks.ci-set packages.agent.tests
       timeout-minutes: 20
     timeout-minutes: 30
   delete-scratch-branch:
@@ -326,8 +326,8 @@ jobs:
     - name: Allow the unprivileged user namespaces Nix and passt need
       run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0; sudo sysctl -w kernel.unprivileged_userns_clone=1; unshare --user --map-root-user --mount --pid --fork --mount-proc true
       timeout-minutes: 5
-    - name: The vivarium CLI's tests, and the MCP server driven as Claude Code drives it
-      run: nix build --no-link --print-build-logs --keep-going --file . packages.vivarium-eval.tests internal.mcp-check
+    - name: The vivarium CLI's tests, the docs site, and the MCP server driven as Claude Code drives it
+      run: nix build --no-link --print-build-logs --keep-going --file . packages.vivarium-eval.tests checks.docs-site internal.mcp-check
       timeout-minutes: 50
     timeout-minutes: 60
   features:

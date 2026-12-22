@@ -80,7 +80,7 @@ class CloudControl(Protocol):
 @dataclass(frozen=True, slots=True)
 class RunContext:
     """What one run gives every phase beside its guests. The session makes
-    it once; each phase's `Machines` holds the same object, and a reload
+    it once; each phase's ``Machines`` holds the same object, and a reload
     replaces it."""
 
     artifacts: Path
@@ -119,10 +119,10 @@ class RunContext:
     state: dict[str, Any] = field(default_factory=dict)
     """What a named environment's phases keep across its runs, beside its
     disks: a phase's own keys. Empty in every other run. A phase reads it
-    to decide whether its work is done, and ends with `skip` if it is."""
+    to decide whether its work is done, and ends with ``skip`` if it is."""
 
     previous: Mapping[str, str] = field(default_factory=dict)
-    """Each phase's state (`passed`, `unneeded`, `failed` ...) in the
+    """Each phase's state (``passed``, ``unneeded``, ``failed`` ...) in the
     environment's last run that reached a verdict. Empty in every other run."""
 
     pytest_args: list[str] = field(default_factory=list)
@@ -133,7 +133,7 @@ class RunContext:
     """The run's Ethernet segments by name."""
 
     cloud: CloudControl | None = None
-    """The run's cloud, which guests with `vivarium.cloud` call."""
+    """The run's cloud, which guests with ``vivarium.cloud`` call."""
 
     launcher: Launcher | None = None
     """What boots a guest from a template while the run goes: the session."""
@@ -142,20 +142,15 @@ class RunContext:
     """The run's lab CA."""
 
     exports: Exports | None = None
-    """What `export` writes to, one object for the whole run."""
+    """What :meth:`export` writes to, one object for the whole run."""
 
 
 class Machines(dict[str, Machine]):
-    """The run's machines by name, also reachable as attributes.
+    """The run's guests by name, also reachable as attributes: ``vms.web`` is ``vms["web"]``."""
 
-    Parameterised because a bare ``dict`` makes ``values()`` and
-    ``items()`` Unknown, and a caller's pyright then checks nothing.
-
-    The run's values (`settings`, `artifacts`, ...) are read-only
-    properties of `context`, so every phase's mapping reads one object.
-    They are properties and not attributes: an unset attribute falls
-    through to ``__getattr__`` and reads as a guest that does not exist.
-    """
+    # The run's values (`settings`, `artifacts`, ...) are properties of
+    # `context`: an unset attribute falls through to `__getattr__` and reads
+    # as a guest that does not exist.
 
     def __init__(
         self,
@@ -183,38 +178,47 @@ class Machines(dict[str, Machine]):
 
     @property
     def settings(self) -> dict[str, Any]:  # Any: see `RunContext.settings`
+        """What ``mkTest``'s ``settings`` holds: values that only Nix knows, such as a package version."""
         return self._run().settings
 
     @property
     def artifacts(self) -> Path:
+        """The host directory of the run's evidence. Each guest sees ``artifacts / <guest>`` as ``/artifacts``."""
         return self._run().artifacts
 
     @property
     def access(self) -> Path:
+        """The host directory for what the host needs to reach the guests, such as a kubeconfig: ``<out>/access/``."""
         return self._run().access
 
     @property
     def knobs(self) -> dict[str, str]:
+        """Each declared knob's value: its environment variable, else its default."""
         return self._run().knobs
 
     @property
     def shared(self) -> dict[str, Any]:  # Any: see `RunContext.shared`
+        """A dict that one phase writes and a later phase of the same run reads."""
         return self._run().shared
 
     @property
     def state(self) -> dict[str, Any]:  # Any: see `RunContext.state`
+        """A dict of JSON values that a named environment keeps across its runs. Empty in every other run."""
         return self._run().state
 
     @property
     def previous(self) -> Mapping[str, str]:
+        """Each phase's state in a named environment's last run that reached a verdict. Empty in every other run."""
         return self._run().previous
 
     @property
     def pytest_args(self) -> list[str]:
+        """The words after ``--`` on the run's command line."""
         return self._run().pytest_args
 
     @property
     def segments(self) -> Mapping[str, Lan]:
+        """The run's segments by name."""
         return {} if self.context is None else self.context.segments
 
     @property
@@ -227,6 +231,7 @@ class Machines(dict[str, Machine]):
 
     @property
     def trust(self) -> Trust | None:
+        """The run's lab CA. ``await vms.trust.issuer()`` makes it on the first call, and gives its PEM text."""
         return None if self.context is None else self.context.trust
 
     @property
@@ -234,7 +239,7 @@ class Machines(dict[str, Machine]):
         return None if self.context is None else self.context.exports
 
     async def export(self, name: str, value: str) -> None:
-        """Give `vivarium shell` the variable *name*: a path in `access`,
+        """Give ``vivarium shell`` the variable *name*: a path in ``access``,
         an address of a forward. A forward's address is the one at export
         time; a guest whose forwards change exports again."""
         if self.exports is None:
@@ -242,13 +247,13 @@ class Machines(dict[str, Machine]):
         await self.exports.set(name, value)
 
     def skip(self, reason: str) -> NoReturn:
-        """End this phase as `unneeded`: its work is done already, as a
+        """End this phase as ``unneeded``: its work is done already, as a
         kept environment's state shows. Phases after it run, and the run
-        can still pass. A pytest phase skips a case with `pytest.skip`."""
+        can still pass. A pytest phase skips a case with ``pytest.skip``."""
         raise Unneeded(reason)
 
     async def launch(self, template: str, name: str, user_data: str | None = None) -> Machine:
-        """Boot a new guest *name* from `templates.<template>`; it is in this mapping once up. nixidae/nixidae#1408."""
+        """Boot a new guest *name* from ``templates.<template>``; it is in this mapping once up. nixidae/nixidae#1408."""
         if self.launcher is None:
             raise MachineError("this run launches no guests: nothing drives it that can")
         # A phase holds a copy of the run's mapping; the session adds to its own.
@@ -256,7 +261,7 @@ class Machines(dict[str, Machine]):
         return vm
 
     async def terminate(self, name: str) -> None:
-        """Power off a guest `launch` started and unplug it from its segments."""
+        """Power off a guest :meth:`launch` started and unplug it from its segments."""
         if self.launcher is None:
             raise MachineError("this run launches no guests: nothing drives it that can")
         await self.launcher.terminate(name)
@@ -270,7 +275,7 @@ class Machines(dict[str, Machine]):
             raise MachineError(f"no segment {name!r} in this test; have {', '.join(self.segments) or 'none'}") from None
 
     def link(self, guest: str, device: str = UPLINK) -> LinkControl:
-        """`Machine.link` of the guest *guest*: its cable, to ``set`` or ``reset``."""
+        """:meth:`Machine.link <vivarium_runner.Machine.link>` of the guest *guest*."""
         if guest not in self:
             raise MachineError(f"no guest {guest!r} in this phase; have {', '.join(self) or 'none'}")
         return self[guest].link(device)
@@ -284,7 +289,9 @@ class Machines(dict[str, Machine]):
         machines: Iterable[str] | None = None,
         evidence: Callable[[Machine], Awaitable[str]] | None = None,
     ) -> dict[str, T]:
-        """`Machine.until` on every guest at once, or on *machines*; each guest's result by name.
+        """:meth:`Machine.until <vivarium_runner.Machine.until>` on every guest at once, or on *machines*.
+
+        Returns each guest's result by name.
 
         A guest that comes good stops polling. One error names every
         guest that did not.
