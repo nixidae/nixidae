@@ -1,10 +1,10 @@
 {
   callPackage,
-  nixvenv,
+  # A venv with kappy, which autodoc imports, and Sphinx.
+  docsEnv,
 }:
-callPackage ./shared/sphinx-site.nix { inherit nixvenv; } {
+callPackage ./shared/sphinx-site.nix { } {
   name = "kappy";
   root = ../.;
-  # `docs/usage.md` includes the README.
-  files = [ ../README.md ];
+  pythonEnv = docsEnv;
 }

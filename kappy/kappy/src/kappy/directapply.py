@@ -1,13 +1,13 @@
-"""The kr8s half of a converging apply: what `converge` takes as callables.
+"""The kr8s half of a converging apply: what :mod:`~kappy.converge` takes as callables.
 
-`converge` names its steps as Protocols and takes them injected, so every
+:mod:`~kappy.converge` names its steps as Protocols and takes them injected, so every
 decision it makes is testable without an API server. This module is the
-other end of those seams -- the real `Api`-backed implementations, and the
+other end of those seams -- the real ``Api``-backed implementations, and the
 one entry point a caller converges a set through.
 
-Split out rather than put in `converge` so that module keeps no `Api` of its
-own, and rather than put in `apply` so the barrier apply and the converging
-apply do not grow into each other. They answer different questions: `apply`
+Split out rather than put in :mod:`~kappy.converge` so that module keeps no ``Api`` of its
+own, and rather than put in :mod:`~kappy.apply` so the barrier apply and the converging
+apply do not grow into each other. They answer different questions: :mod:`~kappy.apply`
 applies a generation and prunes what it dropped, this converges a set.
 """
 
@@ -68,13 +68,13 @@ def _applier(  # noqa: PLR0913 -- one caller, and each argument is a piece of wh
     unit_managers: Mapping[str, str] | None = None,
     cache: ApplyCache | None = None,
 ) -> ApplyOne:
-    """The apply step, recording what it built into `desired` for the prune.
+    """The apply step, recording what it built into *desired* for the prune.
 
-    Recorded after `build_object` and **before** the apply, for two reasons.
+    Recorded after :func:`~kappy.apply.build_object` and **before** the apply, for two reasons.
     The key has to come from the built object -- a namespaced manifest that
     names no namespace resolves to the API's default namespace, and a key
-    taken from the manifest would read `none` where the prune scan reads
-    `default`. And an object that never converges still belongs in the
+    taken from the manifest would read ``none`` where the prune scan reads
+    ``default``. And an object that never converges still belongs in the
     desired set: absence from it means "removed from the configuration",
     which is answered with a delete, and a failed apply is not a removal.
     """
@@ -109,10 +109,10 @@ def _skipper(  # noqa: PLR0913 -- one caller, and each argument is part of what 
 ) -> SkipCheck:
     """The skip step: leave an object alone, and still call it desired.
 
-    **The `desired` entry is the whole safety of this.** A prune deletes what
+    **The *desired* entry is the whole safety of this.** A prune deletes what
     the generation does not contain, and an object skipped because it is
     already correct is contained -- it is simply not sent. Without this line
-    the first `--assume-unchanged --prune` run deletes almost everything.
+    the first ``--assume-unchanged --prune`` run deletes almost everything.
 
     So a skipped object is still built. That is what resolves a namespaced
     manifest with no namespace to the API's default, which is what the prune
@@ -120,7 +120,7 @@ def _skipper(  # noqa: PLR0913 -- one caller, and each argument is part of what 
     kind nothing has discovered yet.
 
     **The cheap half of the cache's question first, with the build between
-    them.** `may_skip` asks the file and the manifest and nothing else; only
+    them.** ``may_skip`` asks the file and the manifest and nothing else; only
     an object that could be skipped is then built, to ask where it lives.
     Building first would put a discovery request -- an *uncached* one, per
     attempt -- in front of every object whose CustomResourceDefinition this
@@ -152,14 +152,14 @@ def _skipper(  # noqa: PLR0913 -- one caller, and each argument is part of what 
 
 
 def _gater(api: Api) -> GateCheck:
-    """The gate step: what an object is `after` that does not exist yet.
+    """The gate step: what an object is ``after`` that does not exist yet.
 
     Asked only of an object that does not exist itself. The annotation orders
     a creation; an object already on the cluster is updated whatever its
     dependencies are doing now.
 
     A kind the cluster does not serve yet, for the object, gates nothing:
-    the apply raises the same `KindNotServedError`, which retries, and the
+    the apply raises the same :exc:`~kappy.apply.KindNotServedError`, which retries, and the
     gate is asked again on the next sweep. For a dependency it counts as
     missing, which it is.
     """
@@ -197,9 +197,9 @@ def _gater(api: Api) -> GateCheck:
 def _deleter(api: Api) -> DeleteOne:
     """A delete that does not return until the object is gone.
 
-    `DeleteOne` requires this, and the requirement is not pedantry: a delete
+    :class:`~kappy.converge.DeleteOne` requires this, and the requirement is not pedantry: a delete
     that returns while the object still exists lets the recreate's apply race
-    it, and the `409 AlreadyExists` that follows reads as an ordinary
+    it, and the ``409 AlreadyExists`` that follows reads as an ordinary
     conflict. Waiting here is what keeps that failure from being reported as
     a slow barrier somewhere else.
     """
@@ -242,18 +242,18 @@ async def converge_direct(  # noqa: PLR0913 -- one caller, and each argument is 
     unit_managers: Mapping[str, str] | None = None,
     cache: ApplyCache | None = None,
 ) -> tuple[ConvergeReport, dict[ObjectKey, type[APIObject]]]:
-    """Apply `objects` until the cluster stops changing, or until it stops
+    """Apply *objects* until the cluster stops changing, or until it stops
     making progress.
 
     Returns the report and the desired set this run produced, which is what
-    `apply.prune_generation` needs to delete what the configuration dropped.
+    :func:`~kappy.apply.prune_generation` needs to delete what the configuration dropped.
 
-    Every object is stamped with `environment_label`, exactly as
-    `apply_and_prune` stamps it, so a converging run and a barrier run leave
+    Every object is stamped with *environment_label*, exactly as
+    :func:`~kappy.apply.apply_and_prune` stamps it, so a converging run and a barrier run leave
     the same cluster state and the same prune scope.
 
-    `cache` is `ekn.fastcache`. It records every successful apply, and skips
-    an object only when the operator asked for it -- see `_skipper`.
+    *cache* is ``ekn.fastcache``. It records every successful apply, and skips
+    an object only when the operator asked for it -- see ``_skipper``.
     """
     _log.info(
         "converging",
