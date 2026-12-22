@@ -1,39 +1,56 @@
 # pydd
 
-Dynamic derivations, planned in Python. A planner is a derivation that
-decides at build time what Nix builds next. pydd plans Python
-environments from `uv.lock` and `poetry.lock`, with one derivation per
-package, on Nix master and on released Nix. It plans Cargo projects too,
-with one derivation per unit of cargo's unit graph, and npm projects,
-with one derivation per package of `package-lock.json`.
+pydd builds a Python, Cargo or npm project from its lock file, with one
+derivation for each package. A *planner* reads the lock while Nix builds,
+and writes those derivations. So you generate no Nix file, and only the files
+that the plan chooses are downloaded.
 
-The [README](https://github.com/nixidae/pydd#readme) says how to use
-it. These pages hold what the work found.
+You can also write a planner of your own, in Python or in any other language.
 
 ```{toctree}
 :maxdepth: 2
-:caption: Use
+:caption: Start
 
 getting-started
 ```
 
 ```{toctree}
 :maxdepth: 2
-:caption: Findings
+:caption: Guides
 
-modes
-python
-rust
-node
+guides/python
+guides/change-a-package
+guides/cargo
+guides/npm
+guides/planner
 ```
 
 ```{toctree}
-:maxdepth: 1
-:caption: Research notes of the ddrn lab
+:maxdepth: 2
+:caption: Reference
 
-README
-ARCHITECTURE
-NIX-FACTS
-PACKAGING-FACTS
-UPSTREAM
+reference/python
+reference/overrides
+reference/cargo
+reference/npm
+reference/library
+```
+
+```{toctree}
+:maxdepth: 2
+:caption: Explanation
+
+modes
+architecture
+python
+rust
+node
+facts
+```
+
+```{toctree}
+:maxdepth: 2
+:caption: Contributing
+
+contributing
 ```

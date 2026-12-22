@@ -9,7 +9,7 @@ tested proves nothing.
 
 The environment below is what `pyproject-nix`'s `pep508.mkEnviron
 pkgs.python312` builds, which is what uv2nix passed when it recorded those
-answers. Two keys are empty on purpose, and `docs/PACKAGING-FACTS.md` gives
+answers. Two keys are empty on purpose, and `docs/facts.md` gives
 the reason: no build knows the kernel of the machine that will run the
 environment.
 """
@@ -345,7 +345,7 @@ class TestParse:
     @pytest.mark.parametrize(("name", "kind"), [("git-subdirectory", "git"), ("url-subdirectory", "url")])
     def test_a_source_that_names_a_place_parses(self, name: str, kind: str) -> None:
         # `git` and `url` sources are 2 of the 1911 packages that
-        # `docs/PACKAGING-FACTS.md` measured.
+        # `docs/facts.md` measured.
         assert any(kind in package.source for package in lock(name).packages)
 
 

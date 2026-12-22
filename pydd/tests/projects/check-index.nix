@@ -8,7 +8,7 @@
 # the directory of the registry on the source and the name of the file on the
 # row of the artefact, so a reader that joined the row to the project would
 # name a file that does not exist. `projects/local-index/README.md` gives the
-# whole shape, and `docs/PACKAGING-FACTS.md` names the line of uv that joins
+# whole shape, and `docs/facts.md` names the line of uv that joins
 # the same three parts.
 #
 # **The imports live here, and not in the script**, the way `./check-git.nix`

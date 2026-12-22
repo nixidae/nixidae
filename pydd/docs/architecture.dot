@@ -1,18 +1,15 @@
 // The execution of the Python planner, as one directed graph.
 //
-// **This file is the source of the diagram in `docs/ARCHITECTURE.md`.** That
-// document holds the ASCII art, which `graph-easy` draws from this file. No
-// test compares the two.
+// **This file is the source of the diagram in `docs/architecture.md`.**
 //
 //   dot -Tvt docs/architecture.dot          # colour, in a terminal
 //
 // **Each node names the file that does the work**, in its `file` attribute,
-// and `phase` says when that work runs. `graph-easy` reads neither attribute
-// and warns about both.
+// and `phase` says when that work runs. `dot` reads neither attribute.
 //
-// The labels stay short, because `ARCHITECTURE.md` gives the reason for each
+// The labels stay short, because `architecture.md` gives the reason for each
 // step beside the drawing. An edge means "this happens next".
-digraph ddrn {
+digraph pydd {
   rankdir = TB;
   node [shape = box];
 
@@ -24,7 +21,7 @@ digraph ddrn {
   // Phase 2. The build of the planner, inside a builder-rpc-v0 sandbox.
   plan     [label = "plan.py",       phase = "plan",     file = "src/pydd/python/_environment.py"];
   graphnix [label = "graph.nix",     phase = "plan",     file = "lib/python/graph.nix"];
-  submit   [label = "SubmitOutput",  phase = "plan",     file = "docs/UPSTREAM.md"];
+  submit   [label = "SubmitOutput",  phase = "plan",     file = "src/pydd/core/_writer.py"];
 
   // Phase 3. The build of the graph that the planner submitted.
   wheel    [label = "wheel node",    phase = "build",    file = "src/pydd/python/scripts/install-wheel.sh"];

@@ -11,8 +11,8 @@
 #
 # **`parse-toml-timestamps` is necessary.** PEP 751 writes `upload-time` as a
 # TOML datetime, and without that experimental feature `builtins.fromTOML`
-# fails with "Dates and times are not supported". `docs/PACKAGING-FACTS.md`
-# gives the measurement, under "PEP 751".
+# fails with "Dates and times are not supported". `docs/facts.md`
+# names the source line, under "`builtins.fromTOML` refuses a date".
 #
 # **One `pylock.toml` is one selection.** The exporter resolves the groups and
 # the extras, so this reader takes no `select`, `extras` or `groups`. It also
@@ -24,39 +24,89 @@
 # to join a path against.
 {
   pkgs,
-  # The pydd library. Its `writer` chooses the path; `./planner.nix` names both.
   pydd,
-  # The directory that holds the lock file. Every relative path of the lock
-  # file resolves against it, which is what PEP 751 says.
+  /**
+    The directory that holds the lock file. Each relative path of the lock starts here.
+  */
   project,
-  # The name of the lock file. PEP 751 permits `pylock.toml` and
-  # `pylock.<name>.toml`.
+  /**
+    The name of the lock file: `pylock.toml`, or `pylock.<name>.toml`.
+  */
   lockName ? "pylock.toml",
-  # The installer, which pydd's own lock supplies when the file holds none.
+  /**
+    The package of the lock that installs every wheel. pydd's own lock supplies it when the project's does not.
+  */
   installer ? "installer",
-  # What an editable install of a directory redirects to. Each directory adds
-  # its own path below it.
+  /**
+    What an editable install of a local project points at.
+
+    The default is a variable, so one environment serves every checkout, and
+    `shell` sets it. A literal path makes an environment for that one tree.
+  */
   editableRoot ? "$PYDD_EDITABLE_ROOT",
-  # Packages to build from their sdist even when a wheel fits.
+  /**
+    Packages to build from their sdist, even when a wheel fits.
+  */
   noBinary ? [ ],
-  # The name of the environment. A lock file names no project, so the default
-  # is the name in `pyproject.toml` beside it.
+  /**
+    The name of the environment. `null` takes the name in the `pyproject.toml` beside the lock.
+  */
   venvName ? null,
+  /**
+    The interpreter that the environment runs.
+
+    Keep the default on a machine that already holds `pkgs.python3`: another
+    interpreter is a second one in the store.
+  */
   python ? pkgs.python3,
+  /**
+    Values of PEP 508 marker keys that replace the computed ones, such as
+    `{ platform_release = "6.12"; }`. A build does not know the kernel of the
+    machine that runs the environment, so `platform_release` and
+    `platform_version` are empty without this.
+  */
   markers ? { },
+  /**
+    What a package needs to build from source, by package name, as
+    `{ psutil = [ pkgs.stdenv.cc ]; }`. It replaces the hints of that package.
+    A node runs no setup hook, so name each output that the build reads.
+  */
   buildTools ? { },
-  # Whether a package built from source takes its native inputs from the
-  # matching package of `python.pkgs`, as in `./uv.nix`.
+  /**
+    Whether a package built from source takes its native inputs from the same package in `python.pkgs`.
+  */
   nixpkgsHints ? true,
+  /**
+    Packages to take from nixpkgs instead of the index, as
+    `{ pyzmq = pkgs.python3Packages.pyzmq; }`. The lock still decides that the
+    package is in the environment, and nothing compares the two versions.
+  */
   fromNixpkgs ? { },
-  # Per-package node overrides, as in `./uv.nix`.
+  /**
+    Changes to the build of one package, as
+    `{ numpy.env.NPY_DISABLE_SVML = "1"; }`. The keys are those of
+    `[tool.pydd.overrides.<package>]`, in camelCase, and this argument wins per
+    key.
+  */
   overrides ? { },
-  # The escape hatch; `./planner.nix` gives the contract at `builders`.
+  /**
+    A function for each package that no other argument can build.
+
+    It takes one artefact, `{ package, version, filename, kind, src }`, and
+    returns a derivation that holds `lib/python<version>/site-packages`, such
+    as one from `python.pkgs.buildPythonPackage`. `null` keeps pydd's own
+    node.
+  */
   builders ? { },
-  # Whether an evaluator in a planner may build to import, as in `./uv.nix`.
+  /**
+    Whether an evaluator in a planner may build to import. pydd's planners write derivations and build none.
+  */
   allowImportFromDerivation ? false,
-  # Whether the planner falls back to pydd's lock of the installer and the
-  # common build backends, as in `./uv.nix`.
+  /**
+    Whether pydd's own lock supplies the installer and the common build
+    backends that the project's lock does not hold. No lock file records a
+    build backend.
+  */
   buildSystems ? true,
 }:
 let

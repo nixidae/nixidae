@@ -60,6 +60,13 @@ def view(packages: dict[str, dict[str, Any]]) -> dict[str, tuple[Any, ...]]:
 def test_reader_places_packages_as_npm_does(project: str, lockfile: str, npm: str) -> None:
     expected = json.loads((PROJECTS / npm / "package-lock.json").read_text())["packages"]
     packages = read(str(PROJECTS / project), lockfile, integrity=integrity(PROJECTS / project))
+    if lockfile == "pnpm-lock.yaml":
+        # pnpm's member links come on top of npm's layout; the test below covers them.
+        packages = {
+            path: entry
+            for path, entry in packages.items()
+            if not (entry.get("link") and not path.startswith("node_modules/") and "/node_modules/" in path)
+        }
     assert view(packages) == view(expected)
 
 
@@ -280,6 +287,36 @@ def test_pnpm_patch_without_its_file_is_refused(tmp_path: Path) -> None:
 def test_pnpm_file_ref_with_peers_is_no_alias() -> None:
     ref = "file:modules/text(react@19.3.0)"
     assert pnpm_key("text", ref) == f"text@{ref}"
+
+
+def test_pnpm_file_tarball_takes_its_version_from_the_lock(tmp_path: Path) -> None:
+    """A `file:` tarball's key names the file, and a `:` is illegal in a store path. T3 Code's lock has one."""
+    (tmp_path / "package.json").write_text("{}")
+    tarball = "file:deps/words-0.2.2-t3.9.tgz"
+    data = {
+        "lockfileVersion": "9.0",
+        "importers": {".": {"dependencies": {"words": {"specifier": tarball, "version": f"{tarball}(react@19.3.0)"}}}},
+        "packages": {
+            f"words@{tarball}": {
+                "resolution": {"integrity": "sha512-AAAA", "tarball": tarball},
+                "version": "0.2.2-t3.9",
+            },
+        },
+        "snapshots": {f"words@{tarball}(react@19.3.0)": {}},
+    }
+    graph, _ = read_pnpm(str(tmp_path), data)
+    words = graph.versions[f"words@{tarball}(react@19.3.0)"]
+    assert words.version == "0.2.2-t3.9"
+    assert words.resolved == tarball
+
+
+def test_pnpm_members_see_their_dependencies_in_their_own_node_modules() -> None:
+    """pnpm installs a member's direct dependencies in `<member>/node_modules`, and T3 Code's tsconfig names that path."""
+    packages = read(str(PROJECTS / "pnpm-workspace"), "pnpm-lock.yaml")
+    assert packages["packages/greet/node_modules/ms"] == {"resolved": "node_modules/ms", "link": True}
+    assert packages["packages/app/node_modules/@workspace/greet"] == {"resolved": "packages/greet", "link": True}
+    # One copy each: the links name what hoisting placed.
+    assert not packages["node_modules/ms"].get("link")
 
 
 def test_members_keep_the_members_they_link_to() -> None:

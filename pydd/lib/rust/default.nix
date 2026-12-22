@@ -14,66 +14,109 @@ let
 
   cargo =
     {
-      # The directory that holds `Cargo.toml` and `Cargo.lock`: a package, or
-      # the root of a workspace.
+      /**
+        The directory that holds `Cargo.toml` and `Cargo.lock`: a package, or the root of a workspace.
+      */
       project,
-      # A directory that holds `project` and every path dependency of it,
-      # when one lies outside `project`.
+      /**
+        A directory that holds `project` and every path dependency of it, when one lies outside `project`.
+      */
       root ? project,
-      # The name of the root. A virtual workspace has no package to take it
-      # from.
+      /**
+        The name of the result. The default is the name of the package. A virtual
+        workspace has none, so it needs this argument.
+      */
       name ?
         (lib.importTOML (project + "/Cargo.toml")).package.name or (throw (
           "pydd.rust.cargo: ${toString project}/Cargo.toml is a virtual workspace, "
           + "so it names no package. Pass `name`."
         )),
-      # The package set of the platform the binaries run on, such as
-      # `pkgs.pkgsCross.aarch64-multiplatform`. The compiler and every build
-      # script run on its `buildPackages`; the hints, the libraries and the
-      # linker of the binaries come from it.
+      /**
+        The package set of the platform that the binaries run on, such as
+        `pkgs.pkgsCross.aarch64-multiplatform`. The compiler and every build
+        script run on its `buildPackages`; the hints, the libraries and the linker
+        of the binaries come from it.
+      */
       targetPkgs ? pkgs,
+      /**
+        The Rust compiler.
+      */
       rustc ? targetPkgs.buildPackages.rustc,
+      /**
+        The cargo that plans the build.
+      */
       cargo ? targetPkgs.buildPackages.cargo,
-      # The linker of the target's units.
+      /**
+        The linker of the binaries.
+      */
       cc ? targetPkgs.stdenv.cc,
-      # The linker of build scripts and proc-macros, which run where they build.
+      /**
+        The linker of build scripts and proc-macros, which run where they build.
+      */
       hostCc ? targetPkgs.buildPackages.stdenv.cc,
+      /**
+        The target triple that rustc gets.
+      */
       target ? targetPkgs.stdenv.hostPlatform.rust.rustcTarget,
-      # The program that `meta.mainProgram` names, or `null`.
+      /**
+        The program that `nix run` starts. The default is the name of the package,
+        and `null` for a virtual workspace.
+      */
       program ? if (lib.importTOML (project + "/Cargo.toml")) ? package then name else null,
-      # What cargo builds, as its own flags say: `--package` for each of
-      # `packages` (none: the default members), `--features`,
-      # `--no-default-features`, `--all-features` and `--profile`.
+      /**
+        The workspace members to build, as `cargo --package`. Without names, the default members.
+      */
       packages ? [ ],
+      /**
+        The features to enable, as `cargo --features`.
+      */
       features ? [ ],
+      /**
+        Cargo's `--no-default-features`.
+      */
       noDefaultFeatures ? false,
+      /**
+        Cargo's `--all-features`.
+      */
       allFeatures ? false,
+      /**
+        Cargo's `--profile`.
+      */
       profile ? "release",
-      # For a git dependency, as `rustPlatform.importCargoLock` takes them:
-      # the hash of each git crate, as `{ "itoa-1.0.15" = "sha256-..."; }`,
-      # or `allowBuiltinFetchGit`, which fetches at evaluation.
+      /**
+        The hash of each git dependency, as `{ "itoa-1.0.15" = "sha256-..."; }`.
+      */
       outputHashes ? { },
+      /**
+        Fetch a git dependency at evaluation, with no hash.
+      */
       allowBuiltinFetchGit ? false,
-      # Take the tools and environment of each crate from nixpkgs'
-      # `defaultCrateOverrides` (`./hints.nix`).
+      /**
+        Whether a crate takes its tools and variables from nixpkgs' `defaultCrateOverrides`.
+      */
       nixpkgsHints ? true,
-      # What the nodes of a crate build with, by crate name, as
-      # `{ openssl-sys = [ pkgs.pkg-config pkgs.openssl.dev pkgs.openssl ]; }`.
-      # It replaces the hints of that crate. Each entry reaches the build
-      # script and the compile of the crate: `bin` on `PATH`,
-      # `lib/pkgconfig` and `share/pkgconfig` on `PKG_CONFIG_PATH`, `lib` on
-      # `LIBRARY_PATH`, and `include` as `-isystem` in `CFLAGS` and
-      # `CXXFLAGS`. A node runs no
-      # setup hook, so name each output that the build reads.
+      /**
+        What a crate builds with, by crate name, as
+        `{ openssl-sys = [ pkgs.pkg-config pkgs.openssl.dev pkgs.openssl ]; }`.
+        It replaces the hints of that crate, and reaches its build script and its
+        compile: `bin` on `PATH`, `lib/pkgconfig` and `share/pkgconfig` on
+        `PKG_CONFIG_PATH`, `lib` on `LIBRARY_PATH`, and `include` in `CFLAGS` and
+        `CXXFLAGS`. A node runs no setup hook, so name each output that the build
+        reads.
+      */
       buildTools ? { },
-      # More of a crate, by crate name, as
-      # `{ zstd-sys.env.ZSTD_SYS_USE_PKG_CONFIG = "1"; }`. `env` adds to the
-      # hints of the crate, and wins per variable.
+      /**
+        Environment variables of a crate, by crate name, as
+        `{ zstd-sys.env.ZSTD_SYS_USE_PKG_CONFIG = "1"; }`. They add to the hints,
+        and win per variable.
+      */
       overrides ? { },
-      # Store paths placed into the source tree, by path relative to `root`,
-      # as `{ dist = "${frontend}/dist"; }` for a crate that embeds a web
-      # build. The lock and the manifests are still read from `project`, so
-      # evaluation does not wait on these builds.
+      /**
+        Store paths to place in the source, by path relative to `root`, as
+        `{ dist = "${frontend}/dist"; }` for a crate that embeds a web build. The
+        lock and the manifests still come from `project`, so evaluation does not
+        wait for these builds.
+      */
       files ? { },
     }:
     assert lib.assertMsg (builtins.pathExists (project + "/Cargo.lock")) (

@@ -25,7 +25,7 @@ one project through two doors.
 
 **No test of this directory reaches the network.** `test_uvlock.py` parses
 the files and nothing more. `tests/projects/git-app` builds a git source end
-to end, and `docs/PACKAGING-FACTS.md` records what a git source costs when a
+to end, and `docs/facts.md` records what a git source costs when a
 real evaluation reads one.
 
 ## The file that holds one package twice

@@ -283,6 +283,13 @@ def root(spec: dict[str, Any], top: Path, out: Path) -> None:
         while parent != tree and parent.is_dir() and not any(parent.iterdir()):
             parent.rmdir()
             parent = parent.parent
+    # rmtree above refuses a symlink, so these go one by one.
+    for link in spec.get("omit_links", []):
+        (tree / link).unlink(missing_ok=True)
+        parent = (tree / link).parent
+        while parent != tree and parent.is_dir() and not any(parent.iterdir()):
+            parent.rmdir()
+            parent = parent.parent
     for link in build_bins:
         clear(tree / link)
         if (tree / link).parent.is_dir() and not any((tree / link).parent.iterdir()):

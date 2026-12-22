@@ -360,8 +360,8 @@ class Plan:
 
         **This node builds nothing.** `default.nix` instantiated the package
         outside the sandbox and handed in the `.drv` and the output path with
-        the dependency between them discarded, which is the tier 4 mechanism
-        that `docs/PACKAGING-FACTS.md` describes. `graph.nix` puts the
+        the dependency between them discarded, as `docs/facts.md` describes
+        under "A `.drv` can be an input while its output stays unbuilt". `graph.nix` puts the
         dependency back with `builtins.appendContext`, and the outer store then
         **substitutes** the output from a cache rather than building it.
 

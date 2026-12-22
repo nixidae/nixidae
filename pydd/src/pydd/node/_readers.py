@@ -278,6 +278,25 @@ def hoist(graph: Graph, directory: str, scripted: set[str]) -> dict[str, Entry]:
     return dict(sorted(packages.items()))
 
 
+def link_member_dependencies(graph: Graph, packages: dict[str, Entry]) -> None:
+    """Link each direct dependency of each workspace member into `<member>/node_modules`, as pnpm does.
+
+    A project can name that path itself: T3 Code's tsconfig `paths` map a subpath
+    its package does not export to `./node_modules/<name>/dist/...`. The link
+    names the place that hoisting chose, so each package stays one copy.
+    """
+    for member, kinds in graph.importers.items():
+        if not member:
+            continue
+        for name in sorted({name for refs in kinds.values() for name in refs}):
+            place = f"{member}/node_modules/{name}"
+            found = lookup(dict.fromkeys(packages, ""), member, name)
+            if place in packages or found is None:
+                continue
+            entry = packages[found]
+            packages[place] = {"resolved": entry["resolved"] if entry.get("link") else found, "link": True}
+
+
 def mark(packages: dict[str, Entry]) -> None:
     """Set npm's `dev` and `optional` on each package, from what reaches it.
 
@@ -388,9 +407,12 @@ def read_pnpm(directory: str, data: Document) -> tuple[Graph, set[str]]:
         versions[key] = Version(
             name=name,
             # A directory has no version in the lock, and its key names the directory.
+            # A `file:` tarball's key names the file; its version is in the lock.
             version=(
                 manifest(directory, meta["resolution"]["directory"]).get("version", "0")
                 if meta["resolution"].get("type") == "directory"
+                else meta.get("version", "0")
+                if ref.startswith("file:")
                 else peel(ref)
             ),
             resolved=pnpm_resolved(name, peel(ref), meta["resolution"]),
@@ -890,6 +912,8 @@ def read(
             if members is not None:
                 graph.only(members)
             packages = hoist(graph, directory, built | set(scripts))
+            link_member_dependencies(graph, packages)
+            packages = dict(sorted(packages.items()))
         case "bun.lock":
             packages, _ = read_bun(directory, text)
             for entry in packages.values():

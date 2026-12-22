@@ -584,6 +584,13 @@ class Graph:
             if lock.packages[path].get("link")
         }
         shipped = {path for path in present if lock.shipped(path)}
+        # A link to a package the output leaves out, a dev dependency or one of
+        # another platform, would point at nothing there.
+        unshipped = {
+            path
+            for path in links
+            if "node_modules/" in (target := lock.packages[path]["resolved"] or "") and target not in shipped
+        }
         members = [path for path in lock.packages if path and "node_modules/" not in path]
         bins = {
             program: posixpath.normpath(posixpath.join(member, file))
@@ -598,8 +605,11 @@ class Graph:
             "tree": tree,
             "links": links,
             "build_bins": bin_links(lock, [*tree, *links]),
-            "bins": bin_links(lock, [path for path in [*tree, *links] if path in shipped or path in links]),
+            "bins": bin_links(
+                lock, [path for path in [*tree, *links] if path not in unshipped and (path in shipped or path in links)]
+            ),
             "omit": sorted(path for path in tree if path not in shipped),
+            "omit_links": sorted(unshipped),
             "scripts": scripts,
             # pnpm, Yarn and bun run a script in the project only.
             "workspaces": bool(members) and self.menu.lockfile == "package-lock.json",
@@ -608,7 +618,9 @@ class Graph:
         }
         if build_probes := bin_probes(lock, [*tree, *links]):
             spec["build_probes"] = build_probes
-            spec["probes"] = bin_probes(lock, [path for path in [*tree, *links] if path in shipped or path in links])
+            spec["probes"] = bin_probes(
+                lock, [path for path in [*tree, *links] if path not in unshipped and (path in shipped or path in links)]
+            )
         inputs = [self.nodes[path] for path in tree]
         extra = [self.menu.manager] if self.menu.manager else []
         return self.planner.add(

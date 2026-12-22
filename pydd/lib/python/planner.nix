@@ -94,7 +94,7 @@
   #
   # **This is a backstop, and the planner is the check.** `_freshness` compares
   # the lock file with each `pyproject.toml`, and `Lock::satisfies` of uv holds
-  # 21 ways for a lock file to be stale. The planner implements the ones that a
+  # 25 ways for a lock file to be stale. The planner implements the ones that a
   # build reaches. This derivation asks uv itself, so the ones that the planner
   # does not implement stop the build as well.
   #
@@ -133,12 +133,12 @@
   # `{ pyzmq = pkgs.python3Packages.pyzmq; }`. The planner then makes no wheel
   # node for that name at all.
   #
-  # **This is the tier 4 mechanism, and it builds nothing here.** Each
+  # **This builds nothing here.** Each
   # derivation is instantiated by this evaluation and handed to the planner as
   # a `.drv` and an output path with the dependency between them discarded, the
   # same way that every artefact of the menu travels. `graph.nix` puts the
   # dependency back for the ones the planner used, so the outer store
-  # substitutes the output from a cache. `docs/PACKAGING-FACTS.md` gives the
+  # substitutes the output from a cache. `docs/facts.md` gives the
   # measurement, under "Tier 4, the pre-instantiated menu".
   #
   # **The version is the one that nixpkgs holds, and not the one that the lock
@@ -203,7 +203,7 @@
   allowImportFromDerivation ? false,
   # The interpreter that the environment runs, and that every install step
   # uses. **This is the whole runtime closure of an environment**, and
-  # `docs/PACKAGING-FACTS.md` measures it: 219 MB of the 238 MB that the
+  # `docs/facts.md` measures it: 219 MB of the 238 MB that the
   # environment of `projects/pure-app` costs.
   #
   # **Keep the default unless the target is an empty store.** A store that
@@ -449,7 +449,7 @@ let
   #: `tests/functional/dyn-drv/eval-submit.sh` of the patched Nix runs three
   #: levels, which is what this value allows.
   #:
-  #: `docs/NIX-FACTS.md` records the message that a chain past the bound
+  #: `docs/facts.md` records the message that a chain past the bound
   #: gives, and the level that it comes from.
   sdistPlannerDepth = 3;
 
@@ -649,7 +649,7 @@ let
   # **The marker environment carries every key of PEP 508, and it has to.**
   # `Marker.evaluate` of `packaging` fills a key that the caller leaves out
   # from the interpreter that is running, so a key that this attrset does not
-  # give would describe the machine that plans. `docs/PACKAGING-FACTS.md` holds
+  # give would describe the machine that plans. `docs/facts.md` holds
   # the measurement, and `pydd.python.target_from_environ` refuses a short set.
   inherit (pkgs.stdenv) hostPlatform;
 
@@ -725,7 +725,7 @@ let
   # itself added, so `builtins.outputOf` on a derivation that a planner wrote
   # fails with "opening file ...: No such file or directory". Instantiating it
   # out here makes the `.drv` an input source of the outer planner, so the read
-  # succeeds. `docs/NIX-FACTS.md` holds the measurement.
+  # succeeds. `docs/facts.md` holds the measurement.
   #
   # **Each archive takes two planners of the same program** (nixidae/nixidae#847).
   # The `backend` role submits the backend's environment. The `build` role
@@ -788,7 +788,7 @@ let
           # runs one time for each level. It ran one time for each planner while
           # the row below was part of this document, and the lock file of the
           # benchmark then paid 27.9 MB of JSON for each level.
-          # `docs/PACKAGING-FACTS.md` holds both measurements.
+          # `docs/facts.md` holds both measurements.
           PYDD_INPUTSPath = builtins.elemAt levelFile (depth - 1);
 
           # **A URL source names where its project lives inside the archive.**
@@ -813,7 +813,7 @@ let
   # level below it, and there is one planner for each source distribution, so a
   # function costs O(n ^ depth) and this list costs O(n * depth).
   #
-  # `docs/NIX-FACTS.md` holds the measurement of both, and the lock files that
+  # `docs/facts.md` holds the measurement of both, and the lock files that
   # this lab measured hold up to 98 source distributions. The recursive form
   # did not reach such a lock file.
   levels = builtins.genList inputsAt (sdistPlannerDepth + 1);

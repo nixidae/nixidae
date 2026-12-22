@@ -26,7 +26,7 @@ So the file of `crated` is `index/crated-1.0.0.tar.gz`, and a reader that
 joined the row to the project would name `crated-1.0.0.tar.gz`, which does not
 exist. uv joins the root of the workspace, the path of the registry and the
 path of the row, in `to_registry_wheel` and in `to_source_dist`.
-`docs/PACKAGING-FACTS.md` names the two lines.
+`docs/facts.md` names the two lines.
 
 **Neither row carries a hash.** A flat registry of a directory serves the file
 itself, so uv records no digest for it. That costs nothing here, because

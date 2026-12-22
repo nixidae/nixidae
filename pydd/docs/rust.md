@@ -1,4 +1,7 @@
-# A second ecosystem: Cargo
+# The Cargo planner
+
+[Cargo projects](guides/cargo.md) is the guide. This page says how the planner
+works.
 
 pydd's core knows no ecosystem. The Rust lane tests that claim. It uses
 only `pydd.core`: `Planner`, `Derivation`, the writers, and the root
@@ -255,4 +258,4 @@ the user's daemon and prints the root. pydd has no such mode yet
 
 **Every crate of the lock is fetched, also the ones that never build.**
 `importCargoLock` makes a fetch for each crate of `Cargo.lock`, so a Linux
-build fetches `windows-sys` too. #20 holds the alternative.
+build fetches `windows-sys` too. nixidae/nixidae#801 has the alternative.

@@ -1,34 +1,44 @@
 # Getting started
 
-pydd builds the environment of a uv project with one derivation per
-package. A planner reads `uv.lock` at build time and writes those
-derivations.
+This page builds the environment of a uv project. The planner reads
+`uv.lock` while Nix builds, and writes one derivation for each package.
+
+(choose-a-mode)=
+## Choose a mode
+
+A mode is the way a planner gives its derivations to Nix. Each mode is an
+attribute of `lib`, and brings its own Nix, huggorm and Python.
+
+| Your Nix | Use | It builds |
+| --- | --- | --- |
+| a release, and you can change `nix.conf` of the builder | `lib.recursive` | Python, Cargo, npm |
+| a release, with no system feature on the builder | `lib.out` | Python, and npm from `package-lock.json` |
+| Nix master, with `builder-rpc-v0` | `lib.cli` | Python, Cargo, npm |
+
+**Start with `lib.recursive`.** Every page of this site uses it. To use
+another mode, change that one name: each mode gives the same environment.
+[Modes](modes.md) compares them, with measurements.
 
 ## Configure Nix
 
-The planner writes its derivations through recursive Nix. Put this in
-`nix.conf`:
+Put this in `nix.conf` of the machine that builds, and restart the daemon:
 
 ```ini
-experimental-features = nix-command ca-derivations dynamic-derivations recursive-nix
-system-features = recursive-nix
+extra-experimental-features = nix-command ca-derivations dynamic-derivations recursive-nix
+extra-system-features = recursive-nix
 ```
+
+`lib.out` does not need `recursive-nix`. `lib.cli` needs the system feature
+`builder-rpc-v0` in its place. A machine that only downloads the result needs
+the first three features, and no system feature.
 
 ## Build an environment
 
 Put this in `env.nix`, beside `pyproject.toml` and `uv.lock`:
 
-```nix
-let
-  pydd = (import (builtins.fetchTarball "https://github.com/nixidae/pydd/archive/main.tar.gz") { }).lib.recursive;
-in
-pydd.python.uv {
-  project = ./.;
-}
+```{literalinclude} getting-started/env.nix
+:language: nix
 ```
-
-`lib.recursive` brings its own Nix, huggorm and Python, so it takes no
-`pkgs`.
 
 ```console
 $ nix build --file env.nix
@@ -36,6 +46,13 @@ $ ./result/bin/python -c 'import requests'
 ```
 
 The build downloads only the files that the planner chooses for this
-platform. The [README](https://github.com/nixidae/pydd#readme) shows the
-other modes, Cargo and npm projects, and how to change one package of an
-environment. [Modes](modes.md) compares the modes with measurements.
+platform.
+
+## Next
+
+- [Python projects](guides/python.md): a program, a development shell, and
+  Poetry, `pylock.toml` and scripts.
+- [Change one package](guides/change-a-package.md): a compiler, a patch, or a
+  package from nixpkgs.
+- [Cargo projects](guides/cargo.md) and [npm projects](guides/npm.md).
+- [Write a planner](guides/planner.md).

@@ -54,7 +54,7 @@ GLIBC_FLOOR = 17
 #: `default_environment()`, and `default_environment()` reads the running
 #: interpreter. A planner plans for another machine, so it passes all of them
 #: and `target_from_environ` refuses a set that is short.
-#: `docs/PACKAGING-FACTS.md` holds the measurement.
+#: `docs/facts.md` holds the measurement.
 PEP508_KEYS = frozenset(
     {
         "implementation_name",
