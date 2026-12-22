@@ -81,7 +81,7 @@ This file holds what is true for everyone. One person's workflow goes in `.claud
 
 ### Dev shells
 
-A source's tools (pytest, ruff, zuban, nixfmt) run in that source's dev shell, its `shell.nix`. Use the dev shell's tool, not one off PATH: it is the version the gate runs.
+A source's tools (pytest, ruff, zuban, nixfmt) run in that source's dev shell. Its `shell.nix`: easykubenix, kappy, modiff, nixkube, pynix (and `pynix-review`), pynixd, pytest-agent, vivarium. `nix develop --file . shell` in huggorm. dinix, ghanix, havsorm, nixvenv and pydd have none: their gates run in the sandbox. Use the dev shell's tool, not one off PATH: it is the version the gate runs.
 
 ### Commits
 
@@ -136,7 +136,7 @@ dinit service trees from Nix modules: a container's entrypoint, a user session, 
 Run from the nixidae root.
 
 - `nix build --file . dinix.checks`: the gate. Every collection in every mode, both container tests (vivarium UML guests running podman), the Python packages, the docs. What CI builds (`dinix-tests.yml`). The container modes of collections over a minute are out: `extendedCollections` in `dev.nix`.
-- `nix build --file . dinix.checksExtended`: those slow tests; `dinix-extended.yml` builds them on a schedule. A collection whose `root` or `user` mode passes a minute joins `extendedCollections`, with its measurement.
+- `nix build --file . dinix.checksExtended`: those slow tests, and four tests again on krun and QEMU; `dinix-extended.yml` builds them on a schedule. A collection whose `root` or `user` mode passes a minute joins `extendedCollections`, with its measurement.
 - One collection: `nix build --file . dinix.collections.<name>.{root,user,vm-root,vm-user}`; a port passes all four. By hand: `nix run --file . dinix.collections.<name>.root.driver -- --out DIR`.
 - Python (`dinit-client/`, `tui/`): `nix run --file . dinix.test`, `dinix.lint`, `dinix.format`; they act on the working tree.
 
@@ -166,7 +166,7 @@ Run from `easykubenix/`, in its dev shell: `pytest`, `zuban mypy`, `ruff check -
 - `bootstrap-validation-e2e`: the same harness over `docs/examples/bootstrap`'s nested instance (ArgoCD's CRDs, then the `Application` that needs them). Separate because `kubernetes.generated` excludes a GitOps target's submodule objects by design.
 - `tofu-render`: renders a `class = "tf"` unit, diffs `config.tf.json` against a literal, runs `tofu init` and `tofu validate` in the sandbox. No network there, so `tofu.providers` must pin the provider through the store. See `nix/tofu`.
 - `tofu-schema`: `tofu.schemaCheck` (`ekn.tofuschema`) held to `tofu validate` case by case (`nix/tofu/schema.nix`, cases in `nix/tofu/differential.py`).
-- Outside `all`: `tofu-registry` (registry providers, fetches a ~424M index; run it when touching `easykubenix/lib/tofuRegistry.nix`) and `kubeapply` (a kubeadm cluster under UML runs `ekn _applyManifest`: CRD Established, workloads run, what a prune deletes; minutes of CPU; run it when touching `ekn.apply` or kappy; see `nix/kubeapply`).
+- Outside `all`: `tofu-registry` (registry providers, fetches an index of ~580 MB; run it when touching `easykubenix/lib/tofuRegistry.nix`) and `kubeapply` (a kubeadm cluster under UML runs `ekn _applyManifest`: CRD Established, workloads run, what a prune deletes; minutes of CPU; run it when touching `ekn.engine`, `ekn.kubeapply` or kappy; see `nix/kubeapply`).
 - `checks.nixfmt` filters the tree to `*.nix` minus dot-directories, `result` links and `__pycache__`, so a new directory is covered with no list to extend.
 
 ### Rules
@@ -251,10 +251,10 @@ Run from `pynix/`, in its dev shell.
 - `timeout 1200 pytest`: every suite (`testpaths` in `pytest.ini`). `pytest tests` is the self-checks and static gates alone.
 - Coverage: `timeout 1200 pytest --cov --cov-report=term-missing --cov-report=`. A spawned interpreter takes part through `pynix_testing`'s `sitecustomize.py`. pytest-agent writes the ~88-line table to `.pytest-agent/runs-NNNN/reports.txt` and prints only the total; read that file, or pass `--agent-max-summary-lines=0`. Never re-run with another reporter.
 - `zuban mypy --python-executable "$(command -v python)"` from each `mypy.ini`'s directory (`checks.types` runs them all). `ruff check --fix`. `ruff check --config ruff-strict.toml --fix`: zero findings; a new one is the change's. Never `--unsafe-fixes`.
-- As CI runs them, in the sandbox: `nix build --file . --no-link --keep-going checks.lint checks.lint-strict checks.format checks.types checks.shell checks.pytest-agent checks.test-support checks.libpynix checks.pynix-isolated checks.completions`.
+- As CI runs them, in the sandbox: `nix build --file . --no-link --keep-going checks.lint checks.lint-strict checks.format checks.types checks.shell checks.test-support checks.libpynix checks.pynix-isolated checks.completions`.
 - A CI suite by hand: `nix build --file . internal.ciSteps.<lane> --out-link result`, then `./result/bin/pynix-ci suite`.
 - A different Nix version: `nix develop --file . lanes.<version>.shell`. `supportedNixFloor` in `default.nix` is the oldest supported Nix (2.34); CI builds 2.34, 2.35 and `git`.
-- A Nix source: `nix build --file . pkgs.nixVersions.nix_2_34.src --no-link --print-out-paths`.
+- A Nix source: `nix build --file . internal.pkgs.nixVersions.nix_2_34.src --no-link --print-out-paths`.
 - An engine change reaches nothing until the dev shell is rebuilt: it holds a built `huggorm-bindings`. A test that fails locally and passes in CI: check `python -c "import huggorm; print('pure-eval' in huggorm.list_settings())"` (stale: 83 settings, five failures; current: 113).
 
 ### CI
@@ -314,14 +314,14 @@ Run from `nixkube/`.
 
 ### CI
 
-`nixkube-tests.yml`: `check` (types, eval assertions, `arch-audit`, treefmt); `build-amd64`/`build-arm64` (environments and the nix image, pushed to cachix, native runners only); `build-manifests` (every named store path fetchable, multi-arch index); `test-qemu` (the `nix/uml` node test as a VM on the runner); `test-qemu-ci` and `test-qemu-ci-cache` (`kubenixCI2`/`kubenixCI1` through `kubenixDeploy` on a kubeadm guest, with and without pynixd, running `kubenix/ci/test-workloads.nix`; `ci/test-jobs.nix` says which Jobs must finish; by hand `nix run --file . internal.ciTest.driver -- --out ./out`); `release`. Publishing runs from `main` and `nixkube/v<version>` tags only (every source shares one tag namespace). Every test job uploads `--out`.
+`nixkube-tests.yml`: `check` (types, eval assertions, `arch-audit`, treefmt); `build-amd64`/`build-arm64` (environments and the nix image, pushed to cachix, native runners only); `build-manifests` (every named store path fetchable, multi-arch index); `test-qemu` (the `nix/uml` node test as a VM on the runner); `test-qemu-ci` and `test-qemu-ci-cache` (`kubenixCI2`/`kubenixCI1` through `kubenixDeploy` on a kubeadm guest, with and without pynixd, running `kubenix/ci/test-workloads.nix`; `ci/test-jobs.nix` says which Jobs must finish; by hand `nix run --file . internal.ciTest.driver -- --out ./out`); three `test-qemu-ci-pynixd-daemonless*` jobs (`ciStoreServer`: pynixd serves the node's store); `tested` (moves the branch `tested` when every test passed on `main`); `release`. Publishing runs from `main` and `nixkube/v<version>` tags only (every source shares one tag namespace). Every test job uploads `--out`.
 
 ### Layout
 
-- `environments/{cache,node}`: dinix environments for x86_64 and aarch64, run by dinit in a minimal container. Cache: `shared-setup` → `nix-daemon` → `cache-daemon` → `cache-logger` → `cache`. Node: `shared-setup` → `nix-daemon` → `csi-gc` → `csi-daemon` → `csi-logger` → `csi`. `config-reconciler` syncs SSH keys and Nix config from mounted volumes.
-- `kubenix/`: easykubenix manifests. `options.nix` builds `cachePackage` and `nodePackage`; `cache.nix`, `daemonset.nix`, `builder.nix`; `config.nix` sets the cache substituter `ssh-ng://nix@pynixd?trusted=1`; `./keys/*.pub` become authorized keys.
-- The cache watches pods labelled `app.kubernetes.io/component=node` and writes `/etc/machines` with builder DNS names (`pod.name.nixkube-builders.namespace.svc.cluster.local`).
-- `pkgs/nixkube/src/`: `cli.py` runs `csi/server.py` (grpclib, `csi-proto-python`) and `nri/server.py` (ttrpc) together; logging from `/etc/nix/logging.json`; `ENABLE_COMPAT_DRIVER`, `NRI_ENABLED`. Version in `pkgs/nixkube/pyproject.toml`. `niximage.nix` builds the initContainers' Nix image.
+- `environments/{cache,node}`: the two environments, x86_64 and aarch64. `appstarter init` (an initContainer, `pkgs/appstarter`) puts one into the pod's store; `tini -- appstarter run` starts its program from there: `nixkube` on a node, `pynixd-nixkube-central` in the cache. No init system runs.
+- `kubenix/`: easykubenix manifests. `options.nix`; `daemonset.nix` (the node); `pynixd.nix` (the cache: StatefulSet `pynixd`, and the builder PodTemplate); `build-pods.nix` (one pod per build); `config.nix` sets the nodes' substituter `ssh-ng://nix@pynixd?priority=20`, which checks signatures; `pynixd.authorizedKeys` (untrusted) and `pynixd.adminKeys` (trusted) are the SSH keys.
+- `pkgs/pynixd-nixkube`: the cache's program. pynixd manages the store on the PVC, with no Nix daemon; `builder_manager.py` starts builder Jobs from the PodTemplate and adds each as a store.
+- `pkgs/nixkube/src/`: `cli.py` runs `csi/server.py` (grpclib, `csi-proto-python`), `nri/server.py` (ttrpc), the node's store server and the GC loop together; logging from `/etc/nix/logging.json`; `ENABLE_COMPAT_DRIVER`, `NRI_ENABLED`. Version in `pkgs/nixkube/pyproject.toml`. `niximage.nix` builds the initContainers' Nix image.
 
 ### Rules
 
@@ -365,7 +365,7 @@ nix build --file . checks.format checks.lint checks.types checks.docs checks.fus
 nix run --file . internal.tests.guest.driver -- --out ./out
 ```
 
-- `tests.guest` runs the seven suites (unit, protocol, parity, functional, differential, client, root) at once, each in a vivarium container guest; `tests/suites.toml` lists them. One suite: `-- --out ./out --only unit` (boots the unit guest alone; MCP `start` with `only = ["unit"]`); `--break-on-failure` keeps the guest up, `vivarium ctl --out ./out exec ...` reaches in. Run it in the background; with the vivarium MCP, `start` with `attr = "internal.tests.guest"` and watch the `monitor` command.
+- `tests.guest` runs the eight suites (unit, protocol, parity, functional, differential, client, fuse, root) at once, each in a vivarium container guest; `tests/suites.toml` lists them. One suite: `-- --out ./out --only unit` (boots the unit guest alone; MCP `start` with `only = ["unit"]`); `--break-on-failure` keeps the guest up, `vivarium ctl --out ./out exec ...` reaches in. Run it in the background; with the vivarium MCP, `start` with `attr = "internal.tests.guest"` and watch the `monitor` command.
 - Test sets (nixidae/nixidae#1247). Standard: every run, and the daily `pynixd-tests` workflow. Its budget is 300 s of session wall time; measured 182 s (2026-11-11, container guests, 8 s booting): functional 169 s, unit 163 s, root 89 s, differential 54 s, parity 52 s, protocol 7 s; client 4 s (8 examples). A test that pushes the session past the budget gets `@pytest.mark.extended` and `extended = true` on its suite in `tests/suites.toml`; `tests/unit/test_extended_set.py` checks the two agree. Extended: `nix run --file . internal.tests.guest-extended.driver -- --out ./out`, and the nightly `pynixd-extended` workflow (`ci/workflows/extended.nix`). Its client run (300 generated examples, nixidae/nixidae#1249) took 97 s, and runs again in a guest per lane that `lanes` in `tests/suites.toml` names (`<suite>-<lane>`; 95-103 s each, at once). A lane needs its `nix daemon` in `laneNix` (`default.nix`); the workflow runs each in `internal.laneShells.<lane>`.
 - Never the suites with host pytest: it reads the host's config (`use-cgroups` killed every managed nix-daemon on one host; functional and differential errored, wirelog tests waited out 30 s). If anyway, one pytest process at a time: functional tests share store paths, sockets and `/tmp/pynixd-stores`.
 - `checks.*` are gates; `nix run --file . internal.fix` is the rewriter, never a gate.
@@ -374,24 +374,25 @@ nix run --file . internal.tests.guest.driver -- --out ./out
 
 ### Guest tests
 
-Phases: per suite `prepare-<suite>` in that suite's guest, then the suite; the suites run at once; then `leaks` (runs after a failure too; fails on a daemon that outlived its suite, which found nixidae/nixidae#426). `tests/guest/` holds `prepare.py` and `leaks.py`; `tests/derivations/guest/` declares them, and each suite through vivarium's `suites` recipe. `-- -k name` selects inside every suite (pair it with `--only`); `PYNIXD_NO_DAEMON=1` is a knob. Evidence goes to `/artifacts` (`$PYNIXD_TEST_LOG_DIR`); `/tmp` dies with the guest. Suites run as `tester` through the guest's daemon.
+Phases: per suite `prepare-<suite>` in that suite's guest, then the suite; the suites run at once; then `leaks` (runs after a failure too; fails on a daemon that outlived its suite, which found nixidae/nixidae#426). `tests/guest/` holds `prepare.py` and `leaks.py`; `tests/derivations/guest/` declares them, and each suite through vivarium's `suites` recipe. `-- -k name` selects inside every suite (pair it with `--only`); the knobs are `PYNIXD_GUEST_BACKEND`, `PYNIXD_STORE_DATABASE` and `PYNIXD_LOOP_AUDIT`. Evidence goes to `/artifacts` (`$PYNIXD_TEST_LOG_DIR`); `/tmp` dies with the guest. Suites run as `tester` through the guest's daemon.
 
 ### Architecture
 
 Protocol support: clients, builder stores and local stores >= 1.35 (`MINIMUM_PROTOCOL`: Lix and nixbuild.net speak 1.35; untested, guests run Nix >= 2.34, `supportedNixFloor`). No legacy below it. pynixd advertises 1.38 and translates.
 
-1. `OpRequest.handle(proxy)`: decodes from the client, delegates `await proxy.local_store.execute(request)`. Streaming ops (`NarFromPath`, `AddToStore`) override it.
-2. `OpRequest.execute(store, client=None, suppress_last=False)`: the recipe and its fast paths (SQLite, caches); else `await store.call(self, client=client, suppress_last=suppress_last)`.
-3. `Store.execute(request, ...)`: calls `request.execute(self, ...)`.
-4. `Store.call(request, ...)`: wire protocol, pooling, handshake.
+`docs/architecture.md` is the map; `tests/unit/test_architecture_doc.py` holds its names. In short:
 
-Builds: a global `BuildQueue` and a DAG-aware `Scheduler`. `BuildPaths` and `BuildPathsWithResults` split into `BuildDerivation` requests, each in a task that survives client disconnect; outputs are pulled into the `LocalStore`.
+1. `DaemonProxy.dispatch` (`proxy.py`) looks an operation up in `HANDLER_REGISTRY` (`handlers/`: what needs the session: roots, writes, builds, admin), else in `WIRE_REGISTRY` (a request type whose `execute` holds the recipe).
+2. The local store is an `EngineStore`. Managed (`managed`, or any store not at `/`): pynixd is the whole daemon. A relay (the default at `/`): reads come from the database, writes and local builds go to the Nix daemon.
+3. `Store.execute(request, ...)` runs the recipe; `Store.call(request, ...)` sends the request over the wire: pooling, handshake. A store with no daemon answers it with `NoDaemonError`.
+
+Builds: goals (`goals/`) → `BuildQueue` → `Scheduler` → `execution.py`. The queue holds one build whatever number of clients wait for it, and ends one no client waits for; outputs are pulled into the local store.
 
 ### Rules
 
-- Every buffered response carries a `StderrBuffer`. With a `ClientConn` passed to `execute()`, logs stream as read, never buffered: buffering a substituting `QueryValidPaths` grew pynixd to 10.4 GB (nixidae/nixidae#507). Keep messages only with `keep_logs=True`, only the kinds needed. The terminating `LogError` is never streamed.
-- Sub-operations suppress intermediate `STDERR_LAST` (`suppress_last`). A no-op or cached operation injects a `StderrNext` such as `"pynixd: IsValidPath (SQLite hit)"`.
-- Trust: `Role.ADMIN` trusted, `Role.USER` untrusted (`pynixd/trust.py`, nixidae/nixidae#525). Upstream connections are root's, so pynixd applies each untrusted-user rule in the op's `handle`, with Nix's message at Nix's point. An error before `startWork` closes the session (`ClosingError`); one after does not. Never a silent success for a refused op. `execute` always performs the upstream operation.
+- Logs stream to the client as read (`LogSink`), never buffered: buffering a substituting `QueryValidPaths` grew pynixd to 10.4 GB (nixidae/nixidae#507). Keep messages only with `keep_logs=True`, only the kinds needed. The terminating `LogError` is never streamed.
+- Sub-operations suppress intermediate `STDERR_LAST` (`suppress_last`).
+- Trust: `Role.ADMIN` trusted, `Role.USER` untrusted (`pynixd/trust.py`, nixidae/nixidae#525). Upstream connections are root's, so pynixd applies each untrusted-user rule in the op's handler, with Nix's message at Nix's point. An error before `startWork` closes the session (`ClosingError`); one after does not. Never a silent success for a refused op. `execute` always performs the upstream operation.
 - HTTP cache: a NAR transfer that fails after `200 OK` closes the connection; no full buffering.
 - Types: `if TYPE_CHECKING:` for cross-module imports, runtime imports never after it. Concurrency: `Server` owns a task group (`async with Server(...)`), `Server._spawn(fn, *args)` starts into it, `Server.start()` alone cannot run loops. A loop catches what it expects; an unexpected error ends the daemon and systemd restarts it. Unstructured sites are rare: `loop.call_later` for write lingering, asyncssh. `time.monotonic()`, not `loop.time()`. Concurrent results in a test: `tests/_conftest/all_of.py`.
 - `tests/client` drives `nix daemon` and pynixd through huggorm's `AsyncStore` (Nix's own client code) with hypothesis-generated operations, and compares each result or error (`tests/client/ops.py`). An operation the binding has, and the suite lacks, goes in `ops.py` as a `Query` or an op class. A divergence where pynixd is better gets a marker and its own test, never a looser comparison.
@@ -417,8 +418,8 @@ Standing rule (maintainer, 2026-11-09): where pynixd can do better than Nix, it 
 ### Tests
 
 - `tests/functional/` end-to-end, `tests/benchmark/`.
-- Test stores use `STORE_PREFIX` (`/tmp/pynixd-stores`, `tests/conftest.py`); clean with `rmtree_robust_glob(f"{STORE_PREFIX}*")` in an autouse fixture. Few tests touch the root store.
-- `run_captured(cmd, ...)` returns `(rc, stdout, stderr)`; `run_logged` streams through structlog; both set `NIX_SSHOPTS`. The Nix binary: `env.str("NIX_BIN", "nix")`.
+- Test stores use `STORE_PREFIX` (`/tmp/pynixd-stores`, plus the xdist worker; `tests/_conftest/constants.py`); clean with `rmtree_robust_glob(f"{STORE_PREFIX}*")` in an autouse fixture. Few tests touch the root store.
+- `run_subproc(cmd, ...)` (`tests/_conftest/helpers.py`) streams through structlog, sets `NIX_SSHOPTS`, raises on an exit code other than `expected_retcode` (0; `None` for any), and returns `(rc, stdout, stderr, both)`. The Nix binary: `NIX_BIN` of `tests/_conftest/config.py`.
 - Simple, explicit tests; commands as plain lists. Never `@pytest.mark.asyncio`: the conftest wraps every `async def` test in `anyio.fail_after`. The configured 120 s timeout per test is enough.
 
 ## vivarium
@@ -451,7 +452,7 @@ Commands run from `vivarium/`. `README.md` explains the pieces; `docs/guides/` i
 `.mcp.json` registers `vivarium-mcp` as `vivarium`: `start`, `attach`, `state`, `exec`, `inject`, `run_pytest`, `run_phase`, `resume`, `segment`, `switch`, `reload`, `screenshot`, `stop`, `events`, `runs`.
 
 - Two `.mcp.json`: the root one (any session in nixidae) and `vivarium/.mcp.json`. Both `nix run` `packages.vivarium-mcp` from the working tree; `/mcp` reconnect picks up an edit. A user-scope `vivarium` server (croshome) loses to them by name.
-- `packages.vivarium`: `vivarium` (the huggorm CLI: run, phases, up, down, ls, switch, reload, ctl, monitor; on PATH in the pynixd, nixkube and easykubenix dev shells), `vivarium-mcp`, the agent skill `vivarium/skill/vivarium/SKILL.md` at `share/skills/vivarium/vivarium`, and the Claude Code mod `vivarium/claude-plugin` (plugin `vivarium-runs`) at `share/claude-plugins/vivarium-runs` (a pane per run; `claude plugin test`/`validate` on the folder, `claude --plugin-dir` to try it). Keep the skill true when a command, flag or printed line changes, as `docs/guides/`.
+- `packages.vivarium`: `vivarium` (the huggorm CLI, `vivarium --help`; on PATH in the pynixd, nixkube and easykubenix dev shells), `vivarium-mcp`, the agent skill `vivarium/skill/vivarium/SKILL.md` at `share/skills/vivarium/vivarium`, and the Claude Code mod `vivarium/claude-plugin` (plugin `vivarium-runs`) at `share/claude-plugins/vivarium-runs` (a pane per run; `claude plugin test`/`validate` on the folder, `claude --plugin-dir` to try it). Keep the skill true when a command, flag or printed line changes, as `docs/guides/`.
 - `screenshot` returns image content (FastMCP `structured_output=False`). Acting on the screen: `exec` with `Machine`'s screen methods (`vivarium.display`, QEMU only; `checks.screen`).
 - `reload` runs `vivarium reload`: host eval and build of the session (`.driver`, so the type check, then `.spec`), then `Op.RELOAD` with the spec path. The paused run swaps its phases (`phases.reloaded`), refuses a changed `machines`, `templates` or `segments`.
 - `switch` runs `vivarium switch`: host eval of the session plus one module on one node, `Machine.add_closure`, `switch_to(<path>)`. A container guest takes late paths through `crun_launch attach`.
@@ -494,8 +495,8 @@ Commands run from `vivarium/`. `README.md` explains the pieces; `docs/guides/` i
 
 `.#k8s` is three guests and ~5 GB RAM: for CI. Iterate with `.#check-k8s-images .#check-k8s-config` (seconds) and `.#containerd` (one guest, ~2 min); CI runs `test-k8s` after `test-containerd`. Build without running: `nix build .#k8s.spec`.
 
-- Images are symlinks into `/nix/store`; containerd's `base_runtime_spec` bind-mounts the store. The pod sandbox lacks that spec, so `pause` is built with its closure.
-- A layered image carries no references: `system.extraDependencies` in `modules/k8s.nix` puts etcd on the node. Add an image through `imageSpecs`; a hand-written symlink shows up as `executable file not found in $PATH`.
+- Images are symlinks into `/nix/store`. A pod gets the store as a `hostPath` volume that it declares; kubeadm patches the static pods and CoreDNS, `bring_up` patches kube-proxy. Never containerd's `base_runtime_spec`: it gives the store to every pod, so a test of nixkube passes with nixkube off. The pod sandbox gets no volume, so `pause` is built with its closure.
+- Add an image through `imageSpecs` (`modules/k8s-images.nix`).
 - Container kernel options: `containerConfig` in `pkgs/uml-kernel/default.nix`; `ignoreConfigErrors` drops unknown or unmet options silently. Check: `grep -E '^CONFIG_(NF_|IP_NF_|VETH|BRIDGE)' "$(nix build --no-link --print-out-paths .#umlKernel)/config"`.
 
 ### Traps
