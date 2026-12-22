@@ -17,8 +17,8 @@
         }
         {
           name = "pynix";
-          tagline = "pynix, a Nix CLI in Python.";
-          blurb = "build, eval, develop, repl, store and option search, on huggorm, plus a language server that understands the NixOS module system.";
+          tagline = "A Nix CLI in Python.";
+          blurb = "Build, eval, develop, repl, store and option search, on huggorm, plus a language server that understands the NixOS module system.";
         }
         {
           name = "pynixd";

@@ -102,6 +102,7 @@ root check that fails when the committed file differs:
 | `.github/workflows/<source>-*.yml` | each source's `ciTestWorkflows`, through `nix/ci.nix` and ghanix | `nix run --file . ci-workflow-update` | `checks.ciWorkflows` |
 | `<source>/nix/shared/ruff*.toml` | `nix/shared/`, through `nix/shared-config.nix` | `nix run --file . shared-config-update` | `checks.sharedConfig` |
 | `<source>/nix/sources.nix` | `nix/shared/sources.nix.in`, through `nix/shared-config.nix` | `nix run --file . shared-config-update` | `checks.sharedConfig` |
+| the project tables of `README.md` and `dotgithub/profile/README.md` | `nix/projects.nix`, through `nix/project-tables.nix` | `nix run --file . shared-config-update` | `checks.sharedConfig` |
 
 Edit the source, run the command, and commit both. Never edit the written
 file by hand.

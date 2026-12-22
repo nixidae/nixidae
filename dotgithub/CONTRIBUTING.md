@@ -60,6 +60,7 @@ Some files are written by a command. Edit their source, then run it:
 | --- | --- | --- |
 | `.github/workflows/<project>-*.yml` | the project's `ciTestWorkflows` | `nix run --file . ci-workflow-update` |
 | `<project>/nix/shared/`, `<project>/nix/sources.nix` | `nix/shared/` | `nix run --file . shared-config-update` |
+| the project tables of `README.md` and `dotgithub/profile/README.md` | `nix/projects.nix` | `nix run --file . shared-config-update` |
 | `<project>/flake.lock` | the maintainers write these when they land your change | none |
 
 ## Making the change
