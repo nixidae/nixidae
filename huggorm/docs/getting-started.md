@@ -30,5 +30,9 @@ $ ./result/bin/python hello.py
 ```
 
 `huggorm.Store("auto")` opens the store that your Nix configuration names,
-usually the daemon. The [quickstart](quickstart.md) shows the rest of the
-API: path information, evaluation, the async classes and workers.
+usually the daemon. 
+## Next steps
+
+- [Evaluate Nix](evaluate.md): expressions, functions, flakes and builds.
+- [Use a store](quickstart.md): path information and the closure graph.
+- [Async, threads and processes](async.md): the async classes, servers and workers.

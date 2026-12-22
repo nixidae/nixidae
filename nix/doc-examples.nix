@@ -192,6 +192,20 @@ pkgs.runCommand "nixidae-doc-examples"
     ${example "huggorm" "env.nix"}/bin/python ${files "huggorm"}/hello.py | tee $out/huggorm
     grep -E '^/nix/store/[a-z0-9]{32}-hello$' $out/huggorm
 
+    # Not build.py: a chroot store needs a sandbox, and this build has no user namespace for one.
+    echo "huggorm: the evaluation guide runs"
+    (
+      cd ${sources.huggorm}/docs/evaluate
+      python=${example "huggorm" "env.nix"}/bin/python
+      $python evaluate.py | tee $out/huggorm-evaluate
+      $python session.py
+      $python worker.py
+      mkdir $TMPDIR/flake
+      echo '{ outputs = _: { answer = 42; }; }' > $TMPDIR/flake/flake.nix
+      $python flake.py path:$TMPDIR/flake
+    )
+    grep "nobody reads this" $out/huggorm-evaluate
+
     echo "havsorm: salt-call applies the state"
     cp -r --no-preserve=mode ${files "havsorm"} havsorm
     (cd havsorm && ${example "havsorm" "env.nix"}/bin/salt-call --local --config-dir conf state.apply hello) | tee $out/havsorm

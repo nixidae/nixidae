@@ -7,7 +7,6 @@
 !/ci/
 !/default.nix
 !/docs/
-!/examples/
 !/flake.lock
 !/flake.nix
 !/mypy.ini
