@@ -48,6 +48,7 @@ let
   checkouts = [
     "anyio"
     "argcomplete"
+    "cel-python"
     "containerd"
     "flake-compatish"
     "kr8s"

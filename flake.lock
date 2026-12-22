@@ -67,6 +67,23 @@
         "type": "github"
       }
     },
+    "cel-python": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797975104,
+        "narHash": "sha256-fxEQHxsI14KIoY60fosCfCayCNE7+c+tQGSFGp32nX0=",
+        "owner": "nixidae",
+        "repo": "cel-python",
+        "rev": "1fa698c1b485f779c408e7aa011c0c858f82dcae",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nixidae",
+        "ref": "octopus-good",
+        "repo": "cel-python",
+        "type": "github"
+      }
+    },
     "containerd": {
       "flake": false,
       "locked": {
@@ -255,6 +272,7 @@
         "anyio": "anyio",
         "argcomplete": "argcomplete",
         "bdwgc-determinate": "bdwgc-determinate",
+        "cel-python": "cel-python",
         "containerd": "containerd",
         "deferimport": "deferimport",
         "flake-compatish": "flake-compatish",

@@ -24,7 +24,7 @@
       flake = false;
     };
     # Forks for upstream: every patch there has to be one upstream could take.
-    # An ignored checkout at ./kr8s, ./containerd, ./anyio or ./argcomplete takes the place of the pin.
+    # An ignored checkout at ./kr8s, ./containerd, ./anyio, ./argcomplete or ./cel-python takes the place of the pin.
     # argcomplete: one branch per fix on upstream main, joined by the `octopus` merge.
     argcomplete = {
       url = "github:Lillecarl/argcomplete/octopus";
@@ -37,6 +37,11 @@
     # kr8s: one branch per fix on upstream main; `octopus-good` is a snapshot of the `octopus` merge.
     kr8s = {
       url = "github:nixidae/kr8s/octopus-good";
+      flake = false;
+    };
+    # cel-python: laid out as kr8s. ekn evaluates CRD rules and admission policies with it.
+    cel-python = {
+      url = "github:nixidae/cel-python/octopus-good";
       flake = false;
     };
     containerd = {
