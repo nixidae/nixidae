@@ -30,6 +30,9 @@ let
   readVerdict =
     attempt: entries:
     "${pkgs.python3.interpreter} ${./nix/verdict.py} ${attempt} $out ${lib.escapeShellArgs entries}";
+  # The kr8s fork nixidae pins, for a package set's Python.
+  kr8sFor =
+    scope: scope.python3Packages.callPackage "${sources.kappy}/nix/kr8s.nix" { src = sources.kr8s; };
 in
 rec {
   inherit guestPkgs;
@@ -81,7 +84,10 @@ rec {
     `vivarium_k8s`, the cluster library. `vivarium.recipes.kubernetes` puts
     it in the run's venv.
   */
-  k8s = pkgs.callPackage ./pkgs/vivarium-k8s { vivarium-runner = runner; };
+  k8s = pkgs.callPackage ./pkgs/vivarium-k8s {
+    vivarium-runner = runner;
+    kr8s = kr8sFor pkgs;
+  };
 
   /**
     cert-manager's binaries, images and manifest, for
@@ -93,11 +99,7 @@ rec {
     The router's LoadBalancer controller, `vivarium-lb`, a guest program.
     `vivarium.recipes.kubernetes.loadBalancer` runs it.
   */
-  lb = guestPkgs.callPackage ./pkgs/vivarium-lb {
-    kr8s = guestPkgs.python3Packages.callPackage "${sources.kappy}/nix/kr8s.nix" {
-      src = sources.kr8s;
-    };
-  };
+  lb = guestPkgs.callPackage ./pkgs/vivarium-lb { kr8s = kr8sFor guestPkgs; };
 
   /**
     The runner, `vivarium-runner`, in a venv that holds `session`. What a

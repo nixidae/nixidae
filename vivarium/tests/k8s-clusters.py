@@ -12,7 +12,9 @@ from __future__ import annotations
 import json
 
 import anyio
-from vivarium_k8s import bring_up, clusters, kubeconfig_path, kubectl
+import yaml
+from kr8s.asyncio.objects import Node
+from vivarium_k8s import ADMIN_CONF, bring_up, cluster, clusters, kubeconfig_path, listed
 from vivarium_runner import Machines
 
 CLUSTERS = ["east", "west"]
@@ -36,10 +38,10 @@ async def test(vms: Machines) -> None:
     if clusters(vms) != CLUSTERS:
         raise RuntimeError(f"the run lists the clusters {clusters(vms)}, not {CLUSTERS}")
     for name in CLUSTERS:
-        listed = (await kubectl(vms[name], "get nodes --output jsonpath={.items[*].metadata.name}")).split()
-        if listed != [name]:
-            raise RuntimeError(f"{name}'s API lists the Nodes {listed}, not only {name}")
-        info = (await kubectl(vms[name], "config view --minify --output jsonpath={.clusters[0].name}")).strip()
+        found = [node.name for node in await listed(Node, await cluster(vms, name))]
+        if found != [name]:
+            raise RuntimeError(f"{name}'s API lists the Nodes {found}, not only {name}")
+        info = yaml.safe_load(await vms[name].read_text(ADMIN_CONF))["clusters"][0]["name"]
         if info != name:
             raise RuntimeError(
                 f"{name}'s admin kubeconfig names the cluster {info!r}, not kubeadm's clusterName {name}"
@@ -47,4 +49,4 @@ async def test(vms: Machines) -> None:
         seen = await host_nodes(vms, name)
         if seen != [name]:
             raise RuntimeError(f"the host's context {name} lists {seen}, not only {name}")
-        print(f"[k8s-clusters] {name}: one Node, from the guest and from the host", flush=True)
+        print(f"[k8s-clusters] {name}: one Node, from kr8s and from the host's kubectl", flush=True)

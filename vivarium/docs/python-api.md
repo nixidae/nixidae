@@ -76,6 +76,24 @@ and each guest in it is a `Machine`.
 ```{eval-rst}
 .. autofunction:: vivarium_k8s.bring_up
 
+.. autofunction:: vivarium_k8s.cluster
+
+.. autofunction:: vivarium_k8s.apply_all
+
+.. autofunction:: vivarium_k8s.delete
+
+.. autofunction:: vivarium_k8s.listed
+
+.. autofunction:: vivarium_k8s.raw
+
+.. autofunction:: vivarium_k8s.wait_for_pod
+
+.. autofunction:: vivarium_k8s.wait_for_pods
+
+.. autofunction:: vivarium_k8s.wait_for_condition
+
+.. autofunction:: vivarium_k8s.until
+
 .. autofunction:: vivarium_k8s.load_images
 
 .. autofunction:: vivarium_k8s.add_node

@@ -10,7 +10,18 @@ through any node, so it alone does not show the label works.
 from __future__ import annotations
 
 import anyio
-from vivarium_k8s import UPLINK_LABEL, add_node, bring_up, get_json, kubectl, remove_node, until, wait_for_pods
+from kr8s.asyncio.objects import Node, Service
+from vivarium_k8s import (
+    UPLINK_LABEL,
+    add_node,
+    apply_all,
+    bring_up,
+    cluster,
+    raw,
+    remove_node,
+    until,
+    wait_for_pod,
+)
 from vivarium_runner import Machines
 
 WEB = """
@@ -42,17 +53,17 @@ WAIT = 120
 async def test(vms: Machines) -> None:
     cp = await bring_up(vms)
     worker = await add_node(vms, "worker", "w1")
-    node = await get_json(cp, "get node w1")
+    api = await cluster(vms)
+    node = raw(await Node.get("w1", api=api))
     cidr = node["spec"]["podCIDR"]
 
     manifest = WEB.format(node="w1", image=vms.settings["workloadImage"], greeting=GREETING)
-    await cp.succeed(f"cat <<'EOF' | kubectl apply --filename -\n{manifest}\nEOF", timeout=180)
-    await wait_for_pods(cp, "--field-selector metadata.name=web", namespace="default")
-    pod = await kubectl(cp, "get pod web --output jsonpath={.status.podIP}")
+    await apply_all(api, manifest)
+    pod = raw(await wait_for_pod(api, cp, "web"))["status"]["podIP"]
 
     async def given() -> tuple[bool, str]:
-        out = (await kubectl(cp, "get service web --output jsonpath='{.status.loadBalancer.ingress[0].ip}'")).strip()
-        return bool(out), out
+        ingress = raw(await Service.get("web", api=api))["status"].get("loadBalancer", {}).get("ingress", [])
+        return bool(ingress), ingress[0]["ip"] if ingress else ""
 
     service = await until("the router's controller to give web an address", given, WAIT, cp)
     [proxy] = vms["router"].reachable(1080)

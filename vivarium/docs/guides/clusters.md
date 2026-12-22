@@ -24,6 +24,28 @@ client, stays out of the cluster. `bring_up` runs `kubeadm init` and
 `join`, waits until every node is Ready, and writes a kubeconfig for the
 host.
 
+## Ask the cluster's API from a phase
+
+A phase asks the API from the host, through [kr8s](https://docs.kr8s.org):
+
+```python
+from kr8s.asyncio.objects import Service
+from vivarium_k8s import apply_all, bring_up, cluster, raw, wait_for_pod
+from vivarium_runner import Machines
+
+
+async def test(vms: Machines) -> None:
+    cp = await bring_up(vms)
+    api = await cluster(vms)
+    await apply_all(api, MANIFEST)
+    await wait_for_pod(api, cp, "web")
+    print(raw(await Service.get("web", api=api))["spec"]["clusterIP"])
+```
+
+`MANIFEST` is YAML text. The recipe puts kr8s in the run's Python, so a test
+does not add it. `kubectl` is on each node too, for a request that must come
+from there. [](../python-api.md#kubernetes) lists the functions.
+
 ## Give the cluster storage
 
 `services.vivarium-k8s.persistentVolumes = 4;` gives a node four hostPath

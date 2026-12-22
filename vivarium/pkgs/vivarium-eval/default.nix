@@ -72,6 +72,8 @@ let
         sphinx
         myst-parser
         furo
+        # `vivarium_k8s` needs the fork, and nixpkgs has no kr8s.
+        (callPackage "${sources.kappy}/nix/kr8s.nix" { src = sources.kr8s; })
       ];
     }).mkVirtualEnv
       "vivarium-docs-env"

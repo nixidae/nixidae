@@ -59,8 +59,10 @@ The way in is in the environment's directory, written before any guest boots:
   guest forwards ssh unless it asks. The root password is
   `vivarium.rootPassword` (`uml` by default).
 - `access/`: what a phase writes for the host, through `vms.access`.
-  `vivarium_k8s.bring_up` writes `access/kubeconfig` there when the
-  control plane forwards 6443, which `modules/k8s.nix` does by default.
+  `vivarium_k8s.bring_up` writes `access/kubeconfig` there, aimed at the
+  host's forward of 6443. `modules/k8s.nix` forwards that port on a
+  control plane by default, and `bring_up` opens a forward when a test's
+  own `vivarium.inbound` leaves it out.
   The kubeconfig checks the name `kubernetes` in the server's
   certificate, not the forward address. The run empties `access/` when
   the guests go down.

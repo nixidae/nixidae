@@ -8,7 +8,7 @@ license = "Apache-2.0"
 version = "0.1.0"
 description = "Bring a kubeadm cluster up on vivarium guests"
 requires-python = ">=3.12"
-dependencies = ["vivarium-runner", "anyio"]
+dependencies = ["vivarium-runner", "anyio", "cryptography", "httpx", "kr8s", "pyyaml"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["vivarium_k8s"]
