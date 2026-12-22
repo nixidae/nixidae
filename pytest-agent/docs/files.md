@@ -52,7 +52,8 @@ A file that has nothing to say is not there.
 ## The path of a test
 
 The path is the test id with `/` for `::`. A `/` in a parameter becomes `_`, and
-a very long name is cut. The list of failures then prints the id after the path.
+a very long name is cut. Such a name ends in `~` and a short hash, and the list of
+failures prints the id after the path.
 
 ## The newest run
 

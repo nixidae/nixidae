@@ -34,8 +34,8 @@ def resolve(digest):
 | `notes.jsonl`, one line for each call | a test that crashes the process: the line is written at once |
 
 - A value can be of any type. One that is not JSON is its `repr`.
-- When a test notes one name many times, the last value counts. `notes.jsonl` has
-  all of them.
+- When a test notes one name many times, the last value counts. `notes.jsonl` and
+  the test's `.log` have all of them.
 - A value over 2000 characters is cut, except in `notes.jsonl`. Use `attach` for
   it. Its file is in `<test>.files/`, and the end of the run names it.
 - With agent mode off, a note is a `print`.

@@ -235,7 +235,8 @@ A note lands in the end-of-run summary (so you read it in the same turn that
 ran the test), in `notes.jsonl`, in `index.jsonl` as `notes`, and in the test's
 `.log` above the traceback. Values need not be JSON-serializable (anything else
 is recorded as its `repr` — a probe must never fail the test it was added to);
-a repeated key collapses to its last value everywhere except `notes.jsonl`; and
+a repeated key collapses to its last value everywhere except `notes.jsonl` and
+the test's `.log`; and
 values over 2000 characters are clipped everywhere except `notes.jsonl`.
 
 ### Prefer a throwaway test to `python -c`
@@ -284,8 +285,8 @@ unresponsive run stays killable.
 
 If pytest's own `faulthandler_timeout` ini option is set, it keeps working —
 pytest-agent leaves that timer alone. It fires even when the main thread never
-releases the GIL, which the Python watchdog cannot cover; use it (with
-`--agent-stuck-after=0`) if all you want is "dump and die".
+releases the GIL, which the Python watchdog cannot cover. It only dumps; in a
+recent pytest, the ini option `faulthandler_exit_on_timeout` also ends the run.
 
 ## Options
 

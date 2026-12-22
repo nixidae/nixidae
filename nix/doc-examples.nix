@@ -34,7 +34,8 @@ let
     in
     if path == "nixpkgs" then
       { }: pkgs
-    else if lib.elem path (lib.attrValues sources) then
+    # nixvenv has no lock: a reader who leaves out `sources` gets an error.
+    else if lib.elem path (lib.attrValues sources) && lib.pathExists "${path}/nix/sources.nix" then
       args: value (lib.optionalAttrs ((lib.functionArgs value) ? sources) { inherit sources; } // args)
     else
       value;
