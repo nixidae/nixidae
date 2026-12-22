@@ -102,10 +102,10 @@ let
       writer = "drv";
       pyddDrv = pydd-drv;
     };
-    # The planner writes its root as ATerm to `$out`. Any release, no
-    # experimental feature.
+    # The planner writes its root as ATerm to `$out`. Any release, with
+    # `ca-derivations` and `dynamic-derivations`, and no system feature.
     out = {
-      writer = "drv";
+      writer = "huggorm";
       huggorm = huggormReleased;
       nix = nixReleased;
       pyddDrv = pydd-drv-released;
@@ -114,6 +114,7 @@ let
     # The planner writes every node through recursive-nix. Any release, with
     # `ca-derivations`, `dynamic-derivations` and `recursive-nix`.
     recursive = modeArgs.out // {
+      writer = "drv";
       plannerProtocol = "recursive";
     };
   };
