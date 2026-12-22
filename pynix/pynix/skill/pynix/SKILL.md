@@ -43,7 +43,7 @@ Differences that bite:
 - `build` writes no `result` link unless `--out-link`. Its stdout is
   `{"outputs": {"out": "/nix/store/..."}, ...}`; `--print-out-paths` prints nix's lines instead.
 - `eval` prints indented JSON; `--json` prints nix's compact line; `--raw` prints the string.
-- `build --dry-run` belongs to `--update-fod`; alone it builds nothing and prints nothing.
+- `build --dry-run` prints `willBuild`, `willSubstitute`, `downloadSize` and `narSize` as JSON.
 - Store selection is `--store URI`, plus `--eval-store` on build and develop.
 
 ## Output

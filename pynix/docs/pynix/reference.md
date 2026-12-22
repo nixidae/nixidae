@@ -408,7 +408,7 @@ Print cryptographic hash of a regular file
 
 #### `pynix hash to-base16`
 
-Convert a hash to base-16 representation (deprecated, use `nix hash convert` instead)
+Convert a hash to base-16 representation (deprecated, use ``nix hash convert`` instead)
 
 | Argument | Type | Help |
 | --- | --- | --- |
@@ -419,7 +419,7 @@ Convert a hash to base-16 representation (deprecated, use `nix hash convert` ins
 
 #### `pynix hash to-base32`
 
-Convert a hash to base-32 representation (deprecated, use `nix hash convert` instead)
+Convert a hash to base-32 representation (deprecated, use ``nix hash convert`` instead)
 
 | Argument | Type | Help |
 | --- | --- | --- |
@@ -430,7 +430,7 @@ Convert a hash to base-32 representation (deprecated, use `nix hash convert` ins
 
 #### `pynix hash to-base64`
 
-Convert a hash to base-64 representation (deprecated, use `nix hash convert` instead)
+Convert a hash to base-64 representation (deprecated, use ``nix hash convert`` instead)
 
 | Argument | Type | Help |
 | --- | --- | --- |
@@ -441,7 +441,7 @@ Convert a hash to base-64 representation (deprecated, use `nix hash convert` ins
 
 #### `pynix hash to-sri`
 
-Convert a hash to SRI representation (deprecated, use `nix hash convert` instead)
+Convert a hash to SRI representation (deprecated, use ``nix hash convert`` instead)
 
 | Argument | Type | Help |
 | --- | --- | --- |
@@ -520,7 +520,7 @@ Print the contents of a file inside a NAR file on stdout
 
 #### `pynix nar dump-path`
 
-Serialise a path to stdout in NAR format (deprecated alias for `nar pack`)
+Serialise a path to stdout in NAR format (deprecated alias for ``nar pack``)
 
 | Argument | Type | Help |
 | --- | --- | --- |

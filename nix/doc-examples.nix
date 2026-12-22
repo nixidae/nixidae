@@ -114,6 +114,8 @@ let
 
   files = source: "${sources.${source}}/docs/getting-started";
 
+  pynixTasks = load (sources.pynix + "/docs/guides/tasks/tasks.nix") { inherit pkgs; };
+
   dinixHello = example "dinix" "hello.nix";
   dinixImage = load (sources.dinix + "/docs/containers/image.nix") { inherit pkgs; };
 
@@ -125,6 +127,14 @@ let
     nixkube = (example "nixkube" "deployment.nix").manifestJSONFile;
     pydd = example "pydd" "env.nix";
     pynix = system "pynix" "getting-started/configuration.nix";
+    pynix-lsp = system "pynix" "language-server/configuration.nix";
+    pynix-tasks-fmt = pynixTasks.fmt;
+    pynix-tasks-lint = pynixTasks.lint.nix;
+    pynix-lsp-kubernetes = pkgs.writeText "objects.json" (
+      builtins.toJSON
+        (load (sources.pynix + "/docs/language-server/kubernetes.nix") { inherit pkgs; })
+        .moduleSystem.config.kubernetes.objects.default.ConfigMap.hello.data
+    );
     pynixd = system "pynixd" "getting-started/configuration.nix";
     vivarium = example "vivarium" "test.nix";
   }

@@ -1,0 +1,7 @@
+[language-server.pynix-lsp]
+command = "pynix-lsp"
+timeout = 60
+
+[[language]]
+name = "nix"
+language-servers = ["pynix-lsp"]
