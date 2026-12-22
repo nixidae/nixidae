@@ -85,6 +85,10 @@ _SYSTEMD_TIMEOUT = 60
 command itself 30s, so anything past this is the guest, not systemd."""
 
 
+_FILE_TIMEOUT = 60
+"""Seconds one file call may take: a file of the guest's own disk."""
+
+
 class MachineError(Exception):
     """A guest failed to boot, or a command in it did not do as told."""
 
@@ -1208,9 +1212,7 @@ class Machine:
             # The guest's /nix is an overlay, and overlayfs keeps a negative dentry for a name looked
             # up before the path came: the lower layer has it, `/nix/store/<path>` stays missing
             # (UML, QEMU, krun, measured). Dropping dentries costs 12-21 ms. nixidae/nixidae#1585.
-            done = await self.execute("echo 2 > /proc/sys/vm/drop_caches", label="add_paths drop dentries")
-            if done.returncode != 0:
-                raise MachineError(f"[{self.name}] dropping dentries failed (exit {done.returncode}):\n{_both(done)}")
+            await self._ask("add_paths drop dentries", self._agent.drop_caches(2), _FILE_TIMEOUT)
         return added
 
     # ── init ───────────────────────────────────────────────────────
@@ -1289,9 +1291,8 @@ class Machine:
     async def count_processes(self, pattern: str) -> int:
         """How many processes have *pattern* in their name or command.
 
-        Both fields, because ``/proc/<pid>/stat`` truncates a name at 15
-        characters -- ``nix-daemon`` survives that and a longer name does
-        not.
+        Both fields: a script's name is its interpreter's, and the script
+        is in the command.
         """
         return sum(1 for p in await self.processes() if pattern in p["name"] or pattern in p["cmdline"])
 
@@ -1303,6 +1304,41 @@ class Machine:
             _SYSTEMD_TIMEOUT,
         )
 
+    # ── files ──────────────────────────────────────────────────────
+
+    async def _file[T](self, what: str, call: Awaitable[T]) -> T:
+        try:
+            return await self._ask(what, call, _FILE_TIMEOUT)
+        except OSError as error:
+            # `args`: rpyc rebuilds an OSError without its errno and text.
+            why = error.args[1] if len(error.args) > 1 else type(error).__name__
+            raise MachineError(f"[{self.name}] {what}: {why}") from None
+
+    async def exists(self, path: str) -> bool:
+        """Whether *path* is there in the guest."""
+        return await self._file(f"exists {path}", self._agent.exists(path))
+
+    async def read_bytes(self, path: str) -> bytes:
+        """All of the guest's file *path*, unchanged."""
+        return await self._file(f"read {path}", self._agent.read_file(path))
+
+    async def read_text(self, path: str) -> str:
+        """:meth:`read_bytes` as UTF-8."""
+        return (await self.read_bytes(path)).decode()
+
+    async def write_bytes(self, path: str, data: bytes, mode: int = 0o644, parents: int = 0o755) -> None:
+        """Make the guest's file *path* hold *data*, with *mode*.
+
+        Whole or not at all, so a unit that waits for the file never reads
+        half of it. Missing directories get the mode *parents*. No event
+        records *data*, so a secret may go this way.
+        """
+        await self._file(f"write {path}", self._agent.write_file(path, data, mode, parents))
+
+    async def write_text(self, path: str, text: str, mode: int = 0o644, parents: int = 0o755) -> None:
+        """:meth:`write_bytes` of *text* as UTF-8."""
+        await self.write_bytes(path, text.encode(), mode, parents)
+
     # ── memory ─────────────────────────────────────────────────────
 
     async def meminfo(self) -> dict[str, int]:
@@ -1312,9 +1348,8 @@ class Machine:
         pages as ordinary allocations, so ``MemFree`` falls by what it
         took and ``MemTotal`` does not move.
         """
-        text = (await self.succeed("cat /proc/meminfo", timeout=30)).stdout
         values: dict[str, int] = {}
-        for line in text.splitlines():
+        for line in (await self.read_text("/proc/meminfo")).splitlines():
             name, _, rest = line.partition(":")
             fields = rest.split()
             if fields and fields[0].isdigit():
@@ -1357,7 +1392,7 @@ class Machine:
         GB/s against 5.1-6.5 GB/s for a hit, so dropping it costs a memcpy
         and not a disk read.
         """
-        await self.succeed("sync; echo 3 > /proc/sys/vm/drop_caches", timeout=60)
+        await self._ask("drop_caches", self._agent.drop_caches(3), 60)
 
     async def shrink(self, amount: str) -> None:
         """Take *amount* of memory away from this guest.

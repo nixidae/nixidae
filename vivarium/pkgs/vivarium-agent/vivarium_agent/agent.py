@@ -24,11 +24,12 @@ from pathlib import Path
 
 import anyio
 import anyio.to_thread
+import psutil
 from anyio.abc import SocketAttribute
 from dinit_client import DinitClient
 from dinit_client.protocol import ServiceState, ServiceStatus, ShutdownType, StoppedReason
 
-from . import cloud
+from . import cloud, files
 from .arpyc import AsyncConnection, Service, connect, listen
 from .channel import AGENT_READY, ProcessInfo, SystemState, UnitInfo
 
@@ -112,6 +113,31 @@ def _sh(command: str, timeout: float, env: Mapping[str, str] | None = None) -> s
 async def _sh_thread(command: str, timeout: float) -> subprocess.CompletedProcess[str]:
     """`_sh` in a thread, so the channel goes on answering while it runs."""
     return await anyio.to_thread.run_sync(_sh, command, timeout, None)
+
+
+def _listening() -> list[int]:
+    sockets = psutil.net_connections("tcp")
+    return sorted({sock.laddr.port for sock in sockets if sock.status == psutil.CONN_LISTEN})
+
+
+def _processes() -> list[ProcessInfo]:
+    found: list[ProcessInfo] = []
+    for process in psutil.process_iter(["pid", "ppid", "name", "cmdline"]):
+        info = process.info
+        # None for a zombie, which has no command line left.
+        cmdline = " ".join(info["cmdline"] or []).strip()
+        found.append({"pid": info["pid"], "ppid": info["ppid"] or 0, "name": info["name"] or "", "cmdline": cmdline})
+    return sorted(found, key=lambda one: one["pid"])
+
+
+DROP_CACHES = Path("/proc/sys/vm/drop_caches")
+
+
+def _drop_caches(what: int) -> None:
+    # The kernel drops clean pages only.
+    if what & 1:
+        os.sync()
+    DROP_CACHES.write_text(str(what))
 
 
 def _systemd(call: str) -> None:
@@ -236,63 +262,35 @@ class Agent(Service):
                 )
         return units
 
-    def exposed_listening(self) -> list[int]:
+    async def exposed_listening(self) -> list[int]:
         """Ports this guest has a TCP socket listening on.
 
-        Read out of ``/proc/net/tcp`` rather than asked of ``ss``,
-        because it works whatever the guest has installed.  The forwards
-        themselves are `vivarium.inbound`, so this is here to say what is
-        reachable and what came up somewhere nothing is listening for it.
+        The forwards themselves are `vivarium.inbound`, so this is here to
+        say what is reachable and what came up somewhere nothing is
+        listening for it.
         """
-        ports: set[int] = set()
-        for family in ("tcp", "tcp6"):
-            try:
-                lines = Path(f"/proc/net/{family}").read_text().splitlines()[1:]
-            except OSError:
-                continue
-            for line in lines:
-                fields = line.split()
-                # st == 0A is TCP_LISTEN; local_address is HEXADDR:HEXPORT.
-                if len(fields) > 3 and fields[3] == "0A":
-                    ports.add(int(fields[1].rsplit(":", 1)[1], 16))
-        return sorted(ports)
+        return await anyio.to_thread.run_sync(_listening)
 
-    def exposed_processes(self) -> list[ProcessInfo]:
-        """Every process in this guest: pid, ppid, name and command line.
+    async def exposed_processes(self) -> list[ProcessInfo]:
+        """Every process in this guest: pid, ppid, name and command line."""
+        return await anyio.to_thread.run_sync(_processes)
 
-        Out of ``/proc`` and not asked of ``ps``, for the reason
-        :meth:`exposed_listening` reads ``/proc/net/tcp``: a guest that
-        installs no procps still answers.
+    async def exposed_exists(self, path: str) -> bool:
+        """Whether *path* is there. A symlink to nothing is not."""
+        return await anyio.Path(path).exists()
 
-        ``name`` is ``stat``'s comm, so the first 15 characters of the
-        executable's name and nothing longer.  Match on ``cmdline`` for
-        anything named longer than that.
-        """
-        found: list[ProcessInfo] = []
-        for entry in os.scandir("/proc"):
-            if not entry.name.isdigit():
-                continue
-            try:
-                stat = Path(f"/proc/{entry.name}/stat").read_text()
-                raw = Path(f"/proc/{entry.name}/cmdline").read_bytes()
-            except OSError:
-                # It exited between the listing and the read, which is
-                # the answer: it is not running.
-                continue
-            # comm is in brackets and may hold spaces and brackets of its
-            # own, so split on the last one rather than on whitespace.
-            head, _, rest = stat.rpartition(")")
-            name = head.partition("(")[2]
-            fields = rest.split()
-            found.append(
-                {
-                    "pid": int(entry.name),
-                    "ppid": int(fields[1]) if len(fields) > 1 else 0,
-                    "name": name,
-                    "cmdline": raw.replace(b"\0", b" ").decode(errors="replace").strip(),
-                }
-            )
-        return sorted(found, key=lambda p: p["pid"])
+    async def exposed_read_file(self, path: str) -> bytes:
+        """All of *path*."""
+        return await anyio.Path(path).read_bytes()
+
+    async def exposed_write_file(self, path: str, data: bytes, mode: int, parents: int) -> None:
+        """Make *path* hold *data*; see `files.write`."""
+        await anyio.to_thread.run_sync(files.write, Path(path), data, mode, parents)
+
+    async def exposed_drop_caches(self, what: int) -> None:
+        """Free clean cache as ``/proc/sys/vm/drop_caches`` takes *what*:
+        1 for pages, 2 for dentries and inodes, 3 for both."""
+        await anyio.to_thread.run_sync(_drop_caches, what)
 
     async def exposed_journal(self, unit: str | None = None, lines: int = 50) -> str:
         """Tail of the journal, optionally restricted to one unit."""

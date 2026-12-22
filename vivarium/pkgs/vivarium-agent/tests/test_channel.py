@@ -36,13 +36,6 @@ def test_each_method_takes_the_same_parameters() -> None:
         assert list(signature.parameters) == list(agent[name].parameters), name
 
 
-SYNC = {
-    # Each reads /proc, which answers at once.
-    "listening",
-    "processes",
-}
-
-
 def test_a_handler_that_waits_is_async() -> None:
     """A sync handler runs on the agent's loop, and the channel reads nothing until it returns."""
     sync = {
@@ -50,4 +43,4 @@ def test_a_handler_that_waits_is_async() -> None:
         for name, member in vars(Agent).items()
         if name.startswith(PREFIX) and not inspect.iscoroutinefunction(member)
     }
-    assert sync == SYNC
+    assert not sync
