@@ -262,8 +262,8 @@ vivarium.mkTest {
         <p class="stat">PSI avg10</p>
         <h3>A build limit that follows pressure</h3>
         <p>The number of builds on a machine moves the way TCP moves a window:
-        slow start, then back off when Linux reports CPU or IO pressure. pynixd
-        reads a remote builder's pressure too.</p>
+        slow start, then back off when Linux reports CPU, memory or IO pressure.
+        pynixd reads a remote builder's pressure too.</p>
       </article>
       <article class="feature">
         <p class="stat">size × idle time</p>
@@ -291,8 +291,8 @@ vivarium.mkTest {
         <h3>Experiments, with labels</h3>
         <p>A store on an S3 bucket, builds in libkrun microVMs or Kubernetes pods,
         a store database on PostgreSQL, builders started on demand, a Remote
-        Execution API server. Each one is a switch, and <code>pynixd state</code>
-        lists the ones that are on. <a href="pynixd/architecture.html#experiments">All of them →</a></p>
+        Execution API server. Each one is off until you configure it, and
+        <code>pynixd state</code> lists the ones a store has on. <a href="pynixd/architecture.html#experiments">All of them →</a></p>
       </article>
     </div>
     <p class="fine">By default, a pynixd store at <code>/</code> relays writes and
