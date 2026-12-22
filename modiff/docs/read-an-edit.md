@@ -58,4 +58,5 @@ names. If the error names none, it shows under the option that the edit sets. Th
 pane on the right says where the evaluation met the error first. This is often
 `assertions`, which reads nearly every option.
 
-`e` opens the edit again, `space` turns it off and `x` deletes it.
+`e` opens the edit again and `x` deletes it. `space` turns it off, once `tab` has
+moved to the list of edits: in the cascade, `space` opens and closes a row.

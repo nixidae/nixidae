@@ -24,7 +24,7 @@ first path. Each other path shows one row, `= same as <first path>`.
 modiff lists the difference between what the `--force` paths need to build before
 the edit and after it. A package that only an assertion reads is not in the list.
 
-When no `--force` path is a derivation or the output path of one, there is
+When no `--force` path is a derivation, its `drvPath` or its output path, there is
 nothing to build. The row then reads *Derivations evaluated*. It lists the
 derivations that the two evaluations made, and one of them can be a derivation
 that no build uses.

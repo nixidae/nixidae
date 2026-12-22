@@ -478,7 +478,7 @@ class EditScreen(ModalScreen[Edit | None]):
 
     def compose(self) -> ComposeResult:
         with Vertical():
-            yield Label("Option path (tab completes)")
+            yield Label("Option path (→ completes)")
             yield Input(
                 self.request.path,
                 placeholder="services.openssh.enable",
@@ -909,11 +909,14 @@ class ModiffApp(App[None]):
             "Find option",
             tooltip="find any option by words of its path, and show it first in the cascade",
         ),
-        Binding(
-            "a", "add_edit", "Add edit", tooltip="add an edit: an option path (tab completes) and a Nix expression"
-        ),
+        Binding("a", "add_edit", "Add edit", tooltip="add an edit: an option path (→ completes) and a Nix expression"),
         Binding("e", "edit_here", "Edit this option", tooltip="edit the option under the cursor"),
-        Binding("space", "toggle_edit", "Toggle edit", tooltip="turn the selected edit on or off"),
+        Binding(
+            "space",
+            "toggle_edit",
+            "Toggle edit",
+            tooltip="turn the selected edit on or off, once tab has moved to the edits",
+        ),
         Binding("x", "delete_edit", "Delete edit", tooltip="delete the selected edit"),
         Binding(
             "w", "write_module", "Write module", tooltip="write the edits that are on to a file, as a module to import"
