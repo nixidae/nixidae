@@ -18,7 +18,7 @@ guess at the rest. `docs/facts.md` records what each part costs.
 
 ## What this compares, and why only this
 
-`normalize_requirement` of `crates/uv-resolver/src/lock/mod.rs` says what uv
+`normalize_requirement` of `crates/uv-lock/src/lock/requirements.rs` says what uv
 rewrites before it compares. It sorts the extras and the groups, it rebuilds a
 git or a path source from its fields, and it calls
 `requires_python.simplify_markers` on the marker. **It does not touch the

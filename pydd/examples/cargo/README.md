@@ -19,7 +19,7 @@ From the top of the repository:
     nix run --file . internal.run -- examples.cargo.cli
     nix run --file . internal.run -- examples.cargo.cli check
 
-The first lists the binary. `check` runs it, and builds `tests`: the
+The first lists the result, which holds `bin`. `check` runs the binary, and builds `tests`: the
 library's unit test, the doctest and the binary's test harness, each a
 node of its own:
 

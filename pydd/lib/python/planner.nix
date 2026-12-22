@@ -139,7 +139,8 @@
   # same way that every artefact of the menu travels. `graph.nix` puts the
   # dependency back for the ones the planner used, so the outer store
   # substitutes the output from a cache. `docs/facts.md` gives the
-  # measurement, under "Tier 4, the pre-instantiated menu".
+  # measurement, under "A `.drv` can be an input while its output stays
+  # unbuilt".
   #
   # **The version is the one that nixpkgs holds, and not the one that the lock
   # file pins.** Nothing reconciles the two, and the planner prints both.

@@ -1,8 +1,9 @@
 # npm function
 
 `pydd.node.npm` returns an ordinary derivation of the project, with
-`override` over these arguments and with `overrideAttrs`. `planner`,
-`dynamic` and `closure` beside it are as for [Python](python.md).
+`override` over these arguments and with `overrideAttrs`. Beside it, `shell`
+is a development shell with Node and the tools of every package, and
+`planner`, `dynamic` and `closure` are as for [Python](python.md).
 
 ```{nix-arguments} ../../lib/node/default.nix
 :of: npm

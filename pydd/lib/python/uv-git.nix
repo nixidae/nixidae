@@ -6,7 +6,7 @@
 #   https://github.com/pypa/hatch.git?subdirectory=backend&rev=hatchling-v1.27.0#cbf6598e5cbce3ba9097023c5bf783001ebbcbcb
 #
 # **`locked_git_url` of uv writes it, and that function is the authority here.**
-# It is in `crates/uv-resolver/src/lock/mod.rs`, and `GitSource::from_url` of
+# It is in `crates/uv-lock/src/lock/mod.rs`, and `GitSource::from_url` of
 # the same file reads the string back. Between them they define five keys and
 # one fragment, and this file answers each one:
 #

@@ -156,7 +156,7 @@ def in_tree_path(project: Path) -> list[str]:
         build-backend = 'hatchling.ouroboros'
         backend-path = ['src']
 
-    That is `hatchling` itself, which `tests/fixtures/locks/*-subdirectory.lock`
+    That is `hatchling` itself, which `tests/python/fixtures/locks/*-subdirectory.lock`
     both name. The paths are relative to the directory that holds
     `pyproject.toml`, and PEP 517 says they must stay inside it, so a path that
     leaves the project is an error here.

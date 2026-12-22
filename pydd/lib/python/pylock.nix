@@ -41,7 +41,8 @@
     What an editable install of a local project points at.
 
     The default is a variable, so one environment serves every checkout, and
-    `shell` sets it. A literal path makes an environment for that one tree.
+    your shell sets it to the checkout. A literal path makes an environment for
+    that one tree.
   */
   editableRoot ? "$PYDD_EDITABLE_ROOT",
   /**

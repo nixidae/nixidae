@@ -60,6 +60,10 @@ build. The first `nix develop` after a change of the lock can fail with
 `cannot operate on output 'out' of the unbuilt derivation`. Run it again
 (nixidae/nixidae#2035).
 
+`nix build` leaves a link `result` in the project, and the editable install
+then fails to build. Remove the link first, or build with `--no-link`
+(nixidae/nixidae#2079).
+
 ## A stale lock
 
 The planner compares `uv.lock` with `pyproject.toml`, and stops on a

@@ -3,7 +3,7 @@
 [npm projects](guides/npm.md) is the guide. This page says how the planner
 works.
 
-The npm lane plans a project from its `package-lock.json`. Like the Rust
+The npm lane plans a project from its lock, here `package-lock.json`. Like the Rust
 lane, it uses only `pydd.core` and the root wrapper `lib/core/root.nix`.
 
     root = pydd.node.npm { project = ./.; };
@@ -56,7 +56,7 @@ which a fixed-output fetch takes as it is.
 | bun | in the lock | in the lock | in the lock | those that `trustedDependencies` names |
 | pnpm 9 to 11 | a graph; the reader places it | only "has programs" | in the lock | those that `allowBuilds` or `onlyBuiltDependencies` names |
 | Yarn v1 | a graph; the reader places it | not recorded | not recorded | not recorded |
-| Yarn 2+ | a graph; the reader places it | in the lock | in the lock | in the integrity file |
+| Yarn 4 | a graph; the reader places it | in the lock | in the lock | in the integrity file |
 
 **The reader places a graph as npm does.** Each version goes to the top
 `node_modules`, unless another version of that name is visible from its
@@ -80,7 +80,8 @@ built-in list of packages that it trusts. pydd does not copy that list.
 platform, installs for the build. The result omits them as development
 dependencies, or keeps them all.
 
-**Yarn 2 and newer need an integrity file.** Their `checksum` is the hash
+**Yarn 4 needs an integrity file.** pydd reads its lock versions 8 and 10, and
+refuses the locks of Yarn 2 and 3. Their `checksum` is the hash
 of Yarn's own zip of the package, not of the tarball, so Nix cannot check
 a fetch against it. `pydd-yarn-integrity` (`packages.yarn-integrity`)
 reads the lock and writes `yarn-integrity.json`: the npm `integrity` of
@@ -89,7 +90,7 @@ an install script. Run it at each change of the lock; it fetches only the
 versions that the file lacks. `yarnIntegrity` names a file outside the
 project. A version with no line in the file fails the plan.
 
-The Yarn 2+ reader applies the project's `resolutions` as Yarn does: the
+The Yarn 4 reader applies the project's `resolutions` as Yarn does: the
 first entry whose names and ranges match rewrites the range. It applies
 a project patch (`patch:...#~/.yarn/patches/...`) as pnpm's. It leaves out
 Yarn's own patches (`optional!builtin<compat/...>`): they add Plug'n'Play
@@ -97,7 +98,7 @@ support, which a `node_modules` tree does not use. It runs the install
 script of each version that has one, as Yarn does, unless `enableScripts:
 false` or `dependenciesMeta.<name>.built: false` says otherwise.
 
-**Peers place as Yarn places them.** A Yarn 2+ lock names peers and does
+**Peers place as Yarn places them.** A Yarn 4 lock names peers and does
 not resolve them. The reader gives a package one version for each set of
 peers that its dependents provide, and puts it where each peer resolves
 to the version that its dependent provides. Two such versions share one
@@ -172,7 +173,7 @@ the cycle in the message. npm runs them in an order of its own choice.
 | --- | --- |
 | `https://...` with `integrity` | a fixed-output fetch of the tarball |
 | `git+ssh://git@github.com/...#<commit>`, GitLab, sourcehut | a fixed-output fetch of the commit's archive, unpacked |
-| a path in the project, `file:...` | the project's own file |
+| a path in the project, `file:...` | a node that copies the file out of the project |
 | a workspace member, with `link: true` | a link in the root, to the member |
 
 **A git dependency needs its hash.** The lock names the commit and no
@@ -236,7 +237,8 @@ A program's `#!/usr/bin/env node` becomes the path of Node, as stdenv's
 
 ## The modes
 
-Each project of `tests/node` gives one result in five modes:
+Each project of `tests/node` with npm's lock gives one result in five modes,
+and each other one in four, without `out`:
 `nix run --file . internal.test-node`.
 
 | mode | Nix | writes through |
@@ -244,7 +246,7 @@ Each project of `tests/node` gives one result in five modes:
 | `cli` | master, `builder-rpc-v0` | `nix derivation add` |
 | `huggorm` | master, `builder-rpc-v0` | huggorm |
 | `drv` | master, `builder-rpc-v0` | `pydd-drv` |
-| `recursive` | 2.35, recursive-nix | `nix derivation add`, root to `$out` |
+| `recursive` | 2.35, recursive-nix | `nix derivation add`, root to `$out`; `lib.recursive` uses `pydd-drv` |
 | `out` | 2.35, no socket | the host makes every node; the planner writes the root to `$out` |
 
 ## `out`: the host makes the graph
@@ -292,6 +294,7 @@ the derivation.
 - A git dependency outside GitHub, GitLab and sourcehut, and one with a
   `prepare` script. The planner and the node refuse them by name.
 - `npm test` as `root.tests`.
-- Yarn 2+ protocols other than `npm:`, `workspace:` and `patch:` of those:
+- The locks of Yarn 2 and 3.
+- Yarn 4 protocols other than `npm:`, `workspace:` and `patch:` of those:
   `link:`, `portal:`, `file:`, git and URLs. The reader refuses them by name.
 - `out` for pnpm, bun and Yarn.

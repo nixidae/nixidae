@@ -26,6 +26,7 @@ $ ./result/bin/hello
 ```console
 $ nix build --file . tests
 $ ls result
+bin
 hello-0.1.0-test-hello-run.log
 ```
 

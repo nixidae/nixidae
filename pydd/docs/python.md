@@ -12,6 +12,7 @@ read on 2026-10-19, and the code that the row names.
 | --- | --- |
 | covered | pydd implements it, and a test or fixture shows it |
 | delegated | `packaging` or `pypa/installer`, the reference implementations, do it |
+| not needed | the lock file answers it |
 | refused | pydd stops with a message that names the gap |
 | wrong | pydd builds something, and the result is not what the standard says |
 | missing | pydd does not read it, and says nothing |
@@ -59,7 +60,7 @@ time on another machine. Each one has an issue.
 | `.data/purelib`, `.data/platlib` | delegated | `pypa/installer` |
 | `.data/data` and `.data/headers` | covered, nixidae/nixidae#841 | `pypa/installer` writes them under the node's prefix (`share/`, `include/`), and `make-venv.py` merges the whole prefix. `projects/wheel-features` |
 | +x on a script that a Windows build wrote | covered | the spec has a Unix installer add it, and `pypa/installer` does not. `make-venv.py:link_script` adds it. `projects/wheel-features` |
-| Shebang rewrite into the environment | covered | `make-venv.py:link_script` |
+| Shebang rewrite into the environment | covered; wrong on PyPy, nixidae/nixidae#2080 | `make-venv.py:link_script`. It rewrites an interpreter whose name starts with `python`, and PyPy's is `pypy3.11`, so a program there cannot import the environment |
 | The `/bin/sh` trampoline for a long interpreter path | missing | `is_python_shebang` reads the first line only, so a trampoline keeps the store interpreter. A store path is short, so this is a trap, not a fault today |
 | PEP 420 namespace packages across distributions | covered | `make-venv.py:link_tree` merges directories. `projects/wheel-features` |
 | `.pth` files | covered | linked into `site-packages`; `build-local.py` rewrites an editable one. `projects/wheel-features` runs an `import` line |
@@ -75,7 +76,7 @@ time on another machine. Each one has an issue.
 | `poetry.lock` 2.1 | covered | `_poetrylock.py`, `poetry.nix` |
 | PEP 751 `pylock.toml` | covered, nixidae/nixidae#848 | `pylock.nix` and `_pylock.py`; needs `parse-toml-timestamps`. One file is one selection, a backend comes from pydd's lock because uv's export records no edges, and no freshness check runs. `projects/pylock-pure-app`, `pylock-workspace` |
 | PEP 723 inline script metadata | covered, nixidae/nixidae#849 | `script.nix` and `_script.py` build the environment from `<script>.lock` and install the script as `bin/<name>`. The block's `dependencies` must match the lock's `[manifest] requirements`. Registry packages only: a git or path source fails by name. `projects/script-app` |
-| PEP 625 source distribution names | delegated | `packaging` parses the file name |
+| PEP 625 source distribution names | not needed | the lock gives the name and the version of each file |
 
 ## Overrides: a package that is broken upstream
 
@@ -94,8 +95,7 @@ package of nixpkgs. Two more keys change the resolution, nixidae/nixidae#850:
 
 `projects/script-edges` uses both.
 
-## What comes next
+## What is open
 
-Each `wrong` and `missing` row has an issue under `source: pydd`. The order of
-work is the cost of the fault to a real project: `.data` first, then the ABI
-flags, then glibc.
+One row is `wrong`: the shebang of a program on PyPy (nixidae/nixidae#2080).
+One is `missing`: the `/bin/sh` trampoline.

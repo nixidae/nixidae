@@ -1,672 +1,157 @@
 # The uv projects that pydd's tests build
 
-Each project here comes from `uv` itself, and not from a hand-written file.
-`lib/python/uv.nix` reads the `uv.lock` of one project and builds the
-environment of it as a graph of derivations. They come from the ddrn lab of
-nanopynix, with the text that the lab wrote for them.
-
-**Run every check** from the top of the repository. Each one builds in the
-private store of `run`, because a check needs `builder-rpc-v0`:
+uv wrote the `uv.lock` of each project here. `default.nix` names each check
+and its arguments. A check builds the environment of one project, and runs
+what it holds.
 
 ```console
 $ nix run --file . internal.test-projects
 $ nix run --file . internal.test-projects -- pure-app git-app
-$ nix run --file . internal.run -- projects.pure-app
+$ nix run --file . internal.run -- projects.cli.pure-app
 ```
 
-`default.nix` here names each check and its arguments.
+Run them from `pydd/`. The first command builds every check in nine modes, and
+compares the environments. Each one builds in a private store, so the Nix of
+your machine does not matter.
 
-**Use the `uv` of the pinned nixpkgs**, so every reader gets the same `uv`.
-Each command below writes `nix run --file . internal.pkgs.uv --` from the top of
-the repository.
+## The projects
 
-## Edit a `pyproject.toml`, and run `uv lock` again
+| project | what it covers |
+| --- | --- |
+| `pure-app` | a virtual root, and wheels that are all pure Python |
+| `packaged-app` | a project that hatchling builds, and `mdurl` from its sdist |
+| `workspace` | one lock, a virtual root and two members |
+| `binary-app` | a wheel with compiled code, `pyzmq`, from the index and from nixpkgs |
+| `git-app` | a dependency in a subdirectory of a git repository |
+| `vendored-app` | a wheel and an sdist that the project names by path |
+| `local-index` | a registry that is a directory of the project |
+| `native-app` | two sdists that need a compiler, `psutil` and `cffi` |
+| `numpy-sdist`, `zmq-sdist` | sdists that link libraries of nixpkgs |
+| `script-app` | a PEP 723 script, also with changed dependencies |
+| `wheel-features` | the corners of the wheel format |
+| `abi-probe`, `platform-probe`, `hook-probe` | which wheel a target takes, and what a backend asks for |
 
-**The build refuses a lock file that a project has grown past.** `uv.nix` puts
-the `pyproject.toml` of each member of the workspace into the store, and the
-planner compares each one with the `[package.metadata]` that `uv.lock`
-recorded. A dependency that one file states and the other does not stops the
-build:
+## Change a project
 
+**The build refuses a lock that a project has grown past.** So run `uv lock`
+in the directory of the project after each edit of its `pyproject.toml`.
+[Facts](../../docs/facts.md) says what the comparison covers.
+
+Use the uv of the pinned nixpkgs, and an interpreter of nixpkgs. uv downloads
+a CPython for a generic Linux by default, and NixOS refuses to start it:
+
+```console
+$ py=$(nix build --file . internal.pkgs.python313 --no-link --print-out-paths)
+$ export UV_PYTHON_DOWNLOADS=never UV_PYTHON="$py/bin/python3.13"
+$ nix run --file . internal.pkgs.uv -- lock --project tests/projects/pure-app
 ```
-pydd.python._uvlock.LockError: uv.lock is stale: 'pure-app' declares different
-dependencies than the lock file resolved. pyproject.toml adds
-['typing-extensions']. Run `uv lock` and build again.
-```
 
-Run `uv lock` in the directory of the project, and build again.
-`docs/facts.md` gives what the comparison covers, and the one edit
-that it lets through.
-
-**`pure-app` and `workspace` also hold a `pylock.toml`**, which
-`pylock-pure-app` and `pylock-workspace` build. PEP 751 records no
-declaration, so nothing refuses a stale export: export it again after each
-`uv lock`.
+`pure-app` and `workspace` also hold a `pylock.toml`. It records no
+declaration, so nothing refuses a stale one. Export it again after each
+`uv lock`:
 
 ```console
 $ uv export --format pylock.toml --frozen --all-packages -o pylock.toml
 ```
 
-## Two settings that this machine needs
+Lock `script-app` with `uv lock --script hello.py`.
 
-`uv` downloads its own CPython by default, and that interpreter is a
-dynamically linked executable for a generic Linux. NixOS refuses to start it.
-So name an interpreter of nixpkgs, and stop the download:
+**`.python-version` says 3.13, and the checks plan for 3.14**, the
+`pkgs.python3` of the pinned nixpkgs. The lock says `requires-python =
+">=3.13"`, and 3.14 satisfies it.
 
-```console
-$ py=$(nix build --file . internal.pkgs.python313 --no-link --print-out-paths)
-$ export UV_PYTHON_DOWNLOADS=never UV_PYTHON="$py/bin/python3.13"
-```
+## The `build` group
 
-## What a project declares for `uv.nix`
+Several projects hold their build backend and `installer` in a dependency
+group `build`. No lock records a build backend, so a group is how a project
+pins one. The checks do not select the group, so its packages stay out of the
+environment.
 
-**`[tool.pydd]` holds one key for each decision that `uv.lock` does not
-record and that the project answers the same way every time.** `[tool.uv]
-no-binary-package` is the model: uv keeps a setting of the project in
-`pyproject.toml`, and `uv.nix` reads it there rather than take the same
-decision twice.
+A project does not need the group for a common backend. pydd's own lock
+(`lib/python/build-systems`) has the installer and the backends that a
+project's lock lacks. The project's lock wins.
 
-```toml
-[tool.pydd]
-from-sdist = ["ws-core"]
+## Notes on single projects
 
-[tool.pydd.build-tools]
-psutil = ["stdenv.cc"]
+### `packaged-app`
 
-[tool.pydd.from-nixpkgs]
-pyzmq = "python3Packages.pyzmq"
-```
-
-| key | what it decides |
-| --- | --- |
-| `build-tools` | what one package needs to build. `native-app` below uses it |
-| `from-nixpkgs` | which package nixpkgs supplies rather than the index |
-| `from-sdist` | which member ships an archive rather than a redirect |
-
-Each value of the first two tables names an attribute of nixpkgs, and a dot
-walks into it. The argument of `uv.nix` with the same name overrides the
-table, so a build takes a different decision without an edit of the project.
-
-**Only `native-app` declares anything**, because two tests build the same
-project both ways and a declaration would decide for both.
-
-## `pure-app`
-
-The first project. Every artefact of it is a pure Python wheel, so no node of
-the graph runs `auto-patchelf`, and the dependency chain has three levels:
-`pure-app` -> `rich` -> `markdown-it-py` -> `mdurl`.
-
-```console
-$ nix run --file . internal.pkgs.uv -- init --app --no-package --name pure-app \
-    --python 3.13 --no-workspace --vcs none pure-app
-$ cd pure-app
-$ nix run --file . internal.pkgs.uv -- add --no-sync rich
-$ nix run --file . internal.pkgs.uv -- add --no-sync --group build installer
-```
-
-Three parts of those commands matter:
-
-- **`--no-package` makes the root virtual.** `uv.lock` writes
-  `source = { virtual = "." }` for it, so the project takes part in the
-  resolution and no node of the graph builds it. The environment is the closure
-  of the dependencies.
-- **`--group build` pins the wheel installer.** Every graph installs its wheels
-  with `pypa/installer`, and that is a tool of this build system and not a
-  dependency of the project. PEP 735 dependency groups are what uv offers for
-  exactly that, so one lock file pins the whole build. The selection does not
-  enable the group, so `installer` never enters the environment.
-- **`--no-sync` writes the lock file and creates no `.venv`.** The graph is the
-  environment here, so there is nothing to sync.
-
-**`.python-version` says 3.13, and the graph plans for `pkgs.python3`, which is
-3.14.** That is not a mistake, and it is a small proof: `uv.lock` says
-`requires-python = ">=3.13"`, the planner checks the target against that
-specifier, and 3.14 satisfies it. A lock file that pinned `==3.13.*` would make
-the planner refuse this target, with the message that
-`pydd.python._uvlock.Lock.check_environment` writes.
-
-## `packaged-app`
-
-The second project. It installs itself, `hatchling` builds it, and one of its
-dependencies builds from a source distribution.
-
-```console
-$ nix run --file . internal.pkgs.uv -- init --lib --package --build-backend hatch \
-    --name packaged-app --python 3.13 --no-workspace --vcs none packaged-app
-$ cd packaged-app
-$ nix run --file . internal.pkgs.uv -- add --no-sync rich
-$ nix run --file . internal.pkgs.uv -- add --no-sync --group build \
-    hatchling installer flit-core
-```
-
-Then a hand edit to `pyproject.toml`, which `uv` has no command for:
-
-```toml
-[tool.uv]
-no-binary-package = ["mdurl"]
-```
-
-### Why the `build` group holds three packages
-
-**`uv.lock` records no build system.** The `[build-system]` table of the
-project is not in it, and neither is the build system of any source
-distribution that the lock file names. A backend therefore reaches the graph
-only as an ordinary package, and a dependency group is what puts one there.
-One entry is needed for each backend that any build of this project reaches:
-
-| package | what needs it |
-| --- | --- |
-| `hatchling` | the `[build-system]` of this project |
-| `flit-core` | the `[build-system]` inside the `mdurl` source distribution |
-| `installer` | every node of the graph, to install a wheel |
-
-`pydd.python.build_requirements` walks the edges of the lock file from each of
-those names, so the group pins the top of each closure and the lock file gives
-the rest. `hatchling` alone expands to six packages.
-
-**`hatchling` needs `editables` for a PEP 660 build, and asks for it through
-its hook.** `get_requires_for_build_editable` answers `editables~=0.3`, and
-pydd's own lock of build systems holds it, so this project names it nowhere.
-`docs/facts.md` names the line of hatchling, under "A backend can ask for
-more, and only when it is built".
-
-### The same project, shipped rather than linked
-
-`uv sync` installs a member as a PEP 660 editable, and that is what every
-paragraph above describes. `uv build` writes the other form: a source
-distribution, which is the file that an index serves and the only form that
-reaches a user who does not have the tree.
-
-```console
-$ nix run --file . internal.pkgs.uv -- build --sdist
-Successfully built dist/packaged_app-0.1.0.tar.gz
-```
-
-`fromSdist` of `uv.nix` names each member to install that way, and
-`check-sdist.nix` builds this project with it. Two PEP 517 hooks then run as
-two nodes of one graph:
+`check-packaged.nix` installs the project as an editable, as `uv sync` does.
+`check-sdist.nix` installs it from its own source distribution, which `uv
+build` writes and an index serves. That takes two nodes:
 
 | node | hook | output |
 | --- | --- | --- |
 | `packaged-app-sdist` | `build_sdist` over the tree | `packaged_app-0.1.0.tar.gz` |
 | `packaged-app-from-sdist` | `build_wheel` over that archive | a wheel, installed |
 
-**The second node is of the same kind that `mdurl` uses.** An archive that a
-node of this graph wrote and an archive that PyPI served are one thing to the
-build that reads it, so one script builds both.
+The editable reads its code from `$PYDD_EDITABLE_ROOT/src`, and follows an
+edit of the tree. The other form holds the code in the environment.
 
-The two reports of `test-projects` differ in one line, and that line is the whole
-difference between the two forms:
+### `workspace`
 
-```text
-editable   loaded from $PYDD_EDITABLE_ROOT/src/packaged_app/__init__.py
-sdist      loaded from <the environment>/lib/python3.14/site-packages/packaged_app/...
-```
+`[manifest] members` of `uv.lock` names packages, the root included.
+`[tool.uv.workspace] members` of `pyproject.toml` names directories.
+`uv.nix` reads the first list, because a selection names packages. A lock of
+one project has no `[manifest]`, and `uv.nix` takes the name of the project.
 
-The editable follows an edit of the tree, and the release does not. `test-projects`
-builds the release check twice, with two trees, and both reports name the same
-environment and the same module.
+The checks build two selections of the one lock: every member, and `ws-core`
+alone, which depends on nothing. In `workspace-core-sdist`, `ws-core` installs
+from its archive and `ws-cli` stays an editable.
 
-### The cost, stated plainly
+An editable member redirects at its own directory,
+`$PYDD_EDITABLE_ROOT/packages/ws-core/src`, and not at the top of the
+workspace.
 
-A project that only installs wheels needs one line in a dependency group. A
-project that builds anything from source needs one line for each backend that
-any of those builds reaches, and nothing checks that the list is complete until
-a build fails. `uv2nix` pays the same cost differently: `pyproject.nix` ships a
-set of build systems of its own, so the version of a backend comes from
-nixpkgs rather than from the lock file of the project.
+**The archive of a member does not hold the workspace.** `[tool.uv.sources]`
+is a table of uv, and no index reads it. So a user who installs `ws-cli` from
+an index gets `ws-core` from that index too.
 
-## `workspace`
+### `binary-app`
 
-The third project. It is a uv workspace: one lock file, one virtual root, and
-two members that install.
-
-```console
-$ nix run --file . internal.pkgs.uv -- init --app --no-package --name workspace-root \
-    --python 3.13 --no-workspace --vcs none workspace
-$ cd workspace
-$ rm main.py
-$ nix run --file . internal.pkgs.uv -- init --lib --package --build-backend hatch \
-    --name ws-core --python 3.13 --vcs none packages/ws-core
-$ nix run --file . internal.pkgs.uv -- init --lib --package --build-backend hatch \
-    --name ws-cli --python 3.13 --vcs none packages/ws-cli
-$ nix run --file . internal.pkgs.uv -- add --no-sync --package ws-cli rich ws-core
-$ nix run --file . internal.pkgs.uv -- add --no-sync --group build \
-    hatchling installer
-```
-
-`uv init` inside the workspace adds each member to
-`[tool.uv.workspace] members` of the root, and `uv add --package ws-cli ws-core`
-writes `[tool.uv.sources] ws-core = { workspace = true }`.
-
-`ws-cli` also gets a `[project.scripts]` entry, and each `src/` module is hand
-written.
-
-### Two lists of members, and they do not agree
-
-`[manifest] members` of `uv.lock` names the **packages**:
-
-```toml
-[manifest]
-members = ["workspace-root", "ws-cli", "ws-core"]
-```
-
-`[tool.uv.workspace] members` of `pyproject.toml` names the **directories**:
-`packages/ws-core` and `packages/ws-cli`. `uv.nix` reads the first list,
-because a selection names packages. uv writes `[manifest]` for a workspace
-only, so a lock file of one project holds none, and `uv.nix` falls back to the
-name of the project.
-
-### One lock file, and two environments
-
-**`uv.lock` records no selection.** So `uv.nix` takes the `select` argument,
-and `null` means every member, which is what `uv sync --all-packages` takes.
-`test-projects` builds two selections of this one lock file:
-
-| selection | what the environment holds |
-| --- | --- |
-| every member | `ws-cli`, `ws-core`, `rich`, `markdown-it-py`, `mdurl`, `pygments` |
-| `{ ws-core = [ ]; }` | `ws-core` |
-
-`ws-core` depends on nothing, so the second selection reaches no artefact of
-the index at all. The two runs share the `ws-core-editable` node, because the
-node is the same derivation in both graphs.
-
-### A member redirects at its own directory
-
-**This is the defect that the workspace found.** A PEP 660 install redirects at
-`$PYDD_EDITABLE_ROOT`, and `uv.nix` gave every local package that same value.
-That is correct for a project whose source is `.`, and wrong for a member: the
-`.pth` of `ws-core` then reads `$PYDD_EDITABLE_ROOT/src`, and the environment
-raises `ModuleNotFoundError: No module named 'ws_core'`.
-
-`uv.nix` now joins the relative directory of the lock file to the redirect, so
-the `.pth` reads `$PYDD_EDITABLE_ROOT/packages/ws-core/src`. `packaged-app`
-proves the `.` case, and its environment is the same store path as before the
-correction.
-
-### One member ships, and the other one still links
-
-`fromSdist = [ "ws-core" ]` installs one member from its own archive and leaves
-the other one editable. `test-projects` builds that against the **edited** copy of
-the workspace, and the two members then disagree about what they read:
-`ws-core` reports the tree of this repository, which reached the store through
-its archive, and `ws-cli` reads the edited copy and imports `ws_core` from the
-store.
-
-**The archive of a member carries neither the workspace nor the lock file.**
-Measured with `uv build --all-packages --sdist`:
+The lock has six `pyzmq` 27.1.0 wheels for Linux on x86-64, and none of them
+names CPython 3.14:
 
 ```text
-ws_cli-0.1.0.tar.gz
-  PKG-INFO
-  README.md
-  pyproject.toml
-  src/ws_cli/__init__.py
-  src/ws_cli/py.typed
-```
-
-`[tool.uv.sources] ws-core = { workspace = true }` is a table of uv, and no
-index reads it. So a user who takes that archive from an index sees
-`Requires-Dist: ws-core` and resolves it against PyPI. The graph does not meet
-that problem, because it resolves every member out of the one lock file, and
-this is a thing to know before a workspace member is published.
-
-## `binary-app`
-
-The fourth project. `pyzmq` ships wheels that hold compiled code, and this is
-the only project here whose graph runs `auto-patchelf`.
-
-```console
-$ nix run --file . internal.pkgs.uv -- init --app --no-package --name binary-app \
-    --python 3.13 --no-workspace --vcs none binary-app
-$ cd binary-app
-$ rm main.py
-$ nix run --file . internal.pkgs.uv -- add --no-sync pyzmq
-$ nix run --file . internal.pkgs.uv -- add --no-sync --group build installer
-```
-
-`pyproject.nix` uses `pyzmq` for the same purpose, which is why this project
-uses it too: the wheel carries a compiled extension **and** a copy of `libzmq`
-and `libsodium` beside it, in `pyzmq.libs`.
-
-### The stable ABI, which a hand-written tag set missed
-
-`pyzmq` 27.1.0 ships six wheels for Linux on x86-64, and **none of them names
-this interpreter**:
-
-```
 pyzmq-27.1.0-cp312-abi3-manylinux_2_26_x86_64.manylinux_2_28_x86_64.whl
 pyzmq-27.1.0-cp313-cp313t-manylinux_2_26_x86_64.manylinux_2_28_x86_64.whl
 pyzmq-27.1.0-cp314-cp314t-manylinux_2_26_x86_64.manylinux_2_28_x86_64.whl
 ```
 
-`cp313t` and `cp314t` are the free-threaded builds, which are a different
-interpreter. The wheel that fits is the first one, and PEP 384 is the reason: a
-`cp312-abi3` wheel runs on every CPython at or above 3.12.
+The other three are the same for musl. `cp313t` and `cp314t` are the
+free-threaded builds, another ABI. The first one fits: a `cp312-abi3` wheel
+runs on CPython 3.12 and later (PEP 384).
 
-The tag set of `_select.py` was written by hand and held `cp314-abi3` alone,
-so it matched nothing and the planner fell back to the source distribution.
-`target_tags` now calls `packaging.tags.cpython_tags`, which takes the target
-as an argument. `docs/facts.md` gives the whole finding.
+`binary-nixpkgs` builds the same project with `pyzmq` from nixpkgs. The wheel
+brings a copy of libzmq in `site-packages/pyzmq.libs`, and `auto-patchelf`
+fixes it. The package of nixpkgs links the store's own zeromq.
 
-### The same project, with `pyzmq` from nixpkgs
+### `git-app`
 
-`test-projects` builds this project twice. The second build passes an override:
+`flit_core` has its backend in its own tree: `backend-path = ["."]`, with an
+empty `requires`. The lock names a commit and no file, so `uv.nix` fetches the
+commit during evaluation, and not the tag.
 
-```console
-$ nix build --file check-binary.nix \
-    --arg fromNixpkgs '{ pyzmq = (import <nixpkgs> {}).python3Packages.pyzmq; }'
-```
+### `vendored-app` and `local-index`
 
-Both environments run the same code, and the two reports differ in one line:
+uv writes a file of this machine in two shapes. A `path` source has the path
+on the source, and the hash on the row. A registry that is a directory has
+the directory on the source, the file name on the row, and no hash. The README
+of each project shows its lock.
 
-| | the wheel of the index | `pkgs.python3Packages.pyzmq` |
-| --- | --- | --- |
-| extension | `_zmq.abi3.so` | `_zmq.cpython-314-x86_64-linux-gnu.so` |
-| links against | `site-packages/pyzmq.libs` | `zeromq`, `libsodium`, `glibc` of the store |
-| `auto-patchelf` | runs | does not run |
-| `libzmq` | 4.3.5, a copy inside the wheel | 4.3.5, the one that the store holds |
+In `local-index`, the local index is the default index, and PyPI the second.
+A `tool.uv.sources` entry that names the index makes uv write the absolute
+path of the index into the lock.
 
-**The override builds nothing during the run.** nixpkgs instantiates the
-package outside the sandbox and hands the planner the `.drv` and the output
-path, and the outer store substitutes the output from `cache.nixos.org`.
+`vendor/` and `index/` hold small files that no index serves, so they are in
+this repository.
 
-**Nothing reconciles the two versions.** nixpkgs holds `pyzmq` 27.1.0 here and
-the lock file pins 27.1.0, so they agree by luck. The planner prints both, and
-that line is the only warning there is.
+### `native-app`
 
-## `git-app`
+The project declares its tools in `[tool.pydd.build-tools]`: a compiler for
+`psutil`, and also `pkg-config` and `libffi` for `cffi`. A node runs no setup
+hook, so the entry names `libffi.dev` for the header and `libffi` for the
+library. [`cffi` builds without `pkg-config`](../../docs/facts.md#fact-pkg-config)
+too.
 
-The fifth project. Its one dependency comes from a git repository, and from a
-subdirectory of that repository.
-
-```console
-$ nix run --file . internal.pkgs.uv -- init --app --no-package --name git-app \
-    --python 3.13 --no-workspace --vcs none git-app
-$ cd git-app
-$ rm main.py
-$ nix run --file . internal.pkgs.uv -- add --no-sync \
-    "flit-core @ git+https://github.com/pypa/flit@3.12.0#subdirectory=flit_core"
-$ nix run --file . internal.pkgs.uv -- add --no-sync --group build installer
-```
-
-`main.py` goes, for the reason that `binary-app` drops its own: this project
-imports a package that only the graph installs, so the import belongs in
-`../check-git.nix` and not in a file that the type checker of the repository
-reads.
-
-uv writes the whole reference as one string, and it resolves the tag to a
-commit:
-
-```toml
-[[package]]
-name = "flit-core"
-version = "3.12.0"
-source = { git = "https://github.com/pypa/flit?subdirectory=flit_core&rev=3.12.0#1c8141722066ffe1497e511982feeea0f091ddb6" }
-```
-
-**That entry names no file, and this is the whole point.** Every other package
-of every project here gives a `wheels` table, an `sdist` table or both, and
-`uv.nix` makes one `pkgs.fetchurl` for each row. This one gives neither, so the
-menu holds nothing to download. The environment can hold `flit_core` only
-because `uv.nix` fetched the repository and the graph ran one PEP 517
-`build_wheel` call over the `flit_core` directory of the checkout.
-
-Three things follow from the entry above, and `../check-git.nix` reports each
-one:
-
-1. **The fetch happens during the evaluation, and it is the one input of this
-   lab that is not lazy.** A commit identifies a tree and is not a hash of one,
-   so there is no fixed-output derivation to instantiate.
-   `docs/facts.md` gives the cost, and the one line of `uv.lock` that
-   would remove it.
-2. **The install holds the code.** A git checkout is not a tree that the user
-   edits, so nothing redirects to it. The report names a module inside the
-   environment, and the editable projects above name one under
-   `$PYDD_EDITABLE_ROOT`.
-3. **`uv.nix` fetches the commit, and not the tag.** The query of the reference
-   says `rev=3.12.0`, and the fragment says `1c814172…`. A tag moves and a
-   commit does not, so `../uv-git.nix` drops the name that the user gave.
-
-### `flit_core` carries its own backend, and that is why it is here
-
-```toml
-[build-system]
-requires = []
-build-backend = "flit_core.buildapi"
-backend-path = ["."]
-```
-
-PEP 517 calls that an in-tree backend. `requires` is empty and honest:
-`flit_core` declares `dependencies = []`, so nothing has to be resolved and
-nothing has to be installed before this build. `scripts/build-local.py` reads
-`backend-path` out of the checkout and puts it first on the path.
-
-**`hatchling` has the same shape and does not build here**, which is why this
-project uses `flit_core` instead. `pypa/hatch` holds `hatchling` in `backend`,
-and its `[build-system]` also says `requires = []` with an in-tree backend. But
-that backend is `hatchling.ouroboros`, which reads the real list out of its own
-`pyproject.toml` and returns it from `get_requires_for_build_wheel`. pydd calls
-that hook, but no fixture builds this case, so `git-app` keeps `flit_core`.
-
-`tests/python/fixtures/locks/git-subdirectory.lock` and `url-subdirectory.lock`
-still name `hatchling`, because uv wrote them and they are the record of the
-shape. `../check-git.nix` builds the environment of this lock file.
-
-## `vendored-app`
-
-The sixth project. Both dependencies are files of `vendor/`, and no index
-serves either one.
-
-```console
-$ nix run --file . internal.pkgs.uv -- init --app --no-package --name vendored-app \
-    --python 3.13 --no-workspace --vcs none vendored-app
-$ cd vendored-app
-$ rm main.py
-$ mkdir vendor
-$ # write vendor/vendored-1.0.0-py3-none-any.whl and vendor/archived-1.0.0.tar.gz
-$ nix run --file . internal.pkgs.uv -- add --no-sync \
-    vendor/vendored-1.0.0-py3-none-any.whl vendor/archived-1.0.0.tar.gz
-$ nix run --file . internal.pkgs.uv -- add --no-sync --group build installer "flit-core>=3.11,<4"
-```
-
-`main.py` goes, for the reason that `git-app` drops its own. `flit-core` joins
-the `build` group because the archive builds through `flit_core.buildapi`, and
-the selection enables no group, so that backend stays out of the environment.
-
-uv puts the location on the source, and writes the two shapes that the kind
-takes:
-
-```toml
-[[package]]
-name = "archived"
-version = "1.0.0"
-source = { path = "vendor/archived-1.0.0.tar.gz" }
-sdist = { hash = "sha256:9207336232d4501be209c97c00472b0e34f1ef720b231274743ca2b9d21a76b2" }
-
-[[package]]
-name = "vendored"
-version = "1.0.0"
-source = { path = "vendor/vendored-1.0.0-py3-none-any.whl" }
-wheels = [
-    { filename = "vendored-1.0.0-py3-none-any.whl", hash = "sha256:73535645a05f874809b1654dba489ab0f5726e32b341e60be40e9526d3dc59f2" },
-]
-```
-
-**Neither artefact carries an address, and that is the whole point.** Every
-package of an index gives a `url` on each row, and `uv.nix` makes one
-`pkgs.fetchurl` for it. Here the wheel row gives the file name and the hash,
-and the `sdist` table gives the hash alone. So `uv.nix` joins the path of the
-source to this directory and calls `builtins.path`, which copies the file into
-the store with no fetch.
-
-Three things follow, and `../check-vendored.nix` reports each one:
-
-1. **The wheel installs, and the archive builds.** One file needs no build, and
-   the other runs one PEP 517 `build_wheel` call through `flit_core.buildapi`.
-   The two are the two routes that an artefact of an index already takes.
-2. **Both modules import from inside the environment.** A `path` source is not
-   a tree that the user edits, so nothing redirects to it, and the report names
-   a module under the store path of the environment.
-3. **`flit_core` is not in the environment.** It builds `archived`, and the
-   graph installs it into that build alone.
-
-The two files of `vendor/` are in this repository, because a lock file that
-names a path needs that path to exist. Both are small.
-`../check-vendored.nix` builds the environment of this lock file.
-
-## `local-index`
-
-The seventh project. Its registry is a directory of the project, and `uv`
-resolves both dependencies out of it.
-
-```console
-$ nix run --file . internal.pkgs.uv -- init --app --no-package --name local-index \
-    --python 3.13 --no-workspace --vcs none local-index
-$ cd local-index
-$ rm main.py
-$ mkdir index
-$ # write index/stocked-1.0.0-py3-none-any.whl and index/crated-1.0.0.tar.gz
-$ # add the two index tables below to pyproject.toml
-$ nix run --file . internal.pkgs.uv -- add --no-sync stocked crated
-$ nix run --file . internal.pkgs.uv -- add --no-sync --group build installer "flit-core>=3.11,<4"
-```
-
-```toml
-[[tool.uv.index]]
-name = "local"
-url = "index"
-format = "flat"
-default = true
-
-[[tool.uv.index]]
-name = "pypi"
-url = "https://pypi.org/simple"
-```
-
-**`default = true` is what keeps the lock file portable.** A `tool.uv.sources`
-entry that names the index by name makes uv write the absolute path of the
-index into `[package.metadata]`, and that path is the machine that ran the
-command. The local index as the default writes no such key, and the second
-table keeps PyPI available for the `build` group.
-
-uv puts the directory of the registry on the source and the name of the file on
-the row:
-
-```toml
-[[package]]
-name = "crated"
-version = "1.0.0"
-source = { registry = "index" }
-sdist = { path = "crated-1.0.0.tar.gz" }
-
-[[package]]
-name = "stocked"
-version = "1.0.0"
-source = { registry = "index" }
-wheels = [
-    { path = "stocked-1.0.0-py3-none-any.whl" },
-]
-```
-
-**The location has three parts, and this is what the project proves.** uv joins
-the root of the workspace, the path of the registry and the path of the row. A
-reader that joined the row to the project would look for
-`crated-1.0.0.tar.gz` at the top of this directory, where there is no such
-file. `docs/facts.md` names the two lines of uv that join the three.
-
-Neither row carries a hash, because a flat registry of a directory serves the
-file itself. That costs nothing: `uv.nix` copies the file with `builtins.path`.
-
-`../check-index.nix` builds the environment of this lock file and reports
-what it holds.
-
-## `native-app`
-
-The eighth project, and the one that needs a compiler. `psutil` and `cffi` both
-build from their source distribution, so a node of the graph runs `gcc`.
-
-```console
-$ nix run --file . internal.pkgs.uv -- init --app --no-package --name native-app \
-    --python 3.13 --no-workspace --vcs none native-app
-$ cd native-app
-$ rm main.py
-$ nix run --file . internal.pkgs.uv -- add --no-sync psutil cffi
-$ nix run --file . internal.pkgs.uv -- add --no-sync --group build installer setuptools
-```
-
-Then `tool.uv.no-binary-package` names both, so the planner takes the source
-distribution of each and not the wheel that PyPI serves:
-
-```toml
-[tool.uv]
-no-binary-package = ["cffi", "psutil"]
-```
-
-**`setuptools` is in the `build` group for the reason that `installer` is.** The
-backend of both distributions is `setuptools`, and no lock file records the
-build system of a package. The planner resolves the backend out of the same
-menu, so `setuptools` has to be a package of this lock file.
-
-### What each package needs, and where the project says it
-
-**The project declares its build tools, beside `[tool.uv]`:**
-
-```toml
-[tool.pydd.build-tools]
-psutil = ["stdenv.cc"]
-cffi = ["stdenv.cc", "pkg-config", "libffi.dev", "libffi"]
-```
-
-Each value names an attribute of nixpkgs, and a dot walks into it. So
-`../check-native.nix` names no build tool, and one file describes the whole
-project. The `buildTools` argument of `../uv.nix` writes the same thing in
-Nix, and it replaces the entry of each package that it names.
-
-The two entries differ:
-
-| package | tools | why |
-| --- | --- | --- |
-| `psutil` | `stdenv.cc` | it holds C code and links nothing outside the interpreter |
-| `cffi` | `stdenv.cc`, `pkg-config`, `libffi.dev`, `libffi` | it reads `ffi.h` and links `libffi` |
-
-**Name each output that the build reads.** A node of the graph runs no
-`stdenv`, so no setup hook follows `.dev`: `libffi.dev` holds the header and
-`libffi` holds the library, and the build needs both.
-
-**`pkg-config` is not necessary here, and the entry is honest about that.**
-`cffi` asks `pkg-config` first and falls back to `CPPFLAGS` and `LDFLAGS`, so
-the build succeeds with no `pkg-config` at all.
-`docs/facts.md` records that measurement.
-
-## `script-app`
-
-A PEP 723 script. `hello.py` declares `rich` in its `# /// script` block, and
-uv pins that in `hello.py.lock`:
-
-```console
-$ cd script-app
-$ nix run --file ../../.. pkgs.uv -- lock --script hello.py
-```
-
-`pydd.python.script` builds the environment and installs the script as
-`bin/hello`, run by the environment's interpreter. The planner compares the
-block's `dependencies` with `[manifest] requirements` of the lock, and refuses
-a lock that the block has outgrown: lock the script again after an edit.
-
-`script-edges` builds the same script with two overrides. `rich` drops
-`markdown-it-py` and `pygments` and adds `mdurl`, so the environment holds
-`rich` and `mdurl` only. `mdurl` installs from a copy of its wheel that
-`scripts/mark-wheel.py` marks with one module, and the check imports it.
-`script-edges-url` gives `mdurl` as `{ url, hash }` of its sdist instead, so
-the replacement builds from source.
-
-## The two distributions that a project vendors
-
-`vendored-app/vendor` and `local-index/index` hold four small files, and no
-index serves any of them. Two scripts of the ddrn lab, `mk-wheel.py` and
-`mk-sdist.py`, wrote all four from a source tree of one module. pydd does not
-hold those scripts. They wrote the same bytes every time: a zip carries an
-mtime for each member, and a tar carries the owner as well, so each script
-fixed both.
+`native-host` builds the same project, with `psutil` from a function of
+`builders`.

@@ -10,8 +10,8 @@ started](getting-started.md#choose-a-mode) says which. `lib` has `cli`,
 and only the tests build them.
 
 **Modes that build a source node the same way give the same environment,
-and a test proves it.** `nix run --file . internal.test-projects` builds each of the
-19 test projects in every mode, in two groups. It fails when two modes of a
+and a test proves it.** `nix run --file . internal.test-projects` builds each
+test project in every mode, in two groups. It fails when two modes of a
 group give different store paths for one environment.
 
 - **The plain group:** `cli`, `huggorm`, `drv`, `recursive`,
@@ -23,7 +23,6 @@ group give different store paths for one environment.
 
 ## The levels of restriction
 
-**This repository exists to show what a planner can do at each level.**
 From the most restricted to the least:
 
 | level | Nix | a planner may | modes |
@@ -94,6 +93,10 @@ every other node before the planner runs.
 | `recursive-nixpkgs` | 2.35, recursive-nix | `nix` | `graph.nix`, in `nix eval` | stdenv, from nixpkgs in the planner |
 | `out` | 2.35, `$out` | huggorm | `pydd.modes.render`, in Python | pydd's scripts |
 | `out-stdenv` | 2.35, `$out` | huggorm | `pydd.modes.render`, in Python | stdenv, as data |
+
+The table gives the modes as the tests build them. **`lib.recursive` writes
+through `pydd-drv`**, and not through `nix`. Both write the same derivations,
+and the planner carries less.
 
 **`recursive-eval` is what EnsurePath buys.** A stock `nix eval` in the
 planner evaluates `graph.nix` over `lib/modes/nix-eval.nix`, which attaches
@@ -167,8 +170,11 @@ which of them the root names. Three things make that work:
    root names, and no other one.
 2. **A node that only a build can shape gets a planner of its own.** The
    backend of an sdist is declared inside the archive, and no evaluation
-   has read the archive. The host makes one planner per sdist, one per
-   local project, and one for the environment under an application. Each
+   has read the archive. The host makes two planners for each sdist and for
+   each local project, as in every mode: one submits the build backend, and
+   the other [asks the backend's hook](facts.md#fact-backend-hooks) and
+   submits the build. In `out` it also makes one for the environment under an
+   application. Each
    writes one derivation, its node, as its own `$out`. The root names
    that node as a dynamic output (`builtins.outputOf`), a node of kind
    `planned`. So one node per package holds: each package's derivation
@@ -192,8 +198,8 @@ prepared (`sdistPlannerDepth`). `builder-rpc-v0` constructs: a planner
 writes any derivation it decides on.
 
 **The cost is on the host.** It instantiates a node for every wheel it
-might need, and a planner wherever only a build can decide. With
-`builder-rpc-v0` a planner writes what it chose, and nothing more.
+might need. With `builder-rpc-v0` the host instantiates the fetches and the
+planners, and a planner writes the nodes that it chose, and no more.
 
 **"Plan to derivations" is a third, smaller choice.** `graph.nix` says how
 a node is built. `pydd.modes.render` makes the same derivations in Python,
@@ -212,11 +218,10 @@ all the planning of one environment.
 
 **At this scale the mode decides little, except on a release with no
 socket.** A build that does nothing takes 1.4 to 2.6 s. Each mode with a
-socket, `builder-rpc-v0` or recursive-nix, is within about a second of the
-others on every project. `out` and `out-stdenv` take 6 to 12 s where a
-project has a local project under an application or a workspace, against
-about 3 s elsewhere: the host-made planner of the local project runs
-before the planner of the environment.
+socket, `builder-rpc-v0` or recursive-nix, is within two seconds of the
+others on every project. `out` and `out-stdenv` take 2 to 8 s more for an
+application, a workspace, a git source and a project built from its own
+sdist: there a host-made planner runs before the planner of the environment.
 
 **nixpkgs in the planner costs little.** Measured alone, the sdist planner
 of psutil in `native-app` takes 3.19 s in `recursive-nixpkgs`, where it
@@ -269,8 +274,9 @@ planner to that: it is pydd's convention, and the one setting.
 
 - The host makes a node for every wheel of the lock, for every platform,
   because only the planner knows which wheel it chooses.
-- An sdist, and a local project, become planners that the host made. A
-  planner reads the output of another through `builtins.outputOf`.
+- The environment under an application becomes a planner that the host made,
+  as an sdist and a local project are in every mode. A planner names the
+  output of another through `builtins.outputOf`.
 - A root that names a path the sandbox does not hold silently becomes
   another derivation. `OutWriter` and `pydd-drv graph --out` refuse such a
   root.
