@@ -23,6 +23,20 @@
           substituters = https://cache.nixos.org?priority=1 https://nixidae.cachix.org?priority=2 https://lillecarl.cachix.org?priority=3
         '';
       }
+      # Pushes what the job builds, for the readers of the getting-started page.
+      {
+        uses = "cachix/cachix-action@master";
+        "with" = {
+          authToken = "\${{ secrets.CACHIX_AUTH_TOKEN }}";
+          name = "nixidae";
+          extraPullNames = "lillecarl";
+          useDaemon = false;
+        };
+      }
+      {
+        name = "Build modiff";
+        run = "nix build --file . packages.default --no-link --print-build-logs";
+      }
       {
         name = "Run the checks";
         run = "nix build --file . --no-link --print-build-logs checks.pytest checks.lint checks.format checks.types";

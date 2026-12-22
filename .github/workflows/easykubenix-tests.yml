@@ -36,9 +36,17 @@ jobs:
         # As root, the user the daemon dials the remote as: the key is root's alone.
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
+    - uses: cachix/cachix-action@master
+      with:
+        authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+        extraPullNames: lillecarl
+        name: nixidae
+        useDaemon: false
     - name: Allow an unprivileged user namespace
       run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0; sudo sysctl -w kernel.unprivileged_userns_clone=1; unshare --user --map-root-user --mount --pid --fork --mount-proc true
       timeout-minutes: 5
+    - name: Build ekn
+      run: nix build --file . packages.ekn --no-link --print-build-logs
     - name: Build checks
       run: nix build --file ./checks.nix all --no-link --print-build-logs
     - name: Run tests

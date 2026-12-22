@@ -36,6 +36,14 @@ jobs:
         # As root, the user the daemon dials the remote as: the key is root's alone.
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
+    - uses: cachix/cachix-action@master
+      with:
+        authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+        extraPullNames: lillecarl
+        name: nixidae
+        useDaemon: false
+    - name: Build modiff
+      run: nix build --file . packages.default --no-link --print-build-logs
     - name: Run the checks
       run: nix build --file . --no-link --print-build-logs checks.pytest checks.lint checks.format checks.types
   delete-scratch-branch:
