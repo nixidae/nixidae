@@ -46,6 +46,9 @@ Note the two different `README.md` files. The one you are reading documents
 *this* repository; `profile/README.md` is the public face of the organisation.
 Editing the wrong one is the usual mistake.
 
+The issue templates set an issue type, not a label: GitHub drops a label that
+nixidae/nixidae does not have, and its labels name the project.
+
 ## Editing the profile
 
 `profile/README.md` is plain GitHub-flavoured Markdown, with two constraints
