@@ -7,8 +7,7 @@ no on-call rota, but questions are welcome and get answered.
 
 **Read the docs first.** [nixidae.org](https://nixidae.org/) holds the
 documentation of every project, each under its own name: for example
-[nixidae.org/pynix](https://nixidae.org/pynix/). A project without a page there
-documents itself in its `README.md` and under `docs/` in its repository.
+[nixidae.org/pynix](https://nixidae.org/pynix/).
 
 **Then open an issue** on [nixidae/nixidae](https://github.com/nixidae/nixidae/issues),
 the one tracker for every project. Use the *Question* template, and name the

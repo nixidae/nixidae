@@ -6,7 +6,7 @@
 # directory of every `run:` step. An action does not read that default, so a
 # relative `path` or `files` it takes gets the source's directory in front.
 #
-# Tests run only here. A source's own repository runs its Pages workflow.
+# Tests run only here. A source's own repository has no workflow.
 # nixidae/nixidae#4.
 {
   lib,
@@ -49,7 +49,7 @@ let
       step;
 
   # The remote builder goes in here, and not in each source: tests run only in
-  # this repository, and a source's own Pages workflow should not carry it.
+  # this repository.
   afterNixInstall =
     steps:
     lib.concatMap (

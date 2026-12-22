@@ -61,7 +61,7 @@ Tests, init and configuration, written as Nix modules.
 
 | Project | What it is | Code |
 | --- | --- | --- |
-| [**vivarium**](https://nixidae.org/vivarium/) | NixOS integration tests that need no KVM. Guests run as User-Mode Linux, QEMU or container processes, so a NixOS test is a derivation that passes or fails. | [vivarium](https://github.com/nixidae/vivarium) |
+| [**vivarium**](https://nixidae.org/vivarium/) | NixOS integration tests that need no KVM. Guests run as User-Mode Linux, QEMU, libkrun or container processes, so a NixOS test is a derivation that passes or fails. | [vivarium](https://github.com/nixidae/vivarium) |
 | [**dinix**](https://nixidae.org/dinix/) | dinit services from Nix modules: containers, user sessions and VM init. Supervise several processes in one container image, a user session or a VM, configured as Nix modules. | [dinix](https://github.com/nixidae/dinix) |
 | [**havsorm**](https://nixidae.org/havsorm/) | Salt states, pillar and reactors written in Nix. Salt states written in Nix and evaluated by huggorm. | [havsorm](https://github.com/nixidae/havsorm) |
 | [**ghanix**](https://nixidae.org/ghanix/) | GitHub Actions workflows as NixOS modules. Typed GitHub Actions workflows from the module system, rendered to YAML. | [ghanix](https://github.com/nixidae/ghanix) |
@@ -103,8 +103,8 @@ flowchart TD
     end
 ```
 
-`huggorm` is the foundation: everything that needs to evaluate or build
-without shelling out to the `nix` binary goes through it. `pynix` is what that
+`huggorm` is the foundation: everything that evaluates Nix without shelling out
+to the `nix` binary goes through it. `pynix` is what that
 looks like as a tool you actually type. `pynixd` is a Nix
 daemon: it has its own store and sandbox, and it schedules builds across
 machines.

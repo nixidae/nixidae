@@ -1,6 +1,6 @@
 # How the Nix code of nixidae comes together
 
-nixidae is one repository with eleven projects in it, called sources. josh
+nixidae is one repository with fourteen projects in it, called sources. josh
 exports each source to a repository of its own. So each source builds in two
 places: here, beside its siblings, and alone, from its exported repository.
 The Nix code below makes both builds give the same derivations.
@@ -23,7 +23,7 @@ nix shell --file '<nixpkgs>' graphviz --command dot -Tsvg docs/architecture/nix/
 | `nix/call-flake.nix` | Reads a flake we do not own, with our pins in place of its lock. |
 | `default.nix` | The root. Imports each source, and holds the root checks. |
 | `<source>/default.nix` | The source's own build. Takes `sources`. |
-| `<source>/nix/sources.nix` | Finds `sources` for a source that runs alone. |
+| `<source>/nix/sources.nix` | Finds `sources` for a source that runs alone. ghanix and nixvenv have none: the caller gives them nixpkgs. |
 | `<source>/flake.nix` | The public surface for flake users. Holds no logic. |
 | `<source>/flake.lock` | Names the nixidae commit the exported source builds against. |
 
@@ -34,8 +34,8 @@ input is `flake = false`, so no pin brings a lock of its own, and
 `flake.lock` stays flat. `nix/compat.nix` reads that lock for `default.nix`.
 The flake and a build from the file therefore read one lock.
 
-kr8s, containerd and flake-compatish are pins, not sources. An ignored
-checkout at `./kr8s`, `./containerd` or `./flake-compatish` replaces its pin.
+kr8s, containerd, anyio, argcomplete and flake-compatish are pins, not
+sources. An ignored checkout of one, such as `./kr8s`, replaces its pin.
 `nix/wire.nix` reads what git tracks in that checkout.
 
 ## `sources`: one directory per source and per pin
@@ -85,7 +85,8 @@ A push to `main` runs the `josh export` workflow:
    those locks; the landing steps in `CLAUDE.md` run it.
 2. `josh-export --verify` evaluates each exported tree as a flake, against
    the nixidae commit its lock names. The package `nix/members.nix` names must
-   be the same derivation as the root attribute it names.
+   be the same derivation as the root attribute it names. A source with
+   `package = null` skips this step.
 3. `josh-export --push` pushes each source's history, with its own commit
    hashes, to its repository.
 
@@ -100,7 +101,7 @@ root check that fails when the committed file differs:
 | Written | From | Command | Check |
 | --- | --- | --- | --- |
 | `.github/workflows/<source>-*.yml` | each source's `ciTestWorkflows`, through `nix/ci.nix` and ghanix | `nix run --file . ci-workflow-update` | `checks.ciWorkflows` |
-| `<source>/nix/shared/ruff*.toml` | `nix/shared/`, through `nix/shared-config.nix` | `nix run --file . shared-config-update` | `checks.sharedConfig` |
+| `<source>/nix/shared/`: the ruff rules and the Sphinx setup | `nix/shared/`, through `nix/shared-config.nix` | `nix run --file . shared-config-update` | `checks.sharedConfig` |
 | `<source>/nix/sources.nix` | `nix/shared/sources.nix.in`, through `nix/shared-config.nix` | `nix run --file . shared-config-update` | `checks.sharedConfig` |
 | the project tables of `README.md` and `dotgithub/profile/README.md` | `nix/projects.nix`, through `nix/project-tables.nix` | `nix run --file . shared-config-update` | `checks.sharedConfig` |
 
@@ -111,8 +112,8 @@ file by hand.
 
 huggorm binds Nix, so everything that links huggorm comes once for each Nix
 it supports. huggorm calls these lanes: `nix_2_34`, `nix_2_35`, `git`,
-`determinate`, and a sanitizer variant of each. pynix adds two names,
-`stable` and `latest`.
+`determinate`, and four variants of each: `-asan`, `-tsan`, `-ubsan` and
+`-nogc`. pynix adds two names, `stable` and `latest`.
 
 A source whose outputs link huggorm exposes `lanes.<lane>`, and the root
 collects them:
@@ -121,7 +122,7 @@ collects them:
 (import nixidae { }).lanes.determinate.ekn   # ekn on Determinate Nix
 ```
 
-`lanes.stable` is the same set of derivations as the top-level attributes.
+`lanes.latest` is the same set of derivations as the top-level attributes.
 nixidae/nixidae#1108 lists which sources take part, and why the others do
 not.
 
@@ -136,5 +137,3 @@ the gate and the example.
 
 - The sources take different arguments and return differently shaped
   attribute sets. nixidae/nixidae#1103 proposes one schema.
-- Each source has its own documentation build. nixidae/nixidae#1105 proposes
-  one toolchain and a nixidae site.

@@ -123,7 +123,7 @@ print(json.loads(value.to_json()))</pre></figure>
       </div>
 
       <div class="panel" id="p-test">
-        <p class="what">Guests run as User-Mode Linux, QEMU or container processes, so a NixOS test is a derivation that passes or fails.
+        <p class="what">Guests run as User-Mode Linux, QEMU, libkrun or container processes, so a NixOS test is a derivation that passes or fails.
         <a href="vivarium/getting-started.html">vivarium, getting started →</a></p>
         <div>
           <figure class="code"><figcaption>test.nix</figcaption><pre>{ pkgs, vivarium }:
@@ -172,8 +172,8 @@ vivarium.mkTest {
     <p class="eyebrow">huggorm</p>
     <h2>Nix's own C++, bound to Python</h2>
     <p class="intro">huggorm binds the Nix evaluator and store, not the CLI. So Python
-    can keep the evaluator alive, extend it and reach into it. pynix, pynixd,
-    easykubenix, pydd and vivarium all run on it.</p>
+    can keep the evaluator alive, extend it and reach into it. pynix,
+    easykubenix, nixkube, pydd and vivarium all run on it.</p>
     <div class="grid three">
       <article class="feature">
         <p class="stat">1 → 4</p>
@@ -370,7 +370,7 @@ vivarium.mkTest {
         and most of the documentation. We steer them. The work goes top-down: we
         pick the shape, the agents fill it in, and we check what comes out.</p>
         <p>Nix makes the checking cheap. The tests run as Nix builds, NixOS tests
-        run in vivarium, and CI runs the checks on every commit. A commit that an
+        run in vivarium, and CI runs the tests of every project once a day. A commit that an
         agent wrote ends with an <code>Assisted-By:</code> trailer, so
         <code>git log</code> shows which ones they are.</p>
         <p>We do not know every line by heart, and some of it is not the code we

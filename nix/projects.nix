@@ -75,7 +75,7 @@
           name = "vivarium";
           trivia = "An enclosure that holds several species. A test can hold several operating systems.";
           tagline = "NixOS integration tests that need no KVM.";
-          blurb = "Guests run as User-Mode Linux, QEMU or container processes, so a NixOS test is a derivation that passes or fails.";
+          blurb = "Guests run as User-Mode Linux, QEMU, libkrun or container processes, so a NixOS test is a derivation that passes or fails.";
         }
         {
           name = "dinix";

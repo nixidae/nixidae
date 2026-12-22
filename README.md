@@ -40,12 +40,14 @@ Each one goes to `github.com/nixidae/<directory>`, and `dotgithub` goes to
 `github.com/nixidae/.github`.
 
 `nix/members.nix` is the list. `.github/workflows/josh-export.yml` runs the
-export, through `pkgs/josh-export`. Tests run only here. An exported
-repository runs one workflow, the one that deploys its docs site.
+export, through `pkgs/josh-export`. Tests run only here, and
+`.github/workflows/pages.yml` deploys the docs site of every project from
+here. An exported repository has no workflow.
 
 An exported project builds on its own. Its `nix/sources.nix` reads the
 nixidae commit from its `flake.lock`, fetches it, and puts its own tree in
-the place of its copy there. `pkgs/lock-subtrees` writes those locks: each
+the place of its copy there. ghanix and nixvenv need neither: the caller
+gives them nixpkgs. `pkgs/lock-subtrees` writes those locks: each
 one names the commit under it, because a commit cannot name itself. So the
 locks land as a commit of their own.
 
@@ -68,7 +70,7 @@ lock names a commit with other changes after it.
     nix build --file . pydd.packages.pydd-drv
     nix-shell                       # jj and git
 
-Each project keeps its own `default.nix`, `.envrc` and dev shell. A build
+Each project keeps its own `default.nix`, and most have a dev shell. A build
 started in a project's directory gives the same derivations as one started
 here: inside this tree, the project's `nix/sources.nix` calls the root
 `nix/wire.nix`.
@@ -94,8 +96,8 @@ node. The flake and a build from the file read one lock. Move a pin with:
 **A fork for upstream is a checkout, not a project.** kr8s and containerd
 carry patches that must each stand as a pull request upstream, so they stay
 in their own repositories. A checkout of one at `./kr8s` or `./containerd`,
-which git ignores, takes the place of its pin. So does one at
-`./flake-compatish`.
+which git ignores, takes the place of its pin. So does one at `./anyio`,
+`./argcomplete` or `./flake-compatish`.
 
 ## Calling a flake, without being one
 
@@ -124,7 +126,7 @@ goes red and names which flake fell back.
 
 Each project writes its test workflows as Nix values, `ciTestWorkflows`.
 `nix/ci.nix` renders each one to `.github/workflows/<project>-<name>.yml`,
-with the project's directory as the working directory of every step.
+with the project's directory as the default working directory of a step.
 
     nix run --file . ci-workflow-update
     nix build --file . checks.ciWorkflows   # fails on drift

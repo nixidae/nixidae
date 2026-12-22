@@ -8,10 +8,7 @@ its own `SECURITY.md`.
 
 **Do not open a public issue.**
 
-Report privately through GitHub's
-[private vulnerability reporting](https://docs.github.com/en/code-security/security-advisories/guidance-on-reporting-and-writing-information-about-vulnerabilities/privately-reporting-a-security-vulnerability)
-on the affected repository (Security → Report a vulnerability), or by email to
-**nixidae@lillecarl.com**.
+Report privately by email to **nixidae@lillecarl.com**.
 
 Useful things to include:
 

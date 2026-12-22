@@ -16,7 +16,7 @@ identifies a source in four places:
 `dotgithub` is the one exception. It exports to `nixidae/.github`.
 
 josh exports each source on every push to `main`. The exported repository
-is a read-only mirror: no issues, no pull requests, one docs workflow.
+is a read-only mirror: no issues, no pull requests, no workflow.
 
 A folder boundary is not a pin boundary. Every source resolves from one
 nixidae commit, through `nix/wire.nix`. A dependency between two folders
@@ -47,8 +47,8 @@ Give a project its own folder when one of these is true:
 - **It has its own audience.** People outside nixidae use it, or will use
   it, without the other projects in the folder. Example: pytest-agent has
   no Nix knowledge and no nixidae dependency (nixidae/nixidae#347).
-- **It has its own release or docs site.** It needs its own README, Pages
-  site or version line.
+- **It has its own release or docs site.** It needs its own README, site
+  or version line.
 - **Consumers in a lower layer need it.** A shared library goes to its own
   folder when its consumers must not depend on the folder that holds it
   today. Example: ghanix is a source because nixkube wants it and has no
@@ -131,13 +131,13 @@ the old repository, so `josh-export` refuses it. Do it this way:
 1. Land or park all open work in the old folder first. jj does not follow
    renames.
 2. Rename the GitHub repository first. Git and issue URLs redirect.
-   The Pages URL moves and does not redirect.
+   The docs move to `nixidae.org/<new>/`, and the old URL does not redirect.
 3. In one commit: move the folder, change the members key and `repo`, and
    set `filter = ":rev(<=PARENT_SHA:/<old>,_:/<new>)"`. `PARENT_SHA` is the
    full SHA of the commit before the move. Update every `sources.<old>`
    and every path string. Before you push, `josh-export HEAD` must report
    the source as `ok`.
-4. Change the label, and update links to the old Pages URL.
+4. Change the label, and update links to the old docs URL.
 
 To fold a source into another source, move the folder and remove its
 members entry in one commit. A stale entry exports an empty tree as a
