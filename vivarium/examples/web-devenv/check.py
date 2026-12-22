@@ -35,6 +35,7 @@ async def test(vms: Machines) -> None:
 
     # nginx starts once the `lab` phase has put the certificate in place.
     await web.wait_for_unit("nginx")
+    await web.wait_for_port(443)
     for url, said in PAGES.items():
         ok, out = await curl(vms, url, shell)
         if not ok or out != said:

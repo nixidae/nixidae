@@ -29,7 +29,7 @@ from anyio.abc import SocketAttribute
 from dinit_client import DinitClient
 from dinit_client.protocol import ServiceState, ServiceStatus, ShutdownType, StoppedReason
 
-from . import cloud, files
+from . import cloud, files, systemd
 from .arpyc import AsyncConnection, Service, connect, listen
 from .channel import AGENT_READY, ProcessInfo, SystemState, UnitInfo
 
@@ -209,16 +209,7 @@ class Agent(Service):
         """Wait up to *timeout* for the boot to end, then say how it went."""
         if INIT is Init.DINIT:
             return await _dinit_state(timeout)
-        try:
-            state = (await _sh_thread("systemctl is-system-running --wait", timeout)).stdout.strip()
-        except TimeoutError:
-            # `--wait` returns once the boot ends, so only a boot that did
-            # not end is still `starting`.
-            state = "starting"
-        if state == "running":
-            return {"state": state, "failed": ()}
-        units = await _sh_thread("systemctl list-units --state=failed --no-legend --plain", 30)
-        return {"state": state, "failed": tuple(line.split()[0] for line in units.stdout.splitlines() if line.strip())}
+        return await systemd.system_state(timeout)
 
     async def exposed_poweroff(self) -> None:
         """Begin an orderly power-off. It returns before the guest is down."""
@@ -226,17 +217,24 @@ class Agent(Service):
             async with DinitClient.connect(DINIT_SOCKET) as client:
                 await client.shutdown(ShutdownType.POWEROFF)
             return
-        await _sh_thread("systemctl poweroff", 30)
+        await systemd.poweroff()
 
     async def exposed_unit_state(self, unit: str) -> str:
         """ActiveState of *unit*, or ``unknown`` if systemd won't say."""
         _systemd("unit_state")
-        out = (await _sh_thread(f"systemctl show --property=ActiveState -- {unit!r}", 30)).stdout
-        _, sep, state = out.strip().partition("ActiveState=")
-        return state if sep else "unknown"
+        return await systemd.unit_state(unit)
+
+    async def exposed_wait_unit(self, unit: str, timeout: float) -> str:
+        """Wait up to *timeout* until *unit* is active or failed; its ActiveState then."""
+        _systemd("wait_unit")
+        return await systemd.wait_unit(unit, timeout)
 
     async def exposed_unit_info(self, unit: str) -> dict[str, str]:
-        """Every property ``systemctl show`` reports for *unit*."""
+        """Every property ``systemctl show`` reports for *unit*.
+
+        From `systemctl` and not over D-Bus: a nixos-test script compares
+        these with the text `systemctl` gives a time, a list or a size.
+        """
         _systemd("unit_info")
         out = (await _sh_thread(f"systemctl show --no-pager -- {unit!r}", 30)).stdout
         pairs = (line.partition("=") for line in out.strip().splitlines())
@@ -245,22 +243,7 @@ class Agent(Service):
     async def exposed_list_units(self, pattern: str = "*") -> list[UnitInfo]:
         """Units matching *pattern*, one dict per systemctl column."""
         _systemd("list_units")
-        out = (await _sh_thread(f"systemctl list-units --all --no-legend -- {pattern!r}", 30)).stdout
-        units: list[UnitInfo] = []
-        for line in out.splitlines():
-            fields = line.split(maxsplit=4)
-            if len(fields) >= 4:
-                name, load, active, sub, *rest = fields
-                units.append(
-                    {
-                        "name": name,
-                        "load": load,
-                        "active": active,
-                        "sub": sub,
-                        "description": rest[0] if rest else "",
-                    }
-                )
-        return units
+        return await systemd.list_units(pattern)
 
     async def exposed_listening(self) -> list[int]:
         """Ports this guest has a TCP socket listening on.

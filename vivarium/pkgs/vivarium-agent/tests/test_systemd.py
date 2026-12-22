@@ -1,0 +1,196 @@
+"""The D-Bus client against a manager made of jeepney: a build sandbox has no
+systemd. Every guest test runs it against the real one."""
+
+from __future__ import annotations
+
+import tempfile
+from collections.abc import AsyncGenerator, Awaitable, Callable
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+import anyio
+import pytest
+from anyio.abc import SocketStream
+from jeepney.low_level import HeaderFields, Message, Parser
+from jeepney.wrappers import DBusAddress, new_error, new_method_return, new_signal
+from vivarium_agent import systemd
+
+UNIT_PATH = "/org/freedesktop/systemd1/unit/web_2eservice"
+
+
+@pytest.mark.parametrize(
+    ("given", "unit"),
+    [
+        ("web", "web.service"),
+        ("web.service", "web.service"),
+        ("multi-user.target", "multi-user.target"),
+        ("getty@tty1", "getty@tty1.service"),
+        ("dhcpcd.conf", "dhcpcd.conf.service"),
+        ("web*", "web*"),
+        ("/", "-.mount"),
+        ("/nix/.ro-store", "nix-.ro\\x2dstore.mount"),
+        ("//var//lib/", "var-lib.mount"),
+        ("/.hidden", "\\x2ehidden.mount"),
+        ("/dev/disk/by-label/å", "dev-disk-by\\x2dlabel-\\xc3\\xa5.device"),
+    ],
+)
+def test_a_name_is_the_unit_systemctl_takes_it_for(given: str, unit: str) -> None:
+    assert systemd.unit_name(given) == unit
+
+
+class FakeManager:
+    """Answers `LoadUnit`, `Get` and `ListUnitsByPatterns`; `say` changes the state with a signal."""
+
+    def __init__(self, state: str) -> None:
+        self.state = state
+        self.asked: list[str] = []
+        self.connections = 0
+        self._streams: list[SocketStream] = []
+        self._serial = 1000
+
+    async def say(self, state: str) -> None:
+        self.state = state
+        self._serial += 1
+        emitter = DBusAddress(UNIT_PATH, interface="org.freedesktop.DBus.Properties")
+        for stream in self._streams:
+            await stream.send(new_signal(emitter, "PropertiesChanged", "s", ("Unit",)).serialise(self._serial))
+
+    async def drop(self) -> None:
+        """Close every connection, as `daemon-reexec` does."""
+        for stream in self._streams:
+            await stream.aclose()
+        self._streams.clear()
+
+    def _answer(self, call: Message) -> Message:
+        member = call.header.fields[HeaderFields.member]
+        self.asked.append(member)
+        rows = [("web.service", "The web", "loaded", "failed", "failed", "", UNIT_PATH, 0, "", "/")]
+        answer: Message
+        if member == "LoadUnit" and " " in call.body[0]:
+            answer = new_error(call, "org.freedesktop.systemd1.BadName", "s", ("no such name",))
+        elif member == "LoadUnit":
+            answer = new_method_return(call, "o", (UNIT_PATH,))
+        elif member == "Get":
+            answer = new_method_return(call, "v", (("s", self.state),))
+        else:
+            answer = new_method_return(call, "a(ssssssouso)", (rows,))
+        return answer
+
+    async def serve(self, stream: SocketStream) -> None:
+        self.connections += 1
+        # The login and `BEGIN` come in one piece.
+        login = await stream.receive()
+        assert login.startswith(b"\0AUTH EXTERNAL ")
+        assert login.endswith(b"BEGIN\r\n")
+        # A signal right behind the answer, in one piece, as a booting systemd sends it.
+        self._serial += 1
+        signal = new_signal(DBusAddress(UNIT_PATH, interface="x.y"), "PropertiesChanged").serialise(self._serial)
+        await stream.send(b"OK 0123456789abcdef0123456789abcdef\r\n" + signal)
+        self._streams.append(stream)
+        parser = Parser()
+        try:
+            while True:
+                for call in parser.feed(await stream.receive()):
+                    self._serial += 1
+                    await stream.send(self._answer(call).serialise(self._serial))
+        except (anyio.EndOfStream, anyio.ClosedResourceError, anyio.BrokenResourceError):
+            if stream in self._streams:
+                self._streams.remove(stream)
+
+
+@asynccontextmanager
+async def manager(state: str) -> AsyncGenerator[tuple[FakeManager, Path]]:
+    fake = FakeManager(state)
+    # Not `tmp_path`: a socket's path is at most 107 bytes.
+    with tempfile.TemporaryDirectory() as folder:
+        socket = Path(folder) / "private"
+        async with await anyio.create_unix_listener(socket) as listener, anyio.create_task_group() as group:
+            group.start_soon(listener.serve, fake.serve, None)
+            yield fake, socket
+            group.cancel_scope.cancel()
+
+
+def run(state: str, body: Callable[[FakeManager, Path], Awaitable[None]]) -> None:
+    async def main() -> None:
+        with anyio.fail_after(10):
+            async with manager(state) as (fake, socket):
+                await body(fake, socket)
+
+    anyio.run(main)
+
+
+def test_a_wait_ends_with_the_signal_and_asks_nothing_between() -> None:
+    async def body(fake: FakeManager, socket: Path) -> None:
+        found: list[str] = []
+
+        async def wait() -> None:
+            found.append(await systemd.wait_unit("web", 5, socket))
+
+        async with anyio.create_task_group() as group:
+            group.start_soon(wait)
+            await anyio.wait_all_tasks_blocked()
+            while fake.asked.count("Get") < 1:
+                await anyio.lowlevel.checkpoint()
+            await anyio.sleep(0.2)
+            # The signal behind the login makes one read more.
+            assert fake.asked == ["LoadUnit", "Get"] * 2
+            await fake.say("activating")
+            await fake.say("active")
+        assert found == ["active"]
+
+    run("inactive", body)
+
+
+def test_a_failed_unit_ends_the_wait() -> None:
+    async def body(_: FakeManager, socket: Path) -> None:
+        assert await systemd.wait_unit("web", 5, socket) == "failed"
+
+    run("failed", body)
+
+
+def test_a_wait_past_its_timeout_says_the_last_state() -> None:
+    async def body(_: FakeManager, socket: Path) -> None:
+        assert await systemd.wait_unit("web", 0.3, socket) == "activating"
+
+    run("activating", body)
+
+
+def test_a_wait_outlives_a_daemon_reexec() -> None:
+    async def body(fake: FakeManager, socket: Path) -> None:
+        found: list[str] = []
+
+        async def wait() -> None:
+            found.append(await systemd.wait_unit("web", 5, socket))
+
+        async with anyio.create_task_group() as group:
+            group.start_soon(wait)
+            while fake.asked.count("Get") < 1:
+                await anyio.lowlevel.checkpoint()
+            await fake.drop()
+            fake.state = "active"
+        assert (found, fake.connections) == (["active"], 2)
+
+    run("inactive", body)
+
+
+def test_a_name_systemd_refuses_is_unknown() -> None:
+    async def body(_: FakeManager, socket: Path) -> None:
+        assert await systemd.unit_state("bad name", socket) == "unknown"
+        assert await systemd.wait_unit("bad name", 5, socket) == "unknown"
+
+    run("active", body)
+
+
+def test_a_degraded_boot_names_what_failed() -> None:
+    async def body(_: FakeManager, socket: Path) -> None:
+        assert await systemd.system_state(5, socket) == {"state": "degraded", "failed": ("web.service",)}
+        [unit] = await systemd.list_units("*", socket=socket)
+        assert unit == {
+            "name": "web.service",
+            "load": "loaded",
+            "active": "failed",
+            "sub": "failed",
+            "description": "The web",
+        }
+
+    run("degraded", body)

@@ -1631,26 +1631,36 @@ class Machine:
         return self.recorder.waiting(self.name, what)
 
     async def wait_for_unit(self, unit: str, timeout: float = 120) -> None:
-        """Wait until *unit* is active, failing fast if it dies first."""
+        """Wait until *unit* is active, failing fast if it dies first.
+
+        Returns the moment systemd says so. A service whose ``Type`` is not
+        ``notify`` is active before it listens: then :meth:`wait_for_port`.
+        """
         with self.recorder.waiting(self.name, f"unit {unit}"):
             await self._wait_for_unit(unit, timeout)
 
     async def _wait_for_unit(self, unit: str, timeout: float) -> None:
-        deadline = time.monotonic() + timeout
-        while True:
-            state = await self.unit_state(unit)
-            if state == "active":
-                return
-            if state == "failed":
-                raise MachineError(f"[{self.name}] unit {unit} failed:\n{await self.journal(unit)}")
-            if time.monotonic() > deadline:
-                # With the journal, like the `failed` branch above: an
-                # `inactive` unit says only that nothing happened, and why
-                # is in the log of whatever was to pull it in.
-                raise MachineError(
-                    f"[{self.name}] timed out waiting for unit {unit} (state: {state})\n{await self.journal(unit)}"
-                )
-            await anyio.sleep(0.5)
+        # The agent waits, on systemd's own signals.
+        state = await self._ask(f"wait_unit {unit}", self._agent.wait_unit(unit, timeout), timeout + _SYSTEMD_TIMEOUT)
+        if state == "active":
+            return
+        if state == "failed":
+            raise MachineError(f"[{self.name}] unit {unit} failed:\n{await self.journal(unit)}")
+        # With the journal, like the `failed` branch above: an `inactive`
+        # unit says only that nothing happened, and why is in the log of
+        # whatever was to pull it in.
+        raise MachineError(
+            f"[{self.name}] timed out waiting for unit {unit} (state: {state})\n{await self.journal(unit)}"
+        )
+
+    async def wait_for_port(self, port: int, timeout: float = 120) -> None:
+        """Wait until something in the guest listens on the TCP *port*."""
+
+        async def open_port() -> bool | None:
+            return True if port in await self.listening() else None
+
+        # The kernel gives no event for a socket that starts to listen.
+        await self.until(f"port {port} to listen", open_port, timeout, poll=0.1)
 
     async def wait_until_succeeds(self, command: str, timeout: float = 120, poll: float = 1.0) -> CommandResult:
         """Run *command* in the guest until it exits 0; return how it ended.

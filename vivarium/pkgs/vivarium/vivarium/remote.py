@@ -134,6 +134,7 @@ class RemoteMachine:
     console_tail = _remote_plain(Machine.console_tail)
     wait_for_console_text = _remote(Machine.wait_for_console_text)
     wait_for_unit = _remote(Machine.wait_for_unit)
+    wait_for_port = _remote(Machine.wait_for_port)
     wait_until_succeeds = _remote_result(Machine.wait_until_succeeds)
     wait_until_fails = _remote_result(Machine.wait_until_fails)
     screen_text = _remote(Machine.screen_text)

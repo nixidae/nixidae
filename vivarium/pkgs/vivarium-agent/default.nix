@@ -27,6 +27,7 @@ let
       python3Packages.rpyc
       python3Packages.anyio
       python3Packages.psutil
+      python3Packages.jeepney
       # The agent's init on a dinix guest. Only the agent's dinit calls use it.
       dinit-client
     ];

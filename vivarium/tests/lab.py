@@ -36,10 +36,16 @@ async def pages(client: Machine, root: str) -> None:
             raise AssertionError(f"client, {url}: {out}")
 
 
+async def served(web: Machine) -> None:
+    await web.wait_for_unit("nginx")
+    for port in (443, 8443):
+        await web.wait_for_port(port)
+
+
 async def test(vms: Machines) -> None:
     web, client = vms["web"], vms["client"]
     root = (vms.access / trust.CERTIFICATE).read_text()
-    await web.wait_for_unit("nginx")
+    await served(web)
 
     hosts = (await client.succeed("getent hosts web.lab.test api.lab.test")).stdout
     if len(hosts.splitlines()) != 2:
@@ -56,11 +62,11 @@ async def test(vms: Machines) -> None:
     await web.succeed("systemctl stop nginx vivarium-tls.target vivarium-tls.path")
     await web.fail("systemctl is-active --quiet nginx")
     await web.succeed("systemctl start vivarium-tls.path")
-    await web.wait_for_unit("nginx")
+    await served(web)
     await pages(client, root)
     web.say("nginx is back from the path unit, with the key on disk")
 
     await web.succeed("/run/current-system/bin/switch-to-configuration test")
-    await web.wait_for_unit("nginx")
+    await served(web)
     await pages(client, root)
     web.say("nginx runs on after switch-to-configuration")

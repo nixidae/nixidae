@@ -24,6 +24,8 @@ command and read `stdout`.
 Do not write a retry loop in a phase. Each `Machine` has these:
 
 ```python
+await vm.wait_for_unit("nginx")  # until systemd says it is active
+await vm.wait_for_port(443)  # until something listens there
 await vm.wait_until_succeeds("ping -c 1 10.0.0.1", 90)  # until it exits 0
 await vm.wait_until_fails("ping -c 1 10.0.0.1", 90)  # until it exits non-zero
 
@@ -38,6 +40,9 @@ await vm.never("a route back", route_back, 10)  # fails if it is not None within
 await vms.until("BGP up", lambda vm: up_on(vm), 90)  # every guest at once
 ```
 
+- `wait_for_unit` returns the moment the unit is active. Most services are
+  active before they listen: only `Type=notify` says when it is ready. Wait
+  for the port before you connect.
 - `until` returns the first answer that is not `None`. `False` and `{}`
   are answers.
 - At the timeout, `until` raises `MachineError`. Pass `evidence=` (an

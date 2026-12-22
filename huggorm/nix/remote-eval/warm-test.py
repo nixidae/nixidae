@@ -52,6 +52,7 @@ async def test(vms: Machines) -> None:
     settings = vms.settings
 
     await server.wait_for_unit("huggorm-server.service")
+    await server.wait_until_succeeds(f"test -S {settings['socket']}", poll=0.1)
     await client.succeed(
         f"cp -r --no-preserve=mode {settings['project']} {ROOT}"
         f" && echo warm > {ROOT}/live.txt && echo unread > {ROOT}/unread.txt"

@@ -6,7 +6,7 @@ and each guest in it is a `Machine`.
 | To | Use |
 | --- | --- |
 | run a command | {meth}`~vivarium_runner.Machine.succeed`, {meth}`~vivarium_runner.Machine.fail`, {meth}`~vivarium_runner.Machine.execute` |
-| wait | {meth}`~vivarium_runner.Machine.wait_for_unit`, {meth}`~vivarium_runner.Machine.wait_until_succeeds`, {meth}`~vivarium_runner.Machine.until`, {meth}`~vivarium_runner.Machine.never` |
+| wait | {meth}`~vivarium_runner.Machine.wait_for_unit`, {meth}`~vivarium_runner.Machine.wait_for_port`, {meth}`~vivarium_runner.Machine.wait_until_succeeds`, {meth}`~vivarium_runner.Machine.until`, {meth}`~vivarium_runner.Machine.never` |
 | read systemd and the journal | {meth}`~vivarium_runner.Machine.unit_state`, {meth}`~vivarium_runner.Machine.journal` |
 | switch or stop the guest | {meth}`~vivarium_runner.Machine.switch_to`, {meth}`~vivarium_runner.Machine.crash`, {meth}`~vivarium_runner.Machine.exited` |
 | change the network | {meth}`~vivarium_runner.Machine.link`, {meth}`~vivarium_runner.Machines.segment`, {meth}`~vivarium_runner.Machine.open_inbound` |
