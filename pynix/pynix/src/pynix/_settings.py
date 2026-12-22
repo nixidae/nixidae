@@ -15,8 +15,7 @@ once, in :func:`pynix._impl.settings.pynix_defaults`.
 
 An option the caller did not name is simply **absent**, because every option is
 declared with ``argparse.SUPPRESS``. That is how "absent" is told apart from
-"explicitly false", and it is why the ``UNSET`` sentinel that clypi needed is
-gone. Issue #214.
+"explicitly false".
 
 The file holds two tables. ``[defaults]`` holds the options that cross the
 commands, and ``[nix]`` holds the Nix settings::

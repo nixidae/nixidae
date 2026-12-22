@@ -6,8 +6,8 @@ meta-arguments (`count`, `for_each`, `depends_on`, `lifecycle { ... }`, ...) --
 as JSON, sourced from [opentofu-schema](https://github.com/opentofu/opentofu-schema)
 (the schema library terraform-ls/opentofu-ls themselves use).
 
-`package.nix` builds this as an ordinary Go package (`tofuCoreSchemaTool` in
-`../../default.nix`). Nothing here is hand-run or committed to git:
+`package.nix` builds this as an ordinary Go package
+(`packages.tofuCoreSchemaTool` in `../../default.nix`). Nothing here is hand-run or committed to git:
 `pynix-lsp/src/pynix_lsp/_tofu_core_schema.py` invokes the built binary live, at
 LSP-server runtime, with whatever exact OpenTofu version it detected
 (`tofu version -json`) -- unlike the provider schema (`tofu providers schema
@@ -26,7 +26,7 @@ required at LSP-server runtime.
 ## Usage
 
 ```console
-$ nix run .#tofuCoreSchemaTool -- 1.12.4
+$ nix run --file . packages.tofuCoreSchemaTool -- 1.12.4
 ```
 
 The argument is any OpenTofu version string; `opentofu-schema`'s own
@@ -37,7 +37,7 @@ below it.
 
 Deliberately mirrors `tofu providers schema -json`'s own per-resource `block`
 shape (`attributes` + `block_types`, each nested block wrapping a further
-`block`), so `pynix`'s existing `_terranix_schema.py` `SchemaBlock`/
+`block`), so `pynix-lsp`'s existing `_terranix_schema.py` `SchemaBlock`/
 `SchemaAttribute` models and `walk_schema_block`/`list_block_attributes`/
 `render_schema_attribute` helpers work against either source unmodified:
 

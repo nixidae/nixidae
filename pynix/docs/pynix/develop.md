@@ -16,8 +16,8 @@ $ pynix develop --flake .#hello
 The shell reads your `~/.bashrc` first, so your prompt and your aliases
 survive. The build environment is applied over it.
 
-**Everything after `--` is the command.** This is the one difference from
-`nix develop`, which uses a `--command` option:
+**Everything after `--` is the command.** `nix develop` has the `--command`
+option for that:
 
 ```console
 $ pynix develop --flake .# -- make -j4
@@ -67,9 +67,7 @@ Nix computes a build environment in six steps, in `src/nix/develop.cc`, and
 6. Read the JSON that the builder wrote.
 
 `pynix` performs steps 1 to 4 in one library call,
-`Store.write_dev_shell_derivation`. The three supported Nix versions disagree
-about how a derivation is written and how its output paths are filled, so that
-part lives in the C++ bindings with the rest of the version handling.
+`huggorm.devshell.awrite_dev_shell_derivation`.
 
 `get-env.sh` is Nix's own `src/nix/get-env.sh`. Nix compiles it into the
 `nix` binary and no library carries it, so the bindings carry it
@@ -82,5 +80,5 @@ The original derivation is not changed. The rewrite writes a second one.
 ## What is not supported yet
 
 `--profile`, `--redirect`, `--unpack`, `--configure`, `--build`, `--install`
-and `--phase` have no counterpart yet. `--command` is deliberately absent:
-`--` replaces it.
+and `--phase` have no counterpart yet. `--command` and `-c` work, as in
+`nix develop`, and `--help` names only `--`.

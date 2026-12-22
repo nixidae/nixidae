@@ -94,8 +94,8 @@ class Build(ConfiguredCommand):
         False,
         help=(
             "Build in a private user namespace, against an overlay store whose lower layer is the host "
-            "store. Nothing is copied in, the host store does not change, and this process owns the "
-            "sandbox settings that the daemon otherwise controls. Linux only."
+            "store. Nothing is copied in, the outputs go into the host store on success (see --copy-back), "
+            "and this process owns the sandbox settings that the daemon otherwise controls. Linux only."
         ),
     )
 
@@ -139,7 +139,8 @@ class Build(ConfiguredCommand):
         negatable=True,
         help=(
             "Copy the outputs of a --namespaced, --linux-builder or --darwin-builder build into the host "
-            "store when the build succeeds. Without it the outputs are gone when the worker or the VM exits."
+            "store when the build succeeds. With --no-copy-back the outputs are gone when the worker or the "
+            "VM exits."
         ),
     )
 

@@ -33,13 +33,13 @@ Build a Nix derivation value
 | `--rebuild` | `bool` | Rebuild an already built package and compare the result to the existing store paths. (default: `False`) |
 | `--update-fod` | `bool` | Update plain fixed-output hash literals after a hash mismatch. (default: `False`) |
 | `--dry-run` | `bool` | Build nothing. Report what the build would build and fetch. With --update-fod, show the hash changes without writing them. (default: `False`) |
-| `--namespaced` | `bool` | Build in a private user namespace, against an overlay store whose lower layer is the host store. Nothing is copied in, the host store does not change, and this process owns the sandbox settings that the daemon otherwise controls. Linux only. (default: `False`) |
+| `--namespaced` | `bool` | Build in a private user namespace, against an overlay store whose lower layer is the host store. Nothing is copied in, the outputs go into the host store on success (see --copy-back), and this process owns the sandbox settings that the daemon otherwise controls. Linux only. (default: `False`) |
 | `--overlay-dir` | `Path or None` | Keep the overlay's upper layer here, instead of in a temporary directory that is deleted on exit. Reuse the same directory to keep what earlier --namespaced builds produced. Implies --namespaced. (default: `None`) |
 | `--linux-builder` | `bool` | Build in a Linux VM that this command starts on Apple's Virtualization.framework, and stops when it exits. The VM builds aarch64-linux, and x86_64-linux through Rosetta. Its store overlays the host store, so nothing is copied in. Apple silicon and macOS 26 or later, and the host /nix must be case-sensitive. (default: `False`) |
 | `--linux-builder-guest` | `str or None` | The manifest of the --linux-builder guest: the store path that `nix build --file pynix internal.linuxBuilder.manifest` prints. For debugging: PYNIX_LINUX_BUILDER_DEBUG=1 sends the guest journal to console.log and keeps the VM's directory; PYNIX_LINUX_BUILDER_NESTED=1 or 0 forces nested virtualization on or off. (default: `None`) |
 | `--darwin-builder` | `bool` | Build in a macOS VM that this command starts from a snapshot on QEMU and Hypervisor.framework, and stops when it exits. The snapshot loads in a fraction of a second, and every build starts from the same guest. The VM substitutes or receives every input. Apple silicon only. (default: `False`) |
 | `--darwin-builder-snapshot` | `str or None` | The directory of the --darwin-builder snapshot: a booted macOS guest that `darwin_builder.py save` wrote, with snapshot.json naming QEMU and its arguments. (default: `None`) |
-| `--copy-back` | `bool` | Copy the outputs of a --namespaced, --linux-builder or --darwin-builder build into the host store when the build succeeds. Without it the outputs are gone when the worker or the VM exits. (default: `True`) |
+| `--copy-back` | `bool` | Copy the outputs of a --namespaced, --linux-builder or --darwin-builder build into the host store when the build succeeds. With --no-copy-back the outputs are gone when the worker or the VM exits. (default: `True`) |
 | `--out-link` | `Path or None` | Use PATH as prefix for the symlinks to the results. Each one is a garbage collector root. By default, no out links are created. (default: `None`) |
 | `--print-out-paths` | `bool` | Print the resulting output paths on stdout, one on each line, in place of the JSON result. (default: `False`) |
 | `--copy` | `str or None` | Store URI to copy the closure of the outputs into when the build succeeds. --store and the configured builders decide where the build runs, and this option decides where the result ends up. (default: `None`) |
@@ -731,7 +731,7 @@ Search the NixOS options and the packages of one target.
 | --- | --- | --- |
 | `--option` | `list[tuple[str, str]]` | Set the Nix configuration setting NAME to VALUE (overriding nix.conf). Repeatable. (default: `None`) |
 | `--verbosity` | `str or None` | Nix log verbosity: error, warn, notice, info, talkative, chatty, debug, vomit, or 0-7. (default: `None`) |
-| `query` | `str or None` | Search query. Omit to just (re)build the index. (default: `None`) |
+| `query` | `str or None` | Search query. Omit to browse in a terminal, or with --no-tui to only build the index. (default: `None`) |
 | `--file` | `str or None` | Evaluate FILE as a Nix expression. FILE is a path, a lookup path, a URL, or a flake reference, and it may end with '#' and an attribute path. (default: `None`) |
 | `--arg` | `list[tuple[str, str]]` | Pass the value of the Nix expression EXPR as the argument NAME to the function that --file names. Repeatable. (default: `None`) |
 | `--argstr` | `list[tuple[str, str]]` | Pass the string STRING as the argument NAME to the function that --file names. Repeatable. (default: `None`) |

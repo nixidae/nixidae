@@ -1,8 +1,9 @@
-# Build without a change to the store
+# Build in a store of its own
 
 `pynix build --namespaced` builds in a store that exists for this build only. It
-reads everything in your store, and writes nothing to it. No daemon takes part, and
-you do not need root. It works on Linux.
+reads everything in your store. When the build succeeds, it copies the output into
+your store. `--no-copy-back` leaves your store as it is. The daemon does not
+do the build, and you do not need root. It works on Linux.
 
 Use it to:
 
@@ -14,18 +15,18 @@ Use it to:
 $ pynix build --file ./package.nix --namespaced
 ```
 
-The output is gone when the command ends. Three options change that:
+Three options change where the output goes:
 
-| option | the result |
+| option | the output |
 | --- | --- |
-| `--copy-back` | goes into your store if the build succeeds |
-| `--overlay-dir DIR` | stays in `DIR`, and the next build with the same `DIR` finds it |
-| `--copy URI` | goes to another store |
+| `--no-copy-back` | does not go into your store, and is gone when the command ends |
+| `--overlay-dir DIR` | stays in `DIR` too, and the next build with the same `DIR` finds it |
+| `--copy URI` | goes to another store too |
 
 A directory of your machine in the sandbox, as `/inside=/outside`:
 
 ```console
-$ pynix build --file ./package.nix --namespaced --copy-back \
+$ pynix build --file ./package.nix --namespaced \
     --sandbox-path /ccache=$HOME/.cache/ccache
 ```
 

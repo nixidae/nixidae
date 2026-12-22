@@ -5,7 +5,7 @@ change the version, the hash is wrong, and you copy the new one from an error
 message. `--update-fod` does that for you.
 
 1. Change the version, and leave the old hash. For a new fetch, write
-   a wrong one: `sha256-` with 43 times `A` and a `=`.
+   `lib.fakeHash`.
 2. Look at what would change:
 
    ```console
@@ -28,8 +28,9 @@ prints the change as a diff on standard error:
 
 The result says how many it changed, in `updatedFods`.
 
-The hash must be a plain string in a file that you can write. pynix does not change
-a hash that Nix code computes, such as `lib.fakeHash`, or one in another repository.
+The hash must be a plain string, or `lib.fakeHash`, in a file that you can write.
+pynix does not change a hash that other Nix code computes, or one in another
+repository.
 
 A new hash means that you trust what the server sent now. Read the diff before you
 commit it.

@@ -22,7 +22,9 @@ from pynix._settings import ConfiguredCommand, store_option
 class Search(ConfiguredCommand):
     """Search the NixOS options and the packages of one target."""
 
-    query: str | None = pos(help="Search query. Omit to just (re)build the index.", default=None)
+    query: str | None = pos(
+        help="Search query. Omit to browse in a terminal, or with --no-tui to only build the index.", default=None
+    )
 
     file: str | None = file_option()
 

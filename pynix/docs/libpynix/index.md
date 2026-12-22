@@ -28,11 +28,8 @@ Three things make that file work:
   prints, and the whole docstring is what `--help` prints for that command.
 
   **Write a one-line summary on that first line**, as PEP 257 asks. The
-  subcommand list has one short column for it, and this layer takes the line
-  and not the first paragraph on purpose: of the 22 commands of `pynix`, one
-  has a first paragraph of two sentences, and taking the paragraph would put
-  "Use --rip to actually delete them." into that column beside
-  `print-dead`.
+  subcommand list has one short column for it, so this layer takes the line
+  and not the first paragraph.
 - **`subcommands` mounts a tree.** A class with subcommands and no `run` is a
   group. `libpynix.group` declares one in a single expression, for a group
   that needs no class of its own.
@@ -108,7 +105,7 @@ name is resolved inside the completion rather than at import.
 returns at once when it is not. `main` in `minimal_example.py` above is the
 whole of it: build the parser, call `complete`, then dispatch.
 
-**It imports `argcomplete` only when a shell asks.** The library is 39
+**It imports `argcomplete` only when a shell asks.** The library loads some 50
 modules, and the generated completion script is the only thing that sets the
 `_ARGCOMPLETE` variable it reads. A command a person typed loads none of it.
 
@@ -139,8 +136,9 @@ where the script comes from, and `easykubenix` consumes the same function.
 
 ## Keep the start cheap
 
-`pynix` loads 109 modules in a release build. Two rules keep it
-there, and a program built on this library needs both:
+`pynix build --help` loads 200 modules, and an import of all of pynix loads over
+1000. Two rules make that difference, and a program built on this library needs
+both:
 
 - **A command module holds its options, and not its body.** The parser loads
   every subcommand module on every start, so whatever `run` needs belongs in

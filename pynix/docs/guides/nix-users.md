@@ -13,7 +13,8 @@ commands have the same name. This page lists what differs.
 | `nix build --file . a b` | `pynix build --file . --attr a --attr b` |
 | `nix build .#a` | `pynix build --flake .#a` |
 | `nix build --print-out-paths ...` | the same |
-| `nix run`, `nix shell`, `nix fmt`, `nix repl` | the same, with `--flake`, or `--file` and `--attr` |
+| `nix run`, `nix repl` | the same, with `--flake`, or `--file` and `--attr` |
+| `nix shell --file . a b`, `nix shell .#a`, `nix fmt` | the same |
 | `nix develop --file . a -c CMD` | `pynix develop --file . --attr a -- CMD` |
 | `nix log P`, `nix why-depends A B` | the same |
 | `nix copy --to S P` | the same |
@@ -55,7 +56,7 @@ $ echo '{ greeting = "hi"; }' | pynix eval --file=-#greeting
 - [`search`](search.md) finds options, and packages by the name of a program.
 - [`build --update-fod`](hashes.md) writes the correct hash into your file.
 - [`task`](tasks.md) runs the tasks of a project.
-- [`build --namespaced`](namespaced.md) builds without a change to the store.
+- [`build --namespaced`](namespaced.md) builds in a store of its own.
 - [`sbom`](sbom.md) lists what a package contains.
 - `build --nom` draws the progress as nix-output-monitor does.
 - `build --copy URI` copies the outputs to another store after the build.

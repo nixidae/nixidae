@@ -66,9 +66,10 @@ constantly.
 
 ## "`daemon` and `local` mean 'wherever my store is'"
 
-**Truth: without a `root` parameter they refer to a compiled-in value, `/`.**
-`local` and `daemon` are not resolved from the environment or from where you
-happen to be -- they name the store rooted at the compile-time prefix.
+**Truth: without a `root` parameter they refer to the system's own store.**
+`local` and `daemon` do not depend on where you happen to be. They name the
+store at the compile-time prefix. Only variables that few people set move it:
+`NIX_STORE_DIR`, `NIX_STATE_DIR` and `NIX_DAEMON_SOCKET_PATH`.
 
 To talk about a store somewhere else, say so:
 `local://?root=/path` , or `unix:///path/to/socket?root=/path`.
@@ -112,25 +113,20 @@ while a store is using it.
 right for the `nix` command, which opens one store and exits. It is not right
 for a library.
 
-**Nix removed the assumption after 2.35.** On `master` the name comes from
-`makeTempPath(tempRootsDir, "temproots")`, so each store gets its own file and
-neither failure above can happen:
+**Every Nix up to `master` has the assumption** (read on 2026-12-22):
 
 ```c++
-// 2.34 and 2.35, src/libstore/local-store.cc
+// src/libstore/local-store.cc
 , fnTempRoots(tempRootsDir / std::to_string(getpid()))
-// master
-, fnTempRoots(makeTempPath(tempRootsDir, "temproots"))
 ```
 
-The supported floor is 2.34, so the two released versions still carry it. Do
-not read a test that passes on `git` as proof that the code is safe: the
-failure is version-specific, and `git` is the version that cannot show it.
+Determinate Nix does not: each store creates a file of its own there with
+`O_EXCL`.
 
 **Why it matters here:** huggorm opens a `LocalStore` for each caller, so the
 Nix it links carries huggorm's `nix-temp-roots-per-store.patch`, which names the
-file `<pid>-<n>`. Do not drop that patch while a supported Nix lacks
-upstream's `makeTempPath`. nixidae/nixidae#128.
+file `<pid>-<n>`. Do not drop that patch while a supported Nix names the file
+after the process alone. nixidae/nixidae#128.
 
 ## Adding to this file
 

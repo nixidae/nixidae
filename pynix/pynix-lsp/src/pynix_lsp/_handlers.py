@@ -223,7 +223,7 @@ async def _warm_module_args(context: FileContext, source: str) -> None:
 
     Resolving a module arg (e.g. ``pkgs``) means forcing ``_module.args``/
     ``_module.specialArgs`` through the module system for the first time in
-    this ``EvalSession`` -- confirmed to cost several real seconds the first
+    this evaluator -- confirmed to cost several real seconds the first
     time (a complex module composition like easykubenix's can take ~8s),
     dropping to well under a second on every subsequent force once the
     underlying ``EvalState`` has cached it. Running this the moment a file's

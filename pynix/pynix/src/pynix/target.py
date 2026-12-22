@@ -95,7 +95,7 @@ async def _existing_local_path(candidate: str) -> Path | None:
 async def resolve_file_reference(raw: str) -> FileReference:  # noqa: PLR0911 -- one return per rule the docstring lists
     """Resolve a ``--file`` argument into what the evaluator understands.
 
-    The evaluator resolves four shapes itself, in ``lookup_file_arg``: a
+    The evaluator resolves four shapes itself, in libcmd's ``lookupFileArg``: a
     pseudo-URL, the ``flake:`` prefix, a ``<name>`` lookup path, and an
     ordinary path. This function adds two things on top of them, and it
     changes none of the four.

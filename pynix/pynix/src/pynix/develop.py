@@ -7,9 +7,8 @@ that is not ``bash``, rewrite the derivation so that its builder is
 that the builder wrote.
 
 The first four steps are one call,
-:func:`huggorm.devshell.awrite_dev_shell_derivation`, because the
-three supported Nix versions disagree about how a derivation is written. The
-last two are here. :mod:`pynix._dev_env` turns the JSON back into bash.
+:func:`huggorm.devshell.awrite_dev_shell_derivation`. The last two are here.
+:mod:`pynix._dev_env` turns the JSON back into bash.
 
 ``develop`` documents its command after ``--``. argparse treats everything
 after the first ``--`` as a positional, so ``pynix develop -f . -- make -j4``
@@ -17,11 +16,6 @@ passes ``-j4`` through untouched. A pipeline belongs inside the command, as
 ``-- bash -c 'make | less'``, exactly as with ``nix develop --command``.
 Nix's ``--command``/``-c`` also works, hidden: agents type it from habit
 (nixidae/nixidae#1320 has the rule for such spellings).
-
-**The tail is an ordinary positional now.** clypi kept it on the *class* and
-offered no public way to clear it, so :func:`pynix._impl.develop.take_unparsed`
-reached into :data:`clypi._cli.main.CLYPI_UNPARSED` to reset it between two parses in
-one process. Issue #214 deleted both.
 """
 
 from __future__ import annotations

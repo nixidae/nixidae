@@ -245,7 +245,7 @@ class ModuleSystemDialect(Dialect):
         Only attempted when *path* has a parent to look the last segment up
         in, and only when this context has a ``moduleEntry``-backed eval
         session to run it in (a ``AsyncValue`` and the function it's passed
-        to must share the same ``EvalSession`` -- see
+        to must share the same ``AsyncEvalState`` -- see
         ``FileContext.eval_session``'s docstring). Returns None on any
         failure, including nixpkgs' own composed package sets (built via
         ``makeScope``/overlays) not preserving plain-attrset position
