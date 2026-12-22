@@ -165,6 +165,17 @@ def test_an_install_script_gets_what_it_can_require() -> None:
     assert specs["bindings-1.5.0"]["tree"] == {}
 
 
+def test_a_link_to_a_package_left_out_leaves_too() -> None:
+    """A pnpm member's link to a dev dependency would dangle in the output. T3 Code's members have many."""
+    given = lock("esbuild-app")
+    given.packages["packages/x/node_modules/esbuild"] = {"resolved": "node_modules/esbuild", "link": True}
+    _, specs = plan("esbuild-app", given=given)
+    root = specs["esbuild-app"]
+    assert root["omit_links"] == ["packages/x/node_modules/esbuild"]
+    assert "packages/x/node_modules/.bin/esbuild" in root["build_bins"]
+    assert "packages/x/node_modules/.bin/esbuild" not in root["bins"]
+
+
 def test_the_root_builds_with_development_packages_and_leaves_them_out() -> None:
     _, specs = plan("esbuild-app")
     root = specs["esbuild-app"]
