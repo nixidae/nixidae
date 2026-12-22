@@ -1,7 +1,8 @@
 # The projects on nixidae.org, in the order the landing page shows them: lists,
 # because an attribute set would sort them by name. The root `docs.default`
 # reads `tagline`; the landing page reads all of it. `trivia`, where set, is
-# where the name comes from.
+# where the name comes from. `source`, where set, is the path under
+# github.com/nixidae/ of a project that has no repository of its own.
 {
   groups = [
     {
@@ -31,6 +32,7 @@
         }
         {
           name = "pynix-review";
+          source = "pynix/tree/main/pynix-review";
           tagline = "What a nixpkgs change rebuilds, layered by depth.";
           blurb = "Diffs two nixpkgs trees and shows what a change rebuilds, layer by layer, with build times.";
         }

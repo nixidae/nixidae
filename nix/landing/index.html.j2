@@ -341,7 +341,7 @@ vivarium.mkTest {
           {%- endif %}
           <p class="card-links">
             <a href="{{ p.name }}/">Docs</a>
-            <a href="https://github.com/nixidae/{{ p.name }}">Source</a>
+            <a href="https://github.com/nixidae/{{ p.source | default(p.name) }}">Source</a>
           </p>
         </article>
         {% endfor %}
