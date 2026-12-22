@@ -169,6 +169,11 @@ class Manager:
             for name, description, load, active, sub, *_ in sorted(rows)
         ]
 
+    async def jobs(self) -> list[str]:
+        """The units with a job in the queue, running or waiting."""
+        [rows] = await self.call(_MANAGER, _MANAGER_INTERFACE, "ListJobs")
+        return [unit for _, unit, *_ in rows]
+
 
 @asynccontextmanager
 async def connect(socket: Path = PRIVATE_SOCKET) -> AsyncGenerator[Manager]:

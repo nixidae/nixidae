@@ -260,6 +260,9 @@ let
     ];
   };
 
+  # After the uplink VRF's rule, which the kernel puts at 1000.
+  localRulePriority = 2000;
+
   # A `vsock` guest's own router: the relay and the ruleset in this
   # namespace, the far end of `vec0` named as the router's bridge.
   netns = "uplink";
@@ -839,7 +842,7 @@ in
           routingPolicyRules = [
             {
               Table = "local";
-              Priority = 2000;
+              Priority = localRulePriority;
               Family = "both";
             }
           ];
@@ -869,26 +872,21 @@ in
         description = "The local table after the uplink VRF's";
         wantedBy = [ "multi-user.target" ];
         after = [ "systemd-networkd.service" ];
-        path = [ pkgs.iproute2 ];
-        # A minute of tries, then the boot reports it failed.
-        unitConfig = {
-          StartLimitIntervalSec = 120;
-          StartLimitBurst = 60;
-        };
         serviceConfig = {
           Type = "oneshot";
           RemainAfterExit = true;
-          # Until networkd has configured `egress` and added rule 2000.
-          Restart = "on-failure";
-          RestartSec = 1;
+          # It waits until networkd has configured `egress` and added its
+          # rule. Past a minute the boot reports that it failed.
+          TimeoutStartSec = 60;
+          ExecStart = "${
+            lib.getExe (
+              pkgs.writers.writePython3Bin "vivarium-egress-rules" {
+                libraries = [ pkgs.python3Packages.pyroute2 ];
+                flakeIgnore = [ "E501" ];
+              } ./scripts/egress-rules.py
+            )
+          } ${toString localRulePriority}";
         };
-        # Never without a local table: rule 2000 first, then rule 0 goes.
-        script = ''
-          ip -4 rule show pref 2000 | grep -q local
-          ip -6 rule show pref 2000 | grep -q local
-          ip -4 rule del pref 0 table local 2>/dev/null || true
-          ip -6 rule del pref 0 table local 2>/dev/null || true
-        '';
       };
     })
     (lib.mkIf ownRelay {

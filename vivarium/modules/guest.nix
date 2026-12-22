@@ -53,11 +53,11 @@ in
         "krun"
       ]
     then
-      pkgs.writeShellScript "vivarium-install-bootloader" ''
-        if [ -e "$1/boot.json" ] && ${lib.getExe' pkgs.util-linux "mountpoint"} -q /artifacts; then
-          ${lib.getExe' pkgs.coreutils "install"} -m 0644 "$1/boot.json" /artifacts/bootloader.json
-        fi
-      ''
+      lib.getExe (
+        pkgs.writers.writePython3Bin "vivarium-install-bootloader" {
+          flakeIgnore = [ "E501" ];
+        } ./scripts/install-bootloader.py
+      )
     else
       lib.getExe' pkgs.coreutils "true"
   );

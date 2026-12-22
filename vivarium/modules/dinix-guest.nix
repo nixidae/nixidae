@@ -42,29 +42,27 @@ let
   # leased by DHCP from the router. virtio_net and af_packet are modules in
   # the VM's kernel, and udhcpc needs a packet socket. A container has the
   # host's kernel and its vec0 from the launcher.
-  uplink = pkgs.writeScript "vivarium-dinix-uplink" ''
-    #!${pkgs.busybox}/bin/sh
-    set -eu
-    PATH=${pkgs.busybox}/bin
-    ${lib.optionalString (
-      !container
-    ) "${pkgs.kmod}/bin/modprobe -d ${kernel.modules} -a virtio_net af_packet"}
-    for dev in /sys/class/net/*; do
-      if [ "$(cat "$dev/address")" = ${config.vivarium.uplinkMac} ]; then
-        name=''${dev##*/}
-      fi
-    done
-    if [ -z "''${name:-}" ]; then
-      echo "no NIC has the uplink's MAC, ${config.vivarium.uplinkMac}" >&2
-      exit 1
-    fi
-    ip link set lo up
-    if [ "$name" != vec0 ]; then
-      ip link set "$name" name vec0
-    fi
-    ip link set vec0 mtu ${toString config.vivarium.mtu} up
-    exec udhcpc -f -i vec0 -s ${pkgs.busybox}/default.script
-  '';
+  uplink = lib.concatStringsSep " " (
+    [
+      (lib.getExe (
+        pkgs.writers.writePython3Bin "vivarium-dinix-uplink" {
+          flakeIgnore = [ "E501" ];
+        } ./scripts/dinix-uplink.py
+      ))
+      (lib.getExe pkgs.busybox)
+      "${pkgs.busybox}/default.script"
+      config.vivarium.uplinkMac
+      (toString config.vivarium.mtu)
+    ]
+    ++ lib.optionals (!container) [
+      "${pkgs.kmod}/bin/modprobe"
+      "-d"
+      "${kernel.modules}"
+      "-a"
+      "virtio_net"
+      "af_packet"
+    ]
+  );
 
   # A `vsock` uplink: the guest is its own router, as a NixOS guest with
   # `uplink.proxy = "vsock"` is (modules/router.nix), with no router guest.
@@ -123,7 +121,7 @@ let
         if own == null then
           {
             type = "process";
-            command = "${uplink}";
+            command = uplink;
             dinix.critical = false;
           }
         else
