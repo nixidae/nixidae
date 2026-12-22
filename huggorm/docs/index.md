@@ -35,5 +35,11 @@ api/index
 :caption: Explanation
 
 threads
-parity
+```
+
+```{toctree}
+:maxdepth: 1
+:caption: Contributing
+
+architecture
 ```
