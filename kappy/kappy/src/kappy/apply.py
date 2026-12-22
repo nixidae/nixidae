@@ -475,7 +475,7 @@ async def _wait_established(crd: APIObject, seconds: float) -> None:
         raise TimeoutError(msg) from exc
 
 
-async def apply_and_prune(  # noqa: PLR0913 -- tracked complexity/arg-count debt, see TODO.md
+async def apply_and_prune(  # noqa: PLR0913 -- tracked complexity/arg-count debt, nixidae/nixidae#2027
     objects: list[Manifest],
     *,
     api: Api,

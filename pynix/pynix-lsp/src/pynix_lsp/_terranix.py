@@ -335,7 +335,7 @@ class TerranixDialect(Dialect):
             return None
         return value
 
-    async def complete(  # noqa: C901, PLR0911 -- tracked complexity/arg-count debt, see TODO.md
+    async def complete(  # noqa: C901, PLR0911 -- tracked complexity/arg-count debt, nixidae/nixidae#2027
         self,
         context: FileContext,
         source: str,
@@ -399,7 +399,7 @@ class TerranixDialect(Dialect):
             return None
         return [types.CompletionItem(label=name) for name in attribute_names if name.startswith(partial)]
 
-    async def diagnostics(self, context: FileContext, source: str) -> list[types.Diagnostic] | None:  # noqa: C901, PLR0912 -- tracked complexity/arg-count debt, see TODO.md
+    async def diagnostics(self, context: FileContext, source: str) -> list[types.Diagnostic] | None:  # noqa: C901, PLR0912 -- tracked complexity/arg-count debt, nixidae/nixidae#2027
         """Flag unknown attributes/nested-block types on every resource/data instance declared in *source*.
 
         ``context.roots`` reflects the *whole* terranix project (every

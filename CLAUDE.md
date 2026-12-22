@@ -276,7 +276,7 @@ Run from `pynix/`, in its dev shell.
 
 ### Tests
 
-pytest-agent starts in an agent harness (it detects `CLAUDECODE`) and writes each test's detail to `.pytest-agent/runs-NNNN/`. It refuses a pipe from its stdout into `head`, `tail`, `grep`, `sed`, `awk` or a renamed grep (exit 2); `tee` and `wc -l` are allowed, and a listing run (`--collect-only`, `--fixtures`) is exempt. Read the failed test's detail file; the last line of `.pytest-agent/history.jsonl` names the run. Load the `pytest-agent` skill (`pytest-agent/SKILL.md`; `.claude/skills/pytest-agent/SKILL.md` links to it, edit the target) for `digest` (start here; one `.pytest-agent/` per rootdir), `watch --run <label>`, `history '<test>'`, `rerun`, `--agent-label`, and `agent_notes` / `from pytest_agent import note`.
+pytest-agent starts in an agent harness (it detects `CLAUDECODE`) and writes each test's detail to `.pytest-agent/runs-NNNN/`. It refuses a pipe from its stdout into `head`, `tail`, `grep`, `sed`, `awk` or a renamed grep (exit 2); `tee` and `wc -l` are allowed, and a listing run (`--collect-only`, `--fixtures`) is exempt. Read the failed test's detail file; the last line of `.pytest-agent/history.jsonl` names the run. Load the `pytest-agent` skill (`pytest-agent/SKILL.md`) for `digest` (start here; one `.pytest-agent/` per rootdir), `watch --run <label>`, `history '<test>'`, `rerun`, `--agent-label`, and `agent_notes` / `from pytest_agent import note`.
 
 Choose a test's directory by what it looks at:
 

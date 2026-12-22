@@ -116,7 +116,7 @@ def _filesystem_path(path: str, method: str) -> str:
     return path
 
 
-async def _add_to_store(  # noqa: PLR0913 -- tracked complexity/arg-count debt, see TODO.md
+async def _add_to_store(  # noqa: PLR0913 -- tracked complexity/arg-count debt, nixidae/nixidae#2027
     *,
     path: str,
     name: str | None,

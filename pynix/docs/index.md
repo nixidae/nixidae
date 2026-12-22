@@ -41,7 +41,6 @@ api
 
 libpynix/index
 nix-misconceptions
-collector-and-threads
 ```
 
 ---

@@ -130,7 +130,7 @@ failure is version-specific, and `git` is the version that cannot show it.
 **Why it matters here:** huggorm opens a `LocalStore` for each caller, so the
 Nix it links carries huggorm's `nix-temp-roots-per-store.patch`, which names the
 file `<pid>-<n>`. Do not drop that patch while a supported Nix lacks
-upstream's `makeTempPath`. Issue #99.
+upstream's `makeTempPath`. nixidae/nixidae#128.
 
 ## Adding to this file
 

@@ -14,5 +14,6 @@ room [#nix-bindings:nixos.org](https://matrix.to/#/#nix-bindings:nixos.org).
 getting-started
 quickstart
 api/index
+threads
 parity
 ```

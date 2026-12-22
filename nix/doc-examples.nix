@@ -145,7 +145,7 @@ let
   pynixdSettings = lib.mapAttrs (
     _: system: system.build.etc + "/etc/pynixd/pynixd.json"
   ) pynixdGuides;
-  pynixdPython = (load (sources.pynixd) { inherit pkgs sources; }).packages.pynixd.venv;
+  pynixdPython = (load sources.pynixd { inherit pkgs sources; }).packages.pynixd.venv;
 in
 pkgs.runCommand "nixidae-doc-examples"
   {
