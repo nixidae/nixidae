@@ -118,6 +118,11 @@ let
         [ "apply" ] ++ files
       );
     };
+  nixkubeGuide =
+    files:
+    (example "nixkube" "deployment.nix").extend {
+      modules = map (file: load (sources.nixkube + "/docs/guides/${file}.nix")) files;
+    };
   easykubenixTofu = easykubenixGuide [
     "gitops"
     "opentofu"
@@ -254,6 +259,17 @@ pkgs.runCommand "nixidae-doc-examples"
     cp ${deployment.manifestYAMLFile} $out/easykubenix.yaml
     grep "mode: production" $out/easykubenix.yaml
     ls -d ${easykubenixReadme.config.validation.schemaCheck}
+
+    echo "nixkube: the guides fit the schemas"
+    ls -d ${
+      (nixkubeGuide [
+        "csi"
+        "nri"
+        "nri-systems"
+      ]).config.validation.schemaCheck
+    }
+    ls -d ${(nixkubeGuide [ "bundle" ]).config.validation.schemaCheck}
+    ls -d ${(nixkubeGuide [ "nixos-rollout" ]).config.validation.schemaCheck}
 
     echo "easykubenix: the guides fit the schemas"
     ls -d ${(easykubenixGuide [ "gitops" ]).config.validation.schemaCheck}

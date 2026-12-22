@@ -300,7 +300,7 @@ Choose a test's directory by what it looks at:
 
 ## nixkube
 
-nixkube injects Nix stores into pods: CSI ephemeral volumes requested through `volumeAttributes` (`storePath`, `nixExpr`, `flakeRef`), and NRI hooks driven by pod annotations. A node DaemonSet runs both; a cache StatefulSet coordinates builds and substitution; builder pods are optional. CSI driver names: `nixkube`, and `nix.csi.store` behind `cfg.node.compat`.
+nixkube injects Nix stores into pods: CSI ephemeral volumes requested through `volumeAttributes` (a store path under the system's name, `flakeRef`, `nixExpr`), and NRI hooks driven by pod annotations. A node DaemonSet runs both; a cache StatefulSet coordinates builds and substitution; builder pods are optional. CSI driver names: `nixkube`, and `nix.csi.store` behind `cfg.node.compat`.
 
 ### Gates and commands
 
