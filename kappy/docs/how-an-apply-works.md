@@ -15,8 +15,8 @@ when one of the objects does not carry that unit.
 1. Sort the objects into groups by kind ([](ordering.md)).
 2. For each group: resolve each kind through the API server's discovery, put
    the environment label on each object, and apply it.
-3. Wait until the CustomResourceDefinitions of the group are established, and
-   until each probed object is in effect.
+3. Wait until the CustomResourceDefinitions of the group are established. With
+   `ready_seconds`, also wait until each probed object is in effect.
 4. List the objects in the scope, and delete each one that this apply did not
    produce.
 

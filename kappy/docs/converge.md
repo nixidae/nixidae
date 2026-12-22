@@ -9,15 +9,17 @@ continues, retries what can still work, and reports the rest:
 :language: python
 ```
 
-It ends when every object is applied, or when nothing succeeds for
-`settle_seconds` (one minute). A failed object does not raise an exception, so
-the program must read `report.ok`.
+It ends when no object is left to try, or when nothing succeeds for
+`settle_seconds` (one minute). An object that waits for another one has a longer
+limit ([](ordering.md)). A failed object does not raise an exception, so the
+program must read `report.ok`.
 
 ## What it retries
 
 | The API server says | kappy |
 | --- | --- |
-| The kind is not served yet, `404`, `409`, `429` or a `5xx` error | tries again |
+| The kind is not served yet, `404`, `409`, `429`, `500`, `502`, `503` or `504` | tries again |
+| Nothing: the connection fails | tries again |
 | `403` because the namespace is being deleted | tries again |
 | Another `403`, or an object that is not valid | reports it at once |
 | A field that cannot change | reports it, or recreates the object |
@@ -31,7 +33,9 @@ the object and create it again. kappy does this only when you allow it: with
 `kappy.dev/no-recreate` forbids it for one object.
 
 kappy never recreates a `PersistentVolumeClaim`, a `Secret`, a `Namespace` or a
-`CustomResourceDefinition`, because the delete loses data.
+`CustomResourceDefinition`, because the delete loses data. It recreates a
+`StatefulSet` with `volumeClaimTemplates` only when the object sets
+`persistentVolumeClaimRetentionPolicy.whenDeleted` to `Retain`.
 
 ## Delete what the set no longer has
 
