@@ -113,10 +113,12 @@ label, a lock file and a members entry.
 
 1. Create the folder: `default.nix`, `flake.nix`, `nix/sources.nix` (from
    `shared-config-update`), `README.md`, `LICENSE`, `.gitignore`.
-2. Add it to `nix/members.nix`, to the root `.gitignore` allowlist
+2. Write its `docs/`: [](documentation.md) gives the structure. Add it to
+   `nix/projects.nix`.
+3. Add it to `nix/members.nix`, to the root `.gitignore` allowlist
    (`!/<name>/`), to the lists in the root `default.nix`, to `README.md`
    and to the table below.
-3. Create `nixidae/<name>` with issues and pull requests off. Add it to
+4. Create `nixidae/<name>` with issues and pull requests off. Add it to
    the `JOSH_EXPORT_TOKEN` token. Create the label `source: <name>`. If
    the repository or the token is missing, the export stops at this
    source, and later sources (alphabetical) are not exported.
