@@ -1495,7 +1495,7 @@ class InlineRunner(BaseRunner):
     neither a home thread nor a released GIL. A request id would make
     :func:`end_request` push a "finalized" marker from a pool thread, which
     has no queue, so the marker falls through to the process queue -
-    one per call, and a log drain calls every :data:`LOG_POLL`."""
+    one per call."""
 
     async def call(self, spec: Call | Local, args: list[Any]) -> Any:
         args = self._adapted_args(spec, args)

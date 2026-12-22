@@ -25,7 +25,8 @@ A build of Nix without the collector (`-Dgc=disabled`) frees nothing.
 
 ## What a change to huggorm must keep
 
-The rules are in `huggorm_decl/cpp/gc.hpp`, with a comment on each. In short:
+The rules are in `huggorm_decl/cpp/gc.hpp`, and the last one in `cpp/eval.hpp`, with a
+comment on each. In short:
 
 | rule | what happens without it |
 | --- | --- |
@@ -48,6 +49,7 @@ or a crash in unrelated code. Most tools cannot see it:
 - **gdb** changes the timing of threads, and the fault goes away. Read a core dump
   with `coredumpctl` instead.
 
-A test with a yes or no answer is better than a failure rate. `test_threads.py` and
-`test_session.py` hold the rules above that way. `GC_DONT_GC=1` turns collection off: a
+A test with a yes or no answer is better than a failure rate. `test_threads.py`,
+`test_root_release.py` and `test_collection_residue.py` work that way. `GC_DONT_GC=1`
+turns collection off: a
 fault that stays is not a fault of the collector.

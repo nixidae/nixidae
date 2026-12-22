@@ -1086,7 +1086,7 @@ def binding(
     that object over. ``via="get()"`` makes every method call through
     it, wraps a return of this class in it and unwraps a parameter of
     this class out of it. A method that belongs to the HANDLE rather
-    than to what it points at says so with its own ``@cxx_body``, and
+    than to what it points at says so with its own ``Cxx(...)`` body, and
     the census counts it - which is the honest split, because those
     are the only lines that are about the handle at all."""
     return _Binding(cxx, Threading(threading), Holder(holder) if holder else None, blocking, via, collection)
@@ -1429,7 +1429,7 @@ def instant() -> None:
     *blocking* is a property of a CLASS's calls in general, and a
     general rule has exceptions in both directions. nix::Store talks
     to a daemon, so ``blocking=True`` is right for it - and
-    ``get_store_dir`` reads a string the config already holds, so
+    ``store_dir`` reads a string the config already holds, so
     releasing the GIL around it would cost two thread-state
     transitions to save nothing."""
 

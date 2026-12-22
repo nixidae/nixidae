@@ -1,14 +1,11 @@
 """
-The first binding of a REAL Nix type (nixidae/nixidae#552).
+nix::StorePath: ``nix/store/path.hh`` (nixidae/nixidae#552).
 
-nix::StorePath is the smallest thing that proves the whole chain:
-pkg-config linkage against libnixstore, a namespaced C++ class, a
-constructor that validates and throws, and accessors returning views
+A constructor that validates and throws, and accessors that return views
 into the object's own storage.
 
-It stands beside the mock's StorePath rather than replacing it. The
-mock still backs everything else, and a spike that broke the working
-surface would prove nothing.
+The errors and the source positions are here too, because each other
+module needs them.
 """
 
 from huggorm_dsl.declare import (
@@ -69,12 +66,11 @@ from huggorm_dsl.declare import (
     text="to_string",
 )
 class StorePath:
-    """A real nix::StorePath.
+    """A nix::StorePath.
 
-    Constructible, unlike the mock's StorePath, because the real class
-    has a public constructor that takes a base name and validates it.
-    That is the honest surface: ``StorePath("<hash>-<name>")`` either
-    gives a store path or raises."""
+    Constructible, because the C++ class has a public constructor that
+    takes a base name and validates it: ``StorePath("<hash>-<name>")``
+    either gives a store path or raises."""
 
     # `base_name`, because nix/store/path.hh:45 declares
     # `StorePath(std::string_view baseName)` and the rule is to follow

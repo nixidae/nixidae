@@ -109,8 +109,8 @@ class Hash:
     @local
     @instant
     def to_string(self) -> Str:
-        """``sha256:<base32>`` - what ``nix path-info`` prints, and what
-        a ``.narinfo`` carries.
+        """``sha256:<base32>`` - what ``nix-store --query --hash`` prints,
+        and what a ``.narinfo`` carries.
 
         The algorithm travels with the digest, so a reader is never
         told separately which one it is."""

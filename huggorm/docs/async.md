@@ -19,9 +19,10 @@ An `AsyncSession` makes the objects, and closes them at the end of the block:
 So two calls to one evaluator run one after the other. For two evaluations at the same
 time, make two evaluators.
 
-A value works only with the evaluator that made it. huggorm refuses a value from
-another one. Data does not have this rule: a string, a number, the result of
-`to_json`, a `StorePath` and a `PathInfo` go anywhere.
+A value works only with the evaluator that made it. The async classes refuse a value
+from another one. The sync classes do not check, and then a wrong answer comes back with
+no error. Data does not have this rule: a string, a number, the result of `to_json`, a
+`StorePath` and a `PathInfo` go anywhere.
 
 `huggorm.set_pool_size(16)` allows more store calls at once. Call it before the first
 call.
@@ -88,7 +89,7 @@ how the worker starts:
 - `Stdio()` is the default. It starts a new interpreter on a pipe
   pair, in about 0.2 s, and needs no setup.
 - `Multiprocessing()` forks a forkserver that has the server imported
-  already, in about 26 ms. Use it when the program starts workers
+  already, in about 20 ms. Use it when the program starts workers
   often. It is not free: call `huggorm.start_forkserver()` early,
   before the program starts threads. Otherwise the first worker pays
   the full start.

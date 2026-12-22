@@ -1,29 +1,28 @@
-# C++ this repo writes
+# The hand-written C++
 
-Everything here exists because a DECLARATION cannot say it, not
-because Nix is missing it. One header per binding module, named for
-it, plus `errors.hpp`, which every binding shares.
+These headers hold what a declaration cannot say. Most have the name of
+the declaration that uses them: `store.hpp` is for `decl/store.py`. The
+others hold what several declarations share, such as `errors.hpp`,
+`gc.hpp` and `strings.hpp`.
 
 A helper belongs here when the call is not a binding:
 
-- **a decision.** `nix::ValidPathInfo` holds a store directory and a
-  store path; what Python wants is the two joined. Which separator,
-  which fields get rendered, what an unset registration time means -
-  each is a choice, and a choice is not a binding.
-- **lifetime the binding cannot own.** `NativeError`
-  (`error_info.hpp`) copies the `ErrorInfo` and not the thrown
-  exception. An `EvalBaseError` holds a reference to its `EvalState`,
-  and the Python value can outlive the state.
-- **an initialisation order.** libstore ABORTS rather than raising
-  when `initNix` has not run, so `init_libstore` runs at import.
+- **A decision.** `position_file` in `error_info.hpp` answers the file of
+  a position, or the name that Nix gives to a string or to stdin. What to
+  answer is a choice, and a choice is not a binding.
+- **A lifetime that the binding cannot own.** `NativeError`
+  (`error_info.hpp`) copies the `ErrorInfo` and not the thrown exception.
+  An `EvalBaseError` holds a reference to its `EvalState`, and the Python
+  value can outlive the state.
+- **An order of initialisation.** libstore aborts the process when a call
+  comes before `initLibStore`. So `init_libstore` (`libstore.hpp`) runs at
+  import.
 
-A declaration reaches one of these with `@binds` (a free function) or
-`@cxx_body` (one method), and both are COUNTED - the build prints how
-many lines came through the hatch, per class. That is the bargain: a
-hatch nobody measures becomes the place the real code lives.
+A free function reaches a helper with `@binds`. A method reaches one with
+a `Cxx(...)` in its body. The build counts both: its log gives the lines
+of each header and the number of `Cxx` bodies for each module.
 
-A helper does NOT belong here when the emitter can derive it. A method
-pointer, a lambda over a parameter, a container conversion, a value's
-comparisons - nanobind casts or the emitter writes all of them, and a
-hand-written version is a second answer to a question already
-answered.
+A helper does not belong here when the emitter can derive it. nanobind
+casts a method pointer, a lambda over a parameter and a container, and the
+emitter writes the comparisons of a value. A hand-written version is a
+second answer to the same question.

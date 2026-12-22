@@ -53,10 +53,9 @@ declaration can name a C++ type that this machine never compiled.
 header: `nix/store/path-info.hh` is `decl/pathinfo.py`. Good files to read
 first:
 
-- `decl/path.py` is the smallest complete one.
 - `decl/hash.py` is a value that crosses the wire as its parts.
-- `decl/store.py` is the largest, and shows an object that stays on the
-  server behind a handle.
+- `decl/store.py` is an object that stays on the server behind a handle.
+- `decl/eval.py` is the largest, and shows objects that belong to one thread.
 
 `decl/words.py` and `decl/log.py` are vocabularies: enums whose members are
 the strings that Nix parses. They compile to nothing. `decl/errors.py`
@@ -69,9 +68,9 @@ file in `decl/` is in no list, or in two.
 generated code calls, such as a garbage collector root in `cpp/eval.hpp`.
 `cpp/README.md` gives the rule for what can be a helper.
 
-A Python class can override methods of two C++ classes: the store in
-`decl/layered_store.py`, and the source tree in `decl/source_accessor.py`.
-`@virtual` marks each such method.
+A Python class can override methods of some C++ classes: the store in
+`decl/layered_store.py`, the source tree in `decl/source_accessor.py`, and the
+byte streams in `decl/serialise.py`. `@virtual` marks each such method.
 
 ### The generator
 
@@ -144,7 +143,7 @@ The [API reference](api/index) lists the other modules.
 Read the Nix source for the behaviour of the function. This prints its path:
 
 ```console
-$ nix build --file . internal.pkgs.nix.src --no-link --print-out-paths
+$ nix build --file . internal.nix.src --no-link --print-out-paths
 ```
 
 A Nix version can change a class. The declaration then branches on

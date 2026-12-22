@@ -33,9 +33,10 @@ error:
 
 ## Errors
 
-Each error of Nix has a Python class in `huggorm.errors`: `ThrownError`,
+The errors of Nix are Python classes in `huggorm.errors`: `ThrownError`,
 `MissingAttribute`, `UndefinedVarError`, `ParseError` and more. `EvalError` is the base
-of most of them, and `NixError` of all.
+of the errors that an evaluation raises. A `ParseError` is not one of them. `NixError` is
+the base of all, and stands for each error with no class of its own.
 
 `str(error)` is the message with the code that caused it.
 `state.render_error(error.native, show_trace=True)` adds every step, as `nix

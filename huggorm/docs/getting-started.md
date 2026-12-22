@@ -11,8 +11,9 @@ Put this in `env.nix`:
 :language: nix
 ```
 
-huggorm compiles against the Nix that its own lock names. The first build
-compiles that Nix too. The [binary cache](https://nixidae.org/repo/cache.html)
+huggorm compiles against the newest Nix release in that `pkgs`, with patches of
+its own. The first build compiles that Nix too. The
+[binary cache](https://nixidae.org/repo/cache.html)
 has both, for the nixpkgs that nixidae pins.
 
 ## Add a path to a store
@@ -31,7 +32,8 @@ $ ./result/bin/python hello.py
 ```
 
 `huggorm.Store("auto")` opens the store that your Nix configuration names,
-usually the daemon. 
+usually the daemon.
+
 ## Next steps
 
 - [Evaluate Nix](evaluate.md): expressions, functions, flakes and builds.

@@ -98,7 +98,7 @@ class PathInfo:
         A :class:`Hash`, so the algorithm is a field rather than a prefix:
         ``info.nar_hash().algorithm()`` answers without splitting a
         string, and ``str(info.nar_hash())`` still prints the
-        ``sha256:<base32>`` that ``nix path-info`` does."""
+        ``sha256:<base32>`` that ``nix-store --query --hash`` does."""
 
     @reads("narSize")
     def nar_size(self) -> U64:
@@ -147,9 +147,9 @@ class PathInfo:
         it does.
 
         This is what makes a store path a graph rather than a name: a
-        closure is the transitive reading of this field. Nix scans the
-        bytes for them at add time, so a path added from a directory
-        of plain text has none.
+        closure is the transitive reading of this field. Nix finds them
+        in the output of a build by a scan of its bytes. It does not scan
+        a path that is ADDED: that one has the references its caller gave.
 
         Sorted, because Nix keeps them in a set and the order is that
         set's."""

@@ -82,8 +82,8 @@ class ContentAddress:
     def render(self) -> Str:
         """``fixed:r:sha256:<hash>``, or ``text:sha256:<hash>``.
 
-        What ``nix path-info --json`` prints, and what a caller compares
-        against a string they were given."""
+        What a ``.narinfo`` carries, and what a caller compares against a
+        string they were given."""
 
 
 @needs(Local("nix/store/content-address.hh"))
