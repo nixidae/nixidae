@@ -102,7 +102,7 @@ let
 
             On by default. A job here builds Nix derivations: it does not run
             dotnet, Android, Julia, PowerShell or a browser, so none of what
-            `steps.removable` lists is ever the right thing to keep. Leaving
+            `lib.removable` lists is ever the right thing to keep. Leaving
             it in place only makes a job's free space depend on what GitHub
             decided to bundle that month.
 
@@ -188,8 +188,8 @@ let
             default = null;
             example = "2.34.8";
             description = ''
-              Which Nix to install. `null` takes whatever the action
-              installs today, which is the newest release.
+              Which Nix to install. `null` takes the release that the
+              action pins.
 
               Name one where a project's tests assume a single version of
               Nix on the machine. pynixd is the case: its client, the
@@ -288,7 +288,7 @@ let
             type = types.bool;
             default = false;
             description = ''
-              Read from, and on a push write to, a cachix cache.
+              Read from a cachix cache, and write to it.
 
               Reading is unauthenticated, so a fork's pull request still
               gets the cache; only a run holding the secret writes.
@@ -468,8 +468,8 @@ let
           };
           description = ''
             `prlimit` resource names (`nofile`, `memlock`, `nproc`, `stack`,
-            ...) and their new limit. A definition replaces the defaults
-            above, so repeat the ones still wanted.
+            ...) and their new limit. A definition replaces the defaults, so
+            repeat the ones still wanted.
           '';
         };
         timeoutMinutes = mkOption {
@@ -595,8 +595,8 @@ let
           default = { };
           description = ''
             Steps this job asks for by name. Each one it enables is put at
-            the front of `steps`, in the order `orders` above gives, before
-            every step the job wrote for itself.
+            the front of `steps`, in a fixed order, before every step the job
+            wrote for itself.
 
             Stripped before rendering: nothing under here reaches GitHub.
           '';

@@ -497,7 +497,7 @@ rec {
       : Priority as a substituter. A lower number comes first (default `2`).
 
       `enable`
-      : Read by the option `ghanix.nix.remoteBuilder` only. This function ignores
+      : Read by the option `ghanix.remoteBuilder` only. This function ignores
         it, so a caller can pass the same set to both.
 
       `timeoutMinutes`

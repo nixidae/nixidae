@@ -48,9 +48,9 @@ steps that no job option gives, such as artifacts and GitHub Pages.
 
 ## Time limits
 
-Each step from ghanix has a `timeout-minutes`, well above its measured time.
-The limit stops a step that hangs. Each takes another value as
-`timeoutMinutes`. `lib.withTimeout` puts a limit on a step of your own:
+Each function of `lib.steps` gives its step a `timeout-minutes`, well above the
+measured time. The limit stops a step that hangs. Each function takes another
+value as `timeoutMinutes`. `lib.withTimeout` puts a limit on a step of your own:
 
 ```nix
 (ghalib.withTimeout 20 { run = "nix build --file . thing"; })
