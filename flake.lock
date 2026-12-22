@@ -118,11 +118,11 @@
     "kr8s": {
       "flake": false,
       "locked": {
-        "lastModified": 1797950576,
-        "narHash": "sha256-iC9SIHj1k52MZh3qm/4XpUSkMY1dfcL5RsyWEbAVnHI=",
+        "lastModified": 1797973199,
+        "narHash": "sha256-Ie/ENM8PfRfE9XvwrQJsUd4uiJeKX7BrVzOZ2bMaGyI=",
         "owner": "nixidae",
         "repo": "kr8s",
-        "rev": "9f0b231248fe083c385eb921397a35cd455418ac",
+        "rev": "ddac9189d9e2856204f913206f6a7d288f7205dd",
         "type": "github"
       },
       "original": {
