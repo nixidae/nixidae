@@ -327,6 +327,7 @@ Run from `nixkube/`.
 
 - structlog: a plain event string plus kwargs, never an f-string or `%` in the event (`logger.info("fetched_packages", count=n)`). `logger.exception` in an `except` that re-raises; `logger.warning(..., exc_info=True)` in one that swallows; `logger.error(..., exc_info=t.exception())` in a callback. Bind per-request context: `structlog.get_logger("nixkube.nri.buildtask").bind(container_id=...)`.
 - Code stays approachable to beginners. Comments that earn a line: design choices, protocol requirements (CSI, Kubernetes, Nix), error-handling philosophy (see `NodeUnpublishVolume`), performance reasons, footguns.
+- kr8s: `await` the constructor of an object made from a dict (`job = await Job({...})`), or `self.api` raises `RuntimeError`. `Job.get(...)` needs no `api=`.
 - Integration tests over unit tests: the code orchestrates Nix, rsync and mount. The vivarium guest tests (`ciTest`, `ciTestCache`, `umlTest`) run a real kubeadm node, locally as in CI. Unit tests for pure logic only.
 
 ## pynix-review
