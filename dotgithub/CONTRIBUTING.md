@@ -23,22 +23,44 @@ example — can go straight to a pull request.
 
 ## Setting up
 
-Every repository is a Nix flake, so the development shell is the same everywhere:
+Clone the monorepo, and work in the project's directory:
 
 ```bash
-nix develop      # or: direnv allow, if you use direnv
+git clone https://github.com/nixidae/nixidae
+cd nixidae/pynix
+nix develop --file shell.nix      # or: direnv allow, where there is an .envrc
 ```
 
-That gives you the interpreter, the dependencies and the tooling the CI uses.
-You should not need to install anything else, and if you do, that is a bug —
+The shell holds the interpreter, the dependencies and the tools that CI uses.
+huggorm's is `nix develop --file . shell`. dinix, ghanix, havsorm, nixvenv and
+pydd have no shell of their own: their checks and commands run through Nix.
+
+You should not need to install anything but Nix. If you do, that is a bug —
 please report it.
 
-Building and running the checks:
+Each project lists its tests and gates in
+[CLAUDE.md](https://github.com/nixidae/nixidae/blob/main/CLAUDE.md), under its
+own name. For pynix, from its directory:
 
 ```bash
-nix build              # the default package
-nix flake check        # whatever gates that repo defines
+pytest
+nix build --file . checks.lint checks.format checks.types
 ```
+
+A pull request runs the gates of the repository's root. Run them from there,
+with a new file added to git first, because Nix reads only what git tracks:
+
+```bash
+nix build --file . checks.nixfmt checks.statix checks.licenses checks.sharedConfig checks.ciWorkflows
+```
+
+Some files are written by a command. Edit their source, then run it:
+
+| Files | Source | Command, from the root |
+| --- | --- | --- |
+| `.github/workflows/<project>-*.yml` | the project's `ciTestWorkflows` | `nix run --file . ci-workflow-update` |
+| `<project>/nix/shared/`, `<project>/nix/sources.nix` | `nix/shared/` | `nix run --file . shared-config-update` |
+| `<project>/flake.lock` | the maintainers write these when they land your change | none |
 
 ## Making the change
 
@@ -50,10 +72,11 @@ nix flake check        # whatever gates that repo defines
   two commits.
 - **Tests are expected** for behaviour changes and bug fixes. If the thing you
   fixed had no test, the pull request is a good place to add one.
-- **Type checking is not optional.** The Python projects run `pyright` in
-  strict mode; `ruff` handles linting and formatting. Both are in the dev shell.
-- **Nix code is formatted** by the repository's formatter — `nix fmt` if the
-  flake exposes one.
+- **Type checking is not optional.** The Python projects run
+  [zuban](https://zubanls.com/) in strict mode; `ruff` handles linting and
+  formatting. Both are in the dev shell.
+- **Nix code is formatted and linted.** `nix run --file . nixfmt-update`, from
+  the root, formats it with nixfmt. `statix` lints it.
 
 ## Opening the pull request
 

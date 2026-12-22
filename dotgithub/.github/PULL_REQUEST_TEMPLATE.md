@@ -30,6 +30,7 @@ left out.
 
 - [ ] Commits are focused, with messages that explain the *why*
 - [ ] Tests cover the change, or there is a reason in the notes why they do not
-- [ ] Lint, format and type checks pass locally (`nix flake check`, or the
-      repository's `just` recipe)
+- [ ] Lint, format and type checks pass locally
+      ([CONTRIBUTING.md](https://github.com/nixidae/.github/blob/main/CONTRIBUTING.md#setting-up)
+      has the commands)
 - [ ] Documentation updated if behaviour or an interface changed
