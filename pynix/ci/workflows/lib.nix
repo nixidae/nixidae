@@ -217,7 +217,7 @@ let
       (steps.installNix (
         lib.optionalAttrs (experimentalFeatures != null) { inherit experimentalFeatures; }
       ))
-      (steps.cachix { })
+      (steps.cachix { extraPullNames = [ "lillecarl" ]; })
     ];
 
   # `nix run --file .`, for a step that needs no out-link. The attribute path
@@ -658,7 +658,7 @@ let
         ]
         ++ [
           (steps.installNix { })
-          (steps.cachix { })
+          (steps.cachix { extraPullNames = [ "lillecarl" ]; })
           {
             name = "Run the gates (${builtins.concatStringsSep ", " checkAttrs})";
             timeout-minutes = caps.staticChecks;

@@ -110,7 +110,7 @@ workflow.evalWorkflow {
           };
         })
         (steps.checkout { ref = "\${{ inputs.ref }}"; })
-        (steps.cachix { })
+        (steps.cachix { extraPullNames = [ "lillecarl" ]; })
         # Every experiment here drives the Nix test suite, which needs the
         # sandbox namespaces and a core pattern that a later step can collect.
         (workflow.mkSandboxStep { })

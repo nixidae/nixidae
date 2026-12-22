@@ -26,7 +26,8 @@ let
     uses = "cachix/cachix-action@master";
     "with" = {
       authToken = "\${{ secrets.CACHIX_AUTH_TOKEN }}";
-      name = "lillecarl";
+      name = "nixidae";
+      extraPullNames = "lillecarl";
       useDaemon = false;
     };
   };

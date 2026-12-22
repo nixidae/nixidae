@@ -378,7 +378,10 @@ rec {
       # Inputs
 
       `name`
-      : Name of the cache (default `"lillecarl"`, nixidae's own)
+      : Name of the cache (default `"nixidae"`, nixidae's own)
+
+      `extraPullNames`
+      : Names of more caches to read from (default `[ ]`)
 
       `useDaemon`
       : Push while the job builds (default `false`: push at the end of the job)
@@ -400,7 +403,8 @@ rec {
     */
     cachix =
       {
-        name ? "lillecarl",
+        name ? "nixidae",
+        extraPullNames ? [ ],
         timeoutMinutes ? 15,
         useDaemon ? false,
         pushFilter ? null,
@@ -412,6 +416,9 @@ rec {
         "with" = {
           inherit name useDaemon;
           authToken = "\${{ secrets.CACHIX_AUTH_TOKEN }}";
+        }
+        // lib.optionalAttrs (extraPullNames != [ ]) {
+          extraPullNames = lib.concatStringsSep "," extraPullNames;
         }
         // lib.optionalAttrs (pushFilter != null) { inherit pushFilter; }
         // lib.optionalAttrs (skipPush != null) { inherit skipPush; };

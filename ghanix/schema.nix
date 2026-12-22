@@ -296,8 +296,13 @@ let
           };
           name = mkOption {
             type = types.str;
-            default = "lillecarl";
+            default = "nixidae";
             description = "The cache.";
+          };
+          extraPullNames = mkOption {
+            type = types.listOf types.str;
+            default = [ ];
+            description = "More caches to read from. Nothing is pushed to them.";
           };
           useDaemon = mkOption {
             type = types.bool;
@@ -802,6 +807,7 @@ let
               steps.cachix {
                 inherit (cfg.nix.cachix)
                   name
+                  extraPullNames
                   useDaemon
                   pushFilter
                   skipPush
