@@ -12,7 +12,9 @@ Put this in `env.nix`:
 :language: nix
 ```
 
-The first build compiles huggorm and the Nix it links.
+The first build compiles huggorm and the Nix it links. The
+[binary cache](https://nixidae.org/repo/cache.html) has both, for the nixpkgs
+that nixidae pins.
 
 ## Apply a state written in Nix
 

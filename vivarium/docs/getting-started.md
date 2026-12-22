@@ -24,6 +24,9 @@ Put the phase in `check.py`:
 
 ## Run it
 
+The first build compiles a User-Mode Linux kernel, which can take half an hour.
+The [binary cache](https://nixidae.org/repo/cache.html) has that kernel.
+
 ```console
 $ nix build --file test.nix --print-build-logs        # in the sandbox
 $ nix run --file test.nix driver -- --out ./out        # by hand, output in ./out
@@ -48,10 +51,10 @@ against the guest, and the `stop` line ends the run.
 
 ## Use your own nixpkgs
 
-With no arguments, vivarium uses the nixpkgs that nixidae pins, so a cache can
-have its store paths. To build the guests from your own package set, pass it:
-`import (...) { pkgs = import <nixpkgs> { }; }`. Then the first run also builds
-the User-Mode Linux kernel from that set, which can take half an hour.
+With no arguments, vivarium uses the nixpkgs that nixidae pins, and the cache
+has the kernel for that one. To build the guests from your own package set, pass
+it: `import (...) { pkgs = import <nixpkgs> { }; }`. Then your machine compiles
+the kernel.
 
 ## Next
 

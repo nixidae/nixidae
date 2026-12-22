@@ -10,6 +10,9 @@ $ nix run --file https://github.com/nixidae/pynix/archive/main.tar.gz packages.p
 2
 ```
 
+The first run compiles huggorm, the binding to Nix, unless you use the
+[binary cache](https://nixidae.org/repo/cache.html).
+
 ## Install pynix
 
 Add the package to a NixOS configuration. Pass your own `pkgs`, so that

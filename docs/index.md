@@ -7,6 +7,13 @@ its own documentation.
 
 ```{toctree}
 :maxdepth: 1
+:caption: Guides
+
+cache
+```
+
+```{toctree}
+:maxdepth: 1
 :caption: The repository
 
 placement

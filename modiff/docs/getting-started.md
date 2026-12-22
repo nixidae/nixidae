@@ -8,6 +8,9 @@ You need Nix and a terminal.
 nix run --file https://github.com/nixidae/modiff/archive/main.tar.gz packages.default
 ```
 
+The first run compiles huggorm, the binding to Nix, unless you use the
+[binary cache](https://nixidae.org/repo/cache.html).
+
 With no arguments, modiff loads a minimal NixOS configuration from the
 `<nixpkgs>` of your `NIX_PATH`. The first evaluation takes some seconds.
 

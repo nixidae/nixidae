@@ -12,7 +12,8 @@ Put this in `env.nix`:
 ```
 
 huggorm compiles against the Nix that its own lock names. The first build
-compiles that Nix too.
+compiles that Nix too. The [binary cache](https://nixidae.org/repo/cache.html)
+has both, for the nixpkgs that nixidae pins.
 
 ## Add a path to a store
 
