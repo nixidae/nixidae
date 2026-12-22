@@ -119,6 +119,18 @@ async def curl(vms: Machines, proxy: str, url: str, *extra: str) -> tuple[bool, 
     return done.returncode == 0, (done.stdout or done.stderr).decode().strip()
 
 
+async def refused(vms: Machines, cp: Machine, proxy: str, url: str, why: str, *extra: str) -> str:
+    """What curl says when it refuses *url*'s certificate because of *why*. A timeout is no refusal."""
+
+    async def check() -> tuple[bool, str]:
+        ok, out = await curl(vms, proxy, url, *extra)
+        if ok:
+            raise RuntimeError(f"{url} verified, and must not: {out}")
+        return "(60)" in out and why in out, out
+
+    return await until(f"{url} to be refused: {why}", check, 60, cp)
+
+
 async def test(vms: Machines) -> None:
     cp = await bring_up(vms)
     api = await cluster(vms)
@@ -204,24 +216,24 @@ async def https(vms: Machines, api: Api, cp: Machine, proxy: str) -> None:
 
     # The same server against the public roots alone: refused for want of
     # an issuer (curl's 60), not for want of a trust file.
-    ok, out = await curl(vms, proxy, url, "--cacert", vms.settings["publicRoots"])
-    if ok or "(60)" not in out:
-        raise RuntimeError(f"{url} against the public roots: {out}")
+    out = await refused(
+        vms, cp, proxy, url, "unable to get local issuer certificate", "--cacert", vms.settings["publicRoots"]
+    )
     print(f"[k8s-lb] with the public roots alone: {out.splitlines()[0]}", flush=True)
 
     # A certificate for a public name from the run's CA: the name
     # constraints refuse it, though the chain is the trusted one.
-    ok, out = await curl(
+    out = await refused(
         vms,
+        cp,
         proxy,
         "https://example.com:8444/",
+        "permitted subtree violation",
         "--cacert",
         bundle,
         "--connect-to",
         "example.com:8444:web-tls.default.svc.cluster.local:8444",
     )
-    if ok:
-        raise RuntimeError(f"a certificate for example.com verified: {out}")
     print(f"[k8s-lb] example.com from the lab CA: {out}", flush=True)
 
     # The public roots survived the merge: the bundle holds more than the lab's.
