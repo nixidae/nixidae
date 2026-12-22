@@ -63,19 +63,48 @@ let
     load (builtins.toFile "README.nix" block);
 
   # A NixOS module, in the smallest system that evaluates.
-  system =
-    source: file:
+  system = source: file: (systemOf source [ file ]).build.toplevel;
+
+  systemOf =
+    source: files:
     (import (pkgs.path + "/nixos/lib/eval-config.nix") {
       system = null;
-      modules = [
-        (load (sources.${source} + "/docs/${file}"))
+      modules = map (file: load (sources.${source} + "/docs/${file}")) files ++ [
         {
           nixpkgs.pkgs = pkgs;
           boot.isContainer = true;
           system.stateVersion = lib.trivial.release;
         }
       ];
-    }).config.system.build.toplevel;
+    }).config.system;
+
+  # Each guide of pynixd, with the pages it builds on.
+  pynixdGuides =
+    let
+      guide =
+        files:
+        systemOf "pynixd" (
+          [ "getting-started/configuration.nix" ] ++ map (file: "guides/${file}.nix") files
+        );
+    in
+    lib.mapAttrs (_: guide) {
+      remote-builders = [ "remote-builders" ];
+      reverse-controller = [ "reverse-controller" ];
+      reverse-builder = [ "reverse-builder" ];
+      binary-cache = [ "binary-cache" ];
+      no-daemon = [ "no-daemon" ];
+      garbage-collection = [
+        "no-daemon"
+        "garbage-collection"
+      ];
+      cold-tier = [
+        "no-daemon"
+        "cold-tier"
+      ];
+      bucket-store = [ "bucket-store" ];
+      monitoring = [ "monitoring" ];
+      upgrades = [ "upgrades" ];
+    };
 
   deployment = example "easykubenix" "deployment.nix";
 
@@ -98,14 +127,26 @@ let
     pynix = system "pynix" "getting-started/configuration.nix";
     pynixd = system "pynixd" "getting-started/configuration.nix";
     vivarium = example "vivarium" "test.nix";
-  };
+  }
+  // lib.mapAttrs' (
+    name: system: lib.nameValuePair "pynixd-${name}" system.build.toplevel
+  ) pynixdGuides;
+
+  pynixdSettings = lib.mapAttrs (
+    _: system: system.build.etc + "/etc/pynixd/pynixd.json"
+  ) pynixdGuides;
+  pynixdPython = (load (sources.pynixd) { inherit pkgs sources; }).packages.pynixd.venv;
 in
 pkgs.runCommand "nixidae-doc-examples"
   {
     evaluated = builtins.toJSON (
       lib.mapAttrs (_: drv: builtins.unsafeDiscardStringContext drv.drvPath) evaluated
     );
-    passAsFile = [ "evaluated" ];
+    pynixdSettings = builtins.toJSON pynixdSettings;
+    passAsFile = [
+      "evaluated"
+      "pynixdSettings"
+    ];
   }
   ''
     export HOME=$TMPDIR
@@ -157,6 +198,9 @@ pkgs.runCommand "nixidae-doc-examples"
       pytest-agent rerun
     )
     grep "2x  KeyError: 'plum'" $out/pytest-agent
+
+    echo "pynixd: the settings of each guide load"
+    ${pynixdPython}/lib/venv/bin/python ${./doc-examples-pynixd.py} "$pynixdSettingsPath" | tee $out/pynixd
 
     echo "easykubenix: the manifest fits the schemas"
     ls -d ${deployment.config.validation.schemaCheck}
