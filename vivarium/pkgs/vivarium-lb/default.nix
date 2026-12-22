@@ -24,6 +24,7 @@ python3Packages.buildPythonPackage {
   dependencies = [
     python3Packages.anyio
     python3Packages.httpx
+    python3Packages.pyroute2
     kr8s
   ];
 

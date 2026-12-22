@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import contextlib
 import ipaddress
-import json
 import logging
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -23,6 +22,8 @@ import httpx
 import kr8s
 import kr8s.asyncio
 from anyio.streams.memory import MemoryObjectReceiveStream, MemoryObjectSendStream
+from kr8s.asyncio.objects import Service
+from pyroute2 import NetlinkError
 
 from .model import ServiceKey, allocate, parse_node, parse_service, plan_routes, status_changes, status_patch
 from .routes import Table
@@ -36,6 +37,9 @@ hand comes back. Nothing tells the controller about that."""
 RETRY = 5.0
 FIELD_MANAGER = "vivarium-lb"
 
+UNREACHABLE = (kr8s.ServerError, kr8s.APITimeoutError, httpx.HTTPError, OSError)
+"""What a request to an API server that is away or refuses raises."""
+
 
 @dataclass(frozen=True, slots=True)
 class Config:
@@ -43,7 +47,6 @@ class Config:
     pool: ipaddress.IPv4Network
     table: int
     load_balancer_class: str
-    ip: str
 
     @classmethod
     # The config file Nix writes: JSON of a fixed shape, checked here.
@@ -53,7 +56,6 @@ class Config:
             pool=ipaddress.IPv4Network(raw["pool"]),
             table=int(raw["table"]),
             load_balancer_class=raw["loadBalancerClass"],
-            ip=raw["ip"],
         )
 
 
@@ -61,7 +63,7 @@ class Controller:
     def __init__(self, config: Config, api: kr8s.asyncio.Api) -> None:
         self.config = config
         self.api = api
-        self.table = Table(config.ip, config.table)
+        self.table = Table(config.table)
 
     async def _list(self, kind: str) -> list[dict[str, Any]]:
         namespace = kr8s.ALL if kind == "services" else None
@@ -73,14 +75,8 @@ class Controller:
 
     async def _patch_status(self, key: ServiceKey, address: ipaddress.IPv4Address | None) -> None:
         namespace, name = key
-        async with self.api.call_api(
-            "PATCH",
-            namespace=namespace,
-            url=f"services/{name}/status",
-            content=json.dumps(status_patch(address)),
-            headers={"Content-Type": "application/merge-patch+json"},
-        ):
-            pass
+        service = Service({"metadata": {"name": name, "namespace": namespace}}, api=self.api)
+        await service.patch(status_patch(address), subresource="status")
 
     async def reconcile(self) -> None:
         klass = self.config.load_balancer_class
@@ -108,7 +104,7 @@ class Controller:
             try:
                 async for _event, _obj in self.api.watch(kind, namespace=namespace):
                     nudge(changed)
-            except (kr8s.ServerError, httpx.HTTPError, OSError) as error:
+            except UNREACHABLE as error:
                 _log.warning("watch %s: %s; again in %.0f s", kind, error, RETRY)
             await anyio.sleep(RETRY)
             nudge(changed)
@@ -117,7 +113,7 @@ class Controller:
         while True:
             try:
                 await self.reconcile()
-            except (kr8s.ServerError, httpx.HTTPError, OSError, RuntimeError) as error:
+            except (*UNREACHABLE, kr8s.NotFoundError, NetlinkError) as error:
                 _log.warning("reconcile: %s; again in %.0f s", error, RETRY)
                 with anyio.move_on_after(RETRY):
                     await changed.receive()
