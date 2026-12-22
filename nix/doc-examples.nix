@@ -85,7 +85,11 @@ let
 
   files = source: "${sources.${source}}/docs/getting-started";
 
+  dinixHello = example "dinix" "hello.nix";
+  dinixImage = load (sources.dinix + "/docs/containers/image.nix") { inherit pkgs; };
+
   evaluated = {
+    dinix-image = dinixImage;
     havsorm = system "havsorm" "nixos/configuration.nix";
     kappy = example "kappy" "env.nix";
     nixkube = (example "nixkube" "deployment.nix").manifestJSONFile;
@@ -114,6 +118,16 @@ pkgs.runCommand "nixidae-doc-examples"
     echo ${
       lib.escapeShellArg (builtins.toJSON (readme "ghanix" { inherit pkgs; }))
     } > $out/ghanix-readme.json
+
+    echo "dinix: dinit starts both services"
+    ${lib.getExe' dinixHello.config.userWrapper "dinit"} --user --socket-path $TMPDIR/dinit > $out/dinix &
+    dinit=$!
+    until ${lib.getExe pkgs.curl} --fail --silent localhost:8080 | grep "Hello World"; do
+      kill -0 $dinit
+      sleep 0.2
+    done
+    grep ready $out/dinix
+    kill $dinit; wait $dinit
 
     echo "nixvenv: the venv imports httpx"
     ${example "nixvenv" "venv.nix"}/bin/python -c 'import sys, httpx; print(sys.prefix)' | tee $out/nixvenv

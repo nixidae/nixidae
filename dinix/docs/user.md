@@ -1,0 +1,44 @@
+# Run services as your own user
+
+`config.userWrapper` runs dinit without root, for the services of a project or
+of a session.
+
+```console
+$ nix build --file services.nix config.userWrapper
+$ ./result/bin/dinit --user
+```
+
+Set `privileged = false`. dinix then writes no setting that needs root, such as a
+change of user.
+
+## Choose where services keep their data
+
+A ported service writes under a state directory that dinit reads from its
+environment when it starts. The Nix store path stays the same for every
+directory:
+
+```console
+$ DINIX_STATE_DIR=$PWD/state ./result/bin/dinit --user
+```
+
+## Control the services
+
+```console
+$ ./result/bin/dinitctl --user list
+$ ./result/bin/dinitctl --user restart web
+$ ./result/bin/dinitctl --user catlog web
+```
+
+`catlog` shows the log of a service with `dinix.log = "buffer"`.
+
+## Change a service while the others run
+
+`config.tuiWrapper` looks for services in a directory of the project before it
+reads the store. A program can point that directory at a new build, and dinit
+then reads the new description with no restart. The terminal interface of the
+[examples](examples.md) works in this way.
+
+## In a virtual machine
+
+`config.systemWrapper` is dinit as the init of a virtual machine. The guest kind
+`dinix` of [vivarium](https://nixidae.org/vivarium/) boots one.

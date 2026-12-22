@@ -24,8 +24,8 @@ and the same file would work under systemd or finit. What the interface cannot
 express yet is the part our ports lean on — no user is created, no directory is
 made and nothing is owned — so a module that needs those carries a
 dinix-specific tree beside the portable half. The interface is new in NixOS
-25.11 and changing, so track it rather than wrap it. Issue #15 collects what is
-missing.
+25.11 and changing, so track it rather than wrap it. nixidae/nixidae#1435
+collects what is missing.
 
 `tests/collections/php-upstream.nix` runs nixpkgs' own php-fpm module
 unmodified, beside `tests/collections/phpfpm.nix`, which runs ours. Two things
@@ -305,8 +305,8 @@ Six things change on the way across, and they are the whole of the work:
   quiet one: without `user root` it drops to `nobody` and then cannot write
   into the directory root made, while still running and answering.
 - **Secrets and passwords are mounted**, never rendered into the store.
-  Everything dinix generates is world-readable. See the host key note in
-  README.md.
+  Everything dinix generates is world-readable. See the host keys in
+  `docs/openssh.md`.
 
 ## Initialising a data directory once
 
