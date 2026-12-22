@@ -3,7 +3,7 @@
   `services.salt.minion`, run from a Python that holds Salt and havsorm.
 
   Import it beside the nixpkgs modules and set `services.havsorm.package`
-  to havsorm's `salt` environment.
+  to havsorm's `packages.saltEnv`.
 */
 {
   config,
@@ -19,7 +19,7 @@ in
 {
   options.services.havsorm.package = lib.mkOption {
     type = lib.types.package;
-    description = "A Python environment with Salt and havsorm: havsorm's `salt` attribute.";
+    description = "A Python environment with Salt and havsorm: havsorm's `packages.saltEnv`.";
   };
 
   config = lib.mkMerge [

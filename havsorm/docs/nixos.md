@@ -27,7 +27,7 @@ The minion substitutes the system's closure, makes a new generation of
 `/nix/var/nix/profiles/system`, and runs `switch-to-configuration` under
 `systemd-run`. `action: boot` and `action: test` work as in
 `nixos-rebuild`. `test=True` runs `dry-activate`, which lists the units
-the switch would restart.
+the switch would restart, when the store already holds the system.
 
 `havsorm.rolled_back` goes back one generation and activates it, for an
 orchestration's `onfail`. `salt web1 havsorm.system_rollback` does the

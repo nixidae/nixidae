@@ -71,7 +71,8 @@ let ports = import ./ports.nix; in
 The evaluator reads the saltenv through the render's file client: in a
 state render that serves file_roots, and in a pillar SLS pillar_roots.
 It lists the files once per render, and fetches a file the first time
-Nix reads it. The tree appears in Nix at a store path named
+Nix reads it. Salt caches that list for 20 seconds by default, so a new file
+can take that long to appear. The tree appears in Nix at a store path named
 `salt-<saltenv>`, which no store holds.
 
 ## Try an expression on a minion

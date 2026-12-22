@@ -2,7 +2,9 @@
 
 A minion takes what a builder made. The states below substitute store paths and
 never build, so the minion needs a binary cache that holds them. Each state
-reports what it changed, and `test=True` changes nothing.
+reports what it changed. `test=True` changes nothing, with one exception:
+`havsorm.store_present` creates an empty store where there is none
+([the defect](https://github.com/nixidae/nixidae/issues/2065)).
 
 ## Install Nix
 
@@ -21,7 +23,8 @@ The minion reads Nix's release `fallback-paths.nix` for its system,
 opens the store (which creates `/nix`), substitutes Nix's closure,
 points `/nix/var/nix/profiles/default` at it, writes `nix.conf`, and
 links `nix-daemon.socket` and `nix-daemon.service` from Nix's own
-units. Without `version` it installs the Nix that havsorm links. Build
+units. Without `version` it installs the Nix that havsorm links. Write a
+boolean setting as a string, such as `"true"`. Build
 users are Salt's `group.present` and `user.present`.
 
 ## Keep a store path
@@ -77,8 +80,8 @@ nginx:
 `havsorm.unit` substitutes the store path that holds the unit, roots it
 at `/nix/var/nix/gcroots/salt/<name>` so the collector keeps the
 service's closure, links the unit into `/etc/systemd/system`, and
-reloads systemd when the link changed. It never replaces a unit file
-that is not its own link.
+reloads systemd when the link changed. It replaces a symbolic link of that
+name, and never a unit file.
 
 ## Collect garbage
 

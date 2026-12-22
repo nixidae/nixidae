@@ -9,7 +9,9 @@ The bundle takes Python packages with Salt's `pip.install`. havsorm and huggorm
 are not on PyPI yet, so pip needs their wheels as files. `checks.bundle` in
 [`default.nix`](https://github.com/nixidae/havsorm/blob/main/default.nix) builds
 both wheels, installs them into the bundle with no network, and renders states
-and pillar with the bundle's own `salt-call`.
+and pillar with the bundle's own `salt-call`. Its download of the bundle fails now:
+the repository no longer holds that build
+([the defect](https://github.com/nixidae/nixidae/issues/1117)).
 
 ## Use it
 
