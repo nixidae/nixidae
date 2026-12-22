@@ -120,6 +120,8 @@ jobs:
       run: nix develop --impure --file . internal.laneShells.git --command pytest tests/client -m extended
     - name: Extended client tests on determinate
       run: nix develop --impure --file . internal.laneShells.determinate --command pytest tests/client -m extended
+    - name: Extended functional tests
+      run: nix develop --impure --file shell.nix --command pytest tests/functional -m extended
     strategy:
       matrix:
         nix: ${{ fromJson(needs.cases.outputs.cases)['nix'] }}
