@@ -1,7 +1,7 @@
 """One log subscription, many readers over it.
 
 The binding REPLACES a thread's subscription, so a second
-`subscribe_logs` on one state silences the first reader (nixidae/nixidae#622).
+:meth:`subscribe_logs` on one state silences the first reader (nixidae/nixidae#622).
 The server and the local session therefore open one subscription per
 state, or one on the process sink, and fan it out here.
 """
@@ -24,7 +24,7 @@ def widest(readers: Iterable[Share]) -> int:
     """The level the shared subscription opens at.
 
     The WIDEST any reader asked for, and not a constant 7: a
-    subscription raises the level `RemoteStore::setOptions` sends to
+    subscription raises the level ``RemoteStore::setOptions`` sends to
     the daemon, so subscribing at 7 asks every daemon connection to
     narrate at vomit whether or not anyone wants it (nixidae/nixidae#639). A
     reader that wants more REOPENS the subscription at its level
@@ -37,15 +37,15 @@ class Share:
 
     The DROP POLICY is the C++ queue's, restated because a reader is a
     second bound under the first. A full reader refuses a "msg" and a
-    "result" and nothing else, for the reason `LogQueue` gives: a
+    "result" and nothing else, for the reason ``LogQueue`` gives: a
     dropped stop leaks a node in the reader's activity tree that
     nothing later closes.
 
-    The test names what to DROP, and that is what made `"finalized"`
+    The test names what to DROP, and that is what made ``"finalized"``
     safe to add without touching this class. Had it listed what to
     KEEP, a new control event would be lost here in silence.
 
-    `level` filters a "msg" only, for the same reason.
+    :attr:`level` filters a "msg" only, for the same reason.
     """
 
     def __init__(self, capacity: int, level: int) -> None:
@@ -78,32 +78,32 @@ class Fanout:
     """One subscription, opened for the first reader and dropped with
     the last.
 
-    PULL, not push: a reader's `drain` empties the shared queue and
+    PULL, not push: a reader's :meth:`Reader.drain` empties the shared queue and
     offers every record to every reader. So no task drains in the
     background. A local session needs no task group for it, and the
     server keeps no loop per subscription. In Python, not in C++: a
-    list of queues in `LogTap` would be a mapping no declaration can
+    list of queues in ``LogTap`` would be a mapping no declaration can
     say.
 
-    A reader that wants to WAIT calls `next`. The queue writes a byte
+    A reader that wants to WAIT calls :meth:`Reader.next`. The queue writes a byte
     to a pipe when it stops being empty, and one waiter watches that
     fd, because asyncio lets only one task wait on an fd. Every other
-    waiter waits on `_woken`, which a pull that offered records, a
+    waiter waits on :attr:`_woken`, which a pull that offered records, a
     change of readers, and the watcher's exit all set.
 
     The shared queue opens at the widest level and the largest
     capacity any reader asked for. A wider reader REOPENS it, after a
     pull hands over what the old queue holds. So the bound a reader
-    meets is its own `capacity`, not a smaller shared one.
+    meets is its own :attr:`Share.capacity`, not a smaller shared one.
 
     The LOCK covers the two transitions that await: no reader to one,
-    and one reader to none. `unsubscribe` clears the slot whatever is
+    and one reader to none. ``unsubscribe`` clears the slot whatever is
     in it, so a teardown that raced the next setup could close the
     queue a newer reader had just installed, and leave that reader
     connected and silent.
 
     The owner keeps one per state and never removes it on empty. A
-    `join` that already holds a removed fan-out would open a
+    :meth:`join` that already holds a removed fan-out would open a
     subscription nobody can find, and the next one would open a
     second, which the binding answers by replacing the first.
     """
@@ -164,7 +164,7 @@ class Fanout:
             self._wake()
 
     async def wait(self, reader: Reader) -> None:
-        """Until `reader`'s share may have grown. It may not have: the
+        """Until *reader*'s share may have grown. It may not have: the
         caller pulls and asks again."""
         woken = self._woken
         if reader.has_records() or reader not in self._readers:
@@ -194,8 +194,8 @@ class Fanout:
 
         The DISCARD comes before the lock, so a cancel while this
         waits leaves a consistent state: the subscription stays, and
-        the next `join` reuses it. Discarded after, a cancelled
-        `leave` would keep a reader nobody drains. Not observed;
+        the next :meth:`join` reuses it. Discarded after, a cancelled
+        :meth:`leave` would keep a reader nobody drains. Not observed;
         nixidae/nixidae#569 tried two perturbations and saw no cancel here."""
         self._readers.discard(reader)
         self._wake()
@@ -215,11 +215,11 @@ class Fanout:
 
 
 class Reader(Share):
-    """One reader's share of a `Fanout`.
+    """One reader's share of a :class:`Fanout`.
 
-    Duck-typed as an `AsyncLogStream` on purpose: a remote
-    `subscribe_logs` answers one as a `LogStream` handle, and the
-    client's `drain`, `dropped` and `close` calls reach it unchanged.
+    Duck-typed as an :class:`AsyncLogStream` on purpose: a remote
+    :meth:`subscribe_logs` answers one as a :class:`LogStream` handle, and the
+    client's :meth:`drain`, :meth:`dropped` and :meth:`close` calls reach it unchanged.
     """
 
     def __init__(self, fan: Fanout, capacity: int, level: int) -> None:
@@ -241,7 +241,7 @@ class Reader(Share):
 
     async def fileno(self) -> int:
         """The queue's fd is the fan-out's to watch. A reader waits
-        with `next`."""
+        with :meth:`next`."""
         raise TypeError("a fan-out reader has no fd; call next()")
 
     async def dropped(self) -> int:

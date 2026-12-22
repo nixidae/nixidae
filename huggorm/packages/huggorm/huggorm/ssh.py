@@ -1,33 +1,33 @@
 """
-A server over SSH: `huggorm.server --stdio` on another host, and the
+A server over SSH: ``huggorm.server --stdio`` on another host, and the
 SSH channel as its one connection (nixidae/nixidae#551).
 
-`Ssh(host)` is the `via` for `huggorm.worker`, and `SshConnection` the
+:class:`Ssh`\\ ``(host)`` is the ``via`` for :mod:`huggorm.worker`, and :class:`SshConnection` the
 one over a connection the caller opened and manages itself.
-`connected(host)` and `spawned(connection, command)` are the layer
+:func:`connected`\\ ``(host)`` and :func:`spawned`\\ ``(connection, command)`` are the layer
 below them. Each starts a server per connection: a cold one.
 
-`forwarded(connection, path)` and `socket_dialer(host, path)` reach a
-server that already runs, `huggorm.server PATH` on the far host, over
+:func:`forwarded`\\ ``(connection, path)`` and :func:`socket_dialer`\\ ``(host, path)`` reach a
+server that already runs, ``huggorm.server PATH`` on the far host, over
 SSH Unix socket forwarding: a warm one. Several clients share it, each
 with its own state, and a client that reconnects claims its state
 again.
 
-`sessions(connection)` reaches a server that listens on SSH itself,
-`huggorm.server --ssh-listen`: each dial is a new session on the link.
+:func:`sessions`\\ ``(connection)`` reaches a server that listens on SSH itself,
+``huggorm.server --ssh-listen``: each dial is a new session on the link.
 
 asyncssh opens a connection the way the OpenSSH client does by
-default: `~/.ssh/config`, the agent, the default keys and
-`~/.ssh/known_hosts`.
+default: ``~/.ssh/config``, the agent, the default keys and
+``~/.ssh/known_hosts``.
 
 HELLO compares build identities, so the remote huggorm must be the
 same build: the same store path on a host of the same platform.
-`provisioned(connection)` starts a cold server and, on a host that
-lacks the interpreter, copies its closure there first (`huggorm.ship`).
-`connected`, `Ssh` and `SshConnection` start servers that way.
+:func:`provisioned`\\ ``(connection)`` starts a cold server and, on a host that
+lacks the interpreter, copies its closure there first (:mod:`huggorm.ship`).
+:func:`connected`, :class:`Ssh` and :class:`SshConnection` start servers that way.
 
 asyncssh runs on asyncio only, so a client on this transport is too.
-Needs the `ssh` extra.
+Needs the ``ssh`` extra.
 """
 
 from __future__ import annotations
@@ -57,7 +57,7 @@ ABSENT: Final = b"M"
 class SshStream(anyio.abc.ByteStream):
     """An asyncssh reader and writer as one byte stream: the stdout and
     stdin of a remote process, or the stdin and stdout of a session a
-    server answers. Both are opened with `encoding=None`."""
+    server answers. Both are opened with ``encoding=None``."""
 
     def __init__(self, reader: asyncssh.SSHReader[bytes], writer: asyncssh.SSHWriter[bytes]) -> None:
         self._reader = reader
@@ -89,8 +89,8 @@ class SshStream(anyio.abc.ByteStream):
 
 
 def server_command(options: ServerOptions | None = None, *, python: str = sys.executable) -> str:
-    """The shell command that runs `huggorm.server --stdio` set up as
-    `options` says, under `python`, this process's interpreter unless
+    """The shell command that runs ``huggorm.server --stdio`` set up as
+    *options* says, under *python*, this process's interpreter unless
     given."""
     main = "from huggorm.server import main; main()"
     argv = (options or ServerOptions()).argv()
@@ -98,10 +98,10 @@ def server_command(options: ServerOptions | None = None, *, python: str = sys.ex
 
 
 def guarded_command(options: ServerOptions | None = None, *, python: str = sys.executable) -> str:
-    """`server_command` behind a check that `python` is on the far host.
+    """:func:`server_command` behind a check that *python* is on the far host.
 
-    The command writes one byte before anything else: `PRESENT`, then
-    the server runs; or `ABSENT`, then it exits. `sh -c`, so the
+    The command writes one byte before anything else: :data:`PRESENT`, then
+    the server runs; or :data:`ABSENT`, then it exits. ``sh -c``, so the
     user's login shell only has to pass one quoted string on."""
     inner = (
         f"test -x {shlex.quote(python)} || {{ printf {ABSENT.decode()}; exit; }}; "
@@ -142,11 +142,11 @@ async def _answer(process: Any, command: str) -> bytes:
 
 @contextlib.asynccontextmanager
 async def spawned(connection: asyncssh.SSHClientConnection, command: str) -> AsyncIterator[transport.Dialer]:
-    """Run `command` (see `server_command`) over `connection`, and yield
+    """Run *command* (see :func:`server_command`) over *connection*, and yield
     a dialer for the server's one connection.
 
     Leaving the block sends EOF; the server ends its connection and
-    exits. One that has not exited after `STOP_GRACE` seconds is
+    exits. One that has not exited after :data:`STOP_GRACE` seconds is
     terminated, then killed. The remote server's stderr arrives here."""
     process = await _start(connection, command)
     try:
@@ -164,13 +164,13 @@ async def provisioned(
     daemon_socket: str = ship.DAEMON_SOCKET,
     source: str | None = None,
 ) -> AsyncIterator[transport.Dialer]:
-    """`spawned` for `guarded_command(options, python=python)`, and on a
-    far host that lacks `python`, a copy of its closure first
-    (`ship.shipped`, from the store `source` names to the daemon at
-    `daemon_socket`), then a second start.
+    """:func:`spawned` for :func:`guarded_command`\\ ``(options, python=python)``, and on a
+    far host that lacks *python*, a copy of its closure first
+    (:func:`ship.shipped`, from the store *source* names to the daemon at
+    *daemon_socket*), then a second start.
 
     A host that holds the interpreter costs nothing more than the one
-    byte the guard writes. When `python` is this interpreter, the copy
+    byte the guard writes. When *python* is this interpreter, the copy
     also checks that huggorm comes from its closure."""
     command = guarded_command(options, python=python)
     files = ship.own_files() if python == sys.executable else ()
@@ -198,12 +198,12 @@ async def _open_socket(connection: asyncssh.SSHClientConnection, path: str) -> S
 
 
 def forwarded(connection: asyncssh.SSHClientConnection, path: str) -> transport.Dialer:
-    """Dial the Unix socket at `path` on the far end of `connection`,
-    once per call: a long-lived `huggorm.server PATH` there.
+    """Dial the Unix socket at *path* on the far end of *connection*,
+    once per call: a long-lived ``huggorm.server PATH`` there.
 
-    The caller owns `connection`. Each dial is its own channel, so a
+    The caller owns *connection*. Each dial is its own channel, so a
     client redials while the connection lives. The SSH server must
-    allow Unix socket forwarding (`AllowStreamLocalForwarding`, on by
+    allow Unix socket forwarding (``AllowStreamLocalForwarding``, on by
     default in OpenSSH)."""
 
     async def dial() -> anyio.abc.ByteStream:
@@ -227,10 +227,10 @@ class _SessionStream(SshStream):
 
 
 def sessions(connection: asyncssh.SSHClientConnection) -> transport.Dialer:
-    """Dial `huggorm.server --ssh-listen` (`huggorm.ssh_server`) over
-    `connection`, with a new SSH session per call.
+    """Dial ``huggorm.server --ssh-listen`` (:mod:`huggorm.ssh_server`) over
+    *connection*, with a new SSH session per call.
 
-    The caller owns `connection` and keeps it: a client redials over the
+    The caller owns *connection* and keeps it: a client redials over the
     same link with no new SSH handshake, which costs several round trips."""
 
     async def dial() -> anyio.abc.ByteStream:
@@ -264,13 +264,13 @@ def socket_dialer(
     password: str | None = None,
     **options: Any,
 ) -> transport.Dialer:
-    """Dial the Unix socket at `path` on `host`, with a new SSH
+    """Dial the Unix socket at *path* on *host*, with a new SSH
     connection per call. The stream owns that connection and closes it.
 
     For a client that must outlive its SSH link: a dropped link ends the
     huggorm connection, and the next dial opens a new link. A detached
-    session claims its state again over it. `options` go to
-    `asyncssh.connect` as they are; `keepalive_interval` makes a link
+    session claims its state again over it. *options* go to
+    :func:`asyncssh.connect` as they are; ``keepalive_interval`` makes a link
     that stops answering fail instead of hanging."""
     given = {"username": username, "port": port, "password": password}
     # Any: asyncssh's option names, passed through unread.
@@ -300,13 +300,13 @@ async def connected(
     command: str | None = None,
     **options: Any,
 ) -> AsyncIterator[transport.Dialer]:
-    """Connect to `host` with asyncssh's defaults, run the server there,
+    """Connect to *host* with asyncssh's defaults, run the server there,
     and yield a dialer for its one connection.
 
-    The server is `provisioned(connection, server, python=python)`, so a
-    host without `python` gets its closure first; `command` runs instead
-    when given, and is never guarded. `options` go to `asyncssh.connect`
-    as they are, for anything the defaults do not cover; a `None`
+    The server is :func:`provisioned`\\ ``(connection, server, python=python)``, so a
+    host without *python* gets its closure first; *command* runs instead
+    when given, and is never guarded. *options* go to :func:`asyncssh.connect`
+    as they are, for anything the defaults do not cover; a ``None``
     argument leaves asyncssh's default. The connection closes with the
     block."""
     given = {"username": username, "port": port, "password": password}
@@ -322,12 +322,12 @@ async def connected(
 
 @dataclass(frozen=True, slots=True)
 class Ssh:
-    """A server on `host`, over a connection this opens with asyncssh's
+    """A server on *host*, over a connection this opens with asyncssh's
     defaults and closes with the block.
 
-    `python` is the remote interpreter: this process's unless given,
-    copied to a host that lacks it (`provisioned`). `connect_options`
-    go to `asyncssh.connect` as they are."""
+    *python* is the remote interpreter: this process's unless given,
+    copied to a host that lacks it (:func:`provisioned`). *connect_options*
+    go to :func:`asyncssh.connect` as they are."""
 
     host: str
     username: str | None = None
@@ -351,8 +351,8 @@ class Ssh:
 
 @dataclass(frozen=True, slots=True)
 class SshConnection:
-    """A server over `connection`, which the caller opened and closes,
-    started as `provisioned` starts one."""
+    """A server over *connection*, which the caller opened and closes,
+    started as :func:`provisioned` starts one."""
 
     connection: asyncssh.SSHClientConnection
     python: str = sys.executable

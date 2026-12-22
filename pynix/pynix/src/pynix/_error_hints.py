@@ -10,12 +10,12 @@ import re
 
 import huggorm.errors
 
-#: `linux-derivation-builder.cc:498`: `SysError("creating cgroup %s", ...)`.
+#: ``linux-derivation-builder.cc:498``: ``SysError("creating cgroup %s", ...)``.
 _BUILD_CGROUP = re.compile(r'error: creating cgroup "[^"]*/nix-build-[^"]*": ')
 
-#: `linux-derivation-builder.cc:360`, in the child that sets up the sandbox.
-#: `derivation-builder.cc:684` adds the trace in the parent, and `readError`
-#: there drops the type, so the error is a plain `NixError`.
+#: ``linux-derivation-builder.cc:360``, in the child that sets up the sandbox.
+#: ``derivation-builder.cc:684`` adds the trace in the parent, and ``readError``
+#: there drops the type, so the error is a plain :class:`NixError`.
 _SANDBOX_PATH = re.compile(
     r'… while setting up the build environment\n\s*\n\s*error: getting attributes of path "([^"]*)": Permission denied$'
 )

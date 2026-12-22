@@ -1,12 +1,12 @@
-"""Find the `options`, the `pkgs` and the `lib` of one evaluation target.
+"""Find the ``options``, the ``pkgs`` and the ``lib`` of one evaluation target.
 
-`pynix search` reads two indexes from one target. Option search needs an
-options tree and a `lib`. Package search needs a package set, because the
-binary-name database sits at `${pkgs.path}/programs.sqlite` and the package
+``pynix search`` reads two indexes from one target. Option search needs an
+options tree and a ``lib``. Package search needs a package set, because the
+binary-name database sits at ``${pkgs.path}/programs.sqlite`` and the package
 walk reads the set itself. A person names one target, so this module answers
 where each of the three lives.
 
-**A module system does not always give `pkgs` back.** `specialArgs` reaches a
+A module system does not always give ``pkgs`` back. ``specialArgs`` reaches a
 module and never reaches the result. Measured on nixpkgs 26.11::
 
     lib.evalModules { specialArgs.pkgs = ...; }   ->  _module.args = [ extendModules moduleType ]
@@ -15,18 +15,18 @@ module and never reaches the result. Measured on nixpkgs 26.11::
 So a chain of candidates cannot cover every shape, and *pkgs_attr* is the
 answer for a target that hides its package set. It is not a convenience.
 
-**`_module` sits beside `config`, and not under it.** `evalModules` removes
-`_module` from `config` and re-exports it at the top of the result, so the
-path is `_module.args.pkgs`. `config._module.args.pkgs` resolves nowhere.
+``_module`` sits beside ``config``, and not under it. ``evalModules`` removes
+``_module`` from ``config`` and re-exports it at the top of the result, so the
+path is ``_module.args.pkgs``. ``config._module.args.pkgs`` resolves nowhere.
 
-**A NixOS evaluation needs no override.** `nixos/lib/eval-config.nix` returns
-`_module`, `config`, `lib`, `options` and `pkgs` together, and its `pkgs`
-equals its `_module.args.pkgs`. The first link of each chain answers it.
+**A NixOS evaluation needs no override.** ``nixos/lib/eval-config.nix`` returns
+``_module``, ``config``, ``lib``, ``options`` and ``pkgs`` together, and its ``pkgs``
+equals its ``_module.args.pkgs``. The first link of each chain answers it.
 
 **A missing value is not a failure.** A target that is a bare package set has
-no options tree, and a module system with no reachable `pkgs` has no packages.
+no options tree, and a module system with no reachable ``pkgs`` has no packages.
 Each one still answers the search it can answer, so this module reports
-`None` rather than raising. An explicit override that resolves nowhere does
+``None`` rather than raising. An explicit override that resolves nowhere does
 raise, because a person who names a path asked for that path.
 """
 
@@ -45,12 +45,12 @@ from pynix.target import EvaluationTargetError
 OPTIONS_CHAIN: tuple[str, ...] = ("options",)
 
 #: The attribute path that the automatic search tries for the values of every
-#: option. `options` declares an option and `config` holds what it came to, and
-#: `eval-config.nix` returns the two beside each other.
+#: option. ``options`` declares an option and ``config`` holds what it came to, and
+#: ``eval-config.nix`` returns the two beside each other.
 #:
-#: **No override goes with it, where the other three have one.** A `pkgs` that
-#: `specialArgs` hid is the reason `--pkgs-attr` exists, and no such shape is
-#: known for `config`: a module system that returns `options` returns `config`
+#: **No override goes with it, where the other three have one.** A ``pkgs`` that
+#: ``specialArgs`` hid is the reason ``--pkgs-attr`` exists, and no such shape is
+#: known for ``config``: a module system that returns ``options`` returns ``config``
 #: beside it. An override with no caller is surface to keep and to test.
 CONFIG_CHAIN: tuple[str, ...] = ("config",)
 
@@ -58,7 +58,7 @@ CONFIG_CHAIN: tuple[str, ...] = ("config",)
 #: in order. A target that is itself a package set answers before them.
 PKGS_CHAIN: tuple[str, ...] = ("pkgs", "_module.args.pkgs")
 
-#: The attribute paths that the automatic search tries for `lib`. The `lib` of
+#: The attribute paths that the automatic search tries for ``lib``. The ``lib`` of
 #: the resolved package set follows them.
 LIB_CHAIN: tuple[str, ...] = ("lib",)
 
@@ -66,7 +66,7 @@ LIB_CHAIN: tuple[str, ...] = ("lib",)
 TARGET_PATH = "."
 
 #: The two attributes that say a value is a package set rather than a module
-#: system. `path` is the source of nixpkgs, and `stdenv` is its build
+#: system. ``path`` is the source of nixpkgs, and ``stdenv`` is its build
 #: environment. A module system result carries neither.
 _PACKAGE_SET_MARKERS: tuple[str, ...] = ("path", "stdenv")
 
@@ -87,7 +87,7 @@ class Resolved:
 class SearchTarget:
     """What one evaluation target offers to a search.
 
-    Any of the four is `None` when the target does not hold it.
+    Any of the four is ``None`` when the target does not hold it.
     """
 
     options: Resolved | None
@@ -101,7 +101,7 @@ class SearchTarget:
 
 
 async def _select(state: AsyncEvalState, value: AsyncValue, path: str) -> Resolved | None:
-    """*path* of *value*, or `None` when it resolves nowhere."""
+    """*path* of *value*, or ``None`` when it resolves nowhere."""
     try:
         return Resolved(await select_attr(state, value, path), path)
     except AttrPathNotFoundError:
@@ -135,8 +135,8 @@ async def _is_package_set(state: AsyncEvalState, value: AsyncValue) -> bool:
 
     The test reads two attributes and forces neither, so it costs nothing on a
     value that is not one. It forces *value* itself, which the evaluation of
-    the target already did. A value that is not an attribute set answers `False`
-    rather than raising, which is what `nix` itself does when it tries a
+    the target already did. A value that is not an attribute set answers ``False``
+    rather than raising, which is what ``nix`` itself does when it tries a
     candidate attribute path.
     """
     await state.force(value)
@@ -158,15 +158,15 @@ async def resolve(
     pkgs_attr: str | None = None,
     lib_attr: str | None = None,
 ) -> SearchTarget:
-    """Find the options tree, the package set, the `lib` and the `config` of *target*.
+    """Find the options tree, the package set, the ``lib`` and the ``config`` of *target*.
 
-    **`config` is never forced.** It is the whole evaluated system, and
+    ``config`` is never forced. It is the whole evaluated system, and
     forcing it here would charge every search for a field that a reader may
     never open. The pane forces the one path it draws.
 
     Each argument overrides the automatic search for one value. An override
     that resolves nowhere raises :class:`~pynix.target.EvaluationTargetError`,
-    and the automatic search reports `None` instead.
+    and the automatic search reports ``None`` instead.
     """
     options = await _resolve_options(state, target, options_attr)
     pkgs = await _resolve_pkgs(state, target, pkgs_attr)
@@ -198,7 +198,7 @@ async def _resolve_pkgs(state: AsyncEvalState, target: AsyncValue, pkgs_attr: st
 async def _resolve_lib(
     state: AsyncEvalState, target: AsyncValue, pkgs: Resolved | None, lib_attr: str | None
 ) -> Resolved | None:
-    """The `lib` of *target*, by override, by the chain, or from the package set."""
+    """The ``lib`` of *target*, by override, by the chain, or from the package set."""
     if lib_attr is not None:
         return await _override(state, target, lib_attr)
     found = await _first(state, target, LIB_CHAIN)

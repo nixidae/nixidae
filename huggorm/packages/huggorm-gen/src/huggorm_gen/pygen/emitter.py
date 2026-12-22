@@ -1,4 +1,4 @@
-"""Emit ast trees from the typed model (`huggorm_gen.ir`).
+"""Emit ast trees from the typed model (:mod:`huggorm_gen.ir`).
 
 Pure tree building - no I/O. Everything an emitter needs arrives in
 the model.
@@ -38,9 +38,9 @@ ASYNC = ir.ASYNC
 def _code(src: str, signature: ast.arguments | None = None, **subst: str) -> ast.stmt:
     """One statement from a source template.
 
-    `$name` is replaced as text and the result is parsed, so a bad
-    substitution fails here. `signature` replaces a def's parameters,
-    which `_arguments` spells per surface."""
+    ``$name`` is replaced as text and the result is parsed, so a bad
+    substitution fails here. *signature* replaces a def's parameters,
+    which :func:`_arguments` spells per surface."""
     node = ast.parse(Template(textwrap.dedent(src)).substitute(subst)).body[0]
     if signature is not None:
         assert isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
@@ -57,9 +57,9 @@ def _def(
 ) -> ast.stmt:
     """One def from its header and its body, as source or as nodes.
 
-    `signature` replaces the parameters, for one `_arguments` spells
-    per surface, `returns` is the return type a surface spells, and
-    `doc` goes first when there is one."""
+    *signature* replaces the parameters, for one :func:`_arguments` spells
+    per surface, *returns* is the return type a surface spells, and
+    *doc* goes first when there is one."""
     source = body if isinstance(body, str) else "..."
     indented = textwrap.indent(textwrap.dedent(source).strip(), "    ")
     src = f"{header}:\n{indented}"
@@ -91,9 +91,9 @@ def _twinned(call: str, t: ir.TypeRef) -> str:
 
 
 def _built(t: ir.TypeRef, value: str, depth: int = 0) -> str:
-    """`value` with every twin leaf built, walked as `Spelling` walks
-    `t`, so every return the signature spells as a twin is one. A
-    `| None` names `value` twice, so it is a name there."""
+    """*value* with every twin leaf built, walked as :class:`Spelling` walks
+    *t*, so every return the signature spells as a twin is one. A
+    ``| None`` names *value* twice, so it is a name there."""
     n = str(depth or "")
     match t.origin:
         case None:
@@ -127,12 +127,12 @@ def _handing_back(call: str, r: ir.TypeRef | None, returns: ast.expr) -> list[as
 
 
 def _casts(returns: Iterable[ir.TypeRef | None]) -> bool:
-    """Whether a `_handing_back` body among `returns` names `cast`."""
+    """Whether a :func:`_handing_back` body among *returns* names :func:`cast`."""
     return any(r is not None and not r.leaf.twin for r in returns)
 
 
 def _client_rename(source: Source | None) -> Rename:
-    """A `@calls_back` class's async protocol, from `source`."""
+    """A ``@calls_back`` class's async protocol, from *source*."""
     return lambda t: (f"{ASYNC}{t.name}", source)
 
 
@@ -150,12 +150,12 @@ def _arguments(
     where: str,
     annotate: Callable[[ir.TypeRef], ast.expr] | None = None,
 ) -> ast.arguments:
-    """`leading` plus one argument per declared parameter, annotated
+    """*leading* plus one argument per declared parameter, annotated
     and defaulted.
 
-    `annotate` writes a parameter's type, `spell` when not given: the
+    *annotate* writes a parameter's type, *spell* when not given: the
     same declared type is spelled differently in an async class, in a
-    protocol and in a stub. `spell` imports what a default names.
+    protocol and in a stub. *spell* imports what a default names.
 
     The default is written from the declared value, so every surface
     offers the same one. A caller that omits the argument gets the
@@ -198,7 +198,7 @@ POLICY_DOC = """The wire policy of every declared type.
 
 The tables the codec needs and no caller does: what a wire value and
 an error are made of, a sum type's arms, and every call's spec. Each
-type is a `Wire`, resolved by the build, so the codec parses nothing.
+type is a :class:`Wire`, resolved by the build, so the codec parses nothing.
 
 Arms in DECLARED order, because that is the order the schema numbered
 the oneof's fields in and a renumbering is a wire change. Tuples
@@ -210,11 +210,11 @@ def _literal(v: object) -> ast.expr:
 
     A dataclass is called positionally until a field holds its
     default; each later field that differs is a keyword. So
-    `Wire(WireKind.LIST, item=...)` leaves `name` out, and the emitted
+    ``Wire(WireKind.LIST, item=...)`` leaves *name* out, and the emitted
     call is the one a person would write.
 
     An enum member is written as its attribute, and is tested before
-    `str`: a StrEnum member IS a str, and as a constant it would lose
+    :class:`str`: a StrEnum member IS a str, and as a constant it would lose
     its class."""
     if isinstance(v, enum.Enum):
         return ast.Attribute(value=ast.Name(id=type(v).__name__), attr=v.name)
@@ -241,7 +241,7 @@ def _literal(v: object) -> ast.expr:
 
 def _table(var: str, ann: str, rows: Sequence[tuple[str, object]]) -> ast.stmt:
     """One emitted lookup table, named and annotated. A row's value is
-    an expression already, or a value `_literal` writes."""
+    an expression already, or a value :func:`_literal` writes."""
     return ast.AnnAssign(
         target=ast.Name(id=var),
         annotation=_ann(ann, var),
@@ -254,7 +254,7 @@ def _table(var: str, ann: str, rows: Sequence[tuple[str, object]]) -> ast.stmt:
 
 
 def _wire(t: ir.TypeRef | None) -> cs.Wire | None:
-    """A resolved type as the `Wire` the codec dispatches on."""
+    """A resolved type as the :class:`Wire` the codec dispatches on."""
     if t is None:
         return None
     optional = t.optional
@@ -282,7 +282,7 @@ def _wire(t: ir.TypeRef | None) -> cs.Wire | None:
 
 
 def _args(pairs: Sequence[tuple[str, ir.TypeRef]]) -> tuple[cs.Arg, ...]:
-    """Named, typed parts - wire fields or parameters - as `Arg`s."""
+    """Named, typed parts - wire fields or parameters - as :class:`Arg`\\ s."""
     out = []
     for name, t in pairs:
         w = _wire(t)
@@ -294,7 +294,7 @@ def _args(pairs: Sequence[tuple[str, ir.TypeRef]]) -> tuple[cs.Arg, ...]:
 class _Specs:
     """The call spec constants, numbered as they are written.
 
-    `CALLS` lists them in that order, so `CALLS[n].index == n`."""
+    :data:`CALLS` lists them in that order, so ``CALLS[n].index == n``."""
 
     def __init__(self, body: list[ast.stmt]) -> None:
         self._body = body
@@ -312,14 +312,14 @@ class _Specs:
 
 
 def _accessor(name: str) -> ast.expr:
-    """The method `name`, called on the object the server hands it.
+    """The method *name*, called on the object the server hands it.
     Generated code, so a typechecker reads the call and the server
     looks no name up."""
     return _ann(f"lambda o, *a: o.{name}(*a)", name)
 
 
 def _typed(cls: type, *args: ast.expr, **kw: ast.expr) -> ast.expr:
-    """`cls[Accessor](...)`. The type argument is explicit, because a
+    """``cls[Accessor](...)``. The type argument is explicit, because a
     typechecker would infer one accessor's type for the whole tree."""
     return ast.Call(
         func=ast.Subscript(value=ast.Name(id=cls.__name__), slice=ast.Name(id="Accessor")),
@@ -329,7 +329,7 @@ def _typed(cls: type, *args: ast.expr, **kw: ast.expr) -> ast.expr:
 
 
 def _bound_tree(t: shapes.Tree[str]) -> ast.expr:
-    """`t`, with each accessor name as an `Accessor`."""
+    """*t*, with each accessor name as an :class:`Accessor`."""
     values: list[ast.expr] = []
     for how in t.kinds.values():
         match how:
@@ -351,7 +351,7 @@ def _bound_tree(t: shapes.Tree[str]) -> ast.expr:
 
 
 def _bound_builds(b: shapes.Builds[str]) -> ast.expr:
-    """`b`, with each builder name as an `Accessor`."""
+    """*b*, with each builder name as an :class:`Accessor`."""
     leaves = ast.Dict(keys=[_literal(w) for w in b.leaves], values=[_accessor(n) for n in b.leaves.values()])
     return _typed(
         shapes.Builds,
@@ -365,13 +365,13 @@ def _bound_builds(b: shapes.Builds[str]) -> ast.expr:
 
 
 def policy_module(model: ir.Model) -> str:
-    """`_policy.py`: the wire policy of every declared type.
+    """``_policy.py``: the wire policy of every declared type.
 
     The tables the codec and the server read: what a wire value and an
     error are made of, a sum type's arms, every call's spec, the value
     trees, and the directory a caller reaches by name. Each value is
-    the `_callspec` dataclass itself, built here and written by
-    `_literal`, so a wrong shape fails in this build.
+    the :mod:`_callspec` dataclass itself, built here and written by
+    :func:`_literal`, so a wrong shape fails in this build.
 
     An emitted module, not data loaded at run time: a typechecker sees
     the type of every table. The module ships with the code that reads
@@ -501,10 +501,10 @@ def policy_module(model: ir.Model) -> str:
 
 
 def unions_module(unions: Mapping[str, ir.UnionModel]) -> str:
-    """`_unions.py`: one alias per declared sum type.
+    """``_unions.py``: one alias per declared sum type.
 
     Nothing but aliases, and every one derived from the model - so
-    the declaration says `DerivedPath = StorePath | DerivedPathBuilt`
+    the declaration says ``DerivedPath = StorePath | DerivedPathBuilt``
     once and this is the same sentence in the package a caller
     imports."""
     # A scalar arm is a builtin, and huggorm_bindings has none to import.
@@ -552,7 +552,7 @@ def _as_async(t: ir.TypeRef) -> tuple[str, Source | None]:
 def _widened(spell: Spelling, model: ir.Model, t: ir.TypeRef, client: bool = False) -> ast.expr:
     """A constructor's or a free function's parameter: a bare proxy
     takes the sync object or its async wrapper.
-    `client` widens a `@calls_back` class where the call adapts it."""
+    *client* widens a ``@calls_back`` class where the call adapts it."""
     if t.optional and t.required.kind == ir.Kind.PROXY and not t.required.origin and t.required.name in model.served:
         return union(_widened(spell, model, t.required, client), NONE)
     if t.kind == ir.Kind.PROXY and not t.origin and t.name in model.served:
@@ -585,7 +585,7 @@ def _async_spelling(model: ir.Model) -> Spelling:
 
 
 def _hop_method(cls: ast.ClassDef, model: ir.Model, spell: Spelling, m: ir.MethodModel, svc: str) -> None:
-    """One `async def` that sends its spec to the backend. The backend
+    """One ``async def`` that sends its spec to the backend. The backend
     hands a returned served class back in its async form."""
     returns = _returning(spell, model, m.returns)
     call = f"self._backend.call({_spec_name(svc, m.name)}, [{', '.join(p.name for p in m.params)}])"
@@ -617,8 +617,8 @@ def _async_module(
     typing_names: set[str],
     runtime_names: set[str],
 ) -> ast.Module:
-    """`Async<X>`: the skeleton both async modules share. `init` is
-    how an instance comes to hold an object, spelled with `spell`."""
+    """``Async<X>``: the skeleton both async modules share. *init* is
+    how an instance comes to hold an object, spelled with *spell*."""
     # `__init__` or `_adopt` names the sync class it takes.
     spell.need(c.name, BINDINGS)
     cls = ast.ClassDef(
@@ -816,12 +816,12 @@ def _future_annotations() -> ast.ImportFrom:
 
 
 def protocol_module(model: ir.Model) -> ast.Module:
-    """Emit one Protocol per `@calls_back` class: the async object a
+    """Emit one Protocol per ``@calls_back`` class: the async object a
     program writes for Nix to call, in process or on a remote client
     (nixidae/nixidae#740).
 
     A hook takes and answers what the sync hook does: the stub that
-    calls it hands the answer to Nix unchanged. A `@batch_of` hook is
+    calls it hands the answer to Nix unchanged. A ``@batch_of`` hook is
     left out: the runtime answers it from its item hook when an object
     lacks it, so no object has to write it."""
     spell = Spelling(_as_async)
@@ -903,8 +903,8 @@ def _spec(
 def _directory(model: ir.Model, specs: _Specs) -> list[ast.stmt]:
     """The three tables a caller reaches through a lookup.
 
-    `NixClient.acquire(AsyncStore, "auto")` takes a class and
-    `NixClient.call_function("gc_stats")` a name, so neither can be a
+    ``NixClient.acquire(AsyncStore, "auto")`` takes a class and
+    ``NixClient.call_function("gc_stats")`` a name, so neither can be a
     generated method - the argument picks the entry. The lookup is the
     API, so it is a table, emitted as Python a checker reads. The wire
     still carries the declared name.
@@ -991,18 +991,18 @@ CLASSES_MODULE = "_classes"
 
 
 def classes_module(model: ir.Model) -> ast.Module:
-    """`_classes.py`: the classes the runner finds by a spec's declared
+    """``_classes.py``: the classes the runner finds by a spec's declared
     name.
 
-    `CLASSES` holds each served class's async form, which the runner
-    adopts a returned proxy into, and `DECLARED` the same pairs from the
+    :data:`CLASSES` holds each served class's async form, which the runner
+    adopts a returned proxy into, and :data:`DECLARED` the same pairs from the
     class: a caller names a class by the class (nixidae/nixidae#994).
-    `CALLED_BACK` holds each `@calls_back` binding, which `adapt`
+    :data:`CALLED_BACK` holds each ``@calls_back`` binding, which :func:`adapt`
     subclasses for an argument that is a program's own object, and
-    `SUPPLIED` each `@supplied` binding, which a server builds per
+    :data:`SUPPLIED` each ``@supplied`` binding, which a server builds per
     principal. A module
     of its own, because it imports every async class, and each of those
-    imports `_policy`."""
+    imports :mod:`_policy`."""
     served = model.ordered_served
     hooked = [c.name for c in model.called_back]
     supplied = [c.name for c in model.supplied]
@@ -1047,8 +1047,8 @@ def free_function_module(model: ir.Model) -> ast.Module:
     sync function is imported under an underscore alias so the
     coroutine can take its plain name.
 
-    Each hands `call_function` its spec, so its return is adopted and
-    twinned as a method's is. `contracts.free_functions` refuses a
+    Each hands :func:`call_function` its spec, so its return is adopted and
+    twinned as a method's is. :func:`contracts.free_functions` refuses a
     return that cannot be adopted."""
     fns = async_functions(model)
 
@@ -1130,8 +1130,8 @@ def _stub_dunders(name: str, dunders: list[str]) -> list[ast.stmt]:
     Everything else in a stub comes from the model's methods. Those are
     surface only, so they skip the value dunders - right for the
     async classes, and wrong here. Without these, a typechecker reads
-    object's __eq__ and calls `a < b` an error on a class that supports
-    it, and `sorted(paths)` an error on a list of them (nixidae/nixidae#583).
+    object's __eq__ and calls ``a < b`` an error on a class that supports
+    it, and ``sorted(paths)`` an error on a list of them (nixidae/nixidae#583).
 
     Which ones exist is reflected, not assumed: ordering and __str__
     are per-class, because a store path has a natural order and a
@@ -1226,7 +1226,7 @@ def stub_module(model: ir.Model, module: str) -> ast.Module:
     site instead of a TypeError at runtime.
 
     A union is written out as its arms. The alias is Python in the
-    generated `_unions` module, and a compiled binding module holds no
+    generated :mod:`_unions` module, and a compiled binding module holds no
     such name, so a stub that NAMED it would name nothing."""
     spell = Spelling(_as_binding, expand={n: u.arms for n, u in model.unions.items()})
     classes = [c for c in (*model.handed_back, *model.constructed) if c.qualified_module == module]
@@ -1263,11 +1263,11 @@ def stub_module(model: ir.Model, module: str) -> ast.Module:
 
 
 def stub_package(model: ir.Model) -> dict[str, ast.Module]:
-    """Every binding module's stub, and the `__init__.pyi` that
+    """Every binding module's stub, and the ``__init__.pyi`` that
     re-exports them, by file name.
 
     The vocabularies get NO .pyi of their own and want none: they are
-    plain Python, and `partial` in py.typed is exactly the instruction
+    plain Python, and ``partial`` in py.typed is exactly the instruction
     to read the real module for anything these stubs do not cover.
     Only __init__.pyi mentions them, because it must re-export what
     the package does."""
@@ -1300,7 +1300,7 @@ def stub_init_module(by_module: dict[str, list[str]]) -> ast.Module:
 
 
 def init_module(model: ir.Model) -> ast.Module:
-    """The package front door: every served class, every `@calls_back`
+    """The package front door: every served class, every ``@calls_back``
     protocol, and the free functions."""
     served = model.ordered_served
     free_names = wrapped_functions(model)
@@ -1336,10 +1336,10 @@ def wrapped_functions(model: ir.Model) -> list[str]:
 
 
 def package_exports(model: ir.Model) -> list[str]:
-    """Everything `huggorm_generated` offers, in `__all__` order.
+    """Everything :mod:`huggorm_generated` offers, in :data:`__all__` order.
 
-    Apart from `init_module` because a second file needs the same
-    list: `huggorm.__init__` re-exports this package whole, and the
+    Apart from :func:`init_module` because a second file needs the same
+    list: :mod:`huggorm.__init__` re-exports this package whole, and the
     front door is emitted too (nixidae/nixidae#601). Computing it there as well
     would be one list stated twice, which is exactly the thing that
     front door existed as."""

@@ -10,6 +10,7 @@ language server (`pynix-lsp`), built on huggorm's bindings.
 getting-started
 pynix/index
 libpynix/index
+api
 nix-misconceptions
 collector-and-threads
 ```

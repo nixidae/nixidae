@@ -14,7 +14,7 @@ type VerbosityInput = Verbosity | int | str
 
 _ALIASES = {"err": Verbosity.ERROR, "warning": Verbosity.WARN}
 
-#: What `nix` logs at when no flag names a level (`nix::verbosity`, lvlInfo).
+#: What ``nix`` logs at when no flag names a level (``nix::verbosity``, lvlInfo).
 DEFAULT_VERBOSITY = Verbosity.INFO
 
 

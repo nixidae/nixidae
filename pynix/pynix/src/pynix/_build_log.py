@@ -29,7 +29,7 @@ class BuildLog:
     #: Each derivation that Nix built resolved, by the path of the resolved
     #: copy. Nix names the copy in a failure, and the copy is in no closure of
     #: the target. Only the resolution activity carries two fields
-    #: (`derivation-resolution-goal.cc:138`): the original and the copy.
+    #: (``derivation-resolution-goal.cc:138``): the original and the copy.
     originals: dict[str, str] = field(default_factory=dict)
 
     def keep(self, record: LogRecord) -> None:

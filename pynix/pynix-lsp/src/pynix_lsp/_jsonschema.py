@@ -54,7 +54,7 @@ class _RawError:
     ``jsonschema`` ships no ``py.typed`` marker, so every attribute access on
     a raw ``ValidationError`` resolves to ``Unknown`` under this repo's
     strict type-check config. Extracting them here, once, via explicit
-    ``cast``s (not a blanket suppression) means every other function in this
+    ``cast``\\ s (not a blanket suppression) means every other function in this
     module works against ordinary, fully-typed values.
     """
 
@@ -188,7 +188,7 @@ def walk(
 ) -> dict[str, Any] | None:
     """Return the schema fragment at *path*, descending one ``properties``/``additionalProperties`` hop per segment.
 
-    *root* is the document ``$ref``s resolve against, defaulting to *schema*
+    *root* is the document ``$ref``\\ s resolve against, defaulting to *schema*
     itself. Pass the full OpenAPI document (with its own ``definitions``)
     for a ``$ref``-heavy schema; irrelevant, and safely omittable, for an
     already-fully-inlined one like terranix's.

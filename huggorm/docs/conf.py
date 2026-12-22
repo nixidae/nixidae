@@ -8,7 +8,7 @@ _DOCS_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(_DOCS_DIR))
 sys.path.insert(0, str(_DOCS_DIR.parent / "nix" / "shared"))
 
-from _generate_api import generate as _generate_api  # noqa: E402, I001 -- sys.path must be extended first
+from _generate_api import generate as _generate_api, short_signature  # noqa: E402, I001 -- sys.path must be extended first
 from sphinx_shared import (  # noqa: E402 -- sys.path must be extended first
     author as author,
     exclude_patterns as exclude_patterns,
@@ -33,3 +33,4 @@ def _on_builder_inited(app: Sphinx) -> None:
 
 def setup(app: Sphinx) -> None:
     app.connect("builder-inited", _on_builder_inited)
+    app.connect("autodoc-process-signature", short_signature)

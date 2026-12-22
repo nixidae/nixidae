@@ -1,8 +1,8 @@
 """
 A declaration file, read TWICE: imported, and parsed.
 
-The IMPORT holds the FACTS and drives the read. `vars` gives every
-name the build has, in definition order, with each `NIX_VERSION`
+The IMPORT holds the FACTS and drives the read. :obj:`vars` gives every
+name the build has, in definition order, with each :data:`NIX_VERSION`
 branch already chosen - Python resolves the branch, so nothing here
 interprets a version condition. Bases, descriptors, signatures,
 annotations and what each decorator wrote are all read off it, and a
@@ -11,13 +11,13 @@ name the reader can put nowhere is refused.
 The TREE supplies TEXT the interpreter drops: the C++ inside a body,
 docstrings (an attribute's included), where an import came from, and
 the position a refusal points at. Each definition's node is the parse
-of the source `inspect.getsourcelines` names for it.
+of the source :func:`inspect.getsourcelines` names for it.
 
-A body still never runs: `def` defines, it does not call. So `Cxx(...)`
+A body still never runs: ``def`` defines, it does not call. So ``Cxx(...)``
 in one is dead text this module lifts out of the tree, which is why a
 declaration can name a C++ type this machine has never compiled.
 
-## Why this matters more than it looks
+**Why this matters more than it looks**
 
 The generator could build its model by IMPORTING the compiled
 bindings and reflecting on them. That works, and it puts the whole
@@ -30,20 +30,20 @@ anything compiles, because the declaration already says everything
 the model holds. Then the binding and the model are two readings of
 one document rather than two stages of a pipeline.
 
-## The vocabulary
+**The vocabulary**
 
-`declare.py` is not a declaration: it is a library of decorators and
+``declare.py`` is not a declaration: it is a library of decorators and
 dataclasses with no side effects, which this module imports the way a
 type checker would.
 
 And it earns its import. A decorator's job is to write a field on a
-`Decl`, so rather than restate that mapping here - `header` sets
-`.header`, `constructs(Store)` sets Store's `.factory` - this module
-reads the `Decl` the import left on each class. The mapping lives in
+:class:`Decl`, so rather than restate that mapping here - :func:`header` sets
+:attr:`.header`, ``constructs(Store)`` sets Store's :attr:`.factory` - this module
+reads the :class:`Decl` the import left on each class. The mapping lives in
 one place, which is declare.py, and a decorator that gains an
 argument needs no edit here.
 
-## What it refuses
+**What it refuses**
 
 A name it cannot resolve, an annotation with no C++ spelling, a
 decorator that is not from the vocabulary. Each stops with the line
@@ -140,7 +140,7 @@ DECLARED_DUNDERS = frozenset({"__call__"})
 
 def is_surface(name: str) -> bool:
     """Whether a declared method is surface: not private, or a taught
-    dunder. A leading underscore alone would drop `__call__`."""
+    dunder. A leading underscore alone would drop :meth:`__call__`."""
     return not name.startswith("_") or name in DECLARED_DUNDERS
 
 
@@ -162,30 +162,30 @@ _READING: list[str] = []
 class Diagnostics:
     """Every refusal one read produced, and what it made unsound.
 
-    LOCAL to one `_read`, which raises the lot before it returns, so
-    `functools.cache` stores nothing for a refused file. Not a
-    collector shared across reads: `_read` would record, return a
-    `Module` with the refused definition missing, and the cache would
-    hand that `Module` to every later read (nixidae/nixidae#869).
+    LOCAL to one :func:`_read`, which raises the lot before it returns, so
+    :func:`functools.cache` stores nothing for a refused file. Not a
+    collector shared across reads: :func:`_read` would record, return a
+    :class:`Module` with the refused definition missing, and the cache would
+    hand that :class:`Module` to every later read (nixidae/nixidae#869).
 
     A declaration author fixing three mistakes wants three messages,
     not three runs. What stops that being an improvement is BOGUS
     messages - a consequence reported as a cause - so this carries the
     means to tell them apart rather than only a list.
 
-    `unsound` is the name of every class whose reading failed. There
-    is exactly ONE cross-class check in this reader - `_check_arms`,
-    over the `resolvable` map `read` builds - so that set has exactly
+    :attr:`unsound` is the name of every class whose reading failed. There
+    is exactly ONE cross-class check in this reader - :func:`_check_arms`,
+    over the :obj:`resolvable` map :func:`read` builds - so that set has exactly
     one consumer, and suppression is a single precise rule instead of
     a blanket.
 
-    `blind` says an IMPORT failed. Then this file cannot know what the
+    :attr:`blind` says an IMPORT failed. Then this file cannot know what the
     other declared, so an unresolvable arm here means nothing and the
     arm check says so once rather than guessing per arm.
 
     Deduplicated, because an import that refused carries its own
-    messages into this file's report: `decl/path.py` is imported by
-    five declarations, so `Corpus.read_all` would otherwise report one
+    messages into this file's report: ``decl/path.py`` is imported by
+    five declarations, so :meth:`Corpus.read_all` would otherwise report one
     mistake in it six times."""
 
     def __init__(self) -> None:
@@ -215,27 +215,27 @@ class Diagnostics:
 def reading(path: str | os.PathLike[str]) -> Iterator[None]:
     """Name the declaration a diagnostic raised in here belongs to.
 
-    THE ONLY PUSH. `read` and `resolved` called it for themselves,
-    each with its own `append` / `try` / `finally` / `pop` - one fact
+    THE ONLY PUSH. :func:`read` and :func:`resolved` called it for themselves,
+    each with its own :meth:`append` / ``try`` / ``finally`` / :meth:`pop` - one fact
     written three times, which goal 3 says belongs in one place. They
     use this now.
 
-    `str`, because `_READING[-1]` is concatenated with `:{line}` to
-    build a diagnostic's position. The annotation said `list[str]`
-    and nothing enforced it, so a caller passing a `pathlib.Path`
-    - which every other function here tolerates, `load` does
-    `pathlib.Path(path).stem` - got
+    :class:`str`, because ``_READING[-1]`` is concatenated with ``:{line}`` to
+    build a diagnostic's position. The annotation said ``list[str]``
+    and nothing enforced it, so a caller passing a :class:`pathlib.Path`
+    \\- which every other function here tolerates, :func:`load` does
+    ``pathlib.Path(path).stem`` - got::
 
         TypeError: unsupported operand type(s) for +=: 'PosixPath'
         and 'str'
 
     raised INSIDE the refusal, losing the message it was about to
-    give. No caller in this repository does that: `huggorm_decl`
+    give. No caller in this repository does that: :mod:`huggorm_decl`
     normalises at its own boundary. Found from a probe, and fixed
     here rather than at the concatenation because this is where the
     value enters.
 
-    So the PARAMETER says `os.PathLike` too, and that is not a
+    So the PARAMETER says :class:`os.PathLike` too, and that is not a
     widening for its own sake: this function already accepted one and
     mishandled it. A signature that admits what the body handles is
     the honest one, and it is what a gate can call without going
@@ -250,21 +250,21 @@ def reading(path: str | os.PathLike[str]) -> Iterator[None]:
 class DeclarationError(Exception):
     """A declaration this reader will not guess at.
 
-    Carries `path:line:col`, because the reader's answer to an
+    Carries ``path:line:col``, because the reader's answer to an
     unreadable declaration is to point at it - and a tool that opens
     the file wants all three. The format is the one every compiler
     and every editor already parses.
 
-    The column is 1-based. `ast` counts columns from 0 and lines from
+    The column is 1-based. :mod:`ast` counts columns from 0 and lines from
     1, which is nobody's convention on either count; a message that
     mixes the two sends a reader one character to the left.
 
-    The path comes from `_READING` rather than from an argument, so
+    The path comes from :obj:`_READING` rather than from an argument, so
     the 36 raise sites in this module stay as they are. Threading a
     path through 36 signatures to print it in one place is the shape
     this codebase spends its effort removing.
 
-    It is a `str` because `reading` makes it one. Doing it here
+    It is a :class:`str` because :func:`reading` makes it one. Doing it here
     instead would be the same normalisation at every read of the
     stack rather than at the one write to it."""
 
@@ -283,14 +283,14 @@ class DeclarationError(Exception):
     def already(cls, text: str, messages: Sequence[str] = ()) -> DeclarationError:
         """One already-formatted message, for the collector's report.
 
-        `__init__` builds the position from a node, and a report has
+        :meth:`__init__` builds the position from a node, and a report has
         several positions in it - so this is the way to make one
         without a node to point at.
 
-        `messages` keeps each refusal in a joined report apart, so
-        `Diagnostics.record` takes the refusals and not the joined
-        text. Not an `ExceptionGroup`: every caller catches a
-        `DeclarationError`, and a group is not one."""
+        *messages* keeps each refusal in a joined report apart, so
+        :meth:`Diagnostics.record` takes the refusals and not the joined
+        text. Not an :exc:`ExceptionGroup`: every caller catches a
+        :exc:`DeclarationError`, and a group is not one."""
         err = cls.__new__(cls)
         Exception.__init__(err, text)
         err.messages = tuple(messages) or (text,)
@@ -309,7 +309,7 @@ class Origin(enum.StrEnum):
 class Type:
     """A declared type, from both sides of the boundary.
 
-    `python` is what the annotation said, verbatim. `cxx` is the C++
+    :attr:`python` is what the annotation said, verbatim. :attr:`cxx` is the C++
     fact behind it, and it is None for a PRODUCED value - such a class
     holds no C++ object at all, so its fields are already Python and
     there is nothing for a C++ spelling to describe."""
@@ -345,7 +345,7 @@ class Type:
     @property
     def inner(self) -> Type:
         """What this node wraps. Every walk that follows one argument
-        comes through here, so a new `Origin` fails type-check here
+        comes through here, so a new :class:`Origin` fails type-check here
         rather than being skipped (nixidae/nixidae#711)."""
         match self.origin:
             case None:
@@ -388,22 +388,22 @@ class Type:
 
     @property
     def wire(self) -> str:
-        """The `_wire_fields` spelling of this type.
+        """The ``_wire_fields`` spelling of this type.
 
-        Derived, not declared. `T | None` is `T?`, because that is how
+        Derived, not declared. ``T | None`` is ``T?``, because that is how
         the wire says presence; everything else crosses as itself -
         except a WIDTH, which Python does not spell at all.
 
         Python has one integer type and C++ has two of 64 bits, and
         the wire needs the difference: a sint64 holds every int64_t
-        and half of a uint64_t. So `int` here means the signed one and
-        `uint` means the unsigned one, and the C++ spelling the alias
+        and half of a uint64_t. So :class:`int` here means the signed one and
+        ``uint`` means the unsigned one, and the C++ spelling the alias
         already carries is what says which. Above the boundary both
-        are still `int`; only the crossing knows the width
+        are still :class:`int`; only the crossing knows the width
         (nixidae/nixidae#616).
 
-        The vocabulary says which: `U64` carries
-        `Cxx(width=Scalar.UINT)`, and `contracts.wire` refuses a field
+        The vocabulary says which: :data:`U64` carries
+        ``Cxx(width=Scalar.UINT)``, and :func:`contracts.wire` refuses a field
         type it does not know."""
         held = self.required
         inner = held.python
@@ -430,14 +430,14 @@ class Type:
 class Param:
     """One declared parameter: its name, its type, and its default.
 
-    `default` is the VALUE the imported signature holds, and
-    `NO_DEFAULT` when there is none; None is a real default. A
+    :attr:`default` is the VALUE the imported signature holds, and
+    :data:`NO_DEFAULT` when there is none; None is a real default. A
     vocabulary member arrives as the string it is, because a word
-    class's members are plain strings, so `member` keeps which one the
-    declaration named: `BuildMode.NORMAL` is `"normal"` and `NORMAL`.
+    class's members are plain strings, so :attr:`member` keeps which one the
+    declaration named: :attr:`BuildMode.NORMAL` is ``"normal"`` and :attr:`NORMAL`.
 
-    Not unpackable. It unpacked as `(name, type)`, and an emitter that
-    wrote `for n, _ in params` never saw a default: a constructor
+    Not unpackable. It unpacked as ``(name, type)``, and an emitter that
+    wrote ``for n, _ in params`` never saw a default: a constructor
     default reached no binding that way."""
 
     name: str
@@ -455,9 +455,9 @@ class Param:
 class Method:
     """One declared method, with the C++ facts resolved.
 
-    `params` and `ret` hold `Cxx`, not names: resolution happens once,
-    here, so no emitter downstream has to know that `StrView` means
-    `string_view` and owes the boundary a copy."""
+    :attr:`params` and :attr:`ret` hold :class:`Cxx`, not names: resolution happens once,
+    here, so no emitter downstream has to know that :data:`StrView` means
+    ``string_view`` and owes the boundary a copy."""
 
     name: str
     # RAW, as written. Cleaning is a reader's convenience and an
@@ -550,7 +550,7 @@ class Member:
 
     The value is the word for a StrEnum and the number for an IntEnum.
 
-    `doc` is the docstring written UNDER the assignment, which is
+    :attr:`doc` is the docstring written UNDER the assignment, which is
     where Python puts an attribute's own documentation. Empty for a
     member whose name says the whole of it."""
 
@@ -621,10 +621,10 @@ class Class:
     def is_union(self) -> bool:
         """Whether this is a SUM of other declared types.
 
-        Written as a module-level alias - `DerivedPath = StorePath |
-        DerivedPathBuilt` - so it declares no methods and binds no C++
+        Written as a module-level alias - ``DerivedPath = StorePath |
+        DerivedPathBuilt`` - so it declares no methods and binds no C++
         class of its own. It is a Class here anyway, because that is
-        what makes every emitter able to NAME it through `known`
+        what makes every emitter able to NAME it through :attr:`known`
         without learning a second kind of thing."""
         return self.decl.kind is DeclKind.UNION
 
@@ -632,9 +632,9 @@ class Class:
     def is_value(self) -> bool:
         """Whether this class holds Python slots and no C++ at all.
 
-        Two facts, not one, and an earlier version read `@produced`
-        as if it were both. `@produced` says only that nothing
-        constructs one. `@binding(cxx=...)` says there is a C++ object
+        Two facts, not one, and an earlier version read ``@produced``
+        as if it were both. ``@produced`` says only that nothing
+        constructs one. ``@binding(cxx=...)`` says there is a C++ object
         behind it. PathInfo has the first and not the second, so it is
         a value; nix::Store has both, so it is a handle a factory
         opens - and emitting it as a value produced a module with the
@@ -645,15 +645,15 @@ class Class:
     def is_produced(self) -> bool:
         """Whether nothing a caller writes can build one.
 
-        Two halves, and `is_value` stood in for both until a produced
+        Two halves, and :attr:`is_value` stood in for both until a produced
         value bound a real Nix type. Something else makes one -
-        `@produced` - AND this declaration offers no way in.
+        ``@produced`` - AND this declaration offers no way in.
 
-        `nix::Store` has the first half and not the second: it
-        declares an `__init__`, and the emitter binds `open_store`
-        behind it, so `Store(uri)` works and no stub may say NoReturn.
+        ``nix::Store`` has the first half and not the second: it
+        declares an :meth:`__init__`, and the emitter binds :func:`open_store`
+        behind it, so ``Store(uri)`` works and no stub may say NoReturn.
 
-        `ctor is None` is the same test the emitter makes when it
+        ``ctor is None`` is the same test the emitter makes when it
         decides whether to write a constructor at all, so the surface
         and this cannot disagree."""
         return self.decl.produced and self.ctor is None
@@ -663,23 +663,23 @@ class Class:
         """Whether Python has a way to make one - "is there a door".
 
         The DERIVED question, computed once here because three layers
-        used to ask it and all three asked `abstract` instead
-        (nixidae/nixidae#598). `@abstract` states a fact about C++: the type has
-        pure virtuals. Whether a caller can write `Store(uri)` is a
+        used to ask it and all three asked :attr:`abstract` instead
+        (nixidae/nixidae#598). ``@abstract`` states a fact about C++: the type has
+        pure virtuals. Whether a caller can write ``Store(uri)`` is a
         different question, and conflating them meant the declaration
         could not state the true fact about nix::Store without
         deleting its constructor.
 
         Three ways to have no door, and each is a different sentence:
 
-        - no `__init__` at all, so nothing was declared to call;
-        - `@abstract` with no factory, so there is nothing to make;
-        - `@produced` and no `__init__`, which is the pair
-          `is_produced` names - covered by the first test here.
+        - no :meth:`__init__` at all, so nothing was declared to call;
+        - ``@abstract`` with no factory, so there is nothing to make;
+        - ``@produced`` and no :meth:`__init__`, which is the pair
+          :attr:`is_produced` names - covered by the first test here.
 
-        A FACTORY answers abstractness. `nix::Store` is abstract and
-        `nix::openStore` hands back a concrete `LocalStore` or
-        `UDSRemoteStore`, so the door is open and the C++ fact is
+        A FACTORY answers abstractness. ``nix::Store`` is abstract and
+        ``nix::openStore`` hands back a concrete ``LocalStore`` or
+        ``UDSRemoteStore``, so the door is open and the C++ fact is
         still true."""
         if self.ctor is None:
             return False
@@ -695,22 +695,22 @@ class Class:
         none and needs none: the emitter wrote the struct, so every
         accessor is a field.
 
-        A declared part is either a `Field` or a plain NAME. The name is
+        A declared part is either a :class:`Field` or a plain NAME. The name is
         the common case and it restates nothing: the part is called what
         the accessor is called, and its type is the annotation the
-        accessor already carries. `Field` is for the other case, where the
-        two names differ - a StorePath's part is `base_name` and is read
-        by `to_string`.
+        accessor already carries. :class:`Field` is for the other case, where the
+        two names differ - a StorePath's part is ``base_name`` and is read
+        by :meth:`to_string`.
 
         A value that declares NO parts is every accessor, in declaration
-        order, minus the ones marked `@local`. Listing ten names that
-        are already ten `def`s one screen above is a second declaration
+        order, minus the ones marked ``@local``. Listing ten names that
+        are already ten ``def``\\ s one screen above is a second declaration
         of one fact; an accessor kept OFF the wire says so where it is
         written, which is the only place that cannot drift from it.
 
         The accessor comes back beside the field because a type is spelled
         two ways at this boundary. The WIRE spelling is what the model
-        carries; the C++ spelling is what `_from_parts` takes, and only
+        carries; the C++ spelling is what :obj:`_from_parts` takes, and only
         the accessor's own annotation has it."""
         by_name = {m.name: m for m in self.methods}
         if self.decl.fields:
@@ -795,10 +795,10 @@ class Module:
         instead of one.
 
         Nor is a factory whose class declares a constructor. It is
-        bound as that class's `__new__`, so `Store(uri)` is the one
+        bound as that class's :meth:`__new__`, so ``Store(uri)`` is the one
         way in, and exporting it beside that would be a second
-        spelling of the same call. `parse_store_reference` makes a
-        `StoreReference`, which declares none, so it stays."""
+        spelling of the same call. :func:`parse_store_reference` makes a
+        :class:`StoreReference`, which declares none, so it stays."""
         made = {c.decl.factory for c in self.classes if c.ctor is not None}
         return tuple(fn for fn in self.functions if not (fn.startup or fn.translator) and fn.name not in made)
 
@@ -846,20 +846,20 @@ def type_of(ann: object, node: ast.AST, home: Mapping[str, Any]) -> Type:
     """One annotation, as the object the import resolved it to.
 
     Nothing here reads text. Python 3.14 defers annotations, and
-    `annotationlib` evaluates them once the declaration has run, so an
-    alias such as `Str` arrives as `Annotated[str, Cxx(...)]`, a
-    declared class as the class, and `list[...]`, `dict[str, ...]` and
-    `T | None` as the generics they are. `get_origin` and `get_args`
+    :mod:`annotationlib` evaluates them once the declaration has run, so an
+    alias such as :data:`Str` arrives as ``Annotated[str, Cxx(...)]``, a
+    declared class as the class, and ``list[...]``, ``dict[str, ...]`` and
+    ``T | None`` as the generics they are. :func:`get_origin` and :func:`get_args`
     say the structure; the reader never parses a spelling to find it.
 
-    `home` is the globals of the file the annotation is written in.
+    *home* is the globals of the file the annotation is written in.
     They are where a UNION alias gets its name: a union is an
-    `Annotated` object and does not know what it is called, so the
+    :obj:`Annotated` object and does not know what it is called, so the
     name is whichever global of the declaring file IS that object.
 
     Refused, each for its own reason: a string (the quote is what made
     this reader parse text, and 3.14 needs none), a name the file never
-    imported (it arrives as a `ForwardRef`), an inline union of
+    imported (it arrives as a :class:`ForwardRef`), an inline union of
     anything but None, and a generic this binding has no container
     for."""
     if isinstance(ann, str):
@@ -938,11 +938,11 @@ def type_of(ann: object, node: ast.AST, home: Mapping[str, Any]) -> Type:
 
 
 def _spelled(t: Type, node: ast.AST, where: str) -> Type:
-    """`t`, refused when any node of it is a bare builtin.
+    """*t*, refused when any node of it is a bare builtin.
 
     A builtin says what Python sees and nothing about the C++, so a
-    signature names a type from declare.py: `Vec[Str]`, not
-    `list[str]`. An exception's parts are read through `type_of`
+    signature names a type from declare.py: ``Vec[Str]``, not
+    ``list[str]``. An exception's parts are read through :func:`type_of`
     alone: no C++ signature names them."""
     for a in t.args:
         _spelled(a, node, where)
@@ -958,8 +958,8 @@ def _spelled(t: Type, node: ast.AST, where: str) -> Type:
 
 def _writable_default(value: object, node: ast.AST, where: str) -> None:
     """Refuse a default the surfaces cannot write as source. Each
-    surface writes its own copy, so `[]` is one shared list per
-    surface, and `repr(float("inf"))` is a NameError where it lands."""
+    surface writes its own copy, so ``[]`` is one shared list per
+    surface, and ``repr(float("inf"))`` is a NameError where it lands."""
     if isinstance(value, (list, dict, set, bytearray)):
         raise DeclarationError(
             node,
@@ -979,7 +979,7 @@ def _member(ann: object, value: object) -> str:
     """Which member of a vocabulary a default names, or "".
 
     A word class holds plain strings, so the import turns
-    `BuildMode.NORMAL` into `"normal"`. The declared type is the class
+    :attr:`BuildMode.NORMAL` into ``"normal"``. The declared type is the class
     that says which member that is."""
     if not isinstance(ann, type) or not isinstance(value, str):
         return ""
@@ -992,7 +992,7 @@ def _undeclared(cls: type, cxx: Cxx | None = None) -> Type:
     """A class no declaration declares.
 
     Spelled bare when it is a builtin, and by its module otherwise,
-    because `Path` alone is ambiguous and `pathlib.Path` is what an
+    because :class:`Path` alone is ambiguous and :class:`pathlib.Path` is what an
     annotation has to say to typecheck."""
     if cls.__module__ == "builtins":
         return Type(python=cls.__name__, cxx=cxx)
@@ -1004,12 +1004,12 @@ def _declared(cls: type, home: Mapping[str, Any]) -> bool:
 
     By where it was written, not by its name: a class defined in a file
     beside the one being read is declared, whatever it is called. The
-    exceptions in `errors.py` are declared this way too, and carry no
+    exceptions in ``errors.py`` are declared this way too, and carry no
     marker of their own.
 
-    The file's own module first: `load` runs a file outside the
-    declarations package under a name `sys.modules` does not hold, so
-    `inspect.getfile` cannot find a class that file defines."""
+    The file's own module first: :func:`load` runs a file outside the
+    declarations package under a name ``sys.modules`` does not hold, so
+    :func:`inspect.getfile` cannot find a class that file defines."""
     if cls.__module__ == home.get("__name__"):
         return True
     file = home.get("__file__")
@@ -1027,13 +1027,13 @@ def _declared(cls: type, home: Mapping[str, Any]) -> bool:
 
 
 def _marked(obj: object, by: Callable[..., object]) -> list[Mark]:
-    """The marks the marker `by` left on `obj`."""
+    """The marks the marker *by* left on *obj*."""
     rule = declare.MARKERS[by.__name__]
     return [m for m in declare.marks(obj) if m.marker is rule]
 
 
 def _marks(node: DefinitionNode, held: object, kind: Target) -> dict[str, Any]:
-    """The fields the markers on `held` fill, once their rules hold.
+    """The fields the markers on *held* fill, once their rules hold.
 
     Read off the import, so a marker counts whatever name or module
     attribute a declaration spells it with (nixidae/nixidae#881). A
@@ -1076,9 +1076,9 @@ def _marks(node: DefinitionNode, held: object, kind: Target) -> dict[str, Any]:
 class Body:
     """C++ a declaration carries, and where its first line is written.
 
-    The emitter writes `#line` from `path` and `line`, so the compiler
+    The emitter writes ``#line`` from :attr:`path` and :attr:`line`, so the compiler
     reports an error in a body at the declaration, not in the emitted
-    `.cpp`."""
+    ``.cpp``."""
 
     text: str
     # Relative to the package root when the file is in one, so the
@@ -1094,7 +1094,7 @@ def _source(path: str) -> str:
 
 
 def _cxx_call(node: ast.FunctionDef, stmt: ast.stmt) -> Body | None:
-    """The C++ of one `Cxx("...")` statement, or None for another kind."""
+    """The C++ of one ``Cxx("...")`` statement, or None for another kind."""
     if not isinstance(stmt, ast.Expr):
         return None
     value = stmt.value
@@ -1125,24 +1125,24 @@ def _body(node: ast.FunctionDef) -> Body | None:
     """The C++ this method carries, read from its BODY.
 
     A declaration is Python, so C++ that a person writes goes where a
-    person writes code:
+    person writes code::
 
         def get_uri(self) -> Str:
             # ...docstring here...
             Cxx("return self.config.getHumanReadableURI();")
 
-    It never runs. `def` defines; it does not call - so `Cxx(...)`
+    It never runs. ``def`` defines; it does not call - so ``Cxx(...)``
     here is dead text this lifts out of the tree, exactly as a
-    decorator argument was. That is also why `Cxx` does not have to
+    decorator argument was. That is also why :class:`Cxx` does not have to
     be constructable: nothing constructs one.
 
     The grammar is small on purpose, and enforced rather than
-    documented: a docstring, then at most ONE `Cxx(...)`, and nothing
+    documented: a docstring, then at most ONE ``Cxx(...)``, and nothing
     else. Anything more is a declaration pretending to be a program,
     and the emitter has no way to render it.
 
     An empty body is what says the emitter DERIVES the whole binding,
-    which is fourteen of the thirty-eight. Presence of `Cxx` is the
+    which is fourteen of the thirty-eight. Presence of :class:`Cxx` is the
     whole distinction, and unlike a decorator it cannot be
     half-stated - there is no way to write the marker and forget the
     body, or the body and forget the marker."""
@@ -1186,19 +1186,19 @@ def _method(
 ) -> Method:
     """One declared function.
 
-    `bound=False` for a function with no `self` to skip. That is not
-    the same question as WHERE it lives: `_from_parts` is a class
-    member with no self, so `bound_kind` carries the marker-table
+    ``bound=False`` for a function with no ``self`` to skip. That is not
+    the same question as WHERE it lives: :obj:`_from_parts` is a class
+    member with no self, so *bound_kind* carries the marker-table
     kind separately.
     Reading a free function as a method silently drops its first
-    parameter, which is how `open_store(uri)` first emitted without
-    the `"uri"_a` that makes the parameter usable by keyword.
+    parameter, which is how ``open_store(uri)`` first emitted without
+    the ``"uri"_a`` that makes the parameter usable by keyword.
 
-    A class member with no self says so with `@staticmethod`, and
+    A class member with no self says so with ``@staticmethod``, and
     must: without it a type checker reads the first parameter as
     self, which is the same mistake from the other side.
 
-    `held` is what the import holds: the function, or the descriptor
+    *held* is what the import holds: the function, or the descriptor
     wrapping it. The descriptor is the fact a decorator spelling only
     names."""
     fn = getattr(held, "fget", None) or getattr(held, "__func__", held)
@@ -1288,13 +1288,13 @@ def _members(node: ast.ClassDef, holder: type) -> tuple[Member, ...]:
     """The members of a vocabulary, in the order it lists them.
 
     The IMPORT says which members exist and what each one is, with
-    any `NIX_VERSION` branch already chosen, as it does for a bound
+    any :data:`NIX_VERSION` branch already chosen, as it does for a bound
     class's methods. The tree gives each one's docstring: Python puts
     an attribute's documentation under the assignment rather than
     inside it, so the two are read as one pair here.
 
-    `NAME = "word"` in a StrEnum and `NAME = 3` in an IntEnum. A body
-    node that is neither, nor a docstring, nor an `if` holding them,
+    ``NAME = "word"`` in a StrEnum and ``NAME = 3`` in an IntEnum. A body
+    node that is neither, nor a docstring, nor an ``if`` holding them,
     is refused: every stage that reads the members would drop it
     silently."""
     numeric = issubclass(holder, enum.IntEnum)
@@ -1572,9 +1572,9 @@ def _mentions(cls: Class, node: ast.AST) -> None:
     """Every declared wire field must appear in the body, by name.
 
     Crude, and it buys the one thing the synthetic struct gave away.
-    A record's `_from_parts` was aggregate initialisation, so a
+    A record's :obj:`_from_parts` was aggregate initialisation, so a
     missing field could not compile. A hand-written one that never
-    assigns `ultimate` COMPILES and zero-initialises it, and the value
+    assigns ``ultimate`` COMPILES and zero-initialises it, and the value
     then crosses the wire losing a field in silence.
 
     This does not prove the body USES a field correctly - only the
@@ -1607,7 +1607,7 @@ def _guarded_import(
     fromlist: Sequence[str] = (),
     level: int = 0,
 ) -> ModuleType:
-    """`__import__` for a declaration's own statements.
+    """:func:`__import__` for a declaration's own statements.
 
     A declaration describes C++; it computes nothing, so it needs
     nothing past the vocabulary, the other declarations and the
@@ -1633,9 +1633,9 @@ class _DeclarationLoader(importlib.machinery.SourceFileLoader):
 
 
 class _DeclarationFinder(importlib.abc.MetaPathFinder):
-    """Owns every `huggorm_decl.decl.*` import, so a declaration is one
-    module object however it is reached: by `load`, by another
-    declaration or by a test. Two objects made `StorePath` two classes
+    """Owns every ``huggorm_decl.decl.*`` import, so a declaration is one
+    module object however it is reached: by :func:`load`, by another
+    declaration or by a test. Two objects made :class:`StorePath` two classes
     (nixidae/nixidae#712)."""
 
     def find_spec(
@@ -1677,7 +1677,7 @@ def load(path: str) -> ModuleType:
     A declaration is read twice, and this is the second reading. The
     tree says how to render a definition; the import says which
     definitions exist, because a declaration may branch on
-    `NIX_VERSION` and Python is what resolves that.
+    :data:`NIX_VERSION` and Python is what resolves that.
 
     The module is handed back rather than consumed, because an import
     is uniquely good at INHERITANCE. Python computed every base chain
@@ -1691,16 +1691,16 @@ def load(path: str) -> ModuleType:
     a caller fell back to the tree alone.
 
     That fallback is silent, and it is silent in the way this repo
-    has now been bitten by four times. A `@property` under any other
-    marker raises `AttributeError: 'property' object has no attribute
-    '_instant'` while the module executes, and the file then read
+    has now been bitten by four times. A ``@property`` under any other
+    marker raises ``AttributeError: 'property' object has no attribute
+    '_instant'`` while the module executes, and the file then read
     tree-only - as did every file importing from it. The tree read is
-    not obviously wrong: a declaration with no `NIX_VERSION` branch
+    not obviously wrong: a declaration with no :data:`NIX_VERSION` branch
     keeps exactly the same nodes either way, so nothing anywhere
     said a word (nixidae/nixidae#619).
 
-    Nothing wanted the fallback. Every declaration in `decl/`
-    imports, and the one emitter that already asked - `pyerrors` -
+    Nothing wanted the fallback. Every declaration in ``decl/``
+    imports, and the one emitter that already asked - :mod:`pyerrors` -
     refused a non-importing file rather than guessing at a hierarchy
     it could not read. This says the same thing for all of them, and
     says WHY, which that refusal could not.
@@ -1740,13 +1740,13 @@ def load(path: str) -> ModuleType:
 def _node_of(obj: Callable[..., object]) -> DefinitionNode:
     """The tree of one definition the import kept.
 
-    `inspect.getsourcelines` names the definition's own text and first
+    :func:`inspect.getsourcelines` names the definition's own text and first
     line, decorators included, so the node is this object's and no
-    index joins the two readings. It reads `co_firstlineno` and
-    `__firstlineno__` itself, so that dependency is CPython's contract.
+    index joins the two readings. It reads :attr:`co_firstlineno` and
+    :attr:`__firstlineno__` itself, so that dependency is CPython's contract.
 
-    A member's text is indented, so it parses as the body of an `if`.
-    Not `textwrap.dedent`: a `Cxx` literal may have lines at column 0."""
+    A member's text is indented, so it parses as the body of an ``if``.
+    Not :func:`textwrap.dedent`: a :class:`Cxx` literal may have lines at column 0."""
     name = getattr(obj, "__name__", "")
     try:
         lines, start = inspect.getsourcelines(obj)
@@ -1766,11 +1766,11 @@ def _node_of(obj: Callable[..., object]) -> DefinitionNode:
 
 
 def _one_definition(fn: types.FunctionType) -> None:
-    """Refuse a name that `typing.@overload` gives several definitions.
+    """Refuse a name that ``typing.@overload`` gives several definitions.
 
     Every surface binds one definition per name: the stub, the async
     layer and the RPC route. Asked by the import, not by the decorator
-    spelling, so `@typing.overload` is refused too."""
+    spelling, so ``@typing.overload`` is refused too."""
     if earlier := get_overloads(fn):
         raise DeclarationError(
             _node_of(earlier[0]),
@@ -1795,14 +1795,14 @@ def _kept(path: str) -> list[Callable[..., object]]:
 
 
 def _unbranched(tree: ast.Module, mod: ModuleType, here: str) -> None:
-    """Refuse a definition under no `if` that the import does not hold.
+    """Refuse a definition under no ``if`` that the import does not hold.
 
     The import ran it, so its name holds something else only when a
     rebinding, a second definition or a wrapping decorator replaced
     it. The reader would drop it in silence (nixidae/nixidae#712).
 
-    An `@overload` keeps its earlier definitions only in
-    `typing.get_overloads`, and `_one_definition` refuses them."""
+    An ``@overload`` keeps its earlier definitions only in
+    :func:`typing.get_overloads`, and :func:`_one_definition` refuses them."""
 
     def check(n: DefinitionNode, scope: Mapping[str, object]) -> None:
         held = scope.get(n.name)
@@ -1827,11 +1827,11 @@ def _unbranched(tree: ast.Module, mod: ModuleType, here: str) -> None:
 
 
 def _resolve(body: list[ast.stmt], live: set[int]) -> list[ast.stmt]:
-    """One body with its `if` arms already chosen.
+    """One body with its ``if`` arms already chosen.
 
     Nothing here evaluates a condition. Python did that during the
-    import, and this keeps what Python kept: `live` holds the
-    `def`/`class` line of each definition the import kept."""
+    import, and this keeps what Python kept: :obj:`live` holds the
+    ``def``/``class`` line of each definition the import kept."""
     out: list[ast.stmt] = []
 
     def walk(nodes: list[ast.stmt]) -> None:
@@ -1853,9 +1853,9 @@ def read(path: str) -> Module:
     The import holds the facts; the tree supplies the text. No fact
     is taken from both.
 
-    Cached by path, as `load` is. Every declaration that imports
+    Cached by path, as :func:`load` is. Every declaration that imports
     another reads it again, and one corpus read made 502 reads of
-    about 20 files, 137 of them `words.py`."""
+    about 20 files, 137 of them ``words.py``."""
     with reading(path):
         return _read(path)
 
@@ -1863,21 +1863,21 @@ def read(path: str) -> Module:
 def resolved(path: str) -> ast.Module:
     """One declaration's tree, with its version branches already chosen.
 
-    The reading `Corpus.tree` cannot give. A raw parse holds BOTH arms
-    of an `if NIX_VERSION >= ...`, so an emitter that walks it either
+    The reading :attr:`Corpus.tree` cannot give. A raw parse holds BOTH arms
+    of an ``if NIX_VERSION >= ...``, so an emitter that walks it either
     reads a class this build does not have or - worse - reads
-    `tree.body` and misses one it does. `read()` has resolved this
+    ``tree.body`` and misses one it does. :func:`read` has resolved this
     since it was written; this hands the same answer to an emitter
-    that wants the tree rather than a `Module`.
+    that wants the tree rather than a :class:`Module`.
 
-    Flat, and that is the point rather than a side effect. The `if`
+    Flat, and that is the point rather than a side effect. The ``if``
     is GONE from the body: Python chose an arm during the import, so
     a branch is a build-time question and the emitted output is what
     this build links. An emitter downstream never sees a condition
     and never has to evaluate one.
 
-    Written for `pyerrors`, which reads the tree directly because an
-    exception declaration IS its own output. It read `tree.body` and
+    Written for :mod:`pyerrors`, which reads the tree directly because an
+    exception declaration IS its own output. It read ``tree.body`` and
     so saw neither arm of a branch, while the module transform copied
     both through - three holes at once, and none of them loud
     (nixidae/nixidae#610)."""
@@ -1889,10 +1889,10 @@ def resolved(path: str) -> ast.Module:
 
 
 def _read(path: str) -> Module:
-    """`read` with the path already on the stack.
+    """:func:`read` with the path already on the stack.
 
-    The IMPORT drives: `vars` holds every name the build has, in
-    definition order, with each `NIX_VERSION` branch already chosen.
+    The IMPORT drives: :obj:`vars` holds every name the build has, in
+    definition order, with each :data:`NIX_VERSION` branch already chosen.
     The tree supplies each definition's text and position, parsed from
     the source the definition names. A name the reader can put nowhere is
     refused, so nothing a declaration writes reaches no output in
@@ -1900,8 +1900,8 @@ def _read(path: str) -> Module:
 
     A module holds declared classes, exceptions, union aliases,
     decorated functions and imports. IMPORTS are read from the tree:
-    `Str` and a union this file declares are both a `typing` alias,
-    and `NIX_2_36` is a bare bool, so the object cannot say where it
+    :data:`Str` and a union this file declares are both a :mod:`typing` alias,
+    and :data:`NIX_2_36` is a bare bool, so the object cannot say where it
     came from."""
     tree = ast.parse(pathlib.Path(path).read_text(), filename=path)
     mod = load(path)
@@ -1986,7 +1986,7 @@ def _read(path: str) -> Module:
 
 
 def _factories(glb: Mapping[str, object], here: str, mod: ModuleType, diag: Diagnostics) -> dict[type, str]:
-    """Each class a `@constructs` function here builds, and that
+    """Each class a ``@constructs`` function here builds, and that
     function's name.
 
     Only a class this file declares: the reader of another file would
@@ -2014,9 +2014,9 @@ def _holds_the_gil(node: DefinitionNode, fn: Method, *, method: bool) -> None:
     """Refuse a by-value Python handle on a call that releases the GIL.
 
     nanobind aborts the process when a reference count changes without
-    the GIL, and it compiles fine. A method needs `@instant`, because
+    the GIL, and it compiles fine. A method needs ``@instant``, because
     its class may block and release the GIL for it. A free function
-    releases it only for `@blocks` (nixidae/nixidae#872)."""
+    releases it only for ``@blocks`` (nixidae/nixidae#872)."""
 
     def holds(t: Type) -> bool:
         return t.cxx == PY_OBJECT or any(holds(a) for a in t.args)
@@ -2040,7 +2040,7 @@ def _holds_the_gil(node: DefinitionNode, fn: Method, *, method: bool) -> None:
 def _free(node: DefinitionNode, fn: object, vocab: dict[str, str]) -> Method:
     """One module-level function: a FREE binding, if it is marked.
 
-    `collect_garbage`, which `@binds("huggorm::gc_collect")`, is one.
+    ``collect_garbage``, which ``@binds("huggorm::gc_collect")``, is one.
     An unmarked one is refused: nothing reads it."""
     if isinstance(node, ast.ClassDef) or not declare.marks(fn):
         raise DeclarationError(
@@ -2061,9 +2061,9 @@ def _free(node: DefinitionNode, fn: object, vocab: dict[str, str]) -> Method:
 
 
 def _assignments(tree: ast.Module) -> dict[str, tuple[ast.Assign, str]]:
-    """Each plain `NAME = ...` the file writes, with the docstring under it.
+    """Each plain ``NAME = ...`` the file writes, with the docstring under it.
 
-    Every statement list, so an assignment in either arm of an `if` is
+    Every statement list, so an assignment in either arm of an ``if`` is
     found; the import says which arm ran. Python puts an attribute's
     documentation under the assignment rather than inside it, so the
     two are read as one pair."""
@@ -2100,7 +2100,7 @@ def _written(value: object, here: str) -> types.FunctionType | None:
 
 
 def _binder(tree: ast.AST, name: str) -> ast.AST:
-    """The statement that binds `name`, so a refusal names its line."""
+    """The statement that binds *name*, so a refusal names its line."""
     for node in ast.walk(tree):
         if isinstance(node, DEFINITIONS) and node.name == name:
             return node
@@ -2112,7 +2112,7 @@ def _binder(tree: ast.AST, name: str) -> ast.AST:
 
 
 def _union(alias: object) -> tuple[object, list[object]] | None:
-    """The union an alias holds and its `Annotated` metadata, or None."""
+    """The union an alias holds and its :obj:`Annotated` metadata, or None."""
     held, meta = alias, list[object]()
     if get_origin(alias) is Annotated:
         held, *meta = get_args(alias)
@@ -2124,7 +2124,7 @@ def _union(alias: object) -> tuple[object, list[object]] | None:
 def _union_class(name: str, alias: object, where: str, item: ast.Assign, doc: str) -> Class:
     """One module-level union alias, as a Class the emitters can name.
 
-    A union is written as the alias it is:
+    A union is written as the alias it is::
 
         DerivedPath = StorePath | DerivedPathBuilt
 
@@ -2132,8 +2132,8 @@ def _union_class(name: str, alias: object, where: str, item: ast.Assign, doc: st
     union; and the alias NAME is what the wire calls the message, so
     nothing has to invent one.
 
-    It comes back as a `Class` because that is what lets every emitter
-    resolve it through `known` - the same way a vocabulary does -
+    It comes back as a :class:`Class` because that is what lets every emitter
+    resolve it through :attr:`known` - the same way a vocabulary does -
     rather than learning a second kind of thing."""
     found = _union(alias)
     assert found is not None
@@ -2156,8 +2156,8 @@ def _union_class(name: str, alias: object, where: str, item: ast.Assign, doc: st
 def _scalar_arm(arm: object, union: str, node: ast.AST) -> Type | None:
     """A union arm that crosses as a builtin, or None for a class arm.
 
-    Named by its WIRE spelling, `uint` for a U64, because that is the
-    spelling that carries the width. Above the boundary it is an `int`
+    Named by its WIRE spelling, ``uint`` for a U64, because that is the
+    spelling that carries the width. Above the boundary it is an :class:`int`
     like any other."""
     if isinstance(arm, type) and arm.__module__ == "builtins" and arm is not type(None):
         raise DeclarationError(
@@ -2174,13 +2174,13 @@ def _scalar_arm(arm: object, union: str, node: ast.AST) -> Type | None:
 
 
 def _variant(name: str, meta: tuple[object, ...], arms: tuple[str, ...], node: ast.AST) -> declare.Variant | None:
-    """The `Variant(...)` on a union's alias, checked against its arms.
+    """The ``Variant(...)`` on a union's alias, checked against its arms.
 
     None when the alias carries none, which stays legal: a union
     whose C++ variant holds its arms as themselves needs no fact
     stated, and the emitter refuses only where it actually needs one.
 
-    A `wraps` key that names no arm is refused here. It is the
+    A ``wraps`` key that names no arm is refused here. It is the
     mistake a rename makes - the arm moves, the wrap does not - and
     it would otherwise emit a conversion for a type the variant does
     not hold."""
@@ -2209,7 +2209,7 @@ def _variant(name: str, meta: tuple[object, ...], arms: tuple[str, ...], node: a
 def _check_arms(cls: Class, known: dict[str, Class], node: ast.AST, diag: Diagnostics) -> None:
     """The widened union rule, enforced where the arms can be resolved.
 
-    `T | None` was the only union an annotation could hold, and it
+    ``T | None`` was the only union an annotation could hold, and it
     stayed narrow on purpose. This widens it exactly as far as a sum
     type needs and no further."""
     # A SCALAR arm is told apart from its siblings by its Python type,
@@ -2270,7 +2270,7 @@ def _check_arms(cls: Class, known: dict[str, Class], node: ast.AST, diag: Diagno
 def _error(node: ast.ClassDef, kls: type, home: dict[str, Any], stem: str) -> Class:
     """One EXCEPTION class this file declares.
 
-    The IMPORT says what the class derives from: `Interrupted` is a
+    The IMPORT says what the class derives from: :exc:`Interrupted` is a
     BaseException, as upstream's is, and a match on base names
     skipped it."""
     thrown: declare.Throws | None = _marks(node, kls, Target.ERROR).get("throws")
@@ -2287,13 +2287,13 @@ def _error(node: ast.ClassDef, kls: type, home: dict[str, Any], stem: str) -> Cl
 def _raised(node: ast.ClassDef, kls: type, home: dict[str, Any], thrown: declare.Throws | None) -> Raised:
     """One exception's C++ facts, refused unless it can be caught right.
 
-    All of it from the IMPORT. `@throws` is own-class, as every mark
-    is. The bases, `_wire_fields` and `reader` are inherited through
+    All of it from the IMPORT. ``@throws`` is own-class, as every mark
+    is. The bases, :attr:`_wire_fields` and :attr:`reader` are inherited through
     the MRO.
 
-    A caught class with parts past the message needs a `reader`: its
+    A caught class with parts past the message needs a :attr:`reader`: its
     catch would call the constructor with parts missing, and
-    `raise_as` turns that refusal into a RuntimeError, in silence."""
+    :func:`raise_as` turns that refusal into a RuntimeError, in silence."""
     cxx = thrown.cxx if thrown is not None else ""
     header = thrown.header if thrown is not None else None
     fields = tuple(getattr(kls, WIRE_FIELDS, ()))
@@ -2334,7 +2334,7 @@ def _raised(node: ast.ClassDef, kls: type, home: dict[str, Any], thrown: declare
 def _uses(tree: ast.Module, here: pathlib.Path, diag: Diagnostics) -> dict[str, Class]:
     """Declarations this one imported, read.
 
-    `from huggorm_decl.decl.words import ContentAddressMethod`
+    ``from huggorm_decl.decl.words import ContentAddressMethod``
     is how a declaration names a type another declaration owns. The
     import is never executed - nothing here is - but it is the one
     place that says WHICH other file to read, so following it beats

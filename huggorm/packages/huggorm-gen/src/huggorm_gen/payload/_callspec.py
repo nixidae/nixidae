@@ -1,27 +1,27 @@
 """What one call needs, as a typed value.
 
-Copied into the emitted package as `_callspec.py`, the way
-`_wiretypes.py` and `_runtime.py` are: the generated async classes
+Copied into the emitted package as ``_callspec.py``, the way
+``_wiretypes.py`` and ``_runtime.py`` are: the generated async classes
 build these and the hand-written client and server read them, so
 one definition is copied rather than two kept in step.
 
-## Why this is not a dict
+Why this is not a dict
 
-A `dict[str, Any]` spec would work and prove nothing: `--strict`
+A ``dict[str, Any]`` spec would work and prove nothing: ``--strict``
 cannot check a key that does not exist, a field spelled wrong, or a
-`params` list whose entries are the wrong shape. The point of
+``params`` list whose entries are the wrong shape. The point of
 generating the client is that a typechecker can see it, and a dict
 leaves the call spec as the one untyped part.
 
 A frozen dataclass answers all three. The emitter builds one per
 method, at import, and the checker reads every field.
 
-## Why a type is a `Wire`, not a class
+Why a type is a :class:`Wire`, not a class
 
-`Arg.type` says how a value crosses - `Wire(WireKind.LIST,
-item=Wire(WireKind.VALUE, "StorePath"))` - and names a class only by
+:attr:`Arg.type` says how a value crosses - ``Wire(WireKind.LIST,
+item=Wire(WireKind.VALUE, "StorePath"))`` - and names a class only by
 its declared name. The build resolved every type once, so the codec
-dispatches on `kind` and reads no annotation. Holding the class itself would mean importing every
+dispatches on :attr:`kind` and reads no annotation. Holding the class itself would mean importing every
 bound type into a module that only routes them.
 """
 
@@ -36,7 +36,7 @@ from ._shapes import Subscription
 
 
 class WireKind(StrEnum):
-    """What the codec does with one `Wire`."""
+    """What the codec does with one :class:`Wire`."""
 
     # One builtin field. `name` is `str`, `int`, `uint`, `float`,
     # `bool` or `bytes`, or a type that goes in one, such as
@@ -67,12 +67,12 @@ class WireKind(StrEnum):
 class Wire:
     """How one declared type crosses, decided at build time.
 
-    `optional` is presence: the field may be unset, and an unset one
+    *optional* is presence: the field may be unset, and an unset one
     reads back as None.
 
-    `key` is None for a map keyed by a string, which crosses as a
+    *key* is None for a map keyed by a string, which crosses as a
     msgpack map. Any other key crosses as a list of key and value
-    pairs, because the codec unpacks with `strict_map_key`, which
+    pairs, because the codec unpacks with ``strict_map_key``, which
     takes only a string or bytes key."""
 
     kind: WireKind
@@ -105,21 +105,21 @@ class Arg:
 class Call:
     """One remote method, decided at build time.
 
-    `name` is the declared method, `args` is the declared parameter list
-    in order, and `returns` is the declared return type.
+    *name* is the declared method, *args* is the declared parameter list
+    in order, and *returns* is the declared return type.
 
     Everything here is a constant. The client resolves nothing: it
-    encodes the arguments by `args`, sends them under `index`, and
-    decodes the answer as `returns`, which is None for a call that
+    encodes the arguments by *args*, sends them under *index*, and
+    decodes the answer as *returns*, which is None for a call that
     answers nothing. The server reads the same value the other way
-    round, and `name` is the one field only it needs - the method to
+    round, and *name* is the one field only it needs - the method to
     call on the object the handle resolved to.
 
     One dataclass for both sides, not two that agree. The two ends of
     one call cannot disagree about its shape if there is only one
     statement of it, and the build emits that statement once.
 
-    `index` is the call's position in `CALLS`, and its number on the
+    *index* is the call's position in :data:`CALLS`, and its number on the
     wire. Both ends run the same build, so a number need not survive
     a rebuild."""
 
@@ -136,9 +136,9 @@ class Call:
 class Local:
     """One method only an in-process object runs.
 
-    No `index` and no `args`: the wire cannot carry this call, and
-    `refusal` says why. The runner reads `name` and `returns` as it
-    reads a `Call`'s."""
+    No :attr:`index` and no :attr:`args`: the wire cannot carry this call, and
+    *refusal* says why. The runner reads *name* and *returns* as it
+    reads a :class:`Call`'s."""
 
     name: str
     returns: Wire | None
@@ -149,8 +149,8 @@ class Local:
 class Hook:
     """One method Nix calls on an object a program implements.
 
-    `posted` is `@posted`: Nix goes on before an async object's call has
-    run. `batch_of` is `@batch_of`: the hook an object that lacks this
+    *posted* is ``@posted``: Nix goes on before an async object's call has
+    run. *batch_of* is ``@batch_of``: the hook an object that lacks this
     one answers it with, once for each argument."""
 
     call: Call
@@ -162,9 +162,9 @@ class Hook:
 class Acquire:
     """How to construct one class remotely.
 
-    Separate from `Call` because a constructor has no handle to be
+    Separate from :class:`Call` because a constructor has no handle to be
     called ON - it is what produces one - and answers a bare handle
-    rather than a typed result. `cls` is the declared class name, which
+    rather than a typed result. *cls* is the declared class name, which
     the client needs to build the right proxy around the answer.
 
     Not every constructible class has one. A class that crosses as a

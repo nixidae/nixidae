@@ -1,10 +1,10 @@
 """
 The exception hierarchy, re-exported at the front door.
 
-`huggorm_bindings.errors` is where these are declared - the bindings
-own them, because libstore is what raises them and the class names
+:mod:`huggorm_bindings.errors` is where these are declared - the bindings
+own them, because ``libstore`` is what raises them and the class names
 cross the wire against that declared set (nixidae/nixidae#573). This module
-exists so a caller writes `huggorm.errors.InvalidPath` and never has
+exists so a caller writes :exc:`huggorm.errors.InvalidPath` and never has
 to learn which of the three build packages holds it.
 
 Re-exported by name rather than star-imported, so a typechecker sees

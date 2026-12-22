@@ -1,5 +1,5 @@
 """
-nix::DrvOutput and nix::Realisation: `nix/store/realisation.hh`.
+nix::DrvOutput and nix::Realisation: ``nix/store/realisation.hh``.
 
 What a CA derivation's output turned out to be. A derivation whose
 output is content-addressed does not know its own output path until it
@@ -7,8 +7,8 @@ has been built, so the store keeps a mapping - and these two types are
 the two halves of it: a KEY you can ask with, and an ANSWER.
 
 Two classes in one file because the header declares both and neither
-means anything alone. `DrvOutput` is the key: which derivation, and
-which of its outputs. `Realisation` is what the store found.
+means anything alone. :class:`DrvOutput` is the key: which derivation, and
+which of its outputs. :class:`Realisation` is what the store found.
 """
 
 from huggorm_decl.decl.hash import Hash
@@ -84,17 +84,17 @@ class DrvOutput:
         def drv_hash(self) -> Hash:
             """The derivation's hash modulo.
 
-            A `Hash`, so its algorithm is a field rather than a prefix
+            A :class:`Hash`, so its algorithm is a field rather than a prefix
             on a string."""
 
     @reads("outputName")
     def output_name(self) -> Str:
-        """Which output - `out`, `dev`, `man`."""
+        """Which output - ``out``, ``dev``, ``man``."""
 
     @local
     @instant
     def to_string(self) -> Str:
-        """`<derivation>!<output-name>`, upstream's own spelling: the
+        """``<derivation>!<output-name>``, upstream's own spelling: the
         hash in base16 with its algorithm on 2.34, the derivation's
         base name on 2.35."""
 
@@ -128,11 +128,11 @@ class Realisation:
     """What a CA derivation's output turned out to be.
 
     A VALUE: what the store's database said when it was asked, or
-    what a caller hands `Store.register_drv_output`.
+    what a caller hands :meth:`Store.register_drv_output`.
 
     UPSTREAM keeps two types where this keeps one.
-    `queryRealisation` answers an `UnkeyedRealisation` - the key is
-    redundant, because you just passed it - and `nix::Realisation` is
+    ``queryRealisation`` answers an :class:`UnkeyedRealisation` - the key is
+    redundant, because you just passed it - and ``nix::Realisation`` is
     that plus the key. The binding hands back the KEYED one, so a
     value that crosses a wire or sits in a list still knows what it is
     the realisation OF. Re-attaching the key is not an invention: it
@@ -142,7 +142,7 @@ class Realisation:
     # WIRE ORDER: what it is, what it is, and who says so.
 
     def __init__(self, id: DrvOutput, out_path: StorePath, signatures: Opt[Vec[Signature]] = None) -> None:
-        """Say that output `id` turned out to be `out_path`."""
+        """Say that output *id* turned out to be *out_path*."""
         Cxx("new (self) nix::Realisation{{out_path, {signatures.begin(), signatures.end()}}, id};")
 
     @reads("id")
@@ -209,13 +209,13 @@ class UnkeyedRealisation:
 @needs(Local("nix/store/realisation.hh"), Local("nlohmann/json.hpp"))
 @threading("pool")
 def parse_build_trace_value(text: StrView) -> UnkeyedRealisation:
-    """Read `text` as a binary cache's build-trace file, as
-    `BinaryCacheStore::queryRealisationUncached` does: `nlohmann::json::parse`,
-    then the `UnkeyedRealisation` it holds.
+    """Read *text* as a binary cache's build-trace file, as
+    ``BinaryCacheStore::queryRealisationUncached`` does: ``nlohmann::json::parse``,
+    then the :class:`UnkeyedRealisation` it holds.
 
-    The file is `realisations/<id>.doi` on 2.34 and
-    `build-trace-v2/<drv>/<output>.doi` from 2.35. Raises `JSONError` for
-    text that is no JSON, and `NixError` in Nix's words for a field Nix
+    The file is ``realisations/<id>.doi`` on 2.34 and
+    ``build-trace-v2/<drv>/<output>.doi`` from 2.35. Raises :exc:`JSONError` for
+    text that is no JSON, and :exc:`NixError` in Nix's words for a field Nix
     refuses."""
     Cxx("return nlohmann::json::parse(text).get<nix::UnkeyedRealisation>();")
 
@@ -223,14 +223,14 @@ def parse_build_trace_value(text: StrView) -> UnkeyedRealisation:
 @needs(Local("nix/store/realisation.hh"), Local("nlohmann/json.hpp"))
 @threading("pool")
 def parse_realisation(text: StrView) -> Realisation:
-    """Read `text` as the JSON of a keyed realisation: `nlohmann::json::parse`,
-    then the `Realisation` it holds.
+    """Read *text* as the JSON of a keyed realisation: ``nlohmann::json::parse``,
+    then the :class:`Realisation` it holds.
 
-    On 2.34 the object is `{"id": "<hash>!<output>", "outPath", "signatures"}`,
+    On 2.34 the object is ``{"id": "<hash>!<output>", "outPath", "signatures"}``,
     the shape the daemon protocol carries as one string
-    (`CommonProto::Serialise<Realisation>::read`). From 2.35 it is
-    `{"key": {"drvPath", "outputName"}, "value": {"outPath", "signatures"}}`.
-    Raises `JSONError` for text that is no JSON, and `NixError` in Nix's
+    (``CommonProto::Serialise<Realisation>::read``). From 2.35 it is
+    ``{"key": {"drvPath", "outputName"}, "value": {"outPath", "signatures"}}``.
+    Raises :exc:`JSONError` for text that is no JSON, and :exc:`NixError` in Nix's
     words for a field Nix refuses, without the trace the protocol reader
     adds."""
     Cxx("return nlohmann::json::parse(text).get<nix::Realisation>();")
@@ -241,8 +241,8 @@ if not NIX_2_35:
     @needs(Local("nix/store/realisation.hh"))
     @threading("pool")
     def parse_drv_output(text: StrView) -> DrvOutput:
-        """Read `<hash>!<output>` as `DrvOutput::parse` does, the reader of
-        the daemon protocol: the hash as `Hash::parseAnyPrefixed` reads it,
-        and everything after the first `!` as the output name. 2.35 names
+        """Read ``<hash>!<output>`` as ``DrvOutput::parse`` does, the reader of
+        the daemon protocol: the hash as ``Hash::parseAnyPrefixed`` reads it,
+        and everything after the first ``!`` as the output name. 2.35 names
         the derivation by its store path, and its parser needs a store."""
         Cxx("return nix::DrvOutput::parse(std::string{text});")

@@ -25,8 +25,8 @@ from pynix.why_depends import WhyDepends
 
 logger = structlog.get_logger("pynix.why_depends")
 
-#: Bytes of context on each side of a hit. The number `nix why-depends
-#: --precise` uses, so the two print the same amount around the same hash.
+#: Bytes of context on each side of a hit. The number ``nix why-depends
+#: --precise`` uses, so the two print the same amount around the same hash.
 _EXCERPT_MARGIN = 32
 
 

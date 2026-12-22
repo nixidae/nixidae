@@ -11,7 +11,7 @@ only ever reads and indexes whatever's already at that path.
 
 A real Kubernetes OpenAPI v2 document's ``definitions`` are already almost
 directly consumable JSON Schema (confirmed against a real fetched schema):
-internal ``$ref: "#/definitions/<key>"``s resolve correctly through
+internal ``$ref: "#/definitions/<key>"``\\ s resolve correctly through
 ``pynix_lsp._jsonschema``'s new ``root``-aware ``walk``/``list_properties``/
 ``render`` once the whole document (not just one definition) is passed
 through as ``root``. This module's only real job is finding *which*

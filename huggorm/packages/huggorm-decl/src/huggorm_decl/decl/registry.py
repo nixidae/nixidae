@@ -1,22 +1,22 @@
 """
-nix::fetchers::Registry: `nix/fetchers/registry.hh`.
+nix::fetchers::Registry: ``nix/fetchers/registry.hh``.
 
-The flake registry: what `nixpkgs` means when a flake reference says
+The flake registry: what ``nixpkgs`` means when a flake reference says
 only that. Four layers, consulted in order, and each a JSON file.
 
 EVERY CALL TAKES ITS OWN SETTINGS. They are the process's fetcher
-settings (`set_setting`, nix.conf), then `settings` over them, spelled
+settings (:func:`set_setting`, nix.conf), then ``settings`` over them, spelled
 as in nix.conf. No evaluator is needed, so none is asked for.
 
-A WRITE READS THE FILE IT NAMES, every time. `getUserRegistry` and
-`getCustomRegistry` keep their answer in a function-local static, so in
+A WRITE READS THE FILE IT NAMES, every time. ``getUserRegistry`` and
+``getCustomRegistry`` keep their answer in a function-local static, so in
 a long-lived process the first read decides for every later one, and a
-second write would build on the first read. `Registry::read` takes a
+second write would build on the first read. ``Registry::read`` takes a
 path and reads it.
 
 A reference is parsed against a BASE directory, None for the working
-directory, as `nix` parses one. Without one, a git working tree parses
-as `path:` rather than `git+file:`, and a relative path does not parse
+directory, as ``nix`` parses one. Without one, a git working tree parses
+as ``path:`` rather than ``git+file:``, and a relative path does not parse
 at all.
 """
 
@@ -75,13 +75,13 @@ if NIX_2_35:
     class LazyAttr:
         """A fetcher attribute that is computed when it is read.
 
-        Nix 2.35's git fetcher gives `revCount` as one, and Nix
+        Nix 2.35's git fetcher gives ``revCount`` as one, and Nix
         forces it only where it needs the value. So does this: an
         attribute set holds it unforced."""
 
         def force(self) -> ResolvedAttr:
             """The value. Each call computes it again, as
-            `fetchers::forceAttr` does; a fetcher may cache it."""
+            ``fetchers::forceAttr`` does; a fetcher may cache it."""
             Cxx("return self.compute();")
 
         @staticmethod
@@ -132,7 +132,7 @@ else:
         ),
     ]
 """One fetcher attribute: a string, a count, or a flag, and on Nix
-2.35 a `LazyAttr`."""
+2.35 a :class:`LazyAttr`."""
 
 
 @produced
@@ -145,18 +145,18 @@ class RegistryEntry:
         """The layer that holds it."""
 
     def source(self) -> Str:
-        """The reference it matches, such as `flake:nixpkgs`."""
+        """The reference it matches, such as ``flake:nixpkgs``."""
 
     def target(self) -> Str:
         """The reference it resolves to."""
 
     def extra_attrs(self) -> Map[Str, Attr]:
-        """What the entry adds to the target. `dir` is the subdirectory
+        """What the entry adds to the target. ``dir`` is the subdirectory
         of a flake that is not at the top of its tree."""
 
     def exact(self) -> Bint:
         """Whether only the whole reference matches. An entry that is
-        not exact also matches `nixpkgs/nixos-unstable`, and passes
+        not exact also matches ``nixpkgs/nixos-unstable``, and passes
         the branch on."""
 
 
@@ -197,9 +197,9 @@ def registry_entries(
 ) -> Vec[RegistryEntry]:
     """Every entry of every layer, in the order Nix consults them.
 
-    THIS CAN DOWNLOAD. The global layer is the file `flake-registry`
-    names, and its default is a URL; Nix fetches it into `store` and
-    roots it. `{"flake-registry": ""}` drops the layer.
+    THIS CAN DOWNLOAD. The global layer is the file ``flake-registry``
+    names, and its default is a URL; Nix fetches it into *store* and
+    roots it. ``{"flake-registry": ""}`` drops the layer.
 
     NIX CACHES EACH LAYER for the life of the process, so the first
     call decides what the user, system and global layers hold for
@@ -238,11 +238,11 @@ def user_registry_path() -> Str:
 def registry_add(
     path: Opt[Str], source: Str, target: Str, base: Opt[Str] = None, settings: Opt[Map[Str, Str]] = None
 ) -> RegistryWrite:
-    """`nix registry add`: resolve `source` to `target` from now on.
+    """``nix registry add``: resolve *source* to *target* from now on.
 
-    `path` is the file, None for the user's. Both references parse as
+    *path* is the file, None for the user's. Both references parse as
     FLAKE references, because only a flake reference carries a
-    subdirectory, and Nix keeps that as the `dir` extra attribute. An
+    subdirectory, and Nix keeps that as the ``dir`` extra attribute. An
     entry replaces every earlier one for the same source."""
     Cxx("""
         auto fetch = huggorm::call_settings<nix::fetchers::Settings>(settings);
@@ -279,10 +279,10 @@ def registry_add(
 def registry_remove(
     path: Opt[Str], source: Str, base: Opt[Str] = None, settings: Opt[Map[Str, Str]] = None
 ) -> RegistryWrite:
-    """`nix registry remove`: drop every entry for `source`.
+    """``nix registry remove``: drop every entry for *source*.
 
-    Whole references compare, so `nixpkgs` does not remove an entry
-    written for `nixpkgs/nixos-unstable`."""
+    Whole references compare, so ``nixpkgs`` does not remove an entry
+    written for ``nixpkgs/nixos-unstable``."""
     Cxx("""
         auto fetch = huggorm::call_settings<nix::fetchers::Settings>(settings);
         auto dir = base ? std::filesystem::path(*base) : std::filesystem::current_path();
@@ -318,9 +318,9 @@ def registry_pin(
     base: Opt[Str] = None,
     settings: Opt[Map[Str, Str]] = None,
 ) -> RegistryWrite:
-    """`nix registry pin`: resolve `source` to what `target` is NOW.
+    """``nix registry pin``: resolve *source* to what *target* is NOW.
 
-    `target` None pins `source` to itself. THIS FETCHES: resolving
+    *target* None pins *source* to itself. THIS FETCHES: resolving
     through the registry names a branch, and only the fetch turns it
     into a revision."""
     Cxx("""

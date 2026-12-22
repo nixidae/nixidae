@@ -1,8 +1,8 @@
 """
-nix::Machine: `nix/store/machines.hh`.
+nix::Machine: ``nix/store/machines.hh``.
 
-One machine of the `builders` setting: where a build may go, and what
-that machine can build. `Machine::parseConfig` reads the setting.
+One machine of the ``builders`` setting: where a build may go, and what
+that machine can build. ``Machine::parseConfig`` reads the setting.
 """
 
 from huggorm_decl.decl.store_reference import StoreReference
@@ -36,13 +36,13 @@ from huggorm_dsl.declare import (
 )
 @wire_value()
 class Machine:
-    """One line of `builders`, read. A value: eight columns and nothing
+    """One line of ``builders``, read. A value: eight columns and nothing
     behind them."""
 
     # WIRE ORDER: the columns, in the order the line gives them.
 
     def store_uri(self) -> Str:
-        """Column 1, the store URL, rendered: `ssh://` stands in front of
+        """Column 1, the store URL, rendered: ``ssh://`` stands in front of
         a bare host name."""
         Cxx("return self.storeUri.render();")
 
@@ -54,11 +54,11 @@ class Machine:
 
         @reads("sshKey")
         def ssh_key(self) -> Opt[Str]:
-            """Column 3, the SSH key file, or `None` for `-` or none."""
+            """Column 3, the SSH key file, or ``None`` for ``-`` or none."""
     else:
 
         def ssh_key(self) -> Opt[Str]:
-            """Column 3, the SSH key file, or `None` for `-` or none.
+            """Column 3, the SSH key file, or ``None`` for ``-`` or none.
             2.34 keeps no key as the empty path."""
             Cxx("""
                 if (self.sshKey.empty())
@@ -71,7 +71,7 @@ class Machine:
         Cxx("return self.maxJobs;")
 
     def speed_factor(self) -> F64:
-        """Column 5, a `float` in Nix: 0 reads as 1."""
+        """Column 5, a ``float`` in Nix: 0 reads as 1."""
         Cxx("return self.speedFactor;")
 
     @reads("supportedFeatures")
@@ -129,8 +129,8 @@ class Machine:
 @needs(Local("nix/store/machines.hh"))
 @threading("pool")
 def parse_machines(default_systems: Vec[Str], config: Str) -> Vec[Machine]:
-    """Read `config` as `Machine::parseConfig` reads the `builders`
-    setting: one machine per line or `;`, `#` comments, and `@<file>`
-    for the lines of a file. `default_systems` stands in for a missing
-    column 2. Raises `FormatError` or `UsageError` in Nix's words."""
+    """Read *config* as ``Machine::parseConfig`` reads the ``builders``
+    setting: one machine per line or ``;``, ``#`` comments, and ``@<file>``
+    for the lines of a file. *default_systems* stands in for a missing
+    column 2. Raises ``FormatError`` or :exc:`UsageError` in Nix's words."""
     Cxx("return nix::Machine::parseConfig({default_systems.begin(), default_systems.end()}, config);")

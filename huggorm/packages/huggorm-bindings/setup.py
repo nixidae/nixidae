@@ -118,7 +118,7 @@ def nb_runtime() -> str:
     """nanobind's own runtime, beside our sources.
 
     Copied rather than named where it lives: setuptools refuses an
-    absolute path in `sources`, and nanobind's is in its wheel."""
+    absolute path in ``sources``, and nanobind's is in its wheel."""
     name = "_nb_combined.cpp"
     target = os.path.join(HERE, "huggorm_bindings", name)
     shutil.copyfile(os.path.join(nanobind.source_dir(), "nb_combined.cpp"), target)
@@ -184,11 +184,11 @@ class build_ext_shared_runtime(build_ext):
     """Compile nanobind's runtime once, as one shared library every extension links.
 
     Not a copy in each extension: a copy gives each module its own
-    `type_info` for every nanobind type with a key function, and libc++
-    on arm64 macOS compares those by address. `nb::python_error` thrown
-    in one module then missed the `catch` in another, and a Python
-    error crossed as a plain `RuntimeError` (nixidae/nixidae#1393).
-    This is nanobind's `NB_SHARED` build (`nanobind-config.cmake:228`).
+    ``type_info`` for every nanobind type with a key function, and libc++
+    on arm64 macOS compares those by address. ``nb::python_error`` thrown
+    in one module then missed the ``catch`` in another, and a Python
+    error crossed as a plain :exc:`RuntimeError` (nixidae/nixidae#1393).
+    This is nanobind's ``NB_SHARED`` build (``nanobind-config.cmake:228``).
     Every extension has the same flags, so the first one's flags
     compile the runtime for all of them."""
 

@@ -1,6 +1,6 @@
-"""Select an attribute path, and auto-call, the way `nix --file` does.
+"""Select an attribute path, and auto-call, the way ``nix --file`` does.
 
-`get` and `has` refuse a thunk, so a walk forces each step through the
+:meth:`get` and :meth:`has` refuse a thunk, so a walk forces each step through the
 state first. The composition lives here once, rather than in every
 consumer (nixidae/nixidae#1041).
 """
@@ -27,7 +27,7 @@ class AttrPathError(Exception):
 class AttrPathNotFoundError(AttrPathError):
     """One attribute path did not resolve.
 
-    `depth` counts the components that did resolve, so a caller that
+    *depth* counts the components that did resolve, so a caller that
     tries several candidates can report the one that went furthest.
     """
 
@@ -38,11 +38,11 @@ class AttrPathNotFoundError(AttrPathError):
 
 
 def parse_attr_path(attrpath: str) -> tuple[str, ...]:
-    """Split `attrpath` into components: `parseAttrPath` of `attr-path.cc`.
+    """Split *attrpath* into components: ``parseAttrPath`` of ``attr-path.cc``.
 
-    A quoted component may hold a dot, so `packages."x86_64-linux".hello`
+    A quoted component may hold a dot, so ``packages."x86_64-linux".hello``
     is three components. An empty string gives none, and selecting none
-    answers the value itself: what the `#.` fragment asks for.
+    answers the value itself: what the ``#.`` fragment asks for.
     """
     parts: list[str] = []
     current = ""
@@ -79,11 +79,11 @@ def _describe(names: Sequence[str]) -> str:
 
 
 async def select_attr_path(state: AsyncEvalState, value: AsyncValue, parts: Sequence[str]) -> AsyncValue:
-    """Select each component of `parts` in turn. The result is not forced.
+    """Select each component of *parts* in turn. The result is not forced.
 
-    A missing component raises `AttrPathNotFoundError`, and so does a
+    A missing component raises :exc:`AttrPathNotFoundError`, and so does a
     step into a value that is not an attribute set. Nix treats the two
-    the same: `InstallableFlake::getCursors` catches the type error and
+    the same: ``InstallableFlake::getCursors`` catches the type error and
     tries the next candidate.
     """
     for depth, part in enumerate(parts):
@@ -106,25 +106,25 @@ async def select_attr_path(state: AsyncEvalState, value: AsyncValue, parts: Sequ
 
 
 async def select_attr(state: AsyncEvalState, value: AsyncValue, attrpath: str) -> AsyncValue:
-    """`select_attr_path` over a dotted path, quoted components and all."""
+    """:func:`select_attr_path` over a dotted path, quoted components and all."""
     return await select_attr_path(state, value, parse_attr_path(attrpath))
 
 
 async def flake_outputs(state: AsyncEvalState, flake: AsyncValue) -> AsyncValue:
-    """The `outputs` of a called flake: what every `nix` command resolves against.
+    """The ``outputs`` of a called flake: what every ``nix`` command resolves against.
 
-    `call_flake` answers the outputs merged with the flake's metadata
-    (`inputs`, `narHash`, `outPath`, `sourceInfo`...). `openEvalCache` of
-    `flake.cc` selects `outputs` first; skipping it accepts `#outPath`
-    where `nix` reports the flake does not provide it.
+    :meth:`call_flake` answers the outputs merged with the flake's metadata
+    (``inputs``, ``narHash``, ``outPath``, ``sourceInfo``...). ``openEvalCache`` of
+    ``flake.cc`` selects ``outputs`` first; skipping it accepts ``#outPath``
+    where ``nix`` reports the flake does not provide it.
     """
     return await select_attr(state, flake, "outputs")
 
 
 def show_attr_paths(paths: Sequence[str]) -> str:
-    """Quote and join `paths` as `showAttrPaths` of `installable-flake.cc` does.
+    """Quote and join *paths* as ``showAttrPaths`` of ``installable-flake.cc`` does.
 
-    `'a'`, `'a' or 'b'`, `'a', 'b' or 'c'`.
+    ``'a'``, ``'a' or 'b'``, ``'a', 'b' or 'c'``.
     """
     quoted = [f"'{path}'" for path in paths]
     if len(quoted) <= 1:
@@ -136,9 +136,9 @@ def show_attr_paths(paths: Sequence[str]) -> str:
 class AttrPathSearch:
     """The attribute paths one command tries, in order.
 
-    These are `getDefaultFlakeAttrPathPrefixes` and `getDefaultFlakeAttrPaths`
-    of `SourceExprCommand`; `nix develop` puts `devShells` first, `nix run`
-    puts `apps` first. `prefixes` apply to a fragment, `defaults` to none.
+    These are ``getDefaultFlakeAttrPathPrefixes`` and ``getDefaultFlakeAttrPaths``
+    of ``SourceExprCommand``; ``nix develop`` puts ``devShells`` first, ``nix run``
+    puts ``apps`` first. *prefixes* apply to a fragment, *defaults* to none.
     Both empty means a fragment selects exactly what it says.
     """
 
@@ -146,10 +146,10 @@ class AttrPathSearch:
     defaults: tuple[str, ...] = ()
 
     def candidates(self, fragment: str | None) -> tuple[str, ...]:
-        """Every path to try for `fragment`, best first.
+        """Every path to try for *fragment*, best first.
 
-        `InstallableFlake::getActualAttrPaths`: no fragment gives the
-        defaults; a leading `.` is stripped and the rest is the only
+        ``InstallableFlake::getActualAttrPaths``: no fragment gives the
+        defaults; a leading ``.`` is stripped and the rest is the only
         candidate; any other fragment goes under each prefix, then bare.
         """
         if not fragment:
@@ -167,10 +167,10 @@ async def select_flake_attr(
     *,
     flake_ref: str,
 ) -> tuple[AsyncValue, str]:
-    """The first candidate of `search` that resolves, and its path.
+    """The first candidate of *search* that resolves, and its path.
 
-    None resolving raises `AttrPathError` with the message of
-    `InstallableFlake::getCursors`, plus the names where the furthest
+    None resolving raises :exc:`AttrPathError` with the message of
+    ``InstallableFlake::getCursors``, plus the names where the furthest
     candidate stopped: a list of paths alone does not say what the
     flake does provide.
     """
@@ -191,13 +191,13 @@ async def select_flake_attr(
 
 
 async def auto_call(state: AsyncEvalState, value: AsyncValue, args: AsyncValue | None = None) -> AsyncValue:
-    """Apply *args*, as `autoCallFunction` does for `--file` with `--arg`.
+    """Apply *args*, as ``autoCallFunction`` does for ``--file`` with ``--arg``.
 
-    *args* is an attribute set; `None` is the empty one. A lambda with
+    *args* is an attribute set; ``None`` is the empty one. A lambda with
     formals gets the arguments it names and its defaults for the rest,
-    or every argument when it has an ellipsis. A `__functor` is
+    or every argument when it has an ellipsis. A ``__functor`` is
     followed. Anything else answers as it is, with *args* unused, where
-    `apply_auto` refuses: a file that is an attribute set is the
+    :meth:`apply_auto` refuses: a file that is an attribute set is the
     ordinary case. The result is forced.
     """
     await state.force(value)

@@ -3,22 +3,22 @@
 **This layer knows nothing about Nix.** It draws a search bar across the top,
 a ranked list under it and the detail of the selected record under that. The
 caller gives it the records, the function that ranks them and the two
-functions that draw one. `pynix search` is the first caller, over the NixOS
-options in its cached index. Issue #85 adds `pynix search` over packages, and
+functions that draw one. ``pynix search`` is the first caller, over the NixOS
+options in its cached index. Issue #85 adds ``pynix search`` over packages, and
 that command wants the same interface over different records.
 
 **The screen stacks, and each pane is the full width.** A side-by-side split
 put the divider where the content asked for it, so the divider moved every
-time the selection moved. Read `_PANE` for the measurement and for the rule
+time the selection moved. Read :data:`_PANE` for the measurement and for the rule
 that holds the divider still.
 
 **Every keystroke re-ranks the records already in memory.** The interface
 evaluates nothing and reads no file, so it answers a keypress in the time that
 the ranking function takes.
 
-The module imports `prompt_toolkit`, which the REPL measured at 91.8 ms, so it
-lives under `pynix._impl` and no subcommand module may import it. Read
-`pynix._impl` for the mechanism that keeps it off the fast path.
+The module imports :mod:`prompt_toolkit`, which the REPL measured at 91.8 ms, so it
+lives under :mod:`pynix._impl` and no subcommand module may import it. Read
+:mod:`pynix._impl` for the mechanism that keeps it off the fast path.
 """
 
 from __future__ import annotations
@@ -55,12 +55,12 @@ _LIST_WEIGHT = 55
 _DETAIL_WEIGHT = 45
 
 #: **Both panes state a preferred size, and the number 0 is the point.**
-#: `prompt_toolkit` divides a split in two passes. The first pass grows each
+#: :mod:`prompt_toolkit` divides a split in two passes. The first pass grows each
 #: child by its weight but stops that child at its *preferred* size, and the
-#: preferred size of a `Window` comes from the content when the caller states
+#: preferred size of a :class:`Window` comes from the content when the caller states
 #: none. So the divider landed wherever the selected record happened to ask
 #: for. Measured on a 200-column terminal, over a side-by-side split: the
-#: list was 94 columns wide for `services.openssh.enable` and 56 columns wide
+#: list was 94 columns wide for ``services.openssh.enable`` and 56 columns wide
 #: for the next row down, a 38-column jump for one keypress.
 #:
 #: A stated preferred size of 0 makes the first pass do nothing, so the
@@ -78,11 +78,11 @@ _FALLBACK_WIDTH = 80
 #: The bottom scroll offset of the detail pane, which is larger than any
 #: terminal is tall on purpose.
 #:
-#: `_scroll_when_linewrapping` puts the scroll between two bounds: never past
+#: :func:`_scroll_when_linewrapping` puts the scroll between two bounds: never past
 #: the cursor line, and never nearer the bottom than
-#: `height - scroll_offsets.bottom` rows. An offset above the height collapses
+#: ``height - scroll_offsets.bottom`` rows. An offset above the height collapses
 #: the two bounds onto the cursor line, so the cursor line becomes the *top*
-#: line rather than merely a visible one. `detail_cursor` says why the cursor
+#: line rather than merely a visible one. :meth:`detail_cursor` says why the cursor
 #: is what carries the scroll here.
 _TO_THE_TOP = 10_000
 
@@ -98,20 +98,20 @@ _KEYS_PANE = "   arrows/jk scroll   tab search   ctrl-c quit "
 _KEYS_PANE_SHORT = "   arrows/jk   tab   ctrl-c "
 
 #: What the footer writes before a subject it had to cut, and the text it
-#: cuts. The length of the whole prefix is what `_subject` does its arithmetic
+#: cuts. The length of the whole prefix is what :func:`_subject` does its arithmetic
 #: with, so the two live here together.
 _IN = " in "
 _CUT = "..."
 
 #: The shortest tail of a subject that still says something. Below this the
-#: footer says nothing rather than ` in ...p`.
+#: footer says nothing rather than ``in ...p``.
 _MIN_TAIL = 4
 
-#: **The namespace is `search-tui` and not `search`, and it must stay that
-#: way.** `prompt_toolkit` matches a dotted class name against each of its
-#: prefixes, and its own default style defines `search` as
-#: `bg:ansibrightyellow ansiblack` for an incremental search. A class called
-#: `search.row` therefore inherits that, and the whole list draws black on
+#: The namespace is ``search-tui`` and not ``search``, and it must stay that
+#: way. :mod:`prompt_toolkit` matches a dotted class name against each of its
+#: prefixes, and its own default style defines ``search`` as
+#: ``bg:ansibrightyellow ansiblack`` for an incremental search. A class called
+#: ``search.row`` therefore inherits that, and the whole list draws black on
 #: bright yellow.
 STYLE_RULES: dict[str, str] = {
     "search-tui.label": "bold",
@@ -128,12 +128,12 @@ STYLE = Style.from_dict(STYLE_RULES)
 class SearchSource[ItemT]:
     """Everything the search interface needs to know about one kind of record.
 
-    `pynix search` fills this in with NixOS options, and issue #85 fills it in
+    ``pynix search`` fills this in with NixOS options, and issue #85 fills it in
     with packages. The interface itself reads no field of a record.
     """
 
     #: Every record the index holds. The interface reads the length of this, to
-    #: report how large the search space is. `rank` does the searching.
+    #: report how large the search space is. :attr:`rank` does the searching.
     items: Sequence[ItemT]
 
     #: Return the records that match *query*, best first. The interface calls
@@ -148,28 +148,28 @@ class SearchSource[ItemT]:
     #: second argument is the width of that pane in columns, because a
     #: renderer that wraps text needs a width. The third is the query as it
     #: stands, because a record can stand for many and only the query says
-    #: which one the reader means: `systemd.services.<name>.enable` is one
-    #: record, and `systemd.services.nix.enable` is the value to read.
+    #: which one the reader means: ``systemd.services.<name>.enable`` is one
+    #: record, and ``systemd.services.nix.enable`` is the value to read.
     #:
-    #: The return type is the concrete `StyleAndTextTuples`, and not the
-    #: `AnyFormattedText` union that `prompt_toolkit` accepts. That union holds
+    #: The return type is the concrete :data:`StyleAndTextTuples`, and not the
+    #: :data:`AnyFormattedText` union that :mod:`prompt_toolkit` accepts. That union holds
     #: a forward reference to a name in another module, and beartype cannot
     #: resolve it from here. A caller that has ANSI text passes it through
-    #: `prompt_toolkit.formatted_text.to_formatted_text` first.
+    #: :func:`prompt_toolkit.formatted_text.to_formatted_text` first.
     detail: Callable[[ItemT, int, str], StyleAndTextTuples]
 
     #: What the footer calls one record, in the singular. The footer adds an
     #: "s" for a count that is not one.
     noun: str = "match"
 
-    #: What the footer says for more than one, when adding an `s` is wrong.
-    #: `match` gives `matchs` without it.
+    #: What the footer says for more than one, when adding an ``s`` is wrong.
+    #: ``match`` gives ``matchs`` without it.
     plural: str = ""
 
     #: What the footer says the search covers, for example a flake reference.
     subject: str = ""
 
-    #: Style classes that `detail` and `row` use, over the base ones above.
+    #: Style classes that :attr:`detail` and :attr:`row` use, over the base ones above.
     #: A caller that styles nothing of its own leaves this empty.
     style: Mapping[str, str] = field(default_factory=dict[str, str])
 
@@ -177,8 +177,8 @@ class SearchSource[ItemT]:
     #: every question from memory. The interface passes a function that asks
     #: for a redraw, and cancels this when the interface closes.
     #:
-    #: `pynix search` fills this in with the resolver that forces one option's
-    #: `default`. `detail` is called during a render, so it cannot wait for
+    #: ``pynix search`` fills this in with the resolver that forces one option's
+    #: ``default``. :attr:`detail` is called during a render, so it cannot wait for
     #: an evaluator; it reads what is known, and this fills in the rest.
     background: Callable[[Callable[[], None]], Awaitable[None]] | None = None
 
@@ -189,7 +189,7 @@ def _subject(subject: str, room: int) -> str:
     **A subject that does not fit keeps its end.** The tail is the part that
     changes between one run and the next: the attribute of a flake reference,
     or the release that the packages came from. The head is a directory that
-    the reader already knows. `...` marks the cut.
+    the reader already knows. ``...`` marks the cut.
     """
     text = f"{_IN}{subject}" if subject else ""
     if len(text) <= room:
@@ -210,22 +210,22 @@ class SearchTui[ItemT]:
 
     source: SearchSource[ItemT]
 
-    #: What the search bar holds when the interface opens. `search --tui
-    #: <query>` puts the query of the command line here.
+    #: What the search bar holds when the interface opens. ``search --tui
+    #: <query>`` puts the query of the command line here.
     initial_query: str = ""
 
-    #: Where the application reads its keys. `None` gives the real terminal,
+    #: Where the application reads its keys. ``None`` gives the real terminal,
     #: and a test gives a pipe.
     input: Input | None = None
 
-    #: Where the application draws. `None` gives the real terminal.
+    #: Where the application draws. ``None`` gives the real terminal.
     output: Output | None = None
 
-    #: The records that match the current query, best first. `__post_init__`
+    #: The records that match the current query, best first. :meth:`__post_init__`
     #: fills it in, so it takes no argument and needs no default.
     results: list[ItemT] = field(init=False)
 
-    #: Which of `results` the list has selected, as an index.
+    #: Which of :attr:`results` the list has selected, as an index.
     selected: int = 0
 
     #: The first line of the detail pane that is on the screen.
@@ -235,12 +235,12 @@ class SearchTui[ItemT]:
     detail_width: int = _FALLBACK_WIDTH
 
     #: How many lines the detail of the selected record holds.
-    #: `detail_fragments` writes it, and `detail_cursor` reads it, so that the
+    #: :meth:`detail_fragments` writes it, and :meth:`detail_cursor` reads it, so that the
     #: cursor stays inside the text however far the scroll was asked to go.
     detail_lines: int = 1
 
-    #: The grid that the list drew last. `list_fragments` writes it, and the
-    #: keys read it, because how far `up` moves is the width of a row and
+    #: The grid that the list drew last. :meth:`list_fragments` writes it, and the
+    #: keys read it, because how far ``up`` moves is the width of a row and
     #: that is only known once the list has been laid out.
     flow: Flow = field(default_factory=lambda: Flow(offsets=(), rows=(), lines=()))
 
@@ -264,7 +264,7 @@ class SearchTui[ItemT]:
 
     @property
     def selection(self) -> ItemT | None:
-        """The selected record, or `None` when nothing matches."""
+        """The selected record, or ``None`` when nothing matches."""
         if not self.results:
             return None
         return self.results[self.selected]
@@ -287,9 +287,9 @@ class SearchTui[ItemT]:
         """Move the selection *rows* rows, landing on the nearest column.
 
         **Not an index offset, and it used to be one.** Every row of a grid
-        held the same number of cells, so `up` was `move(-grid.columns)`. A
+        held the same number of cells, so ``up`` was ``move(-grid.columns)``. A
         row of a flow holds however many cells fitted on it, and issue #272
-        is why it is a flow. `Flow.neighbour` carries the rule.
+        is why it is a flow. :meth:`Flow.neighbour` carries the rule.
         """
         if not self.results:
             self.selected = 0
@@ -302,10 +302,10 @@ class SearchTui[ItemT]:
 
         **The bottom end is not here, and it cannot be.** A window knows how
         far it can scroll only once it has drawn, and a key can arrive before
-        the first render: `prompt_toolkit` reads whatever is already in the
+        the first render: :mod:`prompt_toolkit` reads whatever is already in the
         input before it draws. Two other places hold that end instead.
-        `detail_cursor` keeps the cursor inside the text, and
-        `_measure_detail_pane` cuts this count back to where the window really
+        :meth:`detail_cursor` keeps the cursor inside the text, and
+        :meth:`_measure_detail_pane` cuts this count back to where the window really
         stopped.
         """
         self.detail_scroll = max(0, self.detail_scroll + delta)
@@ -315,9 +315,9 @@ class SearchTui[ItemT]:
 
         **Rows, and no longer matches.** A row of a flow holds however many
         cells fitted on it, so a page cannot be a count of matches the way it
-        was when every row held `grid.columns` of them. `move_rows` takes it
-        from here and lands on the nearest column, which is what `up` and
-        `down` already do for one row.
+        was when every row held ``grid.columns`` of them. :meth:`move_rows` takes it
+        from here and lands on the nearest column, which is what ``up`` and
+        ``down`` already do for one row.
         """
         info = self._list_window.render_info
         return _FALLBACK_PAGE if info is None else max(1, info.window_height - 1)
@@ -326,7 +326,7 @@ class SearchTui[ItemT]:
         """How many lines one page of the detail pane holds.
 
         A pane that has never drawn answers with the fallback, for the same
-        reason `page` does: a key can arrive before the first render.
+        reason :meth:`page` does: a key can arrive before the first render.
         """
         info = self._detail_window.render_info
         return _FALLBACK_PAGE if info is None else max(1, info.window_height - 1)
@@ -335,7 +335,7 @@ class SearchTui[ItemT]:
     def pane_has_focus(self) -> bool:
         """Whether the detail pane holds the focus rather than the query.
 
-        **The layout is asked, and no flag is kept.** `prompt_toolkit` routes
+        **The layout is asked, and no flag is kept.** :mod:`prompt_toolkit` routes
         a key to the control that the layout says is focused, so a second
         answer stored here could disagree with the one that decides where the
         key goes.
@@ -384,16 +384,16 @@ class SearchTui[ItemT]:
     def detail_cursor(self) -> Point:
         """Where the detail pane is scrolled to, as a cursor in its own text.
 
-        **A window that wraps its lines never reads `get_vertical_scroll`.**
-        `prompt_toolkit` picks the scroll function from `wrap_lines`, and only
+        A window that wraps its lines never reads :meth:`get_vertical_scroll`.
+        :mod:`prompt_toolkit` picks the scroll function from :attr:`wrap_lines`, and only
         the half that does not wrap reads that hook. So the pane stood still
-        while `alt+down` counted: measured on a 160-column terminal, twelve
-        presses on `nixpkgs.pkgs` left the first line of the description on
-        the first row, and the `default` under an 18-line description could
+        while ``alt+down`` counted: measured on a 160-column terminal, twelve
+        presses on ``nixpkgs.pkgs`` left the first line of the description on
+        the first row, and the ``default`` under an 18-line description could
         not be reached at all. Issue #270.
 
         The half that wraps scrolls to keep the cursor of the content in
-        view, so the cursor is where the scroll goes. `_TO_THE_TOP` is the
+        view, so the cursor is where the scroll goes. :data:`_TO_THE_TOP` is the
         other half of that: it makes the cursor line the *top* line rather
         than merely a visible one.
         """
@@ -403,7 +403,7 @@ class SearchTui[ItemT]:
     def detail_top(self) -> int:
         """The first line of the detail that the window really drew.
 
-        `detail_scroll` is what the keys asked for, and this is what the
+        :attr:`detail_scroll` is what the keys asked for, and this is what the
         window did with it. The two were not the same until issue #270, and a
         test that reads the first one alone cannot tell.
         """
@@ -422,8 +422,8 @@ class SearchTui[ItemT]:
         first and the subject takes what is left.
 
         The width is the width of the detail pane, because that pane is the
-        full width of the screen. It is `_FALLBACK_WIDTH` until the first
-        render measures it, and `_measure_detail_pane` draws again when the
+        full width of the screen. It is :data:`_FALLBACK_WIDTH` until the first
+        render measures it, and :meth:`_measure_detail_pane` draws again when the
         real number arrives.
         """
         found = len(self.results)
@@ -509,7 +509,7 @@ class SearchTui[ItemT]:
 
         **This runs after a render, and draws again when the width changed.**
         A window knows its width only once it has been rendered, so the first
-        render has to use `_FALLBACK_WIDTH` -- and before this hook drew again,
+        render has to use :data:`_FALLBACK_WIDTH` -- and before this hook drew again,
         nothing ever corrected it: the opening screen wrapped its text to 80
         columns in a pane of 83, and the window then broke a word in half.
         Measured with a probe that drew its own width: 80 on the first render
@@ -537,18 +537,18 @@ class SearchTui[ItemT]:
         """Bind each key to the method that answers it.
 
         The bindings are named methods, and not the closures that the
-        `prompt_toolkit` examples use. Two things follow: a test calls one
+        :mod:`prompt_toolkit` examples use. Two things follow: a test calls one
         directly, and pyright can see that each one is used.
 
         **A motion key means one thing over the list and another over the
-        pane, so each one carries a filter.** `Tab` moves the focus, and with
-        the pane focused the arrows and `j`/`k` scroll it rather than moving
+        pane, so each one carries a filter.** ``Tab`` moves the focus, and with
+        the pane focused the arrows and ``j``/``k`` scroll it rather than moving
         the selection. Without the filter every binding is global, and the
-        pane could only be scrolled through `alt+up` and `alt+down` -- which
+        pane could only be scrolled through ``alt+up`` and ``alt+down`` -- which
         a reader has to know about, because nothing on the screen offers a
         pane that has no focus. Issue #277.
 
-        `j` and `k` are text, and they stay text: they are bound under the
+        ``j`` and ``k`` are text, and they stay text: they are bound under the
         pane filter alone, so typing them into the query still writes them.
         """
         searching = Condition(lambda: not self.pane_has_focus)
@@ -588,7 +588,7 @@ class SearchTui[ItemT]:
         """Move the focus between the query and the detail pane.
 
         The focus is what the layout says it is, and not a flag of this
-        object: `prompt_toolkit` routes a key to the focused control, so a
+        object: :mod:`prompt_toolkit` routes a key to the focused control, so a
         second answer here could disagree with the one that matters.
         """
         target = self.buffer if self.pane_has_focus else self._detail_window
@@ -628,12 +628,12 @@ class SearchTui[ItemT]:
         event.app.exit()
 
     def _on_select(self, _event: KeyPressEvent) -> None:
-        """Answer `enter` with nothing, on purpose.
+        """Answer ``enter`` with nothing, on purpose.
 
         The binding is what stops the buffer from accepting the line and
         closing the interface. Issue #238 leaves the eventual action out of
         scope: printing the configuration of the selected record has to answer
-        what an `attrsOf` option means first, and that question needs an issue
+        what an ``attrsOf`` option means first, and that question needs an issue
         of its own.
         """
         return
@@ -641,16 +641,16 @@ class SearchTui[ItemT]:
     async def run_application(self) -> None:
         """Run the application, and let an exception leave it.
 
-        **`set_exception_handler=False`, and this method exists to say it in
-        one place.** `Application.run_async` otherwise installs
-        `Application._handle_exception` as the exception handler of the event
+        ``set_exception_handler=False``, and this method exists to say it in
+        one place. :meth:`Application.run_async` otherwise installs
+        :meth:`Application._handle_exception` as the exception handler of the event
         loop, for every task on that loop and not only for this application.
-        That handler prints the traceback and then waits:
+        That handler prints the traceback and then waits::
 
             await _do_wait_for_enter("Press ENTER to continue...")
 
         Nobody presses ENTER on a CI runner, or in a pipe. Worse,
-        `_do_wait_for_enter` runs an `Application` of its own on the same
+        :func:`_do_wait_for_enter` runs an :class:`Application` of its own on the same
         loop, which fails for the same reason and starts another handler. It
         feeds itself.
 
@@ -658,10 +658,10 @@ class SearchTui[ItemT]:
         waits and 4681 applications, and the tests after it on the same loop
         reached 15712 of each. The tests read as slow and were not. The loop
         could never finish, and the 120 s was the deadline of
-        `test_support.deadline`.
+        :func:`test_support.deadline`.
 
         The tests of this class run the application through this method, and
-        not through `Application.run_async`, so they get the same behaviour as
+        not through :meth:`Application.run_async`, so they get the same behaviour as
         a user.
         """
         await self.application.run_async(set_exception_handler=False)
@@ -670,7 +670,7 @@ class SearchTui[ItemT]:
         """Draw the interface, and return when the caller leaves it.
 
         **There is no synchronous entry point, on purpose.**
-        `Application.run` calls `asyncio.run`, and every `pynix` command
+        :meth:`Application.run` calls :func:`asyncio.run`, and every :mod:`pynix` command
         already runs inside an event loop, so that call raises "asyncio.run()
         cannot be called from a running event loop".
 

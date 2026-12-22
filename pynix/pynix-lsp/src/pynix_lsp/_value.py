@@ -1,7 +1,7 @@
 """A value at an attribute path under a root, selected when it is awaited.
 
 An editor asks about paths that often do not exist. A selection reports its
-failure where a hover or a completion awaits it, as one of `EVAL_FAILURES`.
+failure where a hover or a completion awaits it, as one of :data:`EVAL_FAILURES`.
 """
 
 from __future__ import annotations

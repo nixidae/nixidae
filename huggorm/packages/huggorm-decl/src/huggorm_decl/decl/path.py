@@ -73,7 +73,7 @@ class StorePath:
 
     Constructible, unlike the mock's StorePath, because the real class
     has a public constructor that takes a base name and validates it.
-    That is the honest surface: `StorePath("<hash>-<name>")` either
+    That is the honest surface: ``StorePath("<hash>-<name>")`` either
     gives a store path or raises."""
 
     # `base_name`, because nix/store/path.hh:45 declares
@@ -131,7 +131,7 @@ class Position:
         """The file, or Nix's name for a string or stdin.
 
         A byte that is no UTF-8 reads as a lone surrogate
-        (`cpp/strings.hpp`); `file_bytes` gives the bytes."""
+        (``cpp/strings.hpp``); :meth:`file_bytes` gives the bytes."""
 
     def line(self) -> I64:
         """The line."""
@@ -142,14 +142,14 @@ class Position:
     @local
     @reads("file")
     def file_bytes(self) -> Bytes:
-        """The bytes of `file`, exactly as the filesystem raised them."""
+        """The bytes of :meth:`file`, exactly as the filesystem raised them."""
 
 
 @produced
 @binding(threading="pool", blocking=False)
 @wire_value()
 class Trace:
-    """One frame of an evaluation trace, `--show-trace`'s unit."""
+    """One frame of an evaluation trace, ``--show-trace``'s unit."""
 
     # Like the file's: a hint quotes paths Nix raised as bytes.
     @wire_read("hint_bytes")
@@ -158,7 +158,7 @@ class Trace:
         'x'". It carries Nix's escape sequences.
 
         A byte that is no UTF-8 reads as a lone surrogate
-        (`cpp/strings.hpp`); `hint_bytes` gives the bytes."""
+        (``cpp/strings.hpp``); :meth:`hint_bytes` gives the bytes."""
 
     def pos(self) -> Opt[Position]:
         """Where, or None when the frame has no position."""
@@ -166,20 +166,20 @@ class Trace:
     @local
     @reads("hint")
     def hint_bytes(self) -> Bytes:
-        """The bytes of `hint`, exactly as Nix raised them."""
+        """The bytes of :meth:`hint`, exactly as Nix raised them."""
 
 
 @produced
 @binding(threading="pool", blocking=False)
 @wire_value()
 class ErrorInfo:
-    """What `nix::ErrorInfo` holds, beside the rendered message.
+    """What ``nix::ErrorInfo`` holds, beside the rendered message.
 
     Capped, because an error crosses the wire in a status header:
     32 trace frames and 4096 bytes for each string."""
 
     def level(self) -> I64:
-        """`nix::Verbosity`: 0 error, 1 warn, and upward."""
+        """``nix::Verbosity``: 0 error, 1 warn, and upward."""
 
     # A message is bytes Nix raised, so the wire reads the bytes.
     @wire_read("msg_bytes")
@@ -187,21 +187,21 @@ class ErrorInfo:
         """The message alone, with no position and no trace. It
         carries Nix's escape sequences.
 
-        `throw` carries whatever string it was given, and a byte
-        that is no UTF-8 reads as a lone surrogate (`cpp/strings.hpp`);
-        `msg_bytes` gives the bytes."""
+        ``throw`` carries whatever string it was given, and a byte
+        that is no UTF-8 reads as a lone surrogate (``cpp/strings.hpp``);
+        :meth:`msg_bytes` gives the bytes."""
 
     @local
     @reads("msg")
     def msg_bytes(self) -> Bytes:
-        """The bytes of `msg`, exactly as Nix raised them."""
+        """The bytes of :meth:`msg`, exactly as Nix raised them."""
 
     def pos(self) -> Opt[Position]:
         """Where the error is, or None when Nix gave no position."""
 
     def is_from_expr(self) -> Bint:
-        """Whether a Nix expression raised it with `throw` or
-        `abort`."""
+        """Whether a Nix expression raised it with ``throw`` or
+        ``abort``."""
 
     def status(self) -> I64:
         """The exit status Nix's CLI gives for this error."""
@@ -212,14 +212,14 @@ class ErrorInfo:
         because the frames nearest the error say the most."""
 
     def truncated(self) -> Bint:
-        """Whether Nix held more frames than `traces` does."""
+        """Whether Nix held more frames than :meth:`traces` does."""
 
     @wire_read("suggestions_bytes")
     def suggestions(self) -> Vec[Str]:
         """Nix's "did you mean" names, the best match first.
 
         A byte that is no UTF-8 reads as a lone surrogate
-        (`cpp/strings.hpp`); `suggestions_bytes` gives the bytes."""
+        (``cpp/strings.hpp``); :meth:`suggestions_bytes` gives the bytes."""
 
     @local
     @reads("suggestions")
@@ -232,16 +232,16 @@ class ErrorInfo:
 # rendering a frame's code, is an `EvalState` method (nixidae/nixidae#1300).
 @binding(cxx="huggorm::NativeError", threading="pool", blocking=False)
 class NativeError:
-    """Nix's own error behind a `NixError`, with every frame, for a
+    """Nix's own error behind a :exc:`NixError`, with every frame, for a
     caller that adds frames and has Nix render the result."""
 
     def __init__(self, format_string: Str, args: Vec[Str]) -> None:
-        """An error of the caller's own, as Nix makes one: each `%s`
-        in `format_string` takes the next of `args`, in magenta."""
+        """An error of the caller's own, as Nix makes one: each ``%s``
+        in *format_string* takes the next of *args*, in magenta."""
         Cxx("new (self) huggorm::NativeError{huggorm::NativeError::Held(huggorm::hint(format_string, args))};")
 
     def info(self) -> ErrorInfo:
-        """What the error holds, as `NixError.info` reads it."""
+        """What the error holds, as :attr:`NixError.info` reads it."""
         Cxx("return huggorm::info_record<huggorm::ErrorInfo>(self.error.held());")
 
     def add_trace(self, pos: Opt[SourcePos], format_string: Str, args: Vec[Str]) -> NativeError:

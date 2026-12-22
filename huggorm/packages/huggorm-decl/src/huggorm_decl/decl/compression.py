@@ -1,5 +1,5 @@
 """
-Compression: `nix/util/compression.hh`.
+Compression: ``nix/util/compression.hh``.
 
 What a binary cache stores a NAR in, and what huggorm compresses a
 large frame with (nixidae/nixidae#1710): one implementation on every
@@ -22,9 +22,9 @@ from huggorm_dsl.declare import (
 @threading("pool")
 @blocks
 def compress(algorithm: CompressionAlgorithm, data: Bytes) -> Bytes:
-    """`data` compressed with `algorithm`, at its default level.
+    """*data* compressed with *algorithm*, at its default level.
 
-    BLOCKS: it compresses all of `data`."""
+    BLOCKS: it compresses all of *data*."""
     Cxx("return nix::compress(algorithm, std::string_view(data.c_str(), data.size()));")
 
 
@@ -32,10 +32,10 @@ def compress(algorithm: CompressionAlgorithm, data: Bytes) -> Bytes:
 @threading("pool")
 @blocks
 def decompress(algorithm: CompressionAlgorithm, data: Bytes, limit: U64) -> Bytes:
-    """`data` decompressed with `algorithm`. Raises when the result is
-    over `limit` bytes, before it holds more than that.
+    """*data* decompressed with *algorithm*. Raises when the result is
+    over *limit* bytes, before it holds more than that.
 
-    BLOCKS: it decompresses all of `data`."""
+    BLOCKS: it decompresses all of *data*."""
     Cxx("""
         huggorm::BoundedSink out{limit};
         auto sink = huggorm::decompressionSink(algorithm, out);

@@ -180,7 +180,7 @@ async def run_print_dead(command: PrintDead) -> None:
 
 
 async def run_delete(command: Delete) -> None:
-    """The body of :meth:`pynix.store.Delete.run`, as `store-delete.cc` runs it."""
+    """The body of :meth:`pynix.store.Delete.run`, as ``store-delete.cc`` runs it."""
     action = GCAction.DELETE_DEAD if command.skip_alive else GCAction.DELETE_SPECIFIC
     pure = EvaluationTarget.from_command(command).pure(impure=command.impure)
     async with huggorm_eval_session(command.store, pure=pure) as (_session, store, state):

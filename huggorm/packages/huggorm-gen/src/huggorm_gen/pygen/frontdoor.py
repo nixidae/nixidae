@@ -1,47 +1,47 @@
-"""Declarations -> `huggorm/__init__.py`, the library's front door.
+"""Declarations -> ``huggorm/__init__.py``, the library's front door.
 
 The second of the two front doors, and the one that had a reason to
-wait. `cppgen/pyinit.py` writes the bindings' own; this writes the
-one a caller actually types `import huggorm` for (nixidae/nixidae#601).
+wait. ``cppgen/pyinit.py`` writes the bindings' own; this writes the
+one a caller actually types ``import huggorm`` for (nixidae/nixidae#601).
 
-Forty-odd `from huggorm_bindings import Hash as Hash` lines that had
+Forty-odd ``from huggorm_bindings import Hash as Hash`` lines that had
 to follow every declaration in the repo, and a test that said so
 after the fact. The test stays and becomes a cross-check; the lines
 are derived.
 
-## What is derived, and from what
+**What is derived, and from what**
 
-- Everything `huggorm_bindings` exports, which `Model.exports`
+- Everything :mod:`huggorm_bindings` exports, which :attr:`Model.exports`
   already derives. Read from there rather than computed again.
-- Everything `huggorm_generated` exports, which `emitter.package_exports`
+- Everything :mod:`huggorm_generated` exports, which :func:`emitter.package_exports`
   already derives from the model. Read from there for the same
   reason.
-- The UNION aliases. They live in `_unions` because a union has no
+- The UNION aliases. They live in :mod:`_unions` because a union has no
   home in a compiled package - the alias is Python and the module
   binding its arms is an extension - and a caller annotating their
-  own function with `DerivedPath` is the whole point of it having a
+  own function with :obj:`DerivedPath` is the whole point of it having a
   name.
 
-## What is NOT derived, and why that is right
+**What is NOT derived, and why that is right**
 
-The hand-written layer's own surface: `connect`, `NixClient`,
-`ConnectionExpired`, `serve`, `errors`, `set_pool_size`. No
+The hand-written layer's own surface: :func:`connect`, :class:`NixClient`,
+:exc:`ConnectionExpired`, :func:`serve`, :mod:`errors`, :func:`set_pool_size`. No
 declaration names any of them, because they are not bindings - they
-are the library this repo writes over the bindings. `LOCAL` below is
+are the library this repo writes over the bindings. :data:`LOCAL` below is
 a short list, and it changes when that layer's API changes rather
 than when a declaration does. That was the whole complaint: the
 maintenance burden was tracking DECLARATIONS, and there were
 thirty-odd of those.
 
-## Where it lands
+**Where it lands**
 
 The build's copy only, and the tree keeps none. That is Carl's call,
-and it costs the dev loop `nix run test` had: with no `__init__.py`
-in `packages/huggorm/huggorm/`, that directory is a namespace portion
+and it costs the dev loop ``nix run test`` had: with no ``__init__.py``
+in ``packages/huggorm/huggorm/``, that directory is a namespace portion
 and Python's finder prefers the store's regular package - so the
-whole of `huggorm/` comes from the store, not just this file.
-Measured, not assumed. `nix run test` writes the file into the tree
-before it runs pytest, which is the same thing both `setup.py` files
+whole of ``huggorm/`` comes from the store, not just this file.
+Measured, not assumed. ``nix run test`` writes the file into the tree
+before it runs pytest, which is the same thing both ``setup.py`` files
 already do with their own output.
 """
 
@@ -117,6 +117,8 @@ GENERATED = "huggorm_generated"
 DOC = """
 Nix, from Python.
 
+::
+
     import huggorm
 
     store = huggorm.Store("auto")
@@ -124,29 +126,29 @@ Nix, from Python.
     for dep in store.compute_fs_closure([path]):
         print(dep)
 
-Three packages build this library and one imports it. `huggorm` is
-the front door; `huggorm_bindings` (compiled), `huggorm_generated`
+Three packages build this library and one imports it. :mod:`huggorm` is
+the front door; :mod:`huggorm_bindings` (compiled), :mod:`huggorm_generated`
 (emitted at build time) and this one are how it is made, which is not
 something a caller should have to learn before the first import.
 
-## The two surfaces
+**The two surfaces**
 
 The same store, spelled two ways.
 
-- **Sync** - `Store`, `StorePath`, `PathInfo`. The bindings
+- **Sync** - :class:`Store`, :class:`StorePath`, :class:`PathInfo`. The bindings
   themselves. Every call blocks the calling thread.
-- **Async** - `AsyncStore` and friends. The same calls, awaited. An
+- **Async** - :class:`AsyncStore` and friends. The same calls, awaited. An
   object built here runs in this process, with the blocking part on
-  a thread, so an event loop keeps running. `async with connect() as
-  client:` hands out the same classes, running on another process's
+  a thread, so an event loop keeps running. ``async with connect() as
+  client:`` hands out the same classes, running on another process's
   store. A CONTEXT MANAGER, because the client pings in the
   background and the scope is what stops the loop (nixidae/nixidae#572).
 
-So code written against `AsyncStore` runs in either place.
+So code written against :class:`AsyncStore` runs in either place.
 
-## What is NOT here
+**What is NOT here**
 
-Nothing, now. The `Mock*` classes were the last exception and they are
+Nothing, now. The ``Mock*`` classes were the last exception and they are
 gone (nixidae/nixidae#597). Every name the two packages behind this one export
 reaches this front door - and it is derived from them now rather than
 listed by hand, so a new binding arrives here without anyone
@@ -159,7 +161,7 @@ def exports(bindings: list[str], generated: list[str], unions: list[str]) -> dic
 
     The three derived groups, then the hand-written layer's own. Each
     argument is a list somebody else already derived - this joins
-    them, and states no name of its own beyond `LOCAL`.
+    them, and states no name of its own beyond :data:`LOCAL`.
     """
     out: dict[str, list[str]] = {
         BINDINGS: sorted(bindings),
@@ -187,8 +189,8 @@ def exports(bindings: list[str], generated: list[str], unions: list[str]) -> dic
 def module(bindings: list[str], generated: list[str], unions: list[str]) -> str:
     """The front door, as source.
 
-    `X as X` on every import, unlike the bindings' front door. There
-    is an `__all__` here too and it says the same thing - but this
+    ``X as X`` on every import, unlike the bindings' front door. There
+    is an :data:`__all__` here too and it says the same thing - but this
     package is hand-written apart from this file, so a typechecker
     reads the real module rather than a stub, and the redundant
     spelling is what the hand-written version used. Keeping it means
@@ -218,20 +220,22 @@ def module(bindings: list[str], generated: list[str], unions: list[str]) -> str:
 AIO_DOC = """
 The async free functions, under the names of the sync ones.
 
+::
+
     from huggorm import aio
 
     entries = await aio.registry_entries(store)
 
-`huggorm.registry_entries` is the binding, which blocks and takes a
-`Store`. `huggorm.aio.registry_entries` is the coroutine over it,
-which takes a `Store` or an `AsyncStore` and runs the call on the
+:func:`huggorm.registry_entries` is the binding, which blocks and takes a
+:class:`Store`. :func:`huggorm.aio.registry_entries` is the coroutine over it,
+which takes a :class:`Store` or an :class:`AsyncStore` and runs the call on the
 shared pool. One name cannot hold both, so the front door keeps the
 binding and this module keeps the coroutine.
 """
 
 
 def aio_module(coroutines: list[str]) -> str:
-    """`huggorm/aio.py`, as source: each coroutine by its plain name."""
+    """``huggorm/aio.py``, as source: each coroutine by its plain name."""
     names = sorted(coroutines)
     body: list[ast.stmt] = [
         ast.Expr(value=ast.Constant(value=AIO_DOC)),
@@ -244,7 +248,7 @@ def aio_module(coroutines: list[str]) -> str:
 
 
 def emit(out_dir: str, model: ir.Model) -> list[str]:
-    """Write `__init__.py` and `aio.py` into the package directory, and
+    """Write ``__init__.py`` and ``aio.py`` into the package directory, and
     say where."""
     import pathlib
 

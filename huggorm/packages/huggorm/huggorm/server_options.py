@@ -3,9 +3,9 @@ What a server process sets up before it serves: its Nix settings, its
 nix.conf, its overlay namespace, its sweep TTL, its callbacks and
 where it keeps file contents.
 
-One typed value for every way a server starts. `argv()` renders it as
+One typed value for every way a server starts. :meth:`argv` renders it as
 the command line takes it, for a server in a process of its own or
-over SSH; a `multiprocessing` child takes the value itself.
+over SSH; a :mod:`multiprocessing` child takes the value itself.
 """
 
 from __future__ import annotations
@@ -25,10 +25,10 @@ DEFAULT_TTL = 120.0
 
 @dataclass(frozen=True, slots=True)
 class SshListen:
-    """Where a server listens on SSH itself (`huggorm.ssh_server`), and
-    whom it admits: the keys in `authorized_keys`, read at each
+    """Where a server listens on SSH itself (:mod:`huggorm.ssh_server`), and
+    whom it admits: the keys in *authorized_keys*, read at each
     connection. A host key that does not exist yet is made at
-    `host_key`."""
+    *host_key*."""
 
     host: str
     port: int
@@ -38,20 +38,20 @@ class SshListen:
 
 @dataclass(frozen=True, slots=True)
 class ServerOptions:
-    #: Process settings, set as `nix --option` does, after everything
+    #: Process settings, set as ``nix --option`` does, after everything
     #: else.
     settings: Mapping[str, str] = field(default_factory=dict)
     #: Read nix.conf and NIX_CONFIG as nix does. Without it the server
-    #: has Nix's built-in defaults, and `settings` says what differs.
+    #: has Nix's built-in defaults, and *settings* says what differs.
     load_config: bool = False
     #: Serve in a user namespace over an overlay store laid out under
-    #: this directory (nixidae/nixidae#1060). `overlay_namespace()`
-    #: gives the store a client opens there. `TEMPORARY` asks
-    #: `huggorm.worker` for a root of its own, made on this host, which
+    #: this directory (nixidae/nixidae#1060). :meth:`overlay_namespace`
+    #: gives the store a client opens there. :data:`TEMPORARY` asks
+    #: :mod:`huggorm.worker` for a root of its own, made on this host, which
     #: goes when the worker ends (nixidae/nixidae#1066).
     overlay: str | os.PathLike[str] | Temporary | None = None
-    #: The server holds the temporary root `overlay` and removes it at
-    #: exit. `huggorm.worker` sets it for `TEMPORARY`.
+    #: The server holds the temporary root *overlay* and removes it at
+    #: exit. :mod:`huggorm.worker` sets it for :data:`TEMPORARY`.
     remove_overlay: bool = False
     #: The overlay's lower store.
     lower_store: str = "daemon"
@@ -60,11 +60,11 @@ class ServerOptions:
     lower_dir: str = namespace.STORE_DIR
     ttl: float = DEFAULT_TTL
     #: Let a client hand over objects the server calls back, such as a
-    #: SourceAccessor (nixidae/nixidae#738). EXPERIMENTAL, and unsafe
+    #: :class:`SourceAccessor` (nixidae/nixidae#738). EXPERIMENTAL, and unsafe
     #: for a state that several clients share.
     callbacks: bool = False
     #: Keep the file contents each principal's states read on disk,
-    #: under this directory: `Root.DEFAULT` is `supply.default_root()`
+    #: under this directory: :attr:`Root.DEFAULT` is :func:`supply.default_root`
     #: where the server runs. None keeps each state's in memory.
     contents: pathlib.Path | Root | None = Root.DEFAULT
     #: Bytes kept per principal.
@@ -90,8 +90,8 @@ class ServerOptions:
         return namespace.OverlayNamespace.under(self.overlay, lower_store=self.lower_store, lower_dir=self.lower_dir)
 
     def argv(self) -> list[str]:
-        """These options as `huggorm.server` takes them, after its
-        positional PATH or `--stdio`."""
+        """These options as :mod:`huggorm.server` takes them, after its
+        positional ``PATH`` or ``--stdio``."""
         arguments = ["--ttl", repr(self.ttl)]
         if self.load_config:
             arguments.append("--load-config")

@@ -12,7 +12,7 @@ An "attribute X missing" failure -- the one ``builtins.tryEval`` explicitly
 cannot catch -- crosses the binding boundary as an ordinary Python exception.
 Measured through the bindings, one option at a time: a plain ``default =
 false`` answers in 0.7 ms, ``default = throw "nope"`` arrives as
-``ThrownError``, ``default = ({}).absent`` arrives as ``EvalError``, and the
+:exc:`ThrownError`, ``default = ({}).absent`` arrives as :exc:`EvalError`, and the
 eval session stays usable after both.
 
 **The evaluator opens on the first request, and not before.** A warm search
@@ -44,9 +44,9 @@ from pynix._option_paths import join_path
 class EvaluatorUnavailableError(RuntimeError):
     """The evaluator could not be reached, so no option can answer.
 
-    A failure of one option is a `NixError` from the force of that option.
+    A failure of one option is a :exc:`NixError` from the force of that option.
     This one is the other kind: the target no longer evaluates, or it holds no
-    options tree at all. The caller raises it from `open_tree`, and
+    options tree at all. The caller raises it from :obj:`open_tree`, and
     :class:`OptionValues` remembers it rather than evaluating again on every
     keypress.
     """
@@ -105,13 +105,13 @@ def _short(text: str) -> str:
 def _reason(exc: BaseException) -> str:
     """One line of *exc*, which is the line that names the failure.
 
-    **Nix writes a report, and the root cause is the last `error:` line of
-    it.** A thrown default arrives as five lines: `error:`, the builtin that
-    was called, the source line, a caret, and then `error: this default is
-    not available here`. The first line therefore says nothing at all, and
+    Nix writes a report, and the root cause is the last ``error:`` line of
+    it. A thrown default arrives as five lines: ``error:``, the builtin that
+    was called, the source line, a caret, and then ``error: this default is
+    not available here``. The first line therefore says nothing at all, and
     the pane has one line to spend.
 
-    The text of a `NixError` is the report without colour.
+    The text of a :exc:`NixError` is the report without colour.
     """
     lines = [line.strip() for line in str(exc).splitlines() if line.strip()]
     if not lines:
@@ -171,9 +171,9 @@ class Trees:
     #: The lazy attrset of ``default`` and ``example``, keyed by option name.
     values: AsyncValue
 
-    #: The values of every option, or `None` for a target that holds none. A
-    #: bare package set and a `lib.evalModules` result that returns no
-    #: `config` both land here.
+    #: The values of every option, or ``None`` for a target that holds none. A
+    #: bare package set and a ``lib.evalModules`` result that returns no
+    #: ``config`` both land here.
     config: AsyncValue | None = None
 
     #: A function of one value, giving its rendered text. It is the renderer
@@ -184,7 +184,7 @@ class Trees:
 async def at_path(trees: Trees, segments: Sequence[str]) -> Value | None:
     """Force the value of the configuration at *segments*, and render it.
 
-    `None` means the target holds no ``config``, or the path is not in it.
+    ``None`` means the target holds no ``config``, or the path is not in it.
     That is not an error: a reader part-way through typing names a path that
     does not exist yet, and an option that no module ever set has no value
     under ``config`` at all.
@@ -218,8 +218,8 @@ class _Request:
     """One thing the pane wants resolved.
 
     It is frozen and compared as a whole, so a repeated render of the same
-    selection and the same query asks once. `path` is the joined form of
-    `segments`, kept beside them because it is the cache key and joining it on
+    selection and the same query asks once. *path* is the joined form of
+    *segments*, kept beside them because it is the cache key and joining it on
     every render would be work the render does not need.
     """
 
@@ -233,7 +233,7 @@ class OptionValues:
 
     **The evaluator lives in the task that serves the requests.** anyio needs
     the task that enters a cancel scope to be the task that leaves it, and an
-    eval session holds several. An `AsyncExitStack` shared between the render
+    eval session holds several. An :class:`AsyncExitStack` shared between the render
     and this task therefore raised "Attempted to exit cancel scope in a
     different task than it was entered in" the moment the interface closed. So
     :meth:`serve` owns the stack, and the session closes with that task.
@@ -246,7 +246,7 @@ class OptionValues:
         self._open_trees = open_trees
         self._trees: Trees | None = None
 
-        #: The `default` and the `example`, keyed by option name. They belong
+        #: The ``default`` and the ``example``, keyed by option name. They belong
         #: to the declaration, so the query the reader typed cannot change
         #: them and one entry answers every instance.
         self._known: dict[str, Rendered] = {}
@@ -268,15 +268,15 @@ class OptionValues:
         """What is known about *name* at *segments*, and ask for what is not.
 
         This is what a renderer calls, so it forces nothing and waits for
-        nothing. `None` means "nothing is resolved yet", and the pane says so.
+        nothing. ``None`` means "nothing is resolved yet", and the pane says so.
 
         *segments* is the concrete path the reader typed, which
-        `pynix._option_search.instance_of` binds. It is empty when the query
-        names no path, and the answer then carries no `value`.
+        :func:`pynix._option_search.instance_of` binds. It is empty when the query
+        names no path, and the answer then carries no :attr:`Rendered.value`.
 
         **The declaration and the value are asked for separately.** A reader
         who types one more character changes the path and not the option, so
-        the `default` stays answered while the new path resolves. Recomputing
+        the ``default`` stays answered while the new path resolves. Recomputing
         both on every keystroke would put the pending line back on the screen
         for a field that had not changed.
         """

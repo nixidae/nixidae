@@ -1,7 +1,7 @@
 """The Nix settings of the pytest process, and a guard that keeps them still.
 
-A setting is a process global: `huggorm.set_setting` writes Nix's
-`globalConfig`, and every test after the writer reads what it left. The guard
+A setting is a process global: :func:`huggorm.set_setting` writes Nix's
+``globalConfig``, and every test after the writer reads what it left. The guard
 names the test that left a change, instead of a later test failing for it.
 """
 
@@ -18,7 +18,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterator
 
 #: What every store here needs, set before the first store opens. A store
-#: reads the globals once, and enabling `ca-derivations` after a local store
+#: reads the globals once, and enabling ``ca-derivations`` after a local store
 #: opened without it aborts the process.
 BASE_SETTINGS = {
     "build-users-group": "",
@@ -52,9 +52,9 @@ def no_process_wide_nix_setting_survives_a_test(request: pytest.FixtureRequest) 
     """Fail the test that leaves a Nix setting changed in this process.
 
     The first test is exempt: the first session of a process applies its own
-    settings, and those stay for the run. `nix_base_settings` starts the
-    collector, so `nix-path` from `NIX_PATH` is in place before any test.
-    A `forked` test is exempt, because its writes end with its child.
+    settings, and those stay for the run. :func:`nix_base_settings` starts the
+    collector, so ``nix-path`` from ``NIX_PATH`` is in place before any test.
+    A ``forked`` test is exempt, because its writes end with its child.
     A change made by a wider-scoped fixture shows at the setup of the next
     test, once, until the settings come back.
     """

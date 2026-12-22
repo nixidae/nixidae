@@ -27,11 +27,11 @@ not what is in it, and this module asks for nothing else.
 **The two spellings agree.** ``--file F --attr a.b`` and ``--file F#a.b`` are
 the same selection -- :meth:`pynix.target.EvaluationTarget.selected_attr`
 joins the fragment and the option -- so the completion of each has to be the
-same set. That is why `complete_file` below completes the part after a ``#``
+same set. That is why :func:`complete_file` below completes the part after a ``#``
 itself rather than leaving it to the shell.
 
-**The walk is in `huggorm.attrcompletion`, and this module is the
-program around it.** That library holds the two rules Nix applies -- one for
+The walk is in :mod:`huggorm.attrcompletion`, and this module is the
+program around it. That library holds the two rules Nix applies -- one for
 ``--file`` and one for the fragment of a flake -- because they need an
 evaluator and nothing else, and a second Nix CLI that wants them already
 depends on it. What is here is what belongs to a program: the store, the
@@ -77,17 +77,17 @@ _FLAKE_SCHEME = "flake:"
 #: The setting whose empty value means "no global registry layer" to Nix.
 _NO_GLOBAL_REGISTRY = "flake-registry"
 
-#: What a completion tells `git` about a transfer that goes silent.
+#: What a completion tells ``git`` about a transfer that goes silent.
 #:
-#: **`git` reads none of Nix's settings, because it is a separate process.**
-#: `_completion_settings` bounds what curl fetches, and a `git+https:` flake
-#: input is fetched by `git`, which Nix runs as a child. These two variables
+#: ``git`` reads none of Nix's settings, because it is a separate process.
+#: :func:`_completion_settings` bounds what curl fetches, and a ``git+https:`` flake
+#: input is fetched by ``git``, which Nix runs as a child. These two variables
 #: are git's own, and Nix passes its environment to that child.
 #:
 #: Measured against a socket that accepts and never writes, completing a flake
 #: whose one input names it: at git's defaults the completion outlasted 120 s
 #: and was killed, and with these it answered nothing after 4.619 s and left
-#: no `git` process behind. Two seconds and not three, because Nix retries the
+#: no ``git`` process behind. Two seconds and not three, because Nix retries the
 #: fetch once, so the completion pays the figure twice and the budget is 5 s.
 _GIT_STALL_VARIABLES = {
     "GIT_HTTP_LOW_SPEED_LIMIT": "1",
@@ -98,7 +98,7 @@ _GIT_STALL_VARIABLES = {
 def _completion_settings() -> dict[str, str]:
     """Nix's own retry settings, cut down to what a keypress can afford.
 
-    **One attempt, and not five.** `download-attempts` defaults to 5, and Nix
+    **One attempt, and not five.** ``download-attempts`` defaults to 5, and Nix
     backs off between them. Measured with no network at all: the flake
     registry raised after 4.646 s at the default and after 0.002 s at one
     attempt. The first figure is over the budget, so the completion was
@@ -107,30 +107,30 @@ def _completion_settings() -> dict[str, str]:
     answer with no cause.
 
     **Three seconds to connect, and not fifteen.** One attempt against a host
-    that refuses still costs `connect-timeout`, and the default outlasts the
+    that refuses still costs ``connect-timeout``, and the default outlasts the
     whole budget. A person holding a key down is not waiting on a slow mirror.
 
     **Three seconds of silence, and not three hundred.** A host that *accepts*
     the connection and then sends nothing is not covered by the two above:
     the connect succeeded, and there is one attempt in flight. Measured
     against a socket that accepts and never writes: at the default
-    `stalled-download-timeout` of 300 s the call outlasted 25 s and was killed,
+    ``stalled-download-timeout`` of 300 s the call outlasted 25 s and was killed,
     and at 3 s it raised in 3.004 s. Issue #231 opened on that shape.
 
-    **It bounds what curl fetches, and not what `git` fetches.** A
-    `git+https:` input runs `git` as a separate process, which reads none of
-    these settings. Issue #231 keeps that half, and `GIT_HTTP_LOW_SPEED_TIME`
+    It bounds what curl fetches, and not what ``git`` fetches. A
+    ``git+https:`` input runs ``git`` as a separate process, which reads none of
+    these settings. Issue #231 keeps that half, and ``GIT_HTTP_LOW_SPEED_TIME``
     is the thing to measure for it.
 
     All three are Nix's own settings, and all three are named here explicitly.
-    A `nix.conf` does reach this program since issue #234, and an explicit
+    A ``nix.conf`` does reach this program since issue #234, and an explicit
     value beats the file, so these three stand however patient the file is. A
     caller who wants the patient values for a real command still gets them,
     because a real command does not come through here.
 
     **What the file now does reach is every other fetch setting**, which is
-    the point of #234 rather than a side effect of it: `flake-registry` is how
-    a person turns the downloading layer off, and a value in their `nix.conf`
+    the point of #234 rather than a side effect of it: ``flake-registry`` is how
+    a person turns the downloading layer off, and a value in their ``nix.conf``
     used to do nothing here.
     """
     return {
@@ -143,7 +143,7 @@ def _completion_settings() -> dict[str, str]:
 #: Seconds a completion may take before it answers with nothing.
 #:
 #: **Long enough for a local file, short enough to feel like a keypress.**
-#: A small `default.nix` answers in well under a second, and a whole command
+#: A small ``default.nix`` answers in well under a second, and a whole command
 #: costs 0.639 s measured. nixpkgs does not, and a caller who asks for it gets
 #: nothing rather than a wedged terminal.
 #:
@@ -153,7 +153,7 @@ def _completion_settings() -> dict[str, str]:
 #: budget that reports nothing about the case, so it moved above it.
 #:
 #: :data:`BUDGET_VARIABLE` overrides it. Read once, from the environment, and
-#: not through the settings model of `pynix`: this is one number that every
+#: not through the settings model of ``pynix``: this is one number that every
 #: keypress pays for, and a settings tree would cost the start it saves.
 BUDGET_SECONDS = float(os.environ.get("PYNIX_COMPLETION_BUDGET", "5.0"))
 
@@ -165,13 +165,13 @@ BUDGET_VARIABLE = "PYNIX_COMPLETION_BUDGET"
 #: **A completion that answers nothing looks the same whatever went wrong**, and
 #: that is deliberate: a shell shows no candidates, and the caller keeps typing.
 #: It also means a defect here is invisible. Measured: the gate ran this suite
-#: with no `pynix` on its search path, every row answered an empty set, and the
+#: with no ``pynix`` on its search path, every row answered an empty set, and the
 #: failure read as a completer offering nothing rather than one that never ran.
 #: So there is a way to look, and it writes to a file rather than to stderr,
 #: because stderr during a completion lands in the command line.
 DEBUG_VARIABLE = "PYNIX_COMPLETION_DEBUG"
 
-#: `nix::lvlError`, the quietest level Nix has.
+#: ``nix::lvlError``, the quietest level Nix has.
 _NIX_LVL_ERROR = 0
 
 
@@ -184,7 +184,7 @@ def _impatient_nix() -> Generator[None]:
     completion. Measured: a file in a dirty git tree printed "Git tree ... is
     dirty" there at the default level.
 
-    The settings and the level are global to the process, and `pynix/tests/`
+    The settings and the level are global to the process, and ``pynix/tests/``
     completes in-process, so the restore keeps them from reaching every later
     test.
     """
@@ -210,11 +210,11 @@ def _impatient_nix() -> Generator[None]:
 async def _completion_store() -> AsyncGenerator[tuple[AsyncSession, AsyncStore]]:
     """A store for one completion, in this process, with no log forwarding.
 
-    `_guarded` sends both output streams to a buffer that nothing reads.
+    :func:`_guarded` sends both output streams to a buffer that nothing reads.
     Issue #226 measured why a completion opens nothing out of process: a
     worker process cost 0.834 s of a 1.536 s answer, against 0.007 s here.
     Whichever store a process opens first pays about one second, so
-    `DEFAULT_STORE` stays: a completion answers what the command would answer.
+    :data:`DEFAULT_STORE` stays: a completion answers what the command would answer.
     """
     # Imported here for the reason `_names` gives.
     import huggorm  # noqa: PLC0415 -- see `_names`
@@ -302,14 +302,14 @@ async def _task_names(source: str, attr_prefix: str) -> list[str]:
 
 @contextlib.contextmanager
 def _impatient_git() -> Generator[None]:
-    """Give `git` the timeouts of a keypress, and give them back afterwards.
+    """Give ``git`` the timeouts of a keypress, and give them back afterwards.
 
     **A caller who set one keeps it.** These are ordinary git variables, and a
     person who has chosen their own figure means it. Only a name that is unset
     gets one here.
 
     The restore matters because this module is called in a process, not only
-    in a fresh one: `pynix/tests/` completes in-process, and a test that left
+    in a fresh one: ``pynix/tests/`` completes in-process, and a test that left
     these behind would set the timeouts of every later test.
     """
     previous = {name: os.environ.get(name) for name in _GIT_STALL_VARIABLES}
@@ -564,7 +564,7 @@ def _paths(prefix: str, *, only_dirs: bool = False) -> list[str]:
     back to file names on its own. A completer that answers cannot fall back,
     so the half that the shell used to supply has to come from here.
 
-    **A tilde comes back as a tilde, and in `nix` it does not.** Nix offers the
+    A tilde comes back as a tilde, and in ``nix`` it does not. Nix offers the
     expanded path, and its own bash completion puts that straight into
     ``COMPREPLY``, which bash does not filter. argcomplete does filter: it
     keeps a candidate only when ``candidate.startswith(prefix)``, so
@@ -576,7 +576,7 @@ def _paths(prefix: str, *, only_dirs: bool = False) -> list[str]:
     ``TODO`` and reads only ``~``. That is a candidate more and never one
     fewer, so it stands.
 
-    **A directory ends with ``/``.** Nix answers ``filenames``, and its bash
+    A directory ends with ``/``. Nix answers ``filenames``, and its bash
     script lets readline add the slash and drop the space. argcomplete has no
     such answer: the generated script leaves the space off only when the
     candidate ends with ``/``, ``:`` or ``=``. Without the slash, Tab after
@@ -619,10 +619,10 @@ async def _registry_references(prefix: str) -> list[str]:
     with the prefix. A caller who has not typed ``flake:`` gets the entry
     without it, which is how ``nixp<TAB>`` reaches ``flake:nixpkgs``.
 
-    **This uses the ``flake-registry`` setting as it stands, so a cold cache
-    downloads.** `nix` does the same on the same keypress, and dropping the
-    global layer would answer fewer candidates than `nix` on every machine
-    that does not pin `nixpkgs` in a system registry.
+    This uses the ``flake-registry`` setting as it stands, so a cold cache
+    downloads. ``nix`` does the same on the same keypress, and dropping the
+    global layer would answer fewer candidates than ``nix`` on every machine
+    that does not pin ``nixpkgs`` in a system registry.
 
     Four cases, measured on this machine for the prefix ``nixp``:
 
@@ -637,27 +637,27 @@ async def _registry_references(prefix: str) -> list[str]:
     ==================================  ========  =============================
 
     The last row is the budget doing its work, plus the two seconds the
-    executor waits for the interrupt. `nix` in the same case takes 14.9 s and
-    answers nothing at all, so this is the one place where following `nix`
+    executor waits for the interrupt. ``nix`` in the same case takes 14.9 s and
+    answers nothing at all, so this is the one place where following ``nix``
     exactly would be worse than the budget.
 
-    **One unreachable layer must not take the others down, and in `nix` it
-    does.** `getRegistries` builds all four layers before it returns any of
+    One unreachable layer must not take the others down, and in ``nix`` it
+    does. ``getRegistries`` builds all four layers before it returns any of
     them, so an exception from the global layer discards the flag, user and
-    system layers as well. Measured: on this machine, which pins `nixpkgs` in
-    its system registry, `nix build nixp<TAB>` with an unreachable
-    `flake-registry` offers nothing at all. A build sandbox reproduces it
+    system layers as well. Measured: on this machine, which pins ``nixpkgs`` in
+    its system registry, ``nix build nixp<TAB>`` with an unreachable
+    ``flake-registry`` offers nothing at all. A build sandbox reproduces it
     without any setting, because it has no network.
 
     Losing a local file because a remote one is unreachable is wrong, so this
-    does not conform. The second call names an empty `flake-registry`, which
+    does not conform. The second call names an empty ``flake-registry``, which
     is Nix's own value for "no global layer", and Nix answers from the layers
     that did work. It costs nothing: a function-local static whose initialiser
     threw is not initialised, so the retry runs it again -- measured at
     0.002 s, against 0.002 s for the failure that precedes it.
 
-    **`nix` returns at once when the flakes feature is off, and this does
-    not.** This module reads the registry whatever the feature says.
+    ``nix`` returns at once when the flakes feature is off, and this does
+    not. This module reads the registry whatever the feature says.
     """
     # Imported here for the reason `_names` gives.
     from huggorm import aio  # noqa: PLC0415 -- see `_names`
@@ -720,7 +720,7 @@ def flake_completer(name: FlakeSearch) -> Completer:
     **Each command searches differently, so each command gets its own.**
     ``nix develop F#<TAB>`` offers the names under ``devShells.<system>`` and
     ``nix build F#<TAB>`` does not, because the two commands override
-    `getDefaultFlakeAttrPathPrefixes` differently. Seven commands of this
+    ``getDefaultFlakeAttrPathPrefixes`` differently. Seven commands of this
     program declare the option, and a single completer carrying the base pair
     would be wrong for four of them: both forms of ``develop``, ``repl``, and
     ``search``, which applies no search at all.

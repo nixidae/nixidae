@@ -2,7 +2,7 @@
 
 Each check reads the typed model and returns complaints; the build
 prints every one and stops. What the reader already refuses - a union
-other than `T | None`, an unknown name - is not checked again here.
+other than ``T | None``, an unknown name - is not checked again here.
 """
 
 from __future__ import annotations
@@ -40,7 +40,7 @@ def collection(model: ir.Model) -> list[str]:
 
     Every layer attaches a runner to one object: the async wrapper
     adopts one, the server puts one handle, the client builds one
-    proxy. None walks a container, so `dict[str, Value]` builds and
+    proxy. None walks a container, so ``dict[str, Value]`` builds and
     then hands back bare sync objects. A collection of remote objects
     is a value TREE, which is protocol (nixidae/nixidae#567)."""
     wrapped = {n for n, c in model.classes.items() if c.wrapped}
@@ -78,7 +78,7 @@ def free_functions(model: ir.Model) -> list[str]:
     """A free function's served return must be adoptable from the pool.
 
     Its coroutine adopts the return as a method's is, so it must be one
-    object, `X` or `X | None`. And only a POOL class: an affine one
+    object, ``X`` or ``X | None``. And only a POOL class: an affine one
     needs a home thread, and a free function has none. Otherwise the
     coroutine hands a sync object to an async caller."""
     bad = []
@@ -107,9 +107,9 @@ def free_functions(model: ir.Model) -> list[str]:
 def local_returns(model: ir.Model) -> list[str]:
     """Nothing with an async or remote surface returns an in-process class.
 
-    `@in_process` says a class has no async or remote surface, so no
-    async form can adopt one, and the async runtime raised `KeyError`
-    at the first call instead (nixidae/nixidae#1668). A `@calls_back`
+    ``@in_process`` says a class has no async or remote surface, so no
+    async form can adopt one, and the async runtime raised :exc:`KeyError`
+    at the first call instead (nixidae/nixidae#1668). A ``@calls_back``
     class is the exception: it crosses as the client's own object.
     Only an in-process class may return one."""
     bad = []
@@ -132,9 +132,9 @@ def local_returns(model: ir.Model) -> list[str]:
 
 
 def called_back_on_the_pool(model: ir.Model) -> list[str]:
-    """Every `@calls_back` class is a pool class.
+    """Every ``@calls_back`` class is a pool class.
 
-    An async program awaits a sync object of one through `pooled`,
+    An async program awaits a sync object of one through :func:`pooled`,
     which runs its hooks on the shared pool (nixidae/nixidae#1688).
     An affine object has one thread to run on, and the pool is not it."""
     return [
@@ -147,7 +147,7 @@ def called_back_on_the_pool(model: ir.Model) -> list[str]:
 
 
 def supplied(model: ir.Model) -> list[str]:
-    """A `@supplied` class is built from a directory and a budget, and a
+    """A ``@supplied`` class is built from a directory and a budget, and a
     parameter of one is the last, optional, and None by default.
 
     The server builds one per principal from those two, and fills the

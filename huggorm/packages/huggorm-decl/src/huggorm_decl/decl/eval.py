@@ -1,10 +1,10 @@
 """
 The evaluation binding: EvalState is the affine SERVICE exemplar.
 
-`nix::EvalState` is documented as not thread-safe, one per thread;
-here that fact becomes `threading="affine"`. Values live on the
+``nix::EvalState`` is documented as not thread-safe, one per thread;
+here that fact becomes ``threading="affine"``. Values live on the
 state's thread: they are produced by state methods and attach to its
-runner in the async layer. `force` mutates a value in place, which is
+runner in the async layer. :meth:`EvalState.force` mutates a value in place, which is
 the affine-value-as-parameter case.
 
 Two facts about libexpr shape everything below, and both are LIFETIME.
@@ -14,16 +14,16 @@ when the collector can no longer see a pointer to it, even while its
 EvalState lives on. Python's heap is not scanned, so a wrapper
 holding a bare pointer roots nothing.
 
-And a value is not self-describing. An attribute name is a `Symbol`,
-a `uint32_t` index into the PRODUCING state's symbol table, so
+And a value is not self-describing. An attribute name is a ``Symbol``,
+a ``uint32_t`` index into the PRODUCING state's symbol table, so
 rendering one needs that state in hand.
 
-`huggorm::Bridge` answers both: it holds an upstream `RootValue` and
+``huggorm::Bridge`` answers both: it holds an upstream ``RootValue`` and
 a share of the state that made it, so the state cannot die under a
 value that still points into its memory. That is producer pinning as
-a C++ fact, beside the server's `parents=[self]`. It is the only C++
+a C++ fact, beside the server's ``parents=[self]``. It is the only C++
 in this binding a declaration could not have written, and
-`cpp/eval.hpp` says why line by line.
+``cpp/eval.hpp`` says why line by line.
 """
 
 from huggorm_decl.decl.fetchers import Input
@@ -165,7 +165,7 @@ from huggorm_dsl.declare import (
     },
 )
 class Value:
-    """One GC-resident nix::Value, rooted for as long as Python holds
+    """One GC-resident ``nix::Value``, rooted for as long as Python holds
     it.
 
     Wire-proxy despite being "just data": a thunk must force on its
@@ -176,11 +176,11 @@ class Value:
     parsed, evaluated or built - and there is nothing a caller could
     correctly make one from.
 
-    EVERY ACCESSOR GUARDS, and that is not politeness. `nix::Value` is
-    a tagged union whose readers are `noexcept` and undefined on the
-    wrong tag: reading `integer` off a string is not an error, it is a
+    EVERY ACCESSOR GUARDS, and that is not politeness. ``nix::Value`` is
+    a tagged union whose readers are ``noexcept`` and undefined on the
+    wrong tag: reading :meth:`integer` off a string is not an error, it is a
     reinterpretation of the payload. So no method here binds a
-    pointer-to-member on `nix::Value`; each one is a Bridge method
+    pointer-to-member on ``nix::Value``; each one is a Bridge method
     that checks the tag first."""
 
     def identity(self) -> I64:
@@ -189,19 +189,19 @@ class Value:
         A walk over a value tree needs it: values are immutable and
         shared freely, so without it a diamond is copied and a cycle
         never ends. A wrapper is fresh on every access, so Python's
-        `id()` cannot stand in.
+        :func:`id` cannot stand in.
 
         Equal identities are one value, not one position. Nix shares a
-        single value for constants such as `true`, so in
-        `{ p = true; q = true; }` both attributes answer the same
-        identity: a walk that skips every value it has seen skips `q`."""
+        single value for constants such as ``true``, so in
+        ``{ p = true; q = true; }`` both attributes answer the same
+        identity: a walk that skips every value it has seen skips ``q``."""
 
     @blocks
     def _force(self) -> None:
         """Force this value to weak head normal form, in place.
 
         Private, for the tree walk. A throw leaves the value failed
-        (`tFailed`), so a later read raises the same error again.
+        (``tFailed``), so a later read raises the same error again.
 
         BLOCKS: holding the GIL here stalls the caller's event loop for
         the whole evaluation, so a cancel never fires and a server
@@ -215,7 +215,7 @@ class Value:
     @guard("attrs")
     def _is_derivation(self) -> Bint:
         """Whether this attribute set is a derivation, by libexpr's
-        test. BLOCKS: it forces the `type` attribute.
+        test. BLOCKS: it forces the ``type`` attribute.
 
         Private, for the tree walk."""
         Cxx("""
@@ -226,7 +226,7 @@ class Value:
     def is_gc_managed(self) -> Bint:
         """True when this value lives inside a GC-allocated block.
 
-        Bound straight from gc.h: a no-op integration cannot fake
+        Bound straight from ``gc.h``: a no-op integration cannot fake
         it."""
 
     @names
@@ -235,7 +235,7 @@ class Value:
         "string", "path", "null", "attrs", "list", "function",
         "external" or "failed".
 
-        The full `nix::ValueType`, not a subset. A kind the `@tree`
+        The full ``nix::ValueType``, not a subset. A kind the ``@tree``
         map above does not name crosses as a proxy, so naming all of
         them here costs nothing and hides nothing."""
 
@@ -251,15 +251,15 @@ class Value:
     @guard("float")
     @cxx_name("fpoint")
     def floating(self) -> F64:
-        """This value as a float. Raises as `integer` does.
+        """This value as a float. Raises as :meth:`integer` does.
 
-        `1.0` is a float and `1` is an int in Nix, so neither accessor
+        ``1.0`` is a float and ``1`` is an int in Nix, so neither accessor
         converts the other's arm."""
 
     @guard("string")
     @cxx_name("string_view")
     def string_value(self) -> StrView:
-        """This value as a string. Raises as `integer` does.
+        """This value as a string. Raises as :meth:`integer` does.
 
         The string CONTEXT is dropped. A Nix string can carry store
         paths it depends on, and nothing above this layer can act on
@@ -268,7 +268,7 @@ class Value:
 
     @guard("bool")
     def boolean(self) -> Bint:
-        """This value as a bool. Raises as `integer` does."""
+        """This value as a bool. Raises as :meth:`integer` does."""
 
     # Collections. Reading is by index, which is also how the
     # alphabetical order of an attribute set reaches Python.
@@ -288,8 +288,8 @@ class Value:
     def size(self) -> I64:
         """Elements in a list, or attributes in an attribute set.
 
-        No `@guard`: it takes ONE arm and this accepts two. Anything
-        else raises the `TypeError` a guard raises, naming both."""
+        No ``@guard``: it takes ONE arm and this accepts two. Anything
+        else raises the :exc:`TypeError` a guard raises, naming both."""
         Cxx("""
             if (huggorm::value_type(*self.get()) == nix::nList)
                 return static_cast<std::int64_t>(self.get()->listSize());
@@ -302,13 +302,13 @@ class Value:
 
     @guard("list")
     def length(self) -> I64:
-        """Elements in a list. `size` for a caller that must refuse
+        """Elements in a list. :meth:`size` for a caller that must refuse
         an attribute set."""
         Cxx("return static_cast<std::int64_t>(self.get()->listSize());")
 
     @guard("attrs")
     def names(self) -> Vec[Str]:
-        """Every attribute name, in alphabetical order. `name_at` for
+        """Every attribute name, in alphabetical order. :meth:`name_at` for
         each index, in one call."""
         Cxx("""
             std::vector<std::string> names;
@@ -337,8 +337,8 @@ class Value:
         """One element of a list.
 
         It may still be a thunk: forcing a list forces the list, not
-        what is in it. An index past either end raises `ListIndex`,
-        which names the index and the size, as `builtins.elemAt`
+        what is in it. An index past either end raises :exc:`ListIndex`,
+        which names the index and the size, as ``builtins.elemAt``
         does."""
         Cxx("""
             auto items = self.get()->listView();
@@ -379,8 +379,8 @@ class Value:
     def get(self, name: Str) -> Value:
         """One attribute by name.
 
-        A missing one raises `MissingAttribute`, an `EvalError` with
-        the words and the suggestions `{ ... }.name` gives."""
+        A missing one raises :exc:`MissingAttribute`, an :exc:`EvalError` with
+        the words and the suggestions ``{ ... }.name`` gives."""
         # eval.cc:1438
         Cxx("""
             const auto * attr = self.get()->attrs()->get(self.intern(name));
@@ -403,12 +403,12 @@ class Value:
         def to_json(self, copy_to_store: Bint = False) -> Str:
             """This value as JSON text, forced all the way down.
 
-            What `nix eval --json` prints: strict, and a path stays a
-            path rather than being copied into the store. `copy_to_store`
-            copies it and answers the store path, as `builtins.toJSON`
-            does. A store path the text names exists, as after `nix
-            eval`: each lazily fetched tree it names is written to the
-            store and named by its real path (`devirtualize`).
+            What ``nix eval --json`` prints: strict, and a path stays a
+            path rather than being copied into the store. *copy_to_store*
+            copies it and answers the store path, as ``builtins.toJSON``
+            does. A store path the text names exists, as after ``nix
+            eval``: each lazily fetched tree it names is written to the
+            store and named by its real path (``devirtualize``).
 
             BLOCKS: it forces every value it reaches, and it may write
             fetched trees to the store. Raises for a function, which
@@ -428,12 +428,12 @@ class Value:
         def to_json(self, copy_to_store: Bint = False) -> Str:
             """This value as JSON text, forced all the way down.
 
-            What `nix eval --json` prints: strict, and a path stays a
-            path rather than being copied into the store. `copy_to_store`
-            copies it and answers the store path, as `builtins.toJSON`
-            does. A store path the text names exists, as after `nix
-            eval`: each tree a fetch only mounted is written now
-            (`ensureLazyPathsCopied`).
+            What ``nix eval --json`` prints: strict, and a path stays a
+            path rather than being copied into the store. *copy_to_store*
+            copies it and answers the store path, as ``builtins.toJSON``
+            does. A store path the text names exists, as after ``nix
+            eval``: each tree a fetch only mounted is written now
+            (``ensureLazyPathsCopied``).
 
             BLOCKS: it forces every value it reaches, and it may write
             fetched trees to the store. Raises for a function, which
@@ -455,11 +455,11 @@ class Value:
         def to_json(self, copy_to_store: Bint = False) -> Str:
             """This value as JSON text, forced all the way down.
 
-            What `nix eval --json` prints: strict, and a path stays a
-            path rather than being copied into the store. `copy_to_store`
-            copies it and answers the store path, as `builtins.toJSON`
-            does. A store path the text names exists, as after `nix
-            eval`: 2.34 writes a fetched tree when it fetches it.
+            What ``nix eval --json`` prints: strict, and a path stays a
+            path rather than being copied into the store. *copy_to_store*
+            copies it and answers the store path, as ``builtins.toJSON``
+            does. A store path the text names exists, as after ``nix
+            eval``: 2.34 writes a fetched tree when it fetches it.
 
             BLOCKS: it forces every value it reaches, and it may write
             fetched trees to the store. Raises for a function, which
@@ -484,18 +484,18 @@ class Value:
         pretty_indent: U64 = 0,
         ansi_colors: Bint = False,
     ) -> Str:
-        """This value as Nix prints it: `printValue`, what `nix repl`
-        and `nix eval` show. Each argument is a `PrintOptions` field.
+        """This value as Nix prints it: ``printValue``, what ``nix repl``
+        and ``nix eval`` show. Each argument is a ``PrintOptions`` field.
 
-        Without `force` a value nothing evaluated prints as `«thunk»`,
-        so the text shows how far evaluation went. With `force` and
-        `derivation_paths`, a derivation prints as
-        `«derivation /nix/store/….drv»` instead of its attributes.
-        `max_attrs` and `max_list_items` count over the whole print, not
-        per set; a limit left out is none. `pretty_indent` 0 prints one
-        line. An error inside prints as `«error: …»`, its first line.
+        Without *force* a value nothing evaluated prints as ``«thunk»``,
+        so the text shows how far evaluation went. With *force* and
+        *derivation_paths*, a derivation prints as
+        ``«derivation /nix/store/….drv»`` instead of its attributes.
+        *max_attrs* and *max_list_items* count over the whole print, not
+        per set; a limit left out is none. *pretty_indent* 0 prints one
+        line. An error inside prints as ``«error: …»``, its first line.
 
-        BLOCKS: with `force` it evaluates what it prints."""
+        BLOCKS: with *force* it evaluates what it prints."""
         Cxx("""
             huggorm::gc_register_thread();
             nix::PrintOptions options;
@@ -515,10 +515,10 @@ class Value:
     @blocks
     @needs(Local("nix/expr/value-to-json.hh"), Local("nlohmann/json.hpp"))
     def realise_json(self, copy_to_store: Bint = False) -> Str:
-        """`to_json`, with every store path its strings name built.
+        """:meth:`to_json`, with every store path its strings name built.
 
         The paths a string's context names may not exist yet; this
-        builds or substitutes them, as `realise_string` does, and
+        builds or substitutes them, as :meth:`realise_string` does, and
         rewrites a content-addressed placeholder to the path it
         became. So a caller can read what the JSON names.
 
@@ -540,13 +540,13 @@ class Value:
         Local("huggorm_decl/cpp/build.hpp"),
     )
     def to_json_with_outputs_built(self) -> Str:
-        """`to_json`, with every derivation output its strings name
+        """:meth:`to_json`, with every derivation output its strings name
         built in the build store, and a content-addressed placeholder
         rewritten to the path it became.
 
-        Unlike `realise_json`, it copies nothing back to the eval
-        store: the outputs stay where they were built, as `nix build
-        --eval-store` leaves them. For a caller that sends the paths on
+        Unlike :meth:`realise_json`, it copies nothing back to the eval
+        store: the outputs stay where they were built, as ``nix build
+        --eval-store`` leaves them. For a caller that sends the paths on
         and reads none of them here.
 
         BLOCKS: it forces every value it reaches, and it may build."""
@@ -581,7 +581,7 @@ class Value:
     @needs(Std("functional"))
     def string_context(self) -> Vec[Str]:
         """The string context of every string this value holds, each
-        element in Nix's own encoding (`NixStringContextElem`), sorted.
+        element in Nix's own encoding (``NixStringContextElem``), sorted.
 
         One set for the whole value, forced all the way down. The
         context is what a string owes the store: a derivation output
@@ -623,12 +623,12 @@ class Value:
         A string's context names the store paths it refers to, and a
         derivation output in it may not exist yet. This builds or
         substitutes each one first, so the answer names paths that
-        are there: `"${pkgs.hello}/bin/hello"` becomes a program to
+        are there: ``"${pkgs.hello}/bin/hello"`` becomes a program to
         run.
 
         Not an import from a derivation: the caller holds the value,
-        and evaluation is over. So `allow-import-from-derivation =
-        false` does not refuse it, as it does not refuse `nix build`.
+        and evaluation is over. So ``allow-import-from-derivation =
+        false`` does not refuse it, as it does not refuse ``nix build``.
 
         BLOCKS: it may build."""
         Cxx("""
@@ -640,19 +640,19 @@ class Value:
 
         @blocks
         def coerce_to_string(self) -> Str:
-            """This value as a string, as `nix eval --raw` prints it.
+            """This value as a string, as ``nix eval --raw`` prints it.
 
             A string as is; a path copied into the store, answering the
-            store path; a set through `__toString` or `outPath`. Nothing
+            store path; a set through ``__toString`` or ``outPath``. Nothing
             is built: a derivation output answers a path that may not
-            exist yet (`realise_string` builds it). A fetched tree it
-            names exists, as after `nix eval`: a lazily fetched tree is
+            exist yet (:meth:`realise_string` builds it). A fetched tree it
+            names exists, as after ``nix eval``: a lazily fetched tree is
             written to the store and named by its real path
-            (`devirtualize`).
+            (``devirtualize``).
 
             BLOCKS: it forces the value, and it may write fetched trees
             to the store. Raises for an integer, a list and every other
-            type that `"${v}"` refuses."""
+            type that ``"${v}"`` refuses."""
             Cxx("""
                 huggorm::gc_register_thread();
                 nix::NixStringContext context;
@@ -666,18 +666,18 @@ class Value:
 
         @blocks
         def coerce_to_string(self) -> Str:
-            """This value as a string, as `nix eval --raw` prints it.
+            """This value as a string, as ``nix eval --raw`` prints it.
 
             A string as is; a path copied into the store, answering the
-            store path; a set through `__toString` or `outPath`. Nothing
+            store path; a set through ``__toString`` or ``outPath``. Nothing
             is built: a derivation output answers a path that may not
-            exist yet (`realise_string` builds it). A fetched tree it
-            names exists, as after `nix eval`: a tree a fetch only
-            mounted is written now (`ensureLazyPathsCopied`).
+            exist yet (:meth:`realise_string` builds it). A fetched tree it
+            names exists, as after ``nix eval``: a tree a fetch only
+            mounted is written now (``ensureLazyPathsCopied``).
 
             BLOCKS: it forces the value, and it may write fetched trees
             to the store. Raises for an integer, a list and every other
-            type that `"${v}"` refuses."""
+            type that ``"${v}"`` refuses."""
             Cxx("""
                 huggorm::gc_register_thread();
                 nix::NixStringContext context;
@@ -693,18 +693,18 @@ class Value:
 
         @blocks
         def coerce_to_string(self) -> Str:
-            """This value as a string, as `nix eval --raw` prints it.
+            """This value as a string, as ``nix eval --raw`` prints it.
 
             A string as is; a path copied into the store, answering the
-            store path; a set through `__toString` or `outPath`. Nothing
+            store path; a set through ``__toString`` or ``outPath``. Nothing
             is built: a derivation output answers a path that may not
-            exist yet (`realise_string` builds it). A fetched tree it
-            names exists, as after `nix eval`: 2.34 writes a fetched tree
+            exist yet (:meth:`realise_string` builds it). A fetched tree it
+            names exists, as after ``nix eval``: 2.34 writes a fetched tree
             when it fetches it.
 
             BLOCKS: it forces the value, and it may write fetched trees
             to the store. Raises for an integer, a list and every other
-            type that `"${v}"` refuses."""
+            type that ``"${v}"`` refuses."""
             Cxx("""
                 huggorm::gc_register_thread();
                 nix::NixStringContext context;
@@ -718,7 +718,7 @@ class Value:
     def realise_argv(self) -> Vec[Str]:
         """A list of strings, with everything they name built.
 
-        `realise_string` for each element, with ONE build for the
+        :meth:`realise_string` for each element, with ONE build for the
         whole list, so an argument vector costs one round of building
         rather than one per argument."""
         Cxx("""
@@ -760,7 +760,7 @@ class Value:
 
     @guard("function")
     def is_lambda(self) -> Bint:
-        """Whether this function is a `x:` or `{ a, b }:` lambda."""
+        """Whether this function is a ``x:`` or ``{ a, b }:`` lambda."""
         Cxx("return self.get()->isLambda();")
 
     @guard("function")
@@ -774,7 +774,7 @@ class Value:
         """Whether this is a builtin holding SOME of its arguments.
 
         The third shape, and the one with no introspection at all:
-        `getDoc` has no branch for it and returns nothing, and nothing
+        ``getDoc`` has no branch for it and returns nothing, and nothing
         in libexpr says how many arguments are still wanted. Counting
         them means walking the application chain, which is work this
         declaration does not do and a caller cannot ask for."""
@@ -783,27 +783,27 @@ class Value:
 
     @blocks
     def __call__(self, arg: Value) -> Value:
-        """Apply one argument. `f x` is `f(x)`, awaited on the async
+        """Apply one argument. ``f x`` is ``f(x)``, awaited on the async
         and RPC surfaces, and the answer may be a function.
 
         The curried form, so this is how every Nix function is called
-        and the by-name form below is the special case. Applying `x:
-        y: body` once answers another function.
+        and the by-name form below is the special case. Applying ``x:
+        y: body`` once answers another function.
 
         BLOCKS: it runs the evaluator. The argument is not forced
-        first, and the RESULT comes back in WHNF - `callFunction`
-        evaluates the lambda's body with `Expr::eval`, which produces
+        first, and the RESULT comes back in WHNF - ``callFunction``
+        evaluates the lambda's body with ``Expr::eval``, which produces
         an evaluated value rather than a thunk. So the top level is
-        forced and everything inside it stays lazy: `x: { a = x; }`
-        answers an attribute set whose `a` is still a thunk.
+        forced and everything inside it stays lazy: ``x: { a = x; }``
+        answers an attribute set whose ``a`` is still a thunk.
 
-        `noPos`, because the call site is Python and there is no Nix
+        ``noPos``, because the call site is Python and there is no Nix
         position to name. The trace on a failure therefore starts
         inside the function rather than at a caller.
 
-        No `@guard`: `callFunction` reads no payload before it checks
-        the type, and it also calls a set with `__functor`, as `f x`
-        does. Anything else raises Nix's own `TypeError`."""
+        No ``@guard``: ``callFunction`` reads no payload before it checks
+        the type, and it also calls a set with ``__functor``, as ``f x``
+        does. Anything else raises Nix's own ``TypeError``."""
         # WHNF: eval.cc:1600. Measured: a docstring that said "thunk"
         # failed its gate with `assert 'int' == 'thunk'`.
         Cxx("""
@@ -818,7 +818,7 @@ class Value:
     def apply_auto(self, args: Value) -> Value:
         """Apply an attribute set BY NAME, filling defaults.
 
-        `autoCallFunction`, which is what `--arg` reaches. One round
+        ``autoCallFunction``, which is what ``--arg`` reaches. One round
         trip for a whole argument set, where a call is one per
         argument - and it fills each formal the set does not mention
         from that formal's own default.
@@ -826,22 +826,22 @@ class Value:
         It REFUSES a function that declares no formals, and that
         refusal is the reason this is a separate method rather than a
         convenience. Upstream returns the function UNAPPLIED in that
-        case (`res = fun`), so a caller who passed
-        arguments to `x: x` would get back the function and no
+        case (``res = fun``), so a caller who passed
+        arguments to ``x: x`` would get back the function and no
         indication that nothing happened. That is this repo's named
         failure mode sitting in libexpr, and a binding may not be
         more permissive than the C++ it binds.
 
-        It forces `self`, unlike everything else here, because
-        `autoCallFunction` does - so a thunk that
+        It forces ``self``, unlike everything else here, because
+        ``autoCallFunction`` does - so a thunk that
         evaluates to a function is accepted where a call would
-        refuse it. `@guard` still rejects a thunk before we get here,
+        refuse it. ``@guard`` still rejects a thunk before we get here,
         so that reachability belongs to a caller who forced first.
 
-        An attribute set with a `__functor` attribute is CALLABLE in
-        Nix and is refused here, because `@guard("function")` sees
-        `nAttrs`. Upstream follows the functor; this does not, and a
-        caller reaches it by applying the `__functor` attribute
+        An attribute set with a ``__functor`` attribute is CALLABLE in
+        Nix and is refused here, because ``@guard`` (``"function"``) sees
+        ``nAttrs``. Upstream follows the functor; this does not, and a
+        caller reaches it by applying the ``__functor`` attribute
         itself.
 
         A required formal with no value and no default raises
@@ -869,18 +869,18 @@ class Value:
     @blocks
     @needs(Local("nix/expr/get-drvs.hh"))
     def drv_path(self) -> StorePath:
-        """The `.drv` this derivation value names.
+        """The ``.drv`` this derivation value names.
 
-        What joins evaluation to building: `DerivedPathBuilt` takes
-        this and an output spec, and `Store.build_paths` takes that.
-        libexpr's `getDerivation` decides what counts as a derivation,
-        the same test `nix build` uses on an installable.
+        What joins evaluation to building: ``DerivedPathBuilt`` takes
+        this and an output spec, and :meth:`Store.build_paths` takes that.
+        libexpr's ``getDerivation`` decides what counts as a derivation,
+        the same test ``nix build`` uses on an installable.
 
-        BLOCKS: reading `drvPath` forces it, and that instantiates the
-        derivation, so the `.drv` is written to the state's store.
+        BLOCKS: reading ``drvPath`` forces it, and that instantiates the
+        derivation, so the ``.drv`` is written to the state's store.
 
         Raises for an attribute set that is not a derivation, and for
-        a derivation with no `drvPath`."""
+        a derivation with no ``drvPath``."""
         Cxx("""
             huggorm::gc_register_thread();
             auto info = nix::getDerivation(self.state(), *self.get(), false);
@@ -898,13 +898,13 @@ class Value:
     def output_paths(self) -> Map[Str, Opt[StorePath]]:
         """Each output this derivation value names, and its path.
 
-        `PackageInfo::queryOutputs`, every output rather than only
-        `meta.outputsToInstall`. A path is None only for a set with
-        no `outputs` list and no `outPath`. A floating
-        content-addressed output raises: its `outPath` is a
+        ``PackageInfo::queryOutputs``, every output rather than only
+        ``meta.outputsToInstall``. A path is None only for a set with
+        no ``outputs`` list and no ``outPath``. A floating
+        content-addressed output raises: its ``outPath`` is a
         placeholder, not a store path.
 
-        BLOCKS for the reason `drv_path` does. Raises for an attribute
+        BLOCKS for the reason :meth:`drv_path` does. Raises for an attribute
         set that is not a derivation."""
         Cxx("""
             huggorm::gc_register_thread();
@@ -922,8 +922,8 @@ class Value:
         """The name this lambda was bound to, or "" for an anonymous
         one.
 
-        `ExprLambda::name`, which the parser sets when a lambda is the
-        right-hand side of an attribute or a `let`. It is for a human:
+        ``ExprLambda::name``, which the parser sets when a lambda is the
+        right-hand side of an attribute or a ``let``. It is for a human:
         two bindings of one lambda do not make two functions, and this
         reports whichever name the expression carried."""
         # nixexpr.hh:517
@@ -939,10 +939,10 @@ class Value:
         """The name bound to the WHOLE argument, or "".
 
         Two spellings reach it, which is why this is not "the
-        parameter name". `x: body` binds the argument to `x` and
-        declares no formals. `{ a, b } @ rest: body` declares formals
-        AND binds the whole set to `rest`, so both this and
-        `formal_names` answer.
+        parameter name". ``x: body`` binds the argument to ``x`` and
+        declares no formals. ``{ a, b } @ rest: body`` declares formals
+        AND binds the whole set to ``rest``, so both this and
+        :meth:`formal_names` answer.
 
         "" means the lambda takes formals and named no binding for the
         set itself."""
@@ -955,10 +955,10 @@ class Value:
 
     @guard("function")
     def has_formals(self) -> Bint:
-        """Whether this lambda declares `{ a, b }` style formals.
+        """Whether this lambda declares ``{ a, b }`` style formals.
 
         The one thing that separates the two calling conventions:
-        `apply_auto` needs it and `apply` does not care."""
+        :meth:`apply_auto` needs it and ``apply`` does not care."""
         Cxx("""
             if (!self.get()->isLambda())
                 throw std::invalid_argument("value is not a lambda");
@@ -967,9 +967,9 @@ class Value:
 
     @guard("function")
     def accepts_extra(self) -> Bint:
-        """Whether the formals end in `...`.
+        """Whether the formals end in ``...``.
 
-        It changes what `apply_auto` PASSES, not just what it
+        It changes what :meth:`apply_auto` PASSES, not just what it
         accepts: with an ellipsis upstream forwards every argument it
         was given, and without one it forwards only the declared
         formals."""
@@ -1006,7 +1006,7 @@ class Value:
     def formal_names(self) -> Vec[Str]:
         """Every formal this lambda declares, alphabetically.
 
-        Empty for a `x:` lambda, which declares none.
+        Empty for a ``x:`` lambda, which declares none.
 
         A LIST rather than an index and a count, because the whole
         point of reading formals is to build one signature - and over
@@ -1028,13 +1028,13 @@ class Value:
     def defaulted_formals(self) -> Vec[Str]:
         """The formals that have a default, alphabetically.
 
-        A SUBSET of `formal_names`, not the defaults themselves. A
+        A SUBSET of :meth:`formal_names`, not the defaults themselves. A
         default is an unevaluated expression in the lambda's own
         environment, so it could only cross as a proxy - and
-        `inspect.Parameter` needs to know that a default EXISTS
+        :class:`inspect.Parameter` needs to know that a default EXISTS
         rather than what it is, which is the whole use for this.
 
-        `Formal::def` non-null is the fact."""
+        ``Formal::def`` non-null is the fact."""
         # nixexpr.hh:467
         Cxx("""
             if (!self.get()->isLambda())
@@ -1053,11 +1053,11 @@ class Value:
     def primop_name(self) -> Str:
         """This builtin's name.
 
-        Read off `PrimOp` directly rather than through `getDoc`, and
-        the difference matters: `getDoc` returns NOTHING for a primop
-        with no documentation, because the whole branch is behind `if
-        (primOp.doc)`. So a doc-less primop has a name and an arity
-        that `getDoc` will not tell you."""
+        Read off ``PrimOp`` directly rather than through ``getDoc``, and
+        the difference matters: ``getDoc`` returns NOTHING for a primop
+        with no documentation, because the whole branch is behind ``if
+        (primOp.doc)``. So a doc-less primop has a name and an arity
+        that ``getDoc`` will not tell you."""
         # eval.cc:578
         Cxx("""
             if (!self.get()->isPrimOp())
@@ -1072,7 +1072,7 @@ class Value:
         The ONE place an arity is honest, for the reason in the
         comment above this block: a primop declares one and a lambda
         cannot. It is the FULL arity - a primop that already holds
-        arguments is `is_primop_app`, which this refuses."""
+        arguments is :meth:`is_primop_app`, which this refuses."""
         Cxx("""
             if (!self.get()->isPrimOp())
                 throw std::invalid_argument("value is not a builtin");
@@ -1083,7 +1083,7 @@ class Value:
     def primop_args(self) -> Vec[Str]:
         """This builtin's argument names, in declaration order.
 
-        Real order, unlike `formal_names`: these are a vector the
+        Real order, unlike :meth:`formal_names`: these are a vector the
         primop declared rather than a set something searches."""
         Cxx("""
             if (!self.get()->isPrimOp())
@@ -1095,34 +1095,34 @@ class Value:
     def doc(self) -> Opt[Doc]:
         """Documentation for this value, or None.
 
-        `EvalState::getDoc`, which is what the REPL's `:doc` shows -
+        ``EvalState::getDoc``, which is what the REPL's ``:doc`` shows -
         and it answers a DIFFERENT shape per value kind rather than
         one thing:
 
         - a primop with documentation gives its own doc string;
         - a primop WITHOUT gives None, because the branch is behind
-          `if (primOp.doc)`;
-        - a lambda gives PROSE built for the REPL - "Function `name`
+          ``if (primOp.doc)``;
+        - a lambda gives PROSE built for the REPL - "Function ``name``
           defined at ..." followed by its doc comment, if any;
-        - a functor set gives the documentation of `__functor` applied
+        - a functor set gives the documentation of ``__functor`` applied
           to the set, which RUNS that function;
         - anything else, a partially-applied primop included, gives
           None.
 
-        Forces the value first, as `:doc` does.
+        Forces the value first, as ``:doc`` does.
 
         BLOCKS, and this is the surprise worth the marker. A lambda's
-        doc comment is not stored: `getInnerText` resolves two
-        positions and calls `getSnippetUpTo`, which calls
-        `Pos::getSource`, which calls `path.readFile()`. So reading a
+        doc comment is not stored: ``getInnerText`` resolves two
+        positions and calls ``getSnippetUpTo``, which calls
+        ``Pos::getSource``, which calls ``path.readFile()``. So reading a
         lambda's documentation OPENS ITS SOURCE FILE.
 
         A source file that has GONE AWAY raises, and the message
         says so rather than letting upstream's own out-of-range
-        escape. `getSource` catches its read error and answers
-        nothing, and `getInnerText` then does
-        `substr(3, size() - 3 - 2)` on that empty string - so a doc
-        comment whose file has moved throws `std::out_of_range` from
+        escape. ``getSource`` catches its read error and answers
+        nothing, and ``getInnerText`` then does
+        ``substr(3, size() - 3 - 2)`` on that empty string - so a doc
+        comment whose file has moved throws ``std::out_of_range`` from
         inside libexpr.
 
         Reported rather than swallowed, and that is the choice worth
@@ -1161,12 +1161,12 @@ class Value:
 
     @blocks
     def attr_doc(self, name: Str) -> Opt[AttrDoc]:
-        """Where this set defines `name`, and the doc comment there.
+        """Where this set defines *name*, and the doc comment there.
 
-        What the REPL's `:doc a.b` shows for an attribute. None when
+        What the REPL's ``:doc a.b`` shows for an attribute. None when
         the set has no such attribute, or holds one with no position,
-        such as one `builtins` made. Forces the set, and reads the
-        source file for the comment, as `doc` does."""
+        such as one ``builtins`` made. Forces the set, and reads the
+        source file for the comment, as :meth:`doc` does."""
         Cxx("""
             huggorm::gc_register_thread();
             auto & state = self.state();
@@ -1183,11 +1183,11 @@ class Value:
 
     @blocks
     def attr_pos(self, name: Str) -> Opt[Position]:
-        """Where this set defines `name`: the `attr.pos` that
-        `nix flake check` names in its errors.
+        """Where this set defines *name*: the ``attr.pos`` that
+        ``nix flake check`` names in its errors.
 
         None when the set has no such attribute, or holds one with no
-        position, such as one `builtins` made. Forces the set."""
+        position, such as one ``builtins`` made. Forces the set."""
         Cxx("""
             huggorm::gc_register_thread();
             auto & state = self.state();
@@ -1200,7 +1200,7 @@ class Value:
 
     @blocks
     def attr_source_pos(self, name: Str) -> Opt[SourcePos]:
-        """Where this set defines `name`, as `attr_pos` says, held as
+        """Where this set defines *name*, as :meth:`attr_pos` says, held as
         Nix holds it: a frame at it renders the code there.
 
         None when the set has no such attribute. Forces the set."""
@@ -1217,11 +1217,11 @@ class Value:
     @blocks
     @needs(Local("nix/expr/attr-path.hh"))
     def edit_location(self) -> SourceLocation:
-        """The file and line `nix edit` and the REPL's `:edit` open.
+        """The file and line ``nix edit`` and the REPL's ``:edit`` open.
 
         A path or a string names the file itself, at line 0. A lambda
         is where it is defined. Anything else is taken as a
-        derivation, and its `meta.position` answers. A location with
+        derivation, and its ``meta.position`` answers. A location with
         no file on disk raises: no editor can open it."""
         Cxx("""
             huggorm::gc_register_thread();
@@ -1258,12 +1258,12 @@ class Value:
 @binding(threading="pool", blocking=False)
 @wire_value()
 class Doc:
-    """A value's documentation, as `EvalState::getDoc` answers it."""
+    """A value's documentation, as ``EvalState::getDoc`` answers it."""
 
     def name(self) -> Opt[Str]:
         """The function's name. An anonymous lambda's is "".
 
-        Optional because upstream's field is. Both `getDoc` branches
+        Optional because upstream's field is. Both ``getDoc`` branches
         set it, the lambda one to an empty name, so None does not
         occur."""
         # eval.cc:630 in 2.34.
@@ -1325,9 +1325,9 @@ class SourceLocation:
 class LogField:
     """One field of one log record: an integer or a string.
 
-    Nix's own `Logger::Field` is a hand-rolled variant - a two-valued
-    enum, a `uint64_t` and a `std::string` - with upstream's FIXME
-    asking for a `std::variant`. This mirrors it rather than picking
+    Nix's own ``Logger::Field`` is a hand-rolled variant - a two-valued
+    enum, a ``uint64_t`` and a ``std::string`` - with upstream's FIXME
+    asking for a ``std::variant``. This mirrors it rather than picking
     one of the two, because a field that carried only its rendering
     would lose the difference between the number 42 and the string
     "42", and a progress result is made of numbers.
@@ -1337,26 +1337,26 @@ class LogField:
 
     @reads("is_int")
     def is_int(self) -> Bint:
-        """Which of the two `integer` and `text` this field is."""
+        """Which of the two :meth:`integer` and :meth:`text` this field is."""
 
     @reads("integer")
     def integer(self) -> I64:
-        """The number, when `is_int`. Zero otherwise."""
+        """The number, when :meth:`is_int`. Zero otherwise."""
 
     # The wire reads `text_bytes`: a log line is bytes Nix raised
     # (nixidae/nixidae#664).
     @reads("text")
     @wire_read("text_bytes")
     def text(self) -> Str:
-        """The string, when not `is_int`. Empty otherwise.
+        """The string, when not :meth:`is_int`. Empty otherwise.
 
         A byte that is no UTF-8 reads as a lone surrogate
-        (`cpp/strings.hpp`); `text_bytes` gives the bytes."""
+        (``cpp/strings.hpp``); :meth:`text_bytes` gives the bytes."""
 
     @local
     @reads("text")
     def text_bytes(self) -> Bytes:
-        """The bytes of `text`, exactly as Nix raised them.
+        """The bytes of :meth:`text`, exactly as Nix raised them.
 
         A log carries bytes and not text, and the decoder belongs to
         the caller."""
@@ -1374,16 +1374,16 @@ class LogField:
 class LogRecord:
     """One thing Nix said while it worked.
 
-    NOT a line of text. `nix::Logger` is a tree of ACTIVITIES carrying
+    NOT a line of text. ``nix::Logger`` is a tree of ACTIVITIES carrying
     typed progress results, and the progress bar every Nix user sees
     is built from that tree rather than from messages. A binding that
     handed back only strings would throw most of it away.
 
-    The names are Nix's own, from the `internal-json` log format, so
+    The names are Nix's own, from the ``internal-json`` log format, so
     a client that already reads that format reads this one.
 
-    `level`, `type` and `id` are integers because that is what they
-    are: `Verbosity`, `ActivityType` and `ResultType` are int-valued
+    :meth:`level`, :meth:`type` and :meth:`id` are integers because that is what they
+    are: :class:`Verbosity`, :class:`ActivityType` and :class:`ResultType` are int-valued
     C++ enums and nothing upstream parses one from a string.
     """
 
@@ -1395,12 +1395,12 @@ class LogRecord:
     def action(self) -> Str:
         """Which of the five kinds this is.
 
-        `"msg"` is a message, and the only kind `level` filters.
-        `"start"` and `"stop"` open and close an activity. `"result"`
+        ``"msg"`` is a message, and the only kind :meth:`level` filters.
+        ``"start"`` and ``"stop"`` open and close an activity. ``"result"``
         reports progress inside one.
 
-        `"finalized"` is the odd one and comes from this binding
-        rather than from Nix. It carries only `request`, and it says
+        ``"finalized"`` is the odd one and comes from this binding
+        rather than from Nix. It carries only :meth:`request`, and it says
         that the call named there raised its last record. Nothing
         else on it means anything.
         """
@@ -1408,11 +1408,11 @@ class LogRecord:
     @reads("level")
     @spells("Verbosity")
     def level(self) -> I64:
-        """`nix::Verbosity`: 0 error, 1 warn, 2 notice, 3 info, 4
+        """``nix::Verbosity``: 0 error, 1 warn, 2 notice, 3 info, 4
         talkative, 5 chatty, 6 debug, 7 vomit.
 
-        A field of the record, not a gate. `Activity::Activity` calls
-        `startActivity` with no test, so a `start` arrives whatever
+        A field of the record, not a gate. ``Activity::Activity`` calls
+        ``startActivity`` with no test, so a ``start`` arrives whatever
         its level says."""
         # logging.cc:196
 
@@ -1422,9 +1422,9 @@ class LogRecord:
 
     @reads("parent")
     def parent(self) -> I64:
-        """The activity this one runs inside, for a `"start"`.
+        """The activity this one runs inside, for a ``"start"``.
 
-        Nix tracks it per THREAD - `curActivity` is a `thread_local` -
+        Nix tracks it per THREAD - ``curActivity`` is a ``thread_local`` -
         so the tree is already per-thread before this binding sees
         it."""
         # logging.cc:23
@@ -1432,15 +1432,15 @@ class LogRecord:
     @reads("type")
     @spells("ActivityType", "ResultType")
     def type(self) -> I64:
-        """`nix::ActivityType` for a `"start"`, `nix::ResultType` for
-        a `"result"`, and 0 otherwise."""
+        """``nix::ActivityType`` for a ``"start"``, ``nix::ResultType`` for
+        a ``"result"``, and 0 otherwise."""
 
     @reads("request")
     def request(self) -> I64:
         """The call this was raised inside, or 0.
 
         A reader GROUPS by this and learns the group is closed when a
-        `"finalized"` carrying the same number arrives. It cannot name
+        ``"finalized"`` carrying the same number arrives. It cannot name
         a call in advance: the number is allocated per call, by the
         runtime, and no caller is told which one it got.
 
@@ -1456,43 +1456,43 @@ class LogRecord:
     def text(self) -> Str:
         """The message, or the activity's description.
 
-        An error arrives RENDERED, the way `JSONLogger` renders one,
-        and `info` holds its parts.
+        An error arrives RENDERED, the way ``JSONLogger`` renders one,
+        and :meth:`info` holds its parts.
 
         A byte that is no UTF-8 reads as a lone surrogate, like the
-        field's; `text_bytes` gives the bytes."""
+        field's; :meth:`text_bytes` gives the bytes."""
         # logging.cc:283
 
     @local
     @reads("text")
     def text_bytes(self) -> Bytes:
-        """The bytes of `text`, exactly as Nix raised them."""
+        """The bytes of :meth:`text`, exactly as Nix raised them."""
 
     @reads("fields")
     def fields(self) -> Vec[LogField]:
-        """The typed payload, for a `"start"` or a `"result"`.
+        """The typed payload, for a ``"start"`` or a ``"result"``.
 
-        What it MEANS depends on `type`. A `resProgress` carries done,
-        expected, running and failed; a `resBuildLogLine` carries the
-        line. Upstream documents the pairing in `logging.hh` and this
+        What it MEANS depends on :meth:`type`. A ``resProgress`` carries done,
+        expected, running and failed; a ``resBuildLogLine`` carries the
+        line. Upstream documents the pairing in ``logging.hh`` and this
         binding does not restate it."""
 
     @reads("info")
     def info(self) -> Opt[ErrorInfo]:
-        """The parts of an error or a warning `logEI` raised: the
+        """The parts of an error or a warning ``logEI`` raised: the
         position, the trace and the suggestions. The same record a
-        failed call's `NixError.info` holds.
+        failed call's :attr:`NixError.info` holds.
 
         None for every other record, and for a message Nix raised as
         text."""
 
     @reads("payload")
     def payload(self) -> Str:
-        """A `"result"` Nix raised as JSON rather than as `fields`, as
+        """A ``"result"`` Nix raised as JSON rather than as :meth:`fields`, as
         that JSON's text. Empty for every other record.
 
         Only Determinate Nix raises one: a field-only result, as
-        `ResultType.STRINGLY`, its fields as one JSON object. A string
+        :attr:`ResultType.STRINGLY`, its fields as one JSON object. A string
         Nix put in it that is not UTF-8 arrives with U+FFFD in its
         place."""
 
@@ -1519,10 +1519,10 @@ class LogStream:
     """The records one subscriber has not read yet.
 
     BOUNDED, and the bound is the interesting part. A full queue
-    refuses a `"msg"` and a `"result"` and never a `"start"` or a
-    `"stop"`: a dropped stop leaves a node in the reader's activity
+    refuses a ``"msg"`` and a ``"result"`` and never a ``"start"`` or a
+    ``"stop"``: a dropped stop leaves a node in the reader's activity
     tree that nothing later closes, and an unclosed node is worse than
-    a missing log line. `dropped` counts what the bound refused.
+    a missing log line. :meth:`dropped` counts what the bound refused.
     """
 
     def drain(self) -> Vec[LogRecord]:
@@ -1542,15 +1542,15 @@ class LogStream:
     def fileno(self) -> I64:
         """An fd that is readable while records wait.
 
-        Wait on it, then `drain`. The queue owns it: never close it,
+        Wait on it, then :meth:`drain`. The queue owns it: never close it,
         and stop waiting before the queue goes."""
 
     def close(self) -> None:
         """Stop recording and let go of what is waiting.
 
         The subscription on the state's thread is a separate fact:
-        `EvalState.unsubscribe_logs` is what clears that. Closing here
-        stops this queue filling; it does not stop the next `drain`
+        :meth:`EvalState.unsubscribe_logs` is what clears that. Closing here
+        stops this queue filling; it does not stop the next :meth:`drain`
         from being callable."""
 
 
@@ -1558,16 +1558,16 @@ class LogStream:
 @binding(threading="pool", blocking=False)
 @wire_value()
 class LockedInput:
-    """One input of a lock file, as `flake.lock` records it."""
+    """One input of a lock file, as ``flake.lock`` records it."""
 
     def locked_ref(self) -> FlakeRef:
         """What the input is pinned to."""
 
     def original_ref(self) -> FlakeRef:
-        """What `flake.nix` asked for."""
+        """What ``flake.nix`` asked for."""
 
     def is_flake(self) -> Bint:
-        """False for an input with `flake = false`."""
+        """False for an input with ``flake = false``."""
 
 
 @produced
@@ -1583,12 +1583,12 @@ class LockedFlake:
     """A flake with its lock file resolved, for the state that locked it."""
 
     def description(self) -> Opt[Str]:
-        """The `description` in `flake.nix`, or None without one."""
+        """The ``description`` in ``flake.nix``, or None without one."""
         Cxx("return self.locked.flake.description;")
 
     def find_input(self, path: Vec[Str]) -> Opt[LockedInput]:
-        """The input at `path`, `["nixpkgs"]` or `["a", "b"]`, found as
-        Nix finds it: through `follows`, raising on a cycle.
+        """The input at *path*, ``["nixpkgs"]`` or ``["a", "b"]``, found as
+        Nix finds it: through ``follows``, raising on a cycle.
 
         None when the path names nothing, and for the root, which
         records no locked reference."""
@@ -1603,8 +1603,8 @@ class LockedFlake:
     @blocks
     @needs(Local("huggorm_decl/cpp/flakeref.hpp"))
     def write_lock_file(self) -> None:
-        """Write `flake.lock` beside `flake.nix`, as `nix flake
-        lock` does, whatever `lock_flake` was told."""
+        """Write ``flake.lock`` beside ``flake.nix``, as ``nix flake
+        lock`` does, whatever :meth:`EvalState.lock_flake` was told."""
         Cxx("""
             auto & flake = self.locked.flake;
             auto [text, keys] = self.locked.lockFile.to_string();
@@ -1619,16 +1619,16 @@ class LockedFlake:
 @header(Local("huggorm_decl/cpp/eval.hpp"))
 @binding(threading="affine", blocking=False, cxx="huggorm::ReplSelection")
 class ReplSelection:
-    """`a.b.c` split before its last select, as `nix repl` splits it
+    """``a.b.c`` split before its last select, as ``nix repl`` splits it
     to complete a name and to find the documentation of one."""
 
     @reads("name")
     def name(self) -> Str:
-        """The last attribute name, `c`. Evaluated when it is `${...}`."""
+        """The last attribute name, ``c``. Evaluated when it is ``${...}``."""
 
     @reads("attrs")
     def attrs(self) -> Value:
-        """`a.b`, evaluated, and not checked to be a set."""
+        """``a.b``, evaluated, and not checked to be a set."""
 
 
 @produced
@@ -1643,24 +1643,24 @@ class ReplSelection:
     cxx="huggorm::Repl",
 )
 class Repl:
-    """One `nix repl` scope: a binding made here is visible to every
+    """One ``nix repl`` scope: a binding made here is visible to every
     later expression evaluated here, and to nothing else.
 
-    It holds 32768 bindings, as `nix repl` does. A rebinding takes a
+    It holds 32768 bindings, as ``nix repl`` does. A rebinding takes a
     new slot too, because an earlier thunk still refers to the old
     one.
 
-    `nix repl` refuses a set of attributes that exactly fills the free
+    ``nix repl`` refuses a set of attributes that exactly fills the free
     slots, which is one slot short of the allocation. This takes it."""
 
     if DETERMINATE:
 
         def process_line(self, line: Str, base: Opt[Str] = None) -> Opt[Value]:
-            """One line, as `nix repl` reads a line that is not a command.
+            """One line, as ``nix repl`` reads a line that is not a command.
 
-            Bindings such as `x = 1` or `inherit (a) b` are added lazily,
+            Bindings such as ``x = 1`` or ``inherit (a) b`` are added lazily,
             and answer None. Any other line is an expression, and answers
-            its value, forced. `base` is as `eval_expr` takes it."""
+            its value, forced. *base* is as :meth:`eval_expr` takes it."""
             Cxx("""
                 auto & state = self.state();
                 auto base_path = state.rootPath(std::string_view(base ? *base : "."));
@@ -1702,11 +1702,11 @@ class Repl:
     else:
 
         def process_line(self, line: Str, base: Opt[Str] = None) -> Opt[Value]:
-            """One line, as `nix repl` reads a line that is not a command.
+            """One line, as ``nix repl`` reads a line that is not a command.
 
-            Bindings such as `x = 1` or `inherit (a) b` are added lazily,
+            Bindings such as ``x = 1`` or ``inherit (a) b`` are added lazily,
             and answer None. Any other line is an expression, and answers
-            its value, forced. `base` is as `eval_expr` takes it."""
+            its value, forced. *base* is as :meth:`eval_expr` takes it."""
             Cxx("""
                 auto & state = self.state();
                 auto base_path = state.rootPath(std::string_view(base ? *base : "."));
@@ -1743,7 +1743,7 @@ class Repl:
             """)
 
     def eval_expr(self, expr: Str, base: Opt[Str] = None) -> Value:
-        """`EvalState.eval_expr`, in this scope."""
+        """:meth:`EvalState.eval_expr`, in this scope."""
         Cxx("""
             auto & state = self.state();
             auto * made = state.allocValue();
@@ -1756,7 +1756,7 @@ class Repl:
 
     @needs(Local("nix/cmd/common-eval-args.hh"))
     def eval_file(self, path: Str) -> Value:
-        """`EvalState.eval_file`, in this scope: the file sees the
+        """:meth:`EvalState.eval_file`, in this scope: the file sees the
         bindings, as an expression does. Not cached, because the
         answer depends on the scope."""
         Cxx("""
@@ -1770,12 +1770,12 @@ class Repl:
 
     @needs(Local("nix/cmd/common-eval-args.hh"))
     def load_file(self, path: Str, args: Value) -> Value:
-        """What `:load` adds: the file, called with `args` when it is a
-        function, as `nix repl --arg` calls it (`autoCallFunction` in
-        `NixRepl::loadFile`). An empty set calls it with none. Nothing
-        is added; `add_attrs` adds it.
+        """What ``:load`` adds: the file, called with *args* when it is a
+        function, as ``nix repl --arg`` calls it (``autoCallFunction`` in
+        ``NixRepl::loadFile``). An empty set calls it with none. Nothing
+        is added; :meth:`add_attrs` adds it.
 
-        `args` is an attribute set; anything else raises before the
+        *args* is an attribute set; anything else raises before the
         file is read."""
         Cxx("""
             if (huggorm::value_type(*args.get()) != nix::nAttrs)
@@ -1789,7 +1789,7 @@ class Repl:
         """)
 
     def add_attrs(self, attrs: Value) -> Vec[Str]:
-        """Bind every attribute of a set, as `:load` does, and answer
+        """Bind every attribute of a set, as ``:load`` does, and answer
         the names added."""
         Cxx("""
             auto & state = self.state();
@@ -1813,7 +1813,7 @@ class Repl:
 
     def names(self) -> Vec[Str]:
         """Every name an expression here can see, sorted: the bindings
-        and the base scope, `builtins` and `true` among them."""
+        and the base scope, ``builtins`` and ``true`` among them."""
         Cxx("""
             auto & state = self.state();
             std::set<std::string> seen;
@@ -1824,7 +1824,7 @@ class Repl:
         """)
 
     def select(self, expr: Str, base: Opt[Str] = None) -> Opt[ReplSelection]:
-        """`a.b.c` split before its last select, or None when `expr`
+        """``a.b.c`` split before its last select, or None when *expr*
         is not a select."""
         Cxx("""
             auto & state = self.state();
@@ -1871,12 +1871,12 @@ class EvalState:
 
     ONE STATE, ONE THREAD, and that is a decision rather than a
     consequence. A state is the most granular parallelism
-    `nix::EvalState` offers, so it is the unit this project isolates
+    ``nix::EvalState`` offers, so it is the unit this project isolates
     on - and it isolates completely: a value belonging to one state
     is not valid in another.
 
-    The reason is not a rule somebody chose. A `nix::Value` is not
-    self-describing - an attribute name is a `Symbol`, an index into
+    The reason is not a rule somebody chose. A ``nix::Value`` is not
+    self-describing - an attribute name is a ``Symbol``, an index into
     the producing state's own table - so handing one to a second
     state reads whatever that state's table holds at the same index.
     A wrong answer, not a failure.
@@ -1887,7 +1887,7 @@ class EvalState:
 
     WHERE the rule is enforced is the other half. The async layer is
     the lowest one that manages threads for a caller, so it is where
-    a library user meets it: an `AffineRunner` gives every state its
+    a library user meets it: an :class:`AffineRunner` gives every state its
     own thread, and a foreign argument is refused before the call
     hops. The rpc goes through those same wrappers, so a remote
     caller meets it too.
@@ -1913,26 +1913,26 @@ class EvalState:
         REQUIRED, with no default. A state is bound to a store and a
         thread, and neither is a thing to guess at.
 
-        The state SHARES `store`: it does not open a second one from
-        the store's URI. `dummy://` opened twice is two empty stores,
-        so a path added through `store` would be missing to the state.
+        The state SHARES *store*: it does not open a second one from
+        the store's URI. ``dummy://`` opened twice is two empty stores,
+        so a path added through *store* would be missing to the state.
 
-        `nix::EvalState` takes a `ref<Store>` and two settings objects
-        that must outlive it, so `huggorm::Evaluator` owns all four
+        ``nix::EvalState`` takes a ``ref<Store>`` and two settings objects
+        that must outlive it, so ``huggorm::Evaluator`` owns all four
         and these parameters are the ones a caller can answer.
 
-        `settings` are this state's own evaluator and fetcher
+        *settings* are this state's own evaluator and fetcher
         settings, spelled as in nix.conf, applied over what the
-        process has (`set_setting`, nix.conf). A name that neither
-        object holds raises `UsageError`, store settings included:
+        process has (:meth:`set_setting`, nix.conf). A name that neither
+        object holds raises :exc:`UsageError`, store settings included:
         the state has no store settings of its own.
 
-        `build_store` is a second store to BUILD in, as `nix
-        --eval-store A --store B` splits them: evaluation writes
-        `.drv` files to the first, and a realise builds in the second
+        *build_store* is a second store to BUILD in, as ``nix
+        --eval-store A --store B`` splits them: evaluation writes
+        ``.drv`` files to the first, and a realise builds in the second
         and copies the outputs back. None builds where it evaluates.
 
-        `contents` keeps the bytes this state's mounts read. None keeps
+        *contents* keeps the bytes this state's mounts read. None keeps
         them in memory, for this state alone. A server passes the one
         that belongs to the principal the connection logged in as, so a
         new state starts with what that principal's states read before;
@@ -1941,15 +1941,15 @@ class EvalState:
     @inert
     def set_setting(self, name: Str, value: Str) -> None:
         """Change one of this state's own settings, as the constructor's
-        `settings` spell them.
+        *settings* spell them.
 
         The evaluator's settings first, then the fetcher's, as the
         constructor tries them. A name neither holds raises
-        `UsageError`.
+        :exc:`UsageError`.
 
         A live state reads most names at the point of use, such as
-        `max-call-depth` and `allow-dirty`. It reads a few only in its
-        constructor, such as `pure-eval`: this changes the object and
+        ``max-call-depth`` and ``allow-dirty``. It reads a few only in its
+        constructor, such as ``pure-eval``: this changes the object and
         not the state, so pass those to the constructor."""
         Cxx("""
             if (!self.eval_settings().set(name, value) && !self.fetch_settings().set(name, value))
@@ -1958,17 +1958,17 @@ class EvalState:
 
     @inert
     def get_store_uri(self) -> Str:
-        """How this state's store describes itself, as `Store.get_uri`
+        """How this state's store describes itself, as :meth:`Store.get_uri`
         does. For logging only: it does not round-trip."""
         Cxx("return self.store().config.getHumanReadableURI();")
 
     def parse_expr(self, expr: Str, base: Opt[Str] = None) -> Value:
         """Parse without evaluating: the result is an unforced thunk.
 
-        `base` is the directory a relative path such as `./foo` names
-        from, as `eval_expr` takes it.
+        *base* is the directory a relative path such as ``./foo`` names
+        from, as :meth:`eval_expr` takes it.
 
-        Not a `@produces`: that marker is for a value made by ONE
+        Not a ``@produces``: that marker is for a value made by ONE
         initialiser, and this parses first and then builds a thunk
         over the state's base environment. Stretching the marker to
         cover it would make it a description of structure."""
@@ -1985,9 +1985,9 @@ class EvalState:
     def eval_expr(self, expr: Str, base: Opt[Str] = None) -> Value:
         """Parse and evaluate: slow, fully forced result.
 
-        `base` is the directory a relative path such as `./foo` names
+        *base* is the directory a relative path such as ``./foo`` names
         from. Without it, that is this process's working directory, as
-        `nix eval --expr` has it. A remote caller wants its own: the
+        ``nix eval --expr`` has it. A remote caller wants its own: the
         server's working directory is not the client's."""
         Cxx("""
             if (expr.empty())
@@ -2004,28 +2004,28 @@ class EvalState:
     def eval_file(self, path: Str) -> Value:
         """Evaluate a file, and remember it.
 
-        The one call that is CHEAP the second time. `evalFile` keeps a
-        `fileEvalCache` keyed by resolved path, and a hit forces the
+        The one call that is CHEAP the second time. ``evalFile`` keeps a
+        ``fileEvalCache`` keyed by resolved path, and a hit forces the
         value it already has and copies it - no open, no parse, no
-        evaluation. `eval_expr` has no such cache: a
+        evaluation. :meth:`eval_expr` has no such cache: a
         string is not a key, so the same text evaluated twice is
         evaluated twice.
 
         That cache is what "warm" means for this project, and it is
         why the state has to outlive the client that filled it.
 
-        A `str`, not a `pathlib.Path`, and the reason is
-        `add_path_to_store`'s: the file is read on the machine the
+        A :class:`str`, not a :class:`pathlib.Path`, and the reason is
+        :meth:`Store.add_path_to_store`'s: the file is read on the machine the
         EVALUATOR runs on. In process that is here; over RPC it is the
         server's filesystem, and no client path crosses - the argument
         goes as the string it is.
 
-        `path` is what `nix eval --file` takes, read by libcmd's
-        `lookupFileArg`: `<nixpkgs>` from the lookup path, `flake:x`,
+        *path* is what ``nix eval --file`` takes, read by libcmd's
+        ``lookupFileArg``: ``<nixpkgs>`` from the lookup path, ``flake:x``,
         a tarball URL, or a path. A relative path resolves against the
         process's own directory.
 
-        Forced to WHNF, like every other `evalFile` caller: upstream
+        Forced to WHNF, like every other ``evalFile`` caller: upstream
         forces the thunk before it hands the value back. Not deeply -
         an attribute set comes back with its members unforced, which
         is what makes the call cheap enough to be worth caching."""
@@ -2051,25 +2051,25 @@ class EvalState:
         shape: Opt[Vec[Str]] = None,
         nar_hash: Opt[Hash] = None,
     ) -> Mount:
-        """Show `accessor`'s tree to the evaluator at its store path.
+        """Show *accessor*'s tree to the evaluator at its store path.
 
-        What Nix does with a lazily fetched input (`mountInput`): the
+        What Nix does with a lazily fetched input (``mountInput``): the
         tree is hashed once, to find its path, and mounted there. The
-        evaluator reads the files through `accessor` from then on, and
+        evaluator reads the files through *accessor* from then on, and
         the store is not written. Interpolating a path in the tree adds
-        that part to the store, read through `accessor` too.
+        that part to the store, read through *accessor* too.
 
         A path, not an accessor of its own, so path arithmetic works:
-        `./. + "/x"` and a string turned back into a path both land in
+        ``./. + "/x"`` and a string turned back into a path both land in
         the evaluator's root filesystem, which holds the mount. Pure
         evaluation may read it.
 
-        `nar_hash` is the tree's NAR hash (SHA-256) the caller already
+        *nar_hash* is the tree's NAR hash (SHA-256) the caller already
         computed, so the tree is not read to hash it: what a remote
         client sends, since hashing its own files is cheap and reading
-        them over the connection is not (`tree_shape`). The store makes
+        them over the connection is not (:meth:`tree_shape`). The store makes
         the path from it, so a client need not know the server's store
-        directory. `path` names the mount instead: a name the caller
+        directory. *path* names the mount instead: a name the caller
         chose for a tree it cannot hash, such as one it lists as it
         goes. Not both. Each is TRUSTED: a wrong one shows the tree
         under the wrong name. A path the store already holds is not
@@ -2077,27 +2077,27 @@ class EvalState:
         the evaluator reads the store's own copy.
 
         Mounting again at a path this state mounted rebinds that mount
-        to `accessor` and answers it: the path names the content, so the
+        to *accessor* and answers it: the path names the content, so the
         tree is the same one. A client that reconnects and claims the
         state mounts again to replace the accessor of its old
         connection. A path Nix mounted itself (a lazily fetched input)
         is refused.
 
-        `shape` is the hashes of the tree's shape in chunks,
-        `TreeShape.chunk_hashes`. The mount takes the chunks this state
-        holds; `Mount.shape_lacking` names the rest and
-        `Mount.supply_shape` takes them. With the whole shape the
+        *shape* is the hashes of the tree's shape in chunks,
+        :attr:`TreeShape.chunk_hashes`. The mount takes the chunks this state
+        holds; :meth:`Mount.shape_lacking` names the rest and
+        :meth:`Mount.supply_shape` takes them. With the whole shape the
         evaluator stats files, lists directories and reads links without
-        asking `accessor`, a path the shape lacks does not exist, and
+        asking *accessor*, a path the shape lacks does not exist, and
         only file contents are read. Over a remote link that removes
         most round trips. Every mount on this state shares the bytes it
         read, keyed by the hash this state computed of them, so after an
         edit only the files that changed are read. A state only ever
         answers bytes it read itself, and refuses a read whose bytes are
         not the ones the shape names: the tree changed after its shape
-        was taken (a work tree edited after `tree_shape`), and the store
+        was taken (a work tree edited after :meth:`tree_shape`), and the store
         path names the tree as it was. The shape is TRUSTED, as
-        `nar_hash` and `path` are."""
+        *nar_hash* and *path* are."""
         Cxx("""
             auto & state = self.state();
             nix::ref<nix::SourceAccessor> tree{accessor};
@@ -2140,20 +2140,20 @@ class EvalState:
     @blocks
     @needs(Local("huggorm_decl/cpp/mount_input.hpp"), Local("huggorm_decl/cpp/source_accessor.hpp"))
     def input_accessor(self, source: Input) -> SourceAccessor:
-        """Fetch `source` anew, as one `nix` command does, and answer its
+        """Fetch *source* anew, as one ``nix`` command does, and answer its
         tree unmounted. A git commit is read in place, a work tree shows
         its tracked files as they are now, a tarball downloads. A git
         commit's tree carries the fingerprint Nix's fetcher cache keys
-        on, so `mount` hashes it once.
+        on, so :meth:`mount` hashes it once.
 
-        Refused as `mount_input` refuses before it fetches. A `narHash`
+        Refused as :meth:`mount_input` refuses before it fetches. A ``narHash``
         is not compared: the tree is not hashed until it is mounted.
 
-        The fetch replaces whatever this state held (`lock_flake` and
-        `mount_input` clear the same cache), and `lock_input` answers its
+        The fetch replaces whatever this state held (:meth:`lock_flake` and
+        :meth:`mount_input` clear the same cache), and :meth:`lock_input` answers its
         lock.
 
-        The tree to show a server: `mount` it on a remote state, and the
+        The tree to show a server: :meth:`mount` it on a remote state, and the
         server reads this process's repository through callbacks. In
         process only: a server's tree cannot cross to a client.
 
@@ -2166,15 +2166,15 @@ class EvalState:
     @blocks
     @needs(Local("huggorm_decl/cpp/mount_input.hpp"))
     def lock_input(self, source: Input, nar_hash: Opt[Hash] = None) -> Input:
-        """`source` locked, as this state's last fetch of it found it:
-        the `rev` a branch points at, the `lastModified` of a commit. So
-        after `input_accessor` it describes that same tree, even when the
-        branch has moved since. A state that has not fetched `source`, or
+        """*source* locked, as this state's last fetch of it found it:
+        the ``rev`` a branch points at, the ``lastModified`` of a commit. So
+        after :meth:`input_accessor` it describes that same tree, even when the
+        branch has moved since. A state that has not fetched *source*, or
         whose cache a later fetch cleared, fetches it now.
 
-        `nar_hash` is the tree's, from `tree_shape`: the lock then holds
-        it as `narHash`, as `mount_input`'s does, and a `narHash` in
-        `source` that differs is refused, as `mount_input` refuses it.
+        *nar_hash* is the tree's, from :meth:`tree_shape`: the lock then holds
+        it as ``narHash``, as :meth:`mount_input`'s does, and a ``narHash`` in
+        *source* that differs is refused, as :meth:`mount_input` refuses it.
 
         BLOCKS: a remote input downloads."""
         Cxx("""
@@ -2196,23 +2196,23 @@ class EvalState:
     @blocks
     @needs(Local("huggorm_decl/cpp/mount_input.hpp"))
     def mount_input(self, source: Input) -> MountedInput:
-        """Fetch `source` and show its tree to the evaluator, as
-        `builtins.fetchTree` does: the same checks, the same mount, the
-        same store path. `./.` under the answer's path reads the tree.
+        """Fetch *source* and show its tree to the evaluator, as
+        ``builtins.fetchTree`` does: the same checks, the same mount, the
+        same store path. ``./.`` under the answer's path reads the tree.
 
-        What each lane's `fetchTree` does, it does: Nix 2.34 copies the
+        What each lane's ``fetchTree`` does, it does: Nix 2.34 copies the
         tree to the store, 2.35 hashes it without a copy, and
         Determinate with lazy trees mounts it at a random path. A git
         commit is hashed once; the fetcher cache answers after that.
 
-        Refused as `fetchTree` refuses: without the experimental feature
-        the lane's `fetchTree` needs, for an unlocked input in pure
-        evaluation, for a URI `allowed-uris` does not allow, and for a
-        `narHash` the tree does not have. No registry takes part.
+        Refused as ``fetchTree`` refuses: without the experimental feature
+        the lane's ``fetchTree`` needs, for an unlocked input in pure
+        evaluation, for a URI ``allowed-uris`` does not allow, and for a
+        ``narHash`` the tree does not have. No registry takes part.
 
-        Each call fetches anew, as one `nix` command does, so an edited
+        Each call fetches anew, as one ``nix`` command does, so an edited
         work tree or a moved branch shows at a new path. It clears this
-        state's input cache, as `lock_flake` does.
+        state's input cache, as :meth:`lock_flake` does.
 
         On a server, the server fetches: a client names a commit the
         server can reach, and the evaluator reads nothing back from the
@@ -2224,22 +2224,22 @@ class EvalState:
     @blocks
     @needs(Local("huggorm_decl/cpp/tree_shape.hpp"))
     def tree_shape(self, accessor: SourceAccessor, shapes: Opt[FileContents] = None) -> TreeShape:
-        """What `mount` takes beside `accessor`, so the evaluator that
+        """What :meth:`mount` takes beside *accessor*, so the evaluator that
         mounts it reads only file contents: the tree's NAR hash, its
         shape in chunks and each file's hash. A client computes it in
         its own process, where reading its files is cheap.
 
-        The NAR hash is the one `mount` computes, through Nix's fetcher
-        cache: a tree with a fingerprint (`input_accessor`'s commit, or a
+        The NAR hash is the one :meth:`mount` computes, through Nix's fetcher
+        cache: a tree with a fingerprint (:meth:`input_accessor`'s commit, or a
         work tree's commit and edits) is hashed once. Each file is read
         once more to hash it, or, when the NAR hash is not cached, hashed
         as the NAR is.
 
-        With `shapes`, a tree with a fingerprint is described once: the
+        With *shapes*, a tree with a fingerprint is described once: the
         shape is kept there under the fingerprint, and a later call
-        answers it without reading the tree (`TreeShape.kept`). A tree
+        answers it without reading the tree (:attr:`TreeShape.kept`). A tree
         without one, such as a Python subclass, is read each call. On a
-        server, `shapes` is the file contents of the principal.
+        server, *shapes* is the file contents of the principal.
 
         BLOCKS: it reads the whole tree."""
         Cxx("""
@@ -2249,7 +2249,7 @@ class EvalState:
 
     @needs(Local("nix/util/mounted-source-accessor.hh"))
     def mount_at(self, path: StorePath) -> Mount:
-        """The mount `mount` made at `path` on this state. Raises when
+        """The mount :meth:`mount` made at *path* on this state. Raises when
         there is none, or when Nix mounted that path itself (a lazily
         fetched input)."""
         Cxx("""
@@ -2263,13 +2263,13 @@ class EvalState:
 
     @blocks
     def render_error(self, error: NativeError, show_trace: Bint = False) -> Str:
-        """`error` as Nix prints it, with Nix's escape sequences: the
+        """*error* as Nix prints it, with Nix's escape sequences: the
         message, and the code at each position.
 
         On the state, because the code is read through each position's
         source accessor, and an accessor such as a Git tree's belongs to
-        the evaluator's thread. `show_trace` prints every frame, as
-        `--show-trace` does."""
+        the evaluator's thread. *show_trace* prints every frame, as
+        ``--show-trace`` does."""
         Cxx("""
             std::ostringstream out;
             nix::showErrorInfo(out, error.error.held(), show_trace);
@@ -2283,30 +2283,30 @@ class EvalState:
         invalidates the warm state rather than throwing it away, and
         this is the set that change touches.
 
-        libexpr keeps it and does not offer it: `fileEvalCache` is
+        libexpr keeps it and does not offer it: ``fileEvalCache`` is
         private, and the accessor every read goes through is built
         inside the constructor from the settings alone, so there is
-        nothing to substitute either. `huggorm::cached_files` reaches
+        nothing to substitute either. ``huggorm::cached_files`` reaches
         it the one way the standard allows without patching nixpkgs -
-        the whole argument is in `cpp/eval.hpp`, beside the code.
+        the whole argument is in ``cpp/eval.hpp``, beside the code.
 
-        `import` goes through `evalFile`, so a file reached from
+        ``import`` goes through ``evalFile``, so a file reached from
         INSIDE an expression is here as surely as the one the caller
         named. That is the reason this reads libexpr's cache rather
-        than counting what `eval_file` was handed: our own boundary
+        than counting what :meth:`eval_file` was handed: our own boundary
         sees one file and an evaluation reads many.
 
-        Resolved paths, so `/foo` appears as `/foo/default.nix`. That
+        Resolved paths, so ``/foo`` appears as ``/foo/default.nix``. That
         is what the cache is keyed by and what a watch has to name.
 
-        NOT every file read. `builtins.readFile` and `builtins.path`
+        NOT every file read. ``builtins.readFile`` and ``builtins.path``
         do not go through this cache, so a caller who wants those
         watched needs something else - and would find out here rather
         than from a stale answer.
 
         NOT every entry is a file either. libexpr evaluates its own
-        `derivation-internal.nix` out of an in-memory accessor, and it
-        renders as `«nix-internal»/derivation-internal.nix`. A watcher
+        ``derivation-internal.nix`` out of an in-memory accessor, and it
+        renders as ``«nix-internal»/derivation-internal.nix``. A watcher
         has to skip what it cannot stat; the list is what the cache
         holds, not a promise that each entry is on disk."""
         # nixidae/nixidae#553
@@ -2315,42 +2315,42 @@ class EvalState:
     def forget_file(self, path: Str) -> None:
         """Forget one cached file, so the next evaluation reads disk.
 
-        The other half of `cached_files`. A watcher that sees a file
+        The other half of :meth:`cached_files`. A watcher that sees a file
         change needs to drop that file's warm evaluation and KEEP the
-        rest - `resetFileCache()` is the only public way to do it, and
+        rest - ``resetFileCache()`` is the only public way to do it, and
         it also clears the fetched flake inputs, so one edited local
         file costs a re-download.
 
         FORGET THE CLOSURE, NOT THE FILE. Measured: an importer does
         not notice its import changing.
-        `outer.nix` that says `import ./inner.nix` stays cached at its
-        old answer after `inner.nix` is edited and forgotten, because
+        ``outer.nix`` that says ``import ./inner.nix`` stays cached at its
+        old answer after ``inner.nix`` is edited and forgotten, because
         the cache holds no edge between the two - both files are
         listed, and nothing says one read the other.
 
-        The DIFF is not that closure. `cached_files` before and after
-        one `eval_file` differ by what the evaluation newly CACHED, not
+        The DIFF is not that closure. :meth:`cached_files` before and after
+        one :meth:`eval_file` differ by what the evaluation newly CACHED, not
         by what it read - so the second root to import a shared file
         gets a diff that does not mention it, and forgetting that diff
         leaves the root stale.
 
         What is sound is the SNAPSHOT: everything cached when a root
-        finished is a superset of what that root read. `huggorm.Watcher`
+        finished is a superset of what that root read. :class:`huggorm.Watcher`
         keeps one per root and does this bookkeeping, so a caller who
         wants live reloading should use it rather than pair this call
         with a diff of their own.
 
         Erases both spellings. The cache is keyed by the RESOLVED
-        path, so forgetting `/foo` erases `/foo/default.nix` too - the
-        argument is in `cpp/eval.hpp`, beside the code.
+        path, so forgetting ``/foo`` erases ``/foo/default.nix`` too - the
+        argument is in ``cpp/eval.hpp``, beside the code.
 
         A path that was never cached forgets nothing, which is what
         makes feeding a whole closure in safe.
 
-        It also drops the path's `lstat` entry. Nix caches `lstat` for
+        It also drops the path's ``lstat`` entry. Nix caches ``lstat`` for
         the whole process, so a path found missing once stays missing
         for every state after, even once the file exists. On 2.34 it
-        drops the path's store copy too, so `"${./x}"` copies the edited
+        drops the path's store copy too, so ``"${./x}"`` copies the edited
         file again."""
         # The closure: nixidae/nixidae#553. The diff: nixidae/nixidae#620.
         # The lstat cache: nixidae/nixidae#903.
@@ -2364,21 +2364,21 @@ class EvalState:
 
     @instant
     def register_primop(self, name: Str, arity: I64, fn: PyFunc) -> None:
-        """Publish a Python callable as `builtins.<name>`.
+        """Publish a Python callable as ``builtins.<name>``.
 
         The direction every other method here runs the other way.
         Everything else is Python calling the evaluator; this hands
         the evaluator a function it calls back, in the middle of an
         evaluation, on this state's own thread.
 
-        `fn` takes `arity` Values and returns a Value. Its arguments
+        *fn* takes *arity* Values and returns a Value. Its arguments
         arrive FORCED - a primop receives thunks, and a Python
         function given an unforced one could do nothing with it and
         had no way to say so.
 
-        ARITY 0 IS A LAZY CONSTANT, as Nix makes it. `addPrimOp`
+        ARITY 0 IS A LAZY CONSTANT, as Nix makes it. ``addPrimOp``
         registers the primop with arity 1 and binds the name to its
-        application to itself. So `fn` takes no
+        application to itself. So *fn* takes no
         arguments, and runs when an evaluation first reads the name,
         not when this call registers it.
 
@@ -2396,13 +2396,13 @@ class EvalState:
         not written yet.
 
         PERMANENT for this STATE's life, and not for the process's.
-        Upstream stores a primop with `new PrimOp(...)` in GC memory
+        Upstream stores a primop with ``new PrimOp(...)`` in GC memory
         and the collector runs no destructors, so a registration lasts
         as long as the state that took it. There is no unregister to
         add later; upstream has nowhere to put one.
 
         CLOSING OVER THE STATE IS FINE. A primop builds its result
-        with `state.make_int`, so it needs the state:
+        with :meth:`EvalState.make_int`, so it needs the state::
 
             state.register_primop(
                 "f", 1, lambda v: state.make_int(1))
@@ -2410,20 +2410,20 @@ class EvalState:
         The cycle runs through nix's own memory - the state reaches
         the callable through the base env, the callable reaches the
         state through its closure cell. The class carries
-        `@gc_slots`, so Python's collector sees that arm and frees
+        ``@gc_slots``, so Python's collector sees that arm and frees
         both.
 
-        The name is not sanitised. Upstream treats a `__` prefix
-        specially - it strips it for the `builtins` attribute and
+        The name is not sanitised. Upstream treats a ``__`` prefix
+        specially - it strips it for the ``builtins`` attribute and
         keeps it in the base environment - and this passes the name
         through so a caller gets Nix's own behaviour rather than
         ours.
 
         A base environment holds a fixed number of names, and this
         build patches that number from 128 to 512
-        (`nix/patches/nix-base-env-size.patch`). Registering past it
+        (``nix/patches/nix-base-env-size.patch``). Registering past it
         raises rather than corrupting the heap, which stock Nix does
-        not: `addPrimOp` tests no bound at all."""
+        not: ``addPrimOp`` tests no bound at all."""
         # Arity 0: eval.cc:523. In-process only: nixidae/nixidae#570; the other
         # direction is nixidae/nixidae#571. Without @gc_slots the cycle leaked
         # two instances at shutdown, and the C++ side's weak reference
@@ -2439,15 +2439,15 @@ class EvalState:
     @instant
     def make_primop(self, name: Str, arity: I64, fn: PyFunc) -> Value:
         """A Python callable as a Nix function value, which
-        `builtins` does not hold.
+        ``builtins`` does not hold.
 
-        A primop answers a function in its result this way. `fn`
-        takes `arity` Values and returns a Value, as for
-        `register_primop`, and its arguments arrive forced. `name` is
-        what `primop_name` and an error from `fn` show.
+        A primop answers a function in its result this way. *fn*
+        takes *arity* Values and returns a Value, as for
+        :meth:`register_primop`, and its arguments arrive forced. *name* is
+        what :meth:`primop_name` and an error from *fn* show.
 
-        `arity` must be at least 1. Nix has no function of no
-        arguments; `register_primop` makes a lazy constant for 0, and
+        *arity* must be at least 1. Nix has no function of no
+        arguments; :meth:`register_primop` makes a lazy constant for 0, and
         a caller with a value in hand has no use for one.
 
         The callable lives as long as this state, as a registered one
@@ -2464,24 +2464,24 @@ class EvalState:
     def subscribe_logs(self, capacity: I64 = 1024, level: I64 = 3) -> LogStream:
         """Record what Nix says on THIS state's thread.
 
-        The direction `register_primop` runs, without a call: nix
+        The direction :meth:`register_primop` runs, without a call: nix
         tells Python what it is doing, in the middle of work Python
         asked for.
 
-        The subscription belongs to the THREAD, because an `EvalState`
+        The subscription belongs to the THREAD, because an :class:`EvalState`
         is affine and evaluates on one thread. So the thread that owns
         a state is the thread its records are raised on, and the queue
         this returns holds that state's records and no other state's.
 
-        `level` SETS this thread's verbosity, so it can widen as well
-        as narrow, UP TO THE CEILING. `nix::verbosity` is pinned at
-        import at `HUGGORM_LOG_CEILING` (CHATTY when unset), and nix
-        produces nothing above it, so a subscription at `6` gets no
+        *level* SETS this thread's verbosity, so it can widen as well
+        as narrow, UP TO THE CEILING. ``nix::verbosity`` is pinned at
+        import at ``HUGGORM_LOG_CEILING`` (CHATTY when unset), and nix
+        produces nothing above it, so a subscription at ``6`` gets no
         debug records under the default. The level is
         per THREAD, so what a caller KEEPS costs no other caller
         anything.
 
-        A daemon opened while this is live narrates at `level`, even
+        A daemon opened while this is live narrates at *level*, even
         above the ceiling: its lines arrive as errors.
 
         The global then goes back DOWN when this subscription ends -
@@ -2526,12 +2526,12 @@ class EvalState:
         said. A thread that exits without calling this gives its
         level back anyway.
 
-        It CROSSES the wire, as `subscribe_logs` does, but the server
+        It CROSSES the wire, as :meth:`subscribe_logs` does, but the server
         does not call either straight through. Both go through the
         state's fan-out: a remote subscribe answers a reader of it,
         and a remote unsubscribe leaves the readers that connection
         opened. Called straight through, they would replace or clear
-        the subscription an open `Session/Logs` stream is pumping, and
+        the subscription an open ``Session/Logs`` stream is pumping, and
         leave that stream connected and silent."""
         # Thread exit: nixidae/nixidae#633. The fan-out: nixidae/nixidae#622.
         Cxx("""
@@ -2577,10 +2577,10 @@ class EvalState:
         value: Str,
         context: Opt[Vec[Str]] = None,
     ) -> Value:
-        """A forced string value, carrying `context`: elements as
-        `string_context` names them.
+        """A forced string value, carrying *context*: elements as
+        :meth:`string_context` names them.
 
-        Not a `@produces`: `mkString` takes the state's allocator as a
+        Not a ``@produces``: ``mkString`` takes the state's allocator as a
         second argument, so the call is not "the initialiser with the
         declared arguments"."""
         Cxx("""
@@ -2604,7 +2604,7 @@ class EvalState:
 
     @inert
     def make_list(self) -> Value:
-        """An empty list. Fill it with `list_append`."""
+        """An empty list. Fill it with :meth:`list_append`."""
         Cxx("""
             auto * made = self.alloc();
             made->mkList(self.state().buildList(0));
@@ -2619,7 +2619,7 @@ class EvalState:
 
     @inert
     def make_attrs(self) -> Value:
-        """An empty attribute set. Fill it with `attrs_set`."""
+        """An empty attribute set. Fill it with :meth:`attrs_set`."""
         Cxx("""
             auto * made = self.alloc();
             auto builder = self.state().buildBindings(0);
@@ -2652,25 +2652,25 @@ class EvalState:
         apply_nix_config: Bint = False,
         settings: Opt[Map[Str, Str]] = None,
     ) -> LockedFlake:
-        """Lock a flake, as `nix flake lock` does.
+        """Lock a flake, as ``nix flake lock`` does.
 
-        `recreate` drops the old lock file; `update` names the inputs to
-        refresh, `nixpkgs` or `a/b`. `fail_on_unlocked` raises where a
+        *recreate* drops the old lock file; *update* names the inputs to
+        refresh, ``nixpkgs`` or ``a/b``. *fail_on_unlocked* raises where a
         lock file with an unlocked input would be written, as
-        `nix flake lock` does; without it Nix warns and writes nothing.
-        `settings` are flake settings over the process's, such as
-        `accept-flake-config`.
+        ``nix flake lock`` does; without it Nix warns and writes nothing.
+        *settings* are flake settings over the process's, such as
+        ``accept-flake-config``.
 
-        `apply_nix_config` applies the flake's `nixConfig` first, with
-        Nix's trust rules, as `nix flake lock` and every flake command
+        *apply_nix_config* applies the flake's ``nixConfig`` first, with
+        Nix's trust rules, as ``nix flake lock`` and every flake command
         do. An evaluator or fetcher setting goes to THIS state's own
         settings and stays there; a store setting goes to the process,
         as in Nix, and so reaches every state.
 
-        Each call fetches its inputs anew, as one `nix` command does: it
+        Each call fetches its inputs anew, as one ``nix`` command does: it
         clears this state's input cache, and with it the process-wide
         cache of git work trees. Otherwise a second lock would not see a
-        new commit, or the `flake.lock` that the first one wrote. A
+        new commit, or the ``flake.lock`` that the first one wrote. A
         locked input comes back from the store; an unlocked one is
         resolved again.
 
@@ -2704,7 +2704,7 @@ class EvalState:
         Cxx("return self.repl();")
 
     def call_flake(self, locked: LockedFlake) -> Value:
-        """The flake's outputs, as `builtins.getFlake` gives them:
+        """The flake's outputs, as ``builtins.getFlake`` gives them:
         unforced, so no output is evaluated until it is read."""
         Cxx("""
             auto * made = self.alloc();
@@ -2714,9 +2714,9 @@ class EvalState:
 
     @needs(Local("nix/fetchers/input-cache.hh"))
     def get_flake(self, ref: FlakeRef, use_registries: Bint = True) -> FlakeRef:
-        """What `ref` resolves to through the registries, fetched.
+        """What *ref* resolves to through the registries, fetched.
 
-        Fetches anew, as `lock_flake` does.
+        Fetches anew, as :meth:`lock_flake` does.
 
         THIS FETCHES the flake, into this state's store."""
         Cxx("""
@@ -2729,9 +2729,9 @@ class EvalState:
 
     @needs(Local("nlohmann/json.hpp"), Local("nix/fetchers/attrs.hh"))
     def flake_metadata_json(self, locked: LockedFlake) -> Str:
-        """The object `nix flake metadata --json` prints.
+        """The object ``nix flake metadata --json`` prints.
 
-        `CmdFlakeMetadata::run`, line for line. The store is the build
+        ``CmdFlakeMetadata::run``, line for line. The store is the build
         store, as Nix uses the store of the command."""
         Cxx("""
             auto & lockedFlake = locked.locked;
@@ -2763,13 +2763,13 @@ class EvalState:
 
     @inert
     def statistics_json(self) -> Str:
-        """The report `NIX_SHOW_STATS` prints, as a JSON document.
+        """The report ``NIX_SHOW_STATS`` prints, as a JSON document.
 
-        `statisticsJSON`, which huggorm's count-calls patch splits out
-        of `printStatistics`: upstream writes the report to stderr or to
+        ``statisticsJSON``, which huggorm's count-calls patch splits out
+        of ``printStatistics``: upstream writes the report to stderr or to
         a file, and an embedding caller can read neither. The counted
-        fields read zero until `set_eval_counters_enabled(True)`, and
-        the call tables stay empty unless `count-calls` is set.
+        fields read zero until ``set_eval_counters_enabled(True)``, and
+        the call tables stay empty unless ``count-calls`` is set.
         Determinate Nix counts always."""
         Cxx("""
             return self.state().statisticsJSON();
@@ -2780,8 +2780,8 @@ class EvalState:
         """Start or stop recording each derivation this state turns into
         its outPath, through huggorm's record-derivations patch.
 
-        A coercion records: `"${drv}"`, `toString`, a derivation's
-        environment, and `toJSON`. Reading `drv.outPath` is no coercion.
+        A coercion records: ``"${drv}"``, ``toString``, a derivation's
+        environment, and ``toJSON``. Reading ``drv.outPath`` is no coercion.
         Only coercions after the start count, and a value that holds a
         string made before it is not coerced again, so start before the
         evaluation to record. Stopping keeps the record."""
@@ -2794,15 +2794,15 @@ class EvalState:
 
     @inert
     def recorded_out_paths(self) -> Vec[Str]:
-        """Every outPath recorded since `set_record_derivations(True)`,
+        """Every outPath recorded since ``set_record_derivations(True)``,
         sorted."""
         Cxx("return self.state().recordedOutPaths();")
 
     @inert
     def recorded_derivation(self, out_path: Str) -> Opt[Value]:
-        """The derivation this state coerced to `out_path`, or None.
+        """The derivation this state coerced to *out_path*, or None.
 
-        The value itself, `meta` and `drvPath` included: the record
+        The value itself, ``meta`` and ``drvPath`` included: the record
         holds what the evaluation held, not a copy of its data."""
         Cxx("""
             auto * found = self.state().recordedDerivation(out_path);
@@ -2818,11 +2818,11 @@ class EvalState:
 @needs(Local("huggorm_decl/cpp/gc.hpp"), Local("huggorm_decl/cpp/eval.hpp"))
 @threading("pool")
 def gc_stats() -> Map[Str, I64]:
-    """Live collector counters, bound straight from gc.h.
+    """Live collector counters, bound straight from ``gc.h``.
 
     These prove the collector is ACTIVE: a no-op integration cannot
     fake them. A Nix built without the collector raises
-    `UnimplementedError`, because a map of zeros would read as a
+    :exc:`UnimplementedError`, because a map of zeros would read as a
     measurement."""
     Cxx("""
         #if !NIX_USE_BOEHMGC
@@ -2907,7 +2907,7 @@ def start_collector() -> None:
     evaluator.
 
     Once per process; a later call does nothing. It is also where Nix
-    copies `NIX_PATH` into `nix-path`, so a caller that reads its
+    copies ``NIX_PATH`` into ``nix-path``, so a caller that reads its
     settings before it makes an evaluator calls this first."""
 
 
@@ -2932,11 +2932,11 @@ def gc_release_thread() -> None:
 def process_verbosity() -> I64:
     """What nix will PRODUCE, process-wide, right now.
 
-    `nix::verbosity`, read: the ceiling pinned at import from
-    `HUGGORM_LOG_CEILING`, CHATTY when unset. Nothing moves it after
-    that, because `printMsg` reads it on every thread and a later
+    ``nix::verbosity``, read: the ceiling pinned at import from
+    ``HUGGORM_LOG_CEILING``, CHATTY when unset. Nothing moves it after
+    that, because ``printMsg`` reads it on every thread and a later
     write races. Not what any subscriber KEEPS - that is per thread
-    and `subscribe_logs` sets it."""
+    and :meth:`EvalState.subscribe_logs` sets it."""
     Cxx("""
         return static_cast<std::int64_t>(nix::verbosity);
     """)
@@ -2944,9 +2944,9 @@ def process_verbosity() -> I64:
 
 @needs(Local("huggorm_decl/cpp/logging.hpp"))
 def daemon_verbosity() -> I64:
-    """The level `RemoteStore::setOptions` tells a new daemon
+    """The level ``RemoteStore::setOptions`` tells a new daemon
     connection: the widest level a live subscription asks for, and
-    `lvlInfo` when none does.
+    ``lvlInfo`` when none does.
 
     A connection already open keeps what its handshake sent."""
     Cxx("""
@@ -2958,11 +2958,12 @@ def daemon_verbosity() -> I64:
 def thread_verbosity() -> I64:
     """The level this thread keeps records at.
 
-    Its own level, when `set_thread_verbosity` or `subscribe_logs` gave
-    it one. The process default otherwise, read live, so a thread with
-    no level follows `set_default_verbosity`.
+    Its own level, when :func:`set_thread_verbosity` or
+    :meth:`EvalState.subscribe_logs` gave it one. The process default
+    otherwise, read live, so a thread with no level follows
+    :func:`set_default_verbosity`.
 
-    No `@threading`, for `begin_request`'s reason: the answer is a fact
+    No ``@threading``, for :func:`begin_request`'s reason: the answer is a fact
     about the calling thread, and a hop to the pool would read a pool
     thread."""
     Cxx("""
@@ -2974,13 +2975,13 @@ def thread_verbosity() -> I64:
 def set_thread_verbosity(level: I64) -> None:
     """Give this thread a level of its own, with no queue.
 
-    The level half of `subscribe_logs`, for a caller that reads every
+    The level half of :meth:`EvalState.subscribe_logs`, for a caller that reads every
     record through the process queue and still wants a level per call.
     It raises the level a new daemon connection is told, and
-    `clear_thread_verbosity` gives that back.
+    :func:`clear_thread_verbosity` gives that back.
 
-    `subscribe_logs` replaces this level, and `unsubscribe_logs`
-    clears it: one thread holds one level."""
+    :meth:`EvalState.subscribe_logs` replaces this level, and
+    :meth:`EvalState.unsubscribe_logs` clears it: one thread holds one level."""
     Cxx("""
         if (level < 0 || level > std::to_underlying(nix::lvlVomit))
             throw std::invalid_argument("level must be from 0 (error) to 7 (vomit)");
@@ -3013,8 +3014,8 @@ def set_default_verbosity(level: I64) -> None:
     """Set the level of every thread with no level of its own.
 
     It raises the level a new daemon connection is told, like a
-    subscription does. `subscribe_process_logs` sets this too, and
-    `unsubscribe_process_logs` puts nix's own `lvlInfo` back."""
+    subscription does. :func:`subscribe_process_logs` sets this too, and
+    :func:`unsubscribe_process_logs` puts nix's own ``lvlInfo`` back."""
     Cxx("""
         if (level < 0 || level > std::to_underlying(nix::lvlVomit))
             throw std::invalid_argument("level must be from 0 (error) to 7 (vomit)");
@@ -3024,10 +3025,10 @@ def set_default_verbosity(level: I64) -> None:
 
 @needs(Local("huggorm_decl/cpp/logging.hpp"))
 def log_message(level: I64, message: Str) -> None:
-    """Write one message through Nix's logger, at `level`.
+    """Write one message through Nix's logger, at *level*.
 
     The same call a Nix builtin makes, so a subscriber receives it as
-    a `msg` record, and the level filters it as it filters Nix's own."""
+    a ``msg`` record, and the level filters it as it filters Nix's own."""
     Cxx("""
         if (level < 0 || level > std::to_underlying(nix::lvlVomit))
             throw std::invalid_argument("level must be from 0 (error) to 7 (vomit)");
@@ -3039,10 +3040,10 @@ def log_message(level: I64, message: Str) -> None:
 def swap_traceparent(traceparent: Str) -> Str:
     """Say which span this thread's call runs under. Answers the one before.
 
-    A W3C `traceparent`, or empty for none. Nix sends it with each
-    operation to a daemon that names `open-telemetry`.
+    A W3C ``traceparent``, or empty for none. Nix sends it with each
+    operation to a daemon that names ``open-telemetry``.
 
-    No `@threading`, for `begin_request`'s reason."""
+    No ``@threading``, for :func:`begin_request`'s reason."""
     Cxx("""
         auto & slot = huggorm::thread_traceparent();
         auto previous = std::move(slot);
@@ -3053,9 +3054,9 @@ def swap_traceparent(traceparent: Str) -> Str:
 
 @needs(Local("huggorm_decl/cpp/logging.hpp"))
 def current_request() -> I64:
-    """The call this thread is inside, as `begin_request` named it, or 0.
+    """The call this thread is inside, as :func:`begin_request` named it, or 0.
 
-    No `@threading`, for `begin_request`'s reason."""
+    No ``@threading``, for :func:`begin_request`'s reason."""
     Cxx("""
         return static_cast<std::int64_t>(huggorm::thread_request());
     """)
@@ -3065,18 +3066,18 @@ def current_request() -> I64:
 def begin_request(request: I64) -> I64:
     """Say which call this thread is inside. Answers the one before.
 
-    Runtime plumbing, like `gc_release_thread`, and it carries NO
+    Runtime plumbing, like :func:`gc_release_thread`, and it carries NO
     threading policy for the same reason that one does not - plus a
-    sharper one. `@threading` is what gives a free function an async
+    sharper one. ``@threading`` is what gives a free function an async
     form, and an async form hops to the shared pool. This writes a
-    `thread_local`, so a hop would set it on a pool thread and leave
+    ``thread_local``, so a hop would set it on a pool thread and leave
     the thread that does the work at 0. Declared, that mistake is
     silent: every gate still passes.
 
-    So `_runtime.py` calls it directly, on the thread that is about to
+    So ``_runtime.py`` calls it directly, on the thread that is about to
     enter C++.
 
-    It ANSWERS the previous value and `end_request` takes it back, so
+    It ANSWERS the previous value and :func:`end_request` takes it back, so
     the pair nests. Nothing nests today, because every wrapped call
     hops through an executor and arrives on a thread of its own. One
     word of state removes the question anyway."""
@@ -3096,7 +3097,7 @@ def begin_request(request: I64) -> I64:
 def end_request(previous: I64) -> None:
     """Mark this thread's call finished, and restore what ran before.
 
-    Pushes one `"finalized"` record carrying the id that is ending. An
+    Pushes one ``"finalized"`` record carrying the id that is ending. An
     id alone says which call a record belongs to; it never says the
     call has stopped, so a reader waiting for one would wait until its
     own bound expired. The marker is what makes the id worth having.
@@ -3104,11 +3105,11 @@ def end_request(previous: I64) -> None:
     It goes through the same routing every record does, so it lands in
     the queue that call's records landed in - the thread's if it
     subscribed, the process-wide one otherwise. A queue's drop policy
-    names what to DROP, and this is neither a `"msg"` nor a
-    `"result"`, so no bound and no level can refuse it.
+    names what to DROP, and this is neither a ``"msg"`` nor a
+    ``"result"``, so no bound and no level can refuse it.
 
     Nobody taking it is FINE and is not an error. The fallback is a
-    `SimpleLogger` and a marker has no text to print, so an
+    ``SimpleLogger`` and a marker has no text to print, so an
     unsubscribed caller simply never sees one."""
     Cxx("""
         if (previous < 0)
@@ -3123,19 +3124,19 @@ def end_request(previous: I64) -> None:
 
 @needs(Local("huggorm_decl/cpp/interrupt.hpp"))
 def cancel_request(request: I64) -> None:
-    """Stop the call `begin_request` named, from any thread.
+    """Stop the call :func:`begin_request` named, from any thread.
 
-    The call raises `Interrupted` at Nix's next `checkInterrupt`. A
+    The call raises ``Interrupted`` at Nix's next ``checkInterrupt``. A
     call still queued stops at its first one, and a call that never
     reaches one finishes as if nothing happened. The thread inside it
-    gets `wake_signal()`, so a blocking read on the daemon socket fails
-    with EINTR and Nix checks again (`interrupt.hpp`). A signal lost
+    gets ``wake_signal()``, so a blocking read on the daemon socket fails
+    with EINTR and Nix checks again (``interrupt.hpp``). A signal lost
     between that check and the read is the caller's to send again: call
     this once more.
 
-    Runtime plumbing, like `begin_request`: the async runtime calls it
+    Runtime plumbing, like :func:`begin_request`: the async runtime calls it
     when the awaiting task is cancelled. The request stays cancelled
-    until `forget_request`, so an id is never reused while one is
+    until :func:`forget_request`, so an id is never reused while one is
     pending."""
     Cxx("""
         if (request <= 0)
@@ -3148,7 +3149,7 @@ def cancel_request(request: I64) -> None:
 def forget_request(request: I64) -> None:
     """Drop a cancellation once its call is over.
 
-    Separate from `end_request`, because a cancel can arrive after the
+    Separate from :func:`end_request`, because a cancel can arrive after the
     call ended, and only the canceller knows when it has stopped
     waiting."""
     Cxx("""
@@ -3162,12 +3163,12 @@ def forget_request(request: I64) -> None:
 def begin_interrupt_scope(scope: I64) -> I64:
     """Arm an interrupt scope on this thread. Answers the one before.
 
-    `begin_request` for a caller whose unit of cancellation is not its
+    :func:`begin_request` for a caller whose unit of cancellation is not its
     unit of logging: one scope can hold several requests, and
-    `cancel_interrupt_scope` stops whichever of them runs. Scopes and
+    :func:`cancel_interrupt_scope` stops whichever of them runs. Scopes and
     requests are two tables, so equal numbers do not collide.
 
-    No `@threading`, for `begin_request`'s reason."""
+    No ``@threading``, for :func:`begin_request`'s reason."""
     Cxx("""
         if (scope < 0)
             throw std::invalid_argument("scope id must not be negative");
@@ -3193,11 +3194,11 @@ def end_interrupt_scope(previous: I64) -> None:
 
 @needs(Local("huggorm_decl/cpp/interrupt.hpp"))
 def cancel_interrupt_scope(scope: I64) -> None:
-    """Stop the work inside `scope`, from any thread.
+    """Stop the work inside *scope*, from any thread.
 
-    The same rules as `cancel_request`: work stops at Nix's next
-    `checkInterrupt`, and the scope stays cancelled until
-    `forget_interrupt_scope`."""
+    The same rules as :func:`cancel_request`: work stops at Nix's next
+    ``checkInterrupt``, and the scope stays cancelled until
+    :func:`forget_interrupt_scope`."""
     Cxx("""
         if (scope <= 0)
             throw std::invalid_argument("scope id must be positive");
@@ -3246,7 +3247,7 @@ def get_setting(name: Str) -> Opt[Str]:
 def load_config() -> None:
     """Read nix.conf and NIX_CONFIG into the process's settings.
 
-    What `nix` does at startup. Import does not do it, so the host's
+    What ``nix`` does at startup. Import does not do it, so the host's
     configuration reaches a process only when the caller asks. A
     state built before the call keeps what it read."""
     Cxx("""
@@ -3256,18 +3257,18 @@ def load_config() -> None:
 
 @needs(Local("nix/main/plugin.hh"), Std("atomic"))
 def init_plugins() -> Bint:
-    """Load the plugins that `plugin-files` names, as `nix` does at startup.
+    """Load the plugins that ``plugin-files`` names, as ``nix`` does at startup.
 
-    Call it after `load_config` and before the first store opens: a
+    Call it after :func:`load_config` and before the first store opens: a
     plugin registers its store types and settings as it loads. Nix loads
-    once per process, because `initPlugins` asserts that. So a later call
+    once per process, because ``initPlugins`` asserts that. So a later call
     loads nothing and returns False, and the first returns True. Two
     callers in one process each need the answer, and only this flag
     holds it for the process. A failed load counts, as its plugins may
     already have registered what they carry.
 
     A plugin must link the same Nix libraries as these bindings, as
-    huggorm's `nix-tcp-store` does. Another build of Nix loads a second
+    huggorm's ``nix-tcp-store`` does. Another build of Nix loads a second
     copy of each library into the process."""
     Cxx("""
         static std::atomic<bool> loaded{false};
@@ -3283,17 +3284,17 @@ def init_plugins() -> Bint:
 def set_setting(name: Str, value: Str) -> None:
     """Set one setting for the process, as a line of nix.conf would.
 
-    An `EvalState` reads the evaluator and fetcher settings when it is
+    An :class:`EvalState` reads the evaluator and fetcher settings when it is
     built, so a state that already exists keeps what it read. A store
     reads most of its settings at each call.
 
-    Raises `UsageError` for a name no registered setting answers to.
-    `GlobalConfig::set` answers false there and says nothing, which
+    Raises :exc:`UsageError` for a name no registered setting answers to.
+    ``GlobalConfig::set`` answers false there and says nothing, which
     is how a misspelt name would otherwise vanish.
 
-    A `pynixd-*` name is the daemon's, not this process's: it is kept,
+    A ``pynixd-*`` name is the daemon's, not this process's: it is kept,
     and a remote store sends it to a daemon that names the
-    `set-options-by-name` feature."""
+    ``set-options-by-name`` feature."""
     Cxx("""
         if (!nix::globalConfig.set(name, value) && !nix::hasPrefix(name, nix::pynixdSettingPrefix))
             throw nix::UsageError("unknown setting '%s'", name);
@@ -3302,26 +3303,26 @@ def set_setting(name: Str, value: Str) -> None:
 
 @needs(Local("nix/store/globals.hh"))
 def set_read_only_mode(read_only: Bint) -> None:
-    """Evaluate without writing to the store, as `--read-only` and
-    `nix flake check --no-build` do.
+    """Evaluate without writing to the store, as ``--read-only`` and
+    ``nix flake check --no-build`` do.
 
-    A derivation then gets its `.drv` path computed and not written,
+    A derivation then gets its ``.drv`` path computed and not written,
     and a path literal is hashed and not copied.
 
-    FOR THE WHOLE PROCESS. `derivationStrict` reads the global
-    `nix::settings.readOnlyMode`, and every `EvalState` refers to it,
+    FOR THE WHOLE PROCESS. ``derivationStrict`` reads the global
+    ``nix::settings.readOnlyMode``, and every :class:`EvalState` refers to it,
     as Nix's CLI wires them. A state reads it at the point of use, so
     a change reaches the next evaluation of every state, running ones
     included.
 
-    Not a setting: `readOnlyMode` is a plain `bool`, so `set_setting`
+    Not a setting: ``readOnlyMode`` is a plain ``bool``, so :func:`set_setting`
     cannot name it."""
     Cxx("nix::settings.readOnlyMode = read_only;")
 
 
 @needs(Local("nix/store/globals.hh"))
 def read_only_mode() -> Bint:
-    """Whether `set_read_only_mode` is on."""
+    """Whether :func:`set_read_only_mode` is on."""
     Cxx("return nix::settings.readOnlyMode;")
 
 
@@ -3329,8 +3330,8 @@ def read_only_mode() -> Bint:
 def list_settings(overridden_only: Bint = False) -> Map[Str, Str]:
     """Every registered setting and its effective value.
 
-    `overridden_only` keeps the ones something set: nix.conf,
-    NIX_CONFIG or `set_setting`. Nix tracks that per setting."""
+    *overridden_only* keeps the ones something set: nix.conf,
+    ``NIX_CONFIG`` or :func:`set_setting`. Nix tracks that per setting."""
     Cxx("""
         std::map<std::string, nix::Config::SettingInfo> all;
         nix::globalConfig.getSettings(all, overridden_only);
@@ -3345,7 +3346,7 @@ def list_settings(overridden_only: Bint = False) -> Map[Str, Str]:
 def reset_overridden() -> None:
     """Forget which settings something set, and keep every value.
 
-    `list_settings(overridden_only=True)` answers from those marks, so
+    ``list_settings(overridden_only=True)`` answers from those marks, so
     a caller that applies its own settings resets first, and then
     reads back exactly what it applied."""
     Cxx("""
@@ -3355,9 +3356,9 @@ def reset_overridden() -> None:
 
 @needs(Local("nix/util/experimental-features.hh"))
 def is_experimental_feature(name: Str) -> Bint:
-    """Whether this Nix names an experimental feature `name`.
+    """Whether this Nix names an experimental feature *name*.
 
-    `extra-experimental-features` only warns about a name it does not
+    ``extra-experimental-features`` only warns about a name it does not
     know, and enables nothing. A caller that must refuse one asks
     here first."""
     Cxx("return nix::parseExperimentalFeature(name).has_value();")
@@ -3369,8 +3370,8 @@ def enable_experimental_feature(name: Str) -> None:
 
     As a program that needs a feature turns it on at startup, and not
     as a line of nix.conf: the setting keeps its overridden mark as it
-    was, so `list_settings(overridden_only=True)` still names only
-    what the configuration and the caller set. Raises `UsageError` for
+    was, so ``list_settings(overridden_only=True)`` still names only
+    what the configuration and the caller set. Raises :exc:`UsageError` for
     a name this Nix does not know, where the setting only warns."""
     Cxx("""
         auto feature = nix::parseExperimentalFeature(name);
@@ -3387,8 +3388,8 @@ def settings_json() -> Str:
     """Every registered setting as Nix describes it, in JSON.
 
     Nix's own document: value, default, description, aliases and the
-    experimental feature a setting needs. What `nix config show
-    --json` prints, less the settings of libraries not linked here."""
+    experimental feature a setting needs. What ``nix config show
+    --json`` prints, less the settings of libraries not linked here."""
     Cxx("""
         return nix::globalConfig.toJSON().dump();
     """)
@@ -3396,9 +3397,9 @@ def settings_json() -> Str:
 
 @needs(Local("huggorm_decl/cpp/settings.hpp"))
 def eval_settings_json() -> Str:
-    """The evaluator's settings as `settings_json` describes them.
+    """The evaluator's settings as :func:`settings_json` describes them.
 
-    libcmd's `nix::evalSettings`, which nix.conf fills and each state
+    libcmd's ``nix::evalSettings``, which nix.conf fills and each state
     copies. A state's own settings are not in it."""
     Cxx("""
         return nix::evalSettings.toJSON().dump();
@@ -3407,10 +3408,10 @@ def eval_settings_json() -> Str:
 
 @needs(Local("huggorm_decl/cpp/settings.hpp"))
 def fetch_settings_json() -> Str:
-    """The fetchers' settings as `settings_json` describes them.
+    """The fetchers' settings as :func:`settings_json` describes them.
 
-    libcmd's `nix::fetchSettings`, as `eval_settings_json` reads
-    `nix::evalSettings`."""
+    libcmd's ``nix::fetchSettings``, as :func:`eval_settings_json` reads
+    ``nix::evalSettings``."""
     Cxx("""
         return nix::fetchSettings.toJSON().dump();
     """)
@@ -3418,10 +3419,10 @@ def fetch_settings_json() -> Str:
 
 @needs(Local("huggorm_decl/cpp/settings.hpp"))
 def flake_settings_json() -> Str:
-    """The flake settings as `settings_json` describes them.
+    """The flake settings as :func:`settings_json` describes them.
 
-    libcmd's `nix::flakeSettings`, as `eval_settings_json` reads
-    `nix::evalSettings`."""
+    libcmd's ``nix::flakeSettings``, as :func:`eval_settings_json` reads
+    ``nix::evalSettings``."""
     Cxx("""
         return nix::flakeSettings.toJSON().dump();
     """)
@@ -3429,9 +3430,9 @@ def flake_settings_json() -> Str:
 
 @needs(Local("nix/expr/eval-settings.hh"))
 def parse_nix_path(value: Str) -> Vec[Str]:
-    """Split a `NIX_PATH`-style string into its entries, as `nix` does.
+    """Split a ``NIX_PATH``-style string into its entries, as ``nix`` does.
 
-    A `:` inside a URL does not split it, so `nixpkgs=https://...`
+    A ``:`` inside a URL does not split it, so ``nixpkgs=https://...``
     stays one entry. The environment is not read here; the caller
     passes the value it means."""
     Cxx("""
@@ -3450,10 +3451,10 @@ def is_pseudo_url(value: Str) -> Bint:
 
 @needs(Local("nix/cmd/common-eval-args.hh"))
 def current_system() -> Str:
-    """The system `builtins.currentSystem` answers, process-wide.
+    """The system ``builtins.currentSystem`` answers, process-wide.
 
-    `eval-system`, or the machine's `system` when that is empty. An
-    `EvalState` built with its own `eval-system` answers its own."""
+    ``eval-system``, or the machine's ``system`` when that is empty. An
+    :class:`EvalState` built with its own ``eval-system`` answers its own."""
     Cxx("""
         return nix::evalSettings.getCurrentSystem();
     """)
@@ -3461,7 +3462,7 @@ def current_system() -> Str:
 
 @needs(Local("nix/store/globals.hh"))
 def nix_version() -> Str:
-    """The version of the Nix these bindings link, as `nix --version`
+    """The version of the Nix these bindings link, as ``nix --version``
     prints it."""
     Cxx("""
         return nix::nixVersion;
@@ -3472,7 +3473,7 @@ if DETERMINATE:
 
     @needs(Local("nix/store/globals.hh"))
     def determinate_nix_version() -> Str:
-        """The Determinate Nix release these bindings link. `nix_version`
+        """The Determinate Nix release these bindings link. :func:`nix_version`
         is the NixOS/nix release it builds on.
 
         Only a build that links Determinate Nix has it."""
@@ -3497,8 +3498,8 @@ if DETERMINATE:
     def set_eval_counters_enabled(enabled: Bint) -> None:
         """Turn Nix's evaluation counters on or off, for every evaluator.
 
-        Determinate Nix v3.25.0 always counts, so `True` changes nothing
-        and `False` raises: the counters cannot be turned off."""
+        Determinate Nix v3.25.0 always counts, so ``True`` changes nothing
+        and ``False`` raises: the counters cannot be turned off."""
         Cxx("""
             if (!enabled)
                 throw nix::Error("Determinate Nix always counts evaluation work; its counters cannot be turned off");
@@ -3510,8 +3511,8 @@ else:
     def eval_counters_enabled() -> Bint:
         """Whether Nix counts evaluation work: values, environments, calls.
 
-        `nix::Counter::enabled`, one static for the process. Nix sets it
-        from `NIX_SHOW_STATS` when libexpr loads. Every increment tests it,
+        ``nix::Counter::enabled``, one static for the process. Nix sets it
+        from ``NIX_SHOW_STATS`` when libexpr loads. Every increment tests it,
         so Nix keeps one static rather than a field per evaluator, and the
         switch belongs to every evaluator at once."""
         Cxx("""
@@ -3523,8 +3524,8 @@ else:
         """Turn Nix's evaluation counters on or off, for every evaluator.
 
         The counters back the numeric fields of
-        `EvalState.statistics_json`. Nix leaves them off unless
-        `NIX_SHOW_STATS` is set, because each increment is an atomic
+        :meth:`EvalState.statistics_json`. Nix leaves them off unless
+        ``NIX_SHOW_STATS`` is set, because each increment is an atomic
         write."""
         Cxx("""
             nix::Counter::enabled = enabled;
@@ -3549,12 +3550,12 @@ def subscribe_process_logs(capacity: I64 = 1024, level: I64 = 3) -> LogStream:
     """Record what no subscribed thread claims.
 
     A FREE function, because there is nothing to hang it on. Every
-    other subscription belongs to a thread that an `EvalState` owns;
-    this one belongs to the process, and `EvalState.subscribe_logs`
-    already carries a `(void) self` that says the state was only ever
+    other subscription belongs to a thread that an :class:`EvalState` owns;
+    this one belongs to the process, and :meth:`EvalState.subscribe_logs`
+    already carries a ``(void) self`` that says the state was only ever
     a way to reach the right thread.
 
-    What it sees is what `EvalState.subscribe_logs` names and cannot
+    What it sees is what :meth:`EvalState.subscribe_logs` names and cannot
     reach: a record raised on a fetcher thread, a file-transfer
     thread, or a build. A build's log is the one a Nix user most
     wants.
@@ -3567,29 +3568,29 @@ def subscribe_process_logs(capacity: I64 = 1024, level: I64 = 3) -> LogStream:
     deduplicate by. One reader over one subscription is the shape
     that answers the other question.
 
-    `level` RAISES THE PROCESS DEFAULT, and it has to. The records
+    *level* RAISES THE PROCESS DEFAULT, and it has to. The records
     this exists for come from threads that never set a level of their
-    own, so they read the default - and a default left at `lvlInfo`
+    own, so they read the default - and a default left at ``lvlInfo``
     would have the tap drop a debug record before this queue ever saw
-    it. Asking for `6` here means every unclaimed thread reports at
+    it. Asking for ``6`` here means every unclaimed thread reports at
     6 until the subscription ends.
 
     It raises the daemon level too, and that one reaches further than
-    this process: `RemoteStore::setOptions` sends it to the daemon
-    (`nix-remote-verbosity.patch`), which then narrates every worker
-    op back over the socket. `unsubscribe_process_logs` gives it back. A
+    this process: ``RemoteStore::setOptions`` sends it to the daemon
+    (``nix-remote-verbosity.patch``), which then narrates every worker
+    op back over the socket. :func:`unsubscribe_process_logs` gives it back. A
     daemon connection ALREADY OPEN keeps what the handshake gave it,
     which is the one thing giving it back cannot reach.
 
     REPLACES any process-wide subscription, and closes it. Refusing
     was the other answer: an in-process caller that drops its
-    `LogStream` without unsubscribing would then wedge the sink for
+    :class:`LogStream` without unsubscribing would then wedge the sink for
     the life of the process. The rpc refuses instead, where a stream
     ending is what releases it.
 
     The bound means something different here. A per-state queue is
-    bounded by one evaluation, so keeping every `"start"` and
-    `"stop"` is affordable - which is why they are never dropped. A
+    bounded by one evaluation, so keeping every ``"start"`` and
+    ``"stop"`` is affordable - which is why they are never dropped. A
     process-wide queue in a service that runs for days is bounded by
     the READER draining it, and a reader that stops draining grows
     this without limit. The capacity does not save it, because the
@@ -3614,18 +3615,18 @@ def unsubscribe_process_logs() -> None:
     """Stop recording process-wide.
 
     A queue already handed out still drains what it holds, exactly
-    like `EvalState.unsubscribe_logs`. This says only that nothing
+    like :meth:`EvalState.unsubscribe_logs`. This says only that nothing
     more goes into it.
 
     It puts BOTH levels back: the process default returns to nix's
-    own `lvlInfo`, and the daemon level drops to the widest level any
+    own ``lvlInfo``, and the daemon level drops to the widest level any
     per-thread subscription still holds. Without the second, an
     unsubscribed caller's stderr fills with daemon debug lines.
 
     It CROSSES the wire, and so does its counterpart, through the
-    process fan-out as the pair on `EvalState` goes through the
+    process fan-out as the pair on :class:`EvalState` goes through the
     state's: a remote caller leaves only the readers it opened, and
-    an open `Session/ProcessLogs` stream keeps hearing."""
+    an open ``Session/ProcessLogs`` stream keeps hearing."""
     # nixidae/nixidae#632 measured 1052 daemon debug lines. The fan-out:
     # nixidae/nixidae#622.
 
@@ -3636,8 +3637,8 @@ def unsubscribe_process_logs() -> None:
 def _log_tap_init() -> None:
     """Put the log tap behind the logger already installed, once.
 
-    At import rather than on the first `subscribe_logs`, because
-    `nix::logger` is a plain global, and replacing it while another
+    At import rather than on the first :meth:`EvalState.subscribe_logs`, because
+    ``nix::logger`` is a plain global, and replacing it while another
     thread reads it is a race with no lock to take.
 
     A REPLACEMENT, not a tee. A tee keeps the logger already there as
@@ -3645,8 +3646,8 @@ def _log_tap_init() -> None:
     takes it or not - and a client reading this protocol over
     stdin/stdout cannot have that.
 
-    Subscribing to nothing changes nothing. `LogTap` carries a
-    `SimpleLogger` fallback and forwards to it whatever no queue
+    Subscribing to nothing changes nothing. ``LogTap`` carries a
+    ``SimpleLogger`` fallback and forwards to it whatever no queue
     claimed, so an unsubscribed caller sees what Nix prints. A
     claimed record does not also appear on stderr."""
     # `extern Logger * logger;` in both lanes' logging.hh. The tee went
@@ -3660,6 +3661,6 @@ def _gc_init() -> None:
     """Initialise the collector on the importing thread, and start no
     thread.
 
-    `nix::initGC` waits for the first evaluator or thread
-    registration (`gc_start`), because it starts the marker threads.
+    ``nix::initGC`` waits for the first evaluator or thread
+    registration (``gc_start``), because it starts the marker threads.
     Importing huggorm starts none."""

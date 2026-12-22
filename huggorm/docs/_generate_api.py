@@ -1,10 +1,10 @@
 """Write the API reference pages, `docs/api/`, from the imported huggorm module.
 
-conf.py runs this when the builder starts. It reads what `import huggorm`
-exports, not the source, because most of it is a nanobind extension with no
-Python source to read. Each docstring is Markdown, so a page is MyST: Python
-domain directives whose bodies are the docstrings as written. autodoc would
-read them as reStructuredText.
+conf.py runs this when the builder starts. `import huggorm` exports every
+class and function flat, from modules that are mostly a nanobind extension,
+so the pages group them by topic rather than by module. Each page is
+autodoc's: a summary table, then each object with its signatures and
+docstring, read from the module itself.
 """
 
 from __future__ import annotations
@@ -12,17 +12,20 @@ from __future__ import annotations
 import enum
 import inspect
 import re
-import textwrap
 import types
 import typing
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Final
+from typing import TYPE_CHECKING, Final
 
 import huggorm
 
+if TYPE_CHECKING:
+    from sphinx.application import Sphinx
+
 DOCS: Final = Path(__file__).resolve().parent
 OUTPUT: Final = DOCS / "api"
+PACKAGE: Final = "huggorm"
 
 
 @dataclass(frozen=True, slots=True)
@@ -127,99 +130,13 @@ OTHER: Final = Page(
     "other", "Type aliases and constants", "Unions the signatures name, and the constants the package exports.", ()
 )
 
-# A type in a signature, as the bindings print it, and as the page shows it.
-QUALIFIED: Final = re.compile(r"\b(?:huggorm_bindings|huggorm_generated|huggorm)(?:\.\w+)*\.(?=[A-Z_a-z])")
-# `collections.abc.Sequence` reads as `Sequence`.
-STDLIB: Final = re.compile(r"\b(?:collections\.abc|typing)\.")
 
-
-def _short(text: str) -> str:
-    return STDLIB.sub("", QUALIFIED.sub("", text))
-
-
-def _split_doc(name: str, doc: str) -> tuple[list[str], str]:
-    """nanobind starts a docstring with one signature line per overload."""
-    lines = doc.splitlines()
-    signatures: list[str] = []
-    while lines and lines[0].startswith(f"{name}("):
-        signatures.append(lines.pop(0)[len(name) :])
-    return signatures, textwrap.dedent("\n".join(lines)).strip()
-
-
-def _python_signature(obj: object) -> str:
-    try:
-        return str(inspect.signature(obj))  # type: ignore[arg-type]  # inspect accepts any callable
-    except (TypeError, ValueError):
-        return "(...)"
-
-
-def _drop_self(signature: str) -> str:
-    return re.sub(r"^\(self(?:, |\))", lambda m: "(" if m.group(0).endswith(", ") else "()", signature)
-
-
-def _directive(depth: int, kind: str, head: str, options: dict[str, str], body: str, children: list[str]) -> str:
-    fence = ":" * (3 + depth)
-    lines = [f"{fence}{{py:{kind}}} {head}"]
-    lines += [f":{key}: {value}" for key, value in options.items()]
-    lines.append("")
-    if body:
-        lines += [body, ""]
-    lines += children
-    lines.append(fence)
-    return "\n".join(lines) + "\n"
-
-
-def _callable(name: str, obj: object, kind: str, depth: int, options: dict[str, str]) -> str:
-    signatures, body = _split_doc(name, inspect.getdoc(obj) or "")
-    if not signatures:
-        signatures = [_python_signature(obj)]
-    if kind == "method":
-        signatures = [_drop_self(s) for s in signatures]
-    head = "\n".join(f"{name}{_short(s)}" for s in signatures)
-    return _directive(depth, kind, head, options, body, [])
-
-
-def _members(cls: type, depth: int) -> list[str]:
-    out: list[str] = []
-    if issubclass(cls, enum.Enum):
-        for member in cls:
-            out.append(_directive(depth, "attribute", member.name, {"value": repr(member.value)}, "", []))
-        return out
-    for name, raw in cls.__dict__.items():
-        if name.startswith("_"):
-            continue
-        value = getattr(cls, name, raw)
-        if isinstance(raw, (staticmethod, classmethod)):
-            out.append(_callable(name, value, "method", depth, {raw.__class__.__name__: ""}))
-        elif isinstance(raw, property) or type(raw).__name__ in {"nb_property", "getset_descriptor"}:
-            out.append(_directive(depth, "property", name, {}, inspect.getdoc(raw) or "", []))
-        elif callable(value):
-            out.append(_callable(name, value, "method", depth, {}))
-    return out
-
-
-VALUE_LIMIT: Final = 160
+# A type in a signature, as the bindings print it: `huggorm_bindings.path.StorePath`.
+QUALIFIED: Final = re.compile(r"\b(?:huggorm_bindings|huggorm_generated)(?:\.\w+)*\.(?=[A-Z_a-z]\w*\b)")
 
 
 def _is_alias(obj: object) -> bool:
     return isinstance(obj, types.UnionType) or typing.get_origin(obj) is not None
-
-
-def _entry(name: str, obj: object) -> str:
-    options = {"module": "huggorm"}
-    if _is_alias(obj):
-        return _directive(0, "data", name, {**options, "value": _short(repr(obj))}, "A type alias.", [])
-    if inspect.isclass(obj):
-        _, body = _split_doc(name, inspect.getdoc(obj) or "")
-        bases = [b.__name__ for b in obj.__bases__ if b is not object and not b.__name__.startswith("nb_")]
-        head = f"{name}({', '.join(bases)})" if bases else name
-        return _directive(1, "class", head, options, body, _members(obj, 0))
-    if callable(obj):
-        return _callable(name, obj, "function", 0, options)
-    value = _short(repr(obj))
-    if len(value) > VALUE_LIMIT:
-        value = value[:VALUE_LIMIT] + "…"
-    return _directive(0, "data", name, {**options, "value": value}, "", [])
 
 
 def _page_of(obj: object) -> Page:
@@ -230,8 +147,19 @@ def _page_of(obj: object) -> Page:
     return OTHER
 
 
+def _directive(name: str, obj: object) -> str:
+    target = f"{PACKAGE}.{name}"
+    if inspect.isclass(obj) and not _is_alias(obj):
+        # An enum's members have no docstrings, and they are the point of it.
+        undoc = "\n   :undoc-members:" if issubclass(obj, enum.Enum) else ""
+        return f".. autoclass:: {target}\n   :members:\n   :show-inheritance:{undoc}\n"
+    if callable(obj) and not _is_alias(obj):
+        return f".. autofunction:: {target}\n"
+    return f".. autodata:: {target}\n"
+
+
 def render() -> dict[str, str]:
-    """Each page's name and text. Pure: it only reads the huggorm module."""
+    """Each page's name and reST text. Pure: it only reads the huggorm module."""
     placed: dict[Page, list[tuple[str, object]]] = {page: [] for page in (*PAGES, OTHER)}
     seen: set[int] = set()
     for name in sorted(n for n in dir(huggorm) if not n.startswith("_")):
@@ -243,30 +171,29 @@ def render() -> dict[str, str]:
         if id(obj) in seen and (inspect.isclass(obj) or callable(obj)):
             continue
         seen.add(id(obj))
-        page = OTHER if _is_alias(obj) else _page_of(obj)
-        placed[page].append((name, obj))
-
-    entries: dict[Page, list[str]] = {}
-    for page, items in placed.items():
-
-        def order(item: tuple[str, object], lead: tuple[str, ...] = page.lead) -> tuple[int, str]:
-            name = item[0]
-            return (lead.index(name) if name in lead else len(lead), name)
-
-        entries[page] = [_entry(name, obj) for name, obj in sorted(items, key=order)]
+        placed[OTHER if _is_alias(obj) else _page_of(obj)].append((name, obj))
 
     pages: dict[str, str] = {}
-    toc: list[str] = []
-    for page, items in entries.items():
+    for page, items in placed.items():
         if not items:
             continue
-        toc.append(page.name)
-        pages[page.name] = f"# {page.title}\n\n{page.intro}\n\n" + "\n".join(items)
+
+        def order(item: tuple[str, object], lead: tuple[str, ...] = page.lead) -> tuple[int, str]:
+            return (lead.index(item[0]) if item[0] in lead else len(lead), item[0])
+
+        ordered = sorted(items, key=order)
+        table = "\n".join(f"   ~{PACKAGE}.{name}" for name, _ in ordered)
+        entries = "\n".join(_directive(name, obj) for name, obj in ordered)
+        pages[page.name] = (
+            f"{page.title}\n{'=' * len(page.title)}\n\n{page.intro}\n\n"
+            f".. autosummary::\n   :nosignatures:\n\n{table}\n\n{entries}"
+        )
+    toc = "\n".join(f"   {name}" for name in pages)
     pages["index"] = (
-        "# API reference\n\n"
-        "Everything `import huggorm` exports, read from the module itself. "
-        "Each class has an async form, `Async<Name>`, with the same methods as coroutines.\n\n"
-        "```{toctree}\n:maxdepth: 1\n\n" + "\n".join(toc) + "\n```\n"
+        "API reference\n=============\n\n"
+        "Everything ``import huggorm`` exports, read from the module itself. "
+        "Each class has an async form, ``Async<Name>``, with the same methods as coroutines.\n\n"
+        f".. toctree::\n   :maxdepth: 1\n\n{toc}\n"
     )
     return pages
 
@@ -274,7 +201,26 @@ def render() -> dict[str, str]:
 def generate() -> list[str]:
     """Write the pages and return their docnames."""
     OUTPUT.mkdir(exist_ok=True)
+    for stale in OUTPUT.glob("*.md"):
+        stale.unlink()
     pages = render()
     for name, text in pages.items():
-        (OUTPUT / f"{name}.md").write_text(text)
+        (OUTPUT / f"{name}.rst").write_text(text)
     return [f"api/{name}" for name in pages]
+
+
+def short_signature(
+    _app: Sphinx,
+    _what: str,
+    _name: str,
+    _obj: object,
+    _options: object,
+    signature: str | None,
+    return_annotation: str | None,
+) -> tuple[str | None, str | None]:
+    """Name each type as `huggorm` exports it, where its entry is, not by the binding module."""
+
+    def short(text: str | None) -> str | None:
+        return QUALIFIED.sub(f"{PACKAGE}.", text) if text else text
+
+    return short(signature), short(return_annotation)

@@ -1,7 +1,7 @@
 """Find a fixed-output hash in a Nix file, and replace it with the one Nix got.
 
-Needs the `fod` extra: tree-sitter and tree-sitter-nix. Nothing else in
-huggorm imports this module, so huggorm without the extra still loads.
+Needs the ``fod`` extra: tree-sitter and tree-sitter-nix. Nothing else in
+:mod:`huggorm` imports this module, so :mod:`huggorm` without the extra still loads.
 
 The mismatch comes from Nix's two-line diagnostic, because no structured
 API reports it. Every step refuses rather than guesses: two mismatches,
@@ -74,8 +74,8 @@ class FodHashMismatch:
 class FodHashLiteral:
     """One hash binding in a Nix file.
 
-    `value` is the hash it names: the text of a string literal, or the
-    constant a `lib.fakeHash`-style symbol stands for. The byte span covers
+    :attr:`value` is the hash it names: the text of a string literal, or the
+    constant a ``lib.fakeHash``-style symbol stands for. The byte span covers
     the whole value node, so a replacement is one splice for both shapes.
     """
 
@@ -87,7 +87,7 @@ class FodHashLiteral:
 
 
 def extract_fod_hash_mismatch(message: str) -> FodHashMismatch | None:
-    """The mismatch in `message`, only when it holds exactly one."""
+    """The mismatch in *message*, only when it holds exactly one."""
     matches = list(_FOD_MISMATCH.finditer(filter_ansi_escapes(message, filter_all=True)))
     if len(matches) != 1:
         return None
@@ -96,7 +96,7 @@ def extract_fod_hash_mismatch(message: str) -> FodHashMismatch | None:
 
 
 def extract_unique_fod_hash_mismatch(messages: Iterable[str]) -> FodHashMismatch | None:
-    """The one mismatch in `messages`; none when a derivation reports two."""
+    """The one mismatch in *messages*; none when a derivation reports two."""
     by_drv: dict[str | None, list[FodHashMismatch]] = {}
     for message in messages:
         mismatch = extract_fod_hash_mismatch(message)
@@ -112,7 +112,7 @@ def extract_unique_fod_hash_mismatch(messages: Iterable[str]) -> FodHashMismatch
 
 
 def find_fod_hash_literal(source: str, specified: str, *, derivation_name: str | None = None) -> FodHashLiteral:
-    """The one hash binding in `source` that produced the failed derivation."""
+    """The one hash binding in *source* that produced the failed derivation."""
     candidates = _fod_hash_literals(source.encode())
     exact = [candidate for candidate in candidates if candidate.value == specified]
     if len(exact) == 1:
@@ -133,7 +133,7 @@ def find_fod_hash_literal(source: str, specified: str, *, derivation_name: str |
 
 
 def replace_fod_hash(source: str, literal: FodHashLiteral, got: str) -> str:
-    """`source` with the value of `literal` replaced by the quoted `got`."""
+    """*source* with the value of *literal* replaced by the quoted *got*."""
     if '"' in got or "\n" in got:
         raise FodSourceUpdateError("the computed hash is not safe to insert into a Nix string literal")
     encoded = source.encode()
@@ -141,7 +141,7 @@ def replace_fod_hash(source: str, literal: FodHashLiteral, got: str) -> str:
 
 
 def derivation_name_from_path(drv_path: str | None) -> str | None:
-    """The derivation name in a `.drv` path, or none for any other string."""
+    """The derivation name in a ``.drv`` path, or none for any other string."""
     if drv_path is None:
         return None
     base_name = drv_path.rsplit("/", 1)[-1]
@@ -156,13 +156,13 @@ async def _is_fixed_output(derivation: AsyncDerivation) -> bool:
 
 
 async def _declared_hashes(derivation: AsyncDerivation) -> set[str]:
-    """The SRI hash of each fixed output of `derivation`, which a mismatch's `specified` names."""
+    """The SRI hash of each fixed output of *derivation*, which a mismatch's :attr:`FodHashMismatch.specified` names."""
     outputs = await derivation.outputs()
     return {output.ca().hash().sri() for output in outputs.values() if isinstance(output, DerivationOutputCAFixed)}
 
 
 async def evaluated_derivation_path(state: AsyncEvalState, value: AsyncValue) -> StorePath | None:
-    """The `.drv` of `value` when it is a derivation, and none otherwise."""
+    """The ``.drv`` of *value* when it is a derivation, and none otherwise."""
     await state.force(value)
     if await value.type_name() != "attrs" or not await value.has("type"):
         return None
@@ -178,14 +178,14 @@ async def evaluated_derivation_path(state: AsyncEvalState, value: AsyncValue) ->
 async def is_fixed_output_derivation_in_closure(
     store: AsyncStore, root: StorePath, candidate: StorePath, specified: str | None = None
 ) -> bool:
-    """Whether `candidate` is a fixed-output member of `root`'s closure.
+    """Whether *candidate* is a fixed-output member of *root*'s closure.
 
     Nix builds a resolved copy of a FOD under a new path: every FOD with
-    inputs when `ca-derivations` is on (`Derivation::shouldResolve`). So a
+    inputs when ``ca-derivations`` is on (``Derivation::shouldResolve``). So a
     name match counts too, when exactly one fixed-output member carries
-    that name. With `specified`, the hash the mismatch names, only a
+    that name. With *specified*, the hash the mismatch names, only a
     member that declares it counts: resolving rewrites the inputs and
-    keeps the hash, and `source` names every `fetchFromGitHub`
+    keeps the hash, and ``source`` names every ``fetchFromGitHub``
     (nixidae/nixidae#1796).
     """
     candidate_name = derivation_name_from_path(candidate.to_string())
@@ -215,9 +215,9 @@ async def is_fixed_output_derivation_in_closure(
 async def mismatch_is_target_fod(
     store: AsyncStore, state: AsyncEvalState, root: AsyncValue, mismatch: FodHashMismatch
 ) -> bool:
-    """Whether `mismatch` belongs to the evaluated target `root`.
+    """Whether *mismatch* belongs to the evaluated target *root*.
 
-    `builtins.fetchurl` names no derivation, so its mismatch is taken on
+    ``builtins.fetchurl`` names no derivation, so its mismatch is taken on
     the diagnostic alone. Any other must name a fixed-output derivation in
     the target's closure before a source file changes.
     """
@@ -284,7 +284,7 @@ def _hash_binding_value(node: Any, source: bytes) -> str | None:
 
 
 def _run_command_name(node: Any, source: bytes) -> tuple[str, Any] | None:
-    """The name and attribute set of a `runCommand NAME { ... }` call."""
+    """The name and attribute set of a ``runCommand NAME { ... }`` call."""
     if node.type != "apply_expression" or len(node.named_children) != _APPLY_EXPRESSION_ARITY:
         return None
     function, attrs = node.named_children
@@ -306,7 +306,7 @@ def _run_command_name(node: Any, source: bytes) -> tuple[str, Any] | None:
 
 
 def _run_command_hash_bindings(root: Any, source: bytes) -> dict[int, str]:
-    """Each `outputHash` binding of a `runCommand NAME { ... }`, by start byte."""
+    """Each ``outputHash`` binding of a ``runCommand NAME { ... }``, by start byte."""
     names: dict[int, str] = {}
     nodes: list[Any] = [root]
     while nodes:

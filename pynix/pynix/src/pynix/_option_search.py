@@ -1,20 +1,20 @@
 """What a query matches in one NixOS option, and in what order.
 
-`pynix/_package_search.py` answers the same question for a package, and this
-module is its twin. The pair exists so that `pynix search` can read both
+``pynix/_package_search.py`` answers the same question for a package, and this
+module is its twin. The pair exists so that ``pynix search`` can read both
 indexes and put the answers in one list.
 
-**This module imports no `prompt_toolkit`.** The ranking belonged to
-`pynix._impl.options_tui` until issue #257, which is the module that draws the
-screen and therefore carries 115 `prompt_toolkit` modules and 69 Markdown
+This module imports no :mod:`prompt_toolkit`. The ranking belonged to
+:mod:`pynix._impl.options_tui` until issue #257, which is the module that draws the
+screen and therefore carries 115 :mod:`prompt_toolkit` modules and 69 Markdown
 ones. A caller who prints a list pays for none of them, and a caller who
 merges two sources cannot import the screen at all.
 
 **Every component of the path is a key.** An option is named
-`services.openssh.enable`, and a person types `openssh`. Without the
+``services.openssh.enable``, and a person types ``openssh``. Without the
 components that query reaches the option through the word filter alone, which
-orders by the alphabet: measured over 14 752 real options, `openssh` put
-`services.openssh.allowSFTP` above `services.openssh.enable`.
+orders by the alphabet: measured over 14 752 real options, ``openssh`` put
+``services.openssh.allowSFTP`` above ``services.openssh.enable``.
 
 An option has no alias. A package answers to every binary it installs, and an
 option answers to its own name and nothing else.
@@ -46,15 +46,15 @@ def texts() -> Texts[OptionRecord]:
 
 
 #: The score that a placeholder match carries. It is the fixed one that every
-#: tier above `WORDS` uses, because the tier has already ordered the match.
+#: tier above :data:`WORDS` uses, because the tier has already ordered the match.
 _CERTAIN = 100.0
 
-#: The attribute that holds the values of every option. `options` declares an
-#: option and `config` reads it, and a reader types the one they read.
+#: The attribute that holds the values of every option. ``options`` declares an
+#: option and ``config`` reads it, and a reader types the one they read.
 CONFIG = "config"
 
-#: The shortest path that `config.` can lead: the word and one segment after
-#: it. A bare `config` names no option and must keep matching as a word.
+#: The shortest path that ``config.`` can lead: the word and one segment after
+#: it. A bare ``config`` names no option and must keep matching as a word.
 _CONFIG_AND_ONE_MORE = 2
 
 
@@ -69,19 +69,19 @@ def _placeholder_index(records: Sequence[OptionRecord]) -> list[tuple[list[str],
 
 
 def without_config(query: str) -> str | None:
-    """*query* without a leading ``config.``, or `None` when it has none.
+    """*query* without a leading ``config.``, or ``None`` when it has none.
 
-    **An option is declared under `options` and read under `config`, and a
-    reader types the one they read.** The index names the record
-    `systemd.services.<name>.name`, and the path that answers it is
-    `config.systemd.services.nix.name` -- that is what a REPL, a `nix eval`
+    An option is declared under ``options`` and read under ``config``, and a
+    reader types the one they read. The index names the record
+    ``systemd.services.<name>.name``, and the path that answers it is
+    ``config.systemd.services.nix.name`` -- that is what a REPL, a ``nix eval``
     and this project's own prose all write. Measured before this existed:
-    `config.systemd.services.nix` matched nothing at all, and
-    `config.systemd.services.nix.name` fell to the fuzzy tier where
-    `services.nginx.enable` came within one point of winning.
+    ``config.systemd.services.nix`` matched nothing at all, and
+    ``config.systemd.services.nix.name`` fell to the fuzzy tier where
+    ``services.nginx.enable`` came within one point of winning.
 
     The raw query still ranks as well, and the better of the two answers
-    wins, so a target that really does declare a top-level `config` option
+    wins, so a target that really does declare a top-level ``config`` option
     keeps it.
     """
     segments = split_path(query)
@@ -113,7 +113,7 @@ def _instances(
 
 
 def instance_of(record: OptionRecord, query: str) -> Instance | None:
-    """What *query* binds the placeholders of *record* to, or `None`.
+    """What *query* binds the placeholders of *record* to, or ``None``.
 
     The interface calls this for the one option a reader selected, so that it
     can name the concrete path. Issue #266 reads the value at that path.

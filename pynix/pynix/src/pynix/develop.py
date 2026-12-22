@@ -19,8 +19,8 @@ Nix's ``--command``/``-c`` also works, hidden: agents type it from habit
 (nixidae/nixidae#1320 has the rule for such spellings).
 
 **The tail is an ordinary positional now.** clypi kept it on the *class* and
-offered no public way to clear it, so `pynix._impl.develop.take_unparsed`
-reached into `clypi._cli.main.CLYPI_UNPARSED` to reset it between two parses in
+offered no public way to clear it, so :func:`pynix._impl.develop.take_unparsed`
+reached into :data:`clypi._cli.main.CLYPI_UNPARSED` to reset it between two parses in
 one process. Issue #214 deleted both.
 """
 

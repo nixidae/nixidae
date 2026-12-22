@@ -82,7 +82,7 @@ Pynix = group(
 
 
 def root_parser() -> argparse.ArgumentParser:
-    """The parser of `pynix`, with the flags that only the root takes.
+    """The parser of ``pynix``, with the flags that only the root takes.
 
     The dests are not field names, so no command receives them.
     """
@@ -119,7 +119,7 @@ def _command_of(parser: argparse.ArgumentParser, namespace: argparse.Namespace) 
 def parse(argv: Sequence[str]) -> Command:
     """The command that *argv* names, built and ready to run.
 
-    What `main` does, without running anything. A test drives the real parser
+    What :func:`main` does, without running anything. A test drives the real parser
     through this rather than a double, so a change to a declaration is a change
     the test sees.
     """

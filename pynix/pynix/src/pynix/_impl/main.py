@@ -48,32 +48,32 @@ def run(body: Callable[[], Coroutine[object, object, None]]) -> None:
 
     One call, so that the choice of an async backend is written down once.
     clypi owned this call and started asyncio; anyio is what the rest of this
-    repository uses, and nixidae's `CLAUDE.md` says why.
+    repository uses, and nixidae's ``CLAUDE.md`` says why.
 
-    **The `except` is new, and clypi never had it.** clypi wrapped every
-    `run()` in `except get_config().nice_errors`, and that setting defaults to
-    `(ClypiException, ClypiExceptionGroup)` -- so a failure of Nix was
-    re-raised, reached the handler that `prepare` installs, and
-    `rich.traceback(show_locals=True)` printed a panel of internal objects with
-    the escape sequences of Nix inside them. Measured on `pynix build --file
-    <dir>#<attr>` against an attribute that is not a derivation: 20 lines of
-    `EvalError(...)` repr where one line of "selected value is not a
-    derivation" belongs. `error_exit` is what the rest of this CLI already uses
+    The ``except`` is new, and clypi never had it. clypi wrapped every
+    :func:`run` in ``except get_config().nice_errors``, and that setting defaults to
+    ``(ClypiException, ClypiExceptionGroup)`` -- so a failure of Nix was
+    re-raised, reached the handler that :func:`prepare` installs, and
+    ``rich.traceback(show_locals=True)`` printed a panel of internal objects with
+    the escape sequences of Nix inside them. Measured on ``pynix build --file
+    <dir>#<attr>`` against an attribute that is not a derivation: 20 lines of
+    ``EvalError(...)`` repr where one line of "selected value is not a
+    derivation" belongs. :func:`error_exit` is what the rest of this CLI already uses
     for exactly that, and its docstring holds the measurement about the escape
     sequences.
 
-    `NixError` and nothing wider. A `TypeError` in this repository is a defect,
+    :exc:`NixError` and nothing wider. A :exc:`TypeError` in this repository is a defect,
     and a defect deserves the traceback.
 
     **The message of Nix, in the words of Nix, with no prefix of our own.**
-    A reader saw three markers for one failure: `error_exit` wrote `Error:`,
-    `NixError` wrote the class as `[EvalError]`, and Nix writes `error:`
-    inside the message. This function prints `exc.colored`, which is the line
-    the `nix` CLI prints for the same failure, so a reader who knows Nix reads
+    A reader saw three markers for one failure: :func:`error_exit` wrote ``Error:``,
+    :exc:`NixError` wrote the class as ``[EvalError]``, and Nix writes ``error:``
+    inside the message. This function prints :attr:`exc.colored`, which is the line
+    the ``nix`` CLI prints for the same failure, so a reader who knows Nix reads
     it unchanged.
 
-    A failure of pynix itself still goes through `error_exit` and still says
-    `Error:`, because that one is not a failure of Nix.
+    A failure of pynix itself still goes through :func:`error_exit` and still says
+    ``Error:``, because that one is not a failure of Nix.
     """
     try:
         anyio.run(body)

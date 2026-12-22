@@ -1,12 +1,12 @@
 """setuptools, which needs the generator only when it has to emit.
 
-A static `requires` cannot say that. With HUGGORM_BINDINGS_EMITTED set,
+A static ``requires`` cannot say that. With HUGGORM_BINDINGS_EMITTED set,
 setup.py compiles a tree the generator already wrote, and imports
 nothing from it.
 
 The hooks do not call setuptools' own: those run setup.py to collect
-`setup_requires`, and setup.py imports the generator before it can say
-it needs it. setup.py declares no `setup_requires`.
+``setup_requires``, and setup.py imports the generator before it can say
+it needs it. setup.py declares no ``setup_requires``.
 """
 
 import os

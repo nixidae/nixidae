@@ -19,7 +19,7 @@ class Pack(ConfiguredCommand):
 
 
 class DumpPath(Pack):
-    """Serialise a path to stdout in NAR format (deprecated alias for `nar pack`)"""
+    """Serialise a path to stdout in NAR format (deprecated alias for ``nar pack``)"""
 
     @override
     async def run(self) -> None:

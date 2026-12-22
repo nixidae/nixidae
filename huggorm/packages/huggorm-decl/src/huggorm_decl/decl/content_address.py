@@ -1,19 +1,19 @@
 """
-nix::ContentAddress: `nix/store/content-address.hh`.
+nix::ContentAddress: ``nix/store/content-address.hh``.
 
-A MESSAGE rather than a string, for the reason `decl/hash.py` gives.
-`fixed:r:sha256:1abc...` is one rendering of two facts - how the bytes
+A MESSAGE rather than a string, for the reason ``decl/hash.py`` gives.
+``fixed:r:sha256:1abc...`` is one rendering of two facts - how the bytes
 were serialised, and what that serialisation hashed to - and a caller
 who wants either should not be splitting a string on colons to get it.
 
 Nesting, and that is the point of doing this at all. The hash inside
-is a `Hash`, which is itself two facts; a wire that carried the
+is a :class:`Hash`, which is itself two facts; a wire that carried the
 rendered string carried three facts glued together and made every
 reader take them apart again.
 
-The words of `ContentAddressMethod` are in `decl/words.py`, with the
-other vocabularies. `nix::ContentAddressMethod` is behind them and
-the declaration says so, which is what lets `method` read a member
+The words of :class:`ContentAddressMethod` are in ``decl/words.py``, with the
+other vocabularies. ``nix::ContentAddressMethod`` is behind them and
+the declaration says so, which is what lets :meth:`method` read a member
 instead of converting - but a StrEnum compiles to nothing, so it has
 no extension of its own to live in.
 """
@@ -65,14 +65,14 @@ class ContentAddress:
 
     @reads("method")
     def method(self) -> ContentAddressMethod:
-        """How the bytes were serialised before hashing - `nar` for a
-        directory, `flat` for a single file's contents."""
+        """How the bytes were serialised before hashing - ``nar`` for a
+        directory, ``flat`` for a single file's contents."""
 
     @reads("hash")
     def hash(self) -> Hash:
         """The hash of that serialisation.
 
-        A `Hash`, so its algorithm is a field rather than a prefix on
+        A :class:`Hash`, so its algorithm is a field rather than a prefix on
         a string. This is the nesting the message shape buys."""
 
     # --- the rendering, which is derived from both fields above ------
@@ -80,20 +80,20 @@ class ContentAddress:
     @local
     @instant
     def render(self) -> Str:
-        """`fixed:r:sha256:<hash>`, or `text:sha256:<hash>`.
+        """``fixed:r:sha256:<hash>``, or ``text:sha256:<hash>``.
 
-        What `nix path-info --json` prints, and what a caller compares
+        What ``nix path-info --json`` prints, and what a caller compares
         against a string they were given."""
 
 
 @needs(Local("nix/store/content-address.hh"))
 @threading("pool")
 def parse_content_address(text: StrView) -> ContentAddress:
-    """Read `text` as `ContentAddress::parse` does: the inverse of
-    `ContentAddress.render`.
+    """Read *text* as ``ContentAddress::parse`` does: the inverse of
+    :meth:`ContentAddress.render`.
 
-    `text:<algo>:<hash>`, or `fixed:` with `r:` or `git:` before the
+    ``text:<algo>:<hash>``, or ``fixed:`` with ``r:`` or ``git:`` before the
     algorithm. The hash is Base16, Nix32 or Base64, and carries no
-    prefix of its own. `git:` needs `git-hashing`, and `blake3` needs
-    `blake3-hashes`. Raises `UsageError` in Nix's words otherwise."""
+    prefix of its own. ``git:`` needs ``git-hashing``, and ``blake3`` needs
+    ``blake3-hashes``. Raises ``UsageError`` in Nix's words otherwise."""
     Cxx("return nix::ContentAddress::parse(text);")

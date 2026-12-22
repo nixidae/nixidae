@@ -364,7 +364,7 @@ class _ReplCompleter(Completer):
 
 @dataclass(frozen=True, slots=True)
 class _ValueDoc:
-    """What `EvalState::getDoc` says of a value."""
+    """What ``EvalState::getDoc`` says of a value."""
 
     name: str | None
     args: tuple[str, ...]
@@ -381,10 +381,10 @@ class _AttrDoc:
 
 
 class _LogForwarder:
-    """Print what the evaluator logs, at a level that `:verbosity` moves.
+    """Print what the evaluator logs, at a level that ``:verbosity`` moves.
 
     A level reaches Nix when a subscription opens, so a new level reopens the
-    forwarding. One task owns it: a cancel scope that `:verbosity` entered
+    forwarding. One task owns it: a cancel scope that ``:verbosity`` entered
     would otherwise close in a different scope than the one that opened it.
     """
 
@@ -432,7 +432,7 @@ async def _forwarding(session: AsyncSession, state: AsyncEvalState) -> AsyncGene
 
 
 class _ReplEngine:
-    """One `nix repl` scope on a huggorm evaluator, as the commands read it."""
+    """One ``nix repl`` scope on a huggorm evaluator, as the commands read it."""
 
     line_editors = _LINE_EDITORS
 
@@ -463,7 +463,7 @@ class _ReplEngine:
         return await _evaluate.load_repl_target(target, self._state, self._repl, self._auto_args)
 
     async def eval_flake(self, ref: str) -> AsyncValue:
-        """The value of `callFlake`, as `:load-flake` adds it: the outputs and the metadata."""
+        """The value of ``callFlake``, as ``:load-flake`` adds it: the outputs and the metadata."""
         locked = await self._state.lock_flake(huggorm.parse_flake_ref(ref))
         try:
             return await self._state.call_flake(locked)

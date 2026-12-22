@@ -16,14 +16,14 @@ reading it means a dependency that nothing else here needs. This walk answers
 Measured on nixpkgs unstable: 24 571 packages, 17.6 s, 2.08 GB at peak, and
 16 069 of them name a ``meta.mainProgram``.
 
-**``mainProgram`` is one binary, and a package gives many.** So this walk does
+``mainProgram`` is one binary, and a package gives many. So this walk does
 not answer "which package gives me ``ssh-keygen``". ``programs.sqlite``, which
 Hydra ships inside ``nixexprs.tar.xz``, holds 161 511 rows of binary to
 package and does answer it. Issue #256 adds that source beside this one; the
 two join on the package name.
 
-**The walk enters a set that carries ``recurseForDerivations = true``, at any
-depth, and no other set.** That is the rule ``nix search`` follows under a
+The walk enters a set that carries ``recurseForDerivations = true``, at any
+depth, and no other set. That is the rule ``nix search`` follows under a
 flake's ``legacyPackages`` (``search.cc:177``), and it finds the same 113 630
 records on nixpkgs. ``pkgsCross``, ``pkgsStatic`` and ``python3Packages`` carry
 no marker, so neither walk enters them. Nix keeps a ``--file`` target at the
@@ -58,7 +58,7 @@ logger = structlog.get_logger("pynix.packages")
 
 #: Names per group of sets. A set larger than this is a group of its own.
 #: The peak follows the largest group, and each group costs one evaluation of
-#: the target: `haskellPackages` alone holds 19 446 names.
+#: the target: ``haskellPackages`` alone holds 19 446 names.
 _GROUP_NAMES = 10_000
 
 #: How the walk makes a fresh package set for a group: the target evaluated
@@ -75,7 +75,7 @@ class _Set:
 
 
 def _groups(sets: Sequence[_Set]) -> list[list[str]]:
-    """*sets* in groups of about `_GROUP_NAMES` names, in their own order."""
+    """*sets* in groups of about :data:`_GROUP_NAMES` names, in their own order."""
     groups: list[list[str]] = []
     names = 0
     for found in sets:
@@ -97,19 +97,19 @@ class PackageRecord:
     that the caller can see, and only those.
     """
 
-    #: The attribute path under the top level, dotted: `ripgrep`, or
-    #: `python314Packages.requests` for a package in a set the walk enters.
+    #: The attribute path under the top level, dotted: ``ripgrep``, or
+    #: ``python314Packages.requests`` for a package in a set the walk enters.
     attr: str
-    #: `meta.pname`, or the name when the package states no `pname`.
+    #: ``meta.pname``, or the name when the package states no ``pname``.
     pname: str
     #: The version, or an empty string when the package states none.
     version: str
-    #: `meta.description`, or `None`.
+    #: ``meta.description``, or ``None``.
     description: str | None
-    #: `meta.mainProgram`: the one binary the package means the caller to run.
-    #: `None` for the 8 502 of 24 571 packages that name none.
+    #: ``meta.mainProgram``: the one binary the package means the caller to run.
+    #: ``None`` for the 8 502 of 24 571 packages that name none.
     main_program: str | None
-    #: `meta.broken`.
+    #: ``meta.broken``.
     broken: bool
     #: Whether the licence is unfree, or the package is otherwise unavailable.
     unfree: bool
@@ -124,15 +124,15 @@ async def fetch_package_list(
 ) -> list[PackageRecord]:
     """Extract every package of *pkgs_value*, in the sets it marks too.
 
-    *lib_value* must be a nixpkgs `lib`, and ordinarily the one that
+    *lib_value* must be a nixpkgs ``lib``, and ordinarily the one that
     *pkgs_value* itself carries. *rebuild* makes a fresh package set for each
     group of sets; without it, every group reads *pkgs_value*.
 
     Each walk runs inside the evaluator and returns one list, so this costs a
     few round trips per group whatever the size of nixpkgs. When an attribute
-    raises an error that `tryEval` does not catch, the walk reads each
-    attribute from here and skips that one, where `nix search` skips it only
-    in a flake's `legacyPackages` (`search.cc:183`).
+    raises an error that ``tryEval`` does not catch, the walk reads each
+    attribute from here and skips that one, where ``nix search`` skips it only
+    in a flake's ``legacyPackages`` (``search.cc:183``).
     """
     collector = await call(await helper(state, "packages"), lib_value)
     entry_at = await collector.get("entryAt")
@@ -216,10 +216,10 @@ def _parse_set(value: object) -> _Set:
 def _record_fields(record: PackageRecord) -> dict[str, object]:
     """One record, in the shape the walk itself produces.
 
-    **Not `dataclasses.asdict`.** That writes the field names of the class, and
-    `_parse_record` reads the names the Nix expression uses: `mainProgram`
-    against `main_program`. The two disagreed, so every cached package lost its
-    main program and `rg` stopped finding `ripgrep` from a warm cache. Writing
+    Not :func:`dataclasses.asdict`. That writes the field names of the class, and
+    :func:`_parse_record` reads the names the Nix expression uses: ``mainProgram``
+    against :attr:`PackageRecord.main_program`. The two disagreed, so every cached package lost its
+    main program and ``rg`` stopped finding ``ripgrep`` from a warm cache. Writing
     the walk's own shape keeps one parser for both paths, which is the only
     thing that makes them agree by construction.
     """
@@ -250,8 +250,8 @@ def _parse_record(entry: Mapping[str, object]) -> PackageRecord:
     )
 
 
-#: Bump this when `PackageRecord` gains or loses a field, or the walk reads
-#: other packages. A cache written by an older `pynix` is then ignored rather
+#: Bump this when :class:`PackageRecord` gains or loses a field, or the walk reads
+#: other packages. A cache written by an older :mod:`pynix` is then ignored rather
 #: than read into the wrong shape or answered with the old set.
 _CACHE_VERSION = 2
 
@@ -259,11 +259,11 @@ _CACHE_VERSION = 2
 def cache_path(identity: str) -> Path:
     """Where the walk of the nixpkgs named by *identity* is kept.
 
-    **The identity is a store path, so the cache needs no expiry.** `pkgs.path`
+    **The identity is a store path, so the cache needs no expiry.** ``pkgs.path``
     is the source of nixpkgs in the store, and a store path is the hash of what
     is under it. Evaluation is pure, so the same path gives the same walk for
     ever: a hit is exactly right, and a different pin simply has a different
-    file. `search` keys its own cache by the target it was given, and has to
+    file. ``search`` keys its own cache by the target it was given, and has to
     trust that; this one cannot be stale.
     """
     cache_home = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache"))
@@ -273,7 +273,7 @@ def cache_path(identity: str) -> Path:
 
 
 def _cached_entries(path: Path) -> list[object] | None:
-    """The package entries in the cache at *path*, or `None` for anything else.
+    """The package entries in the cache at *path*, or ``None`` for anything else.
 
     A cache is a convenience, so a file that is missing, truncated or written
     by another version is not an error: the caller walks nixpkgs again.
@@ -294,9 +294,9 @@ def _cached_entries(path: Path) -> list[object] | None:
 
 
 def load_cache(path: Path) -> list[PackageRecord] | None:
-    """Read a cached walk, or `None` when there is none this version can read.
+    """Read a cached walk, or ``None`` when there is none this version can read.
 
-    The entries go through `_parse_record`, the same function the walk itself
+    The entries go through :func:`_parse_record`, the same function the walk itself
     uses, so a cache and a fresh walk cannot disagree about the shape.
     """
     entries = _cached_entries(path)
@@ -314,7 +314,7 @@ def save_cache(path: Path, identity: str, records: Sequence[PackageRecord]) -> N
     """Write the walk to *path*, whole or not at all.
 
     The write goes to a neighbouring file and is then renamed, because two
-    `pynix` processes can index at once and a reader must never see half a
+    :mod:`pynix` processes can index at once and a reader must never see half a
     file. A rename within one directory is atomic.
     """
     payload = {
@@ -336,14 +336,14 @@ _DIGEST_LENGTH = 16
 async def package_identity(state: AsyncEvalState, pkgs_value: AsyncValue) -> str:
     """What names the walk of *pkgs_value*: its source, and what shapes it.
 
-    `pkgs.path` is what nixpkgs calls its own source, and a store path is the
+    ``pkgs.path`` is what nixpkgs calls its own source, and a store path is the
     hash of what is under it. That alone was the key until issue #260, and two
-    package sets built from one source shared it: `import <nixpkgs> { }` and
-    `import <nixpkgs> { config.allowUnfree = true; }` have the same `path`, so
+    package sets built from one source shared it: ``import <nixpkgs> { }`` and
+    ``import <nixpkgs> { config.allowUnfree = true; }`` have the same ``path``, so
     the second read the walk of the first.
 
-    `nix/identity.nix` says what else joins the key, and why it cannot simply
-    be `pkgs.config`. Measured on real nixpkgs, 27 918 attributes: the facts
+    ``nix/identity.nix`` says what else joins the key, and why it cannot simply
+    be ``pkgs.config``. Measured on real nixpkgs, 27 918 attributes: the facts
     cost 0.043 s against a walk of 15 s.
     """
     await state.force(pkgs_value)

@@ -1,15 +1,15 @@
 """
-nix::Hash, and everything about it: `nix/util/hash.hh`.
+nix::Hash, and everything about it: ``nix/util/hash.hh``.
 
-A MESSAGE rather than a string. `sha256:1abc...` is one rendering of
+A MESSAGE rather than a string. ``sha256:1abc...`` is one rendering of
 two facts - which algorithm, and which digest - and a wire that
 carries the rendering makes every reader parse it back to learn
 either. So the two facts cross, and the rendering stays available as
 what it is: a way to print one.
 
-The words of `HashAlgorithm` are in `decl/words.py`, with the other
-vocabularies. `nix::HashAlgorithm` is behind them and the declaration
-says so, which is what lets `algorithm` read a member instead of
+The words of :class:`HashAlgorithm` are in ``decl/words.py``, with the other
+vocabularies. ``nix::HashAlgorithm`` is behind them and the declaration
+says so, which is what lets :meth:`algorithm` read a member instead of
 converting - but a StrEnum compiles to nothing, so it has no
 extension of its own to live in.
 """
@@ -56,7 +56,7 @@ class Hash:
     """A digest, and the algorithm that produced it.
 
     Both halves, because neither is the whole answer: a digest without
-    its algorithm cannot be checked, and `nix::Hash` carries the pair
+    its algorithm cannot be checked, and ``nix::Hash`` carries the pair
     for exactly that reason.
 
     Constructible from its parts, which is what a caller has when they
@@ -83,7 +83,7 @@ class Hash:
 
     @reads("algo")
     def algorithm(self) -> HashAlgorithm:
-        """Which digest this is - `sha256` for almost everything."""
+        """Which digest this is - ``sha256`` for almost everything."""
 
     def digest(self) -> Bytes:
         """The raw digest. Not a rendering of it.
@@ -109,8 +109,8 @@ class Hash:
     @local
     @instant
     def to_string(self) -> Str:
-        """`sha256:<base32>` - what `nix path-info` prints, and what
-        a .narinfo carries.
+        """``sha256:<base32>`` - what ``nix path-info`` prints, and what
+        a ``.narinfo`` carries.
 
         The algorithm travels with the digest, so a reader is never
         told separately which one it is."""
@@ -123,8 +123,8 @@ class Hash:
     def base16(self) -> Str:
         """The digest as lowercase hex, with no algorithm in front.
 
-        What a `.drv` carries and what `nix hash` prints with
-        `--base16`. Bare, because the algorithm is a field of this
+        What a ``.drv`` carries and what ``nix hash`` prints with
+        ``--base16``. Bare, because the algorithm is a field of this
         message and repeating it inside a rendering is the coupling
         this type exists to undo."""
         Cxx("""
@@ -134,7 +134,7 @@ class Hash:
     @local
     @instant
     def sri(self) -> Str:
-        """`sha256-<base64>`, the Subresource Integrity spelling.
+        """``sha256-<base64>``, the Subresource Integrity spelling.
 
         What a flake lock file and a fetcher argument use."""
         Cxx("""
@@ -144,7 +144,7 @@ class Hash:
     @local
     @instant
     def render(self, format: HashFormat) -> Str:
-        """The digest in `format`, as `nix hash` prints it: the
+        """The digest in *format*, as ``nix hash`` prints it: the
         algorithm in front for SRI only."""
         Cxx("""
             return self.to_string(format, format == nix::HashFormat::SRI);
@@ -154,11 +154,11 @@ class Hash:
 @needs(Local("nix/util/hash.hh"))
 @threading("pool")
 def parse_hash(text: Str, algorithm: Opt[HashAlgorithm] = None) -> Hash:
-    """Parse a hash in any form Nix prints one, as `Hash::parseAny` does.
+    """Parse a hash in any form Nix prints one, as ``Hash::parseAny`` does.
 
-    SRI (`sha256-<base64>`), a prefixed one (`sha256:<digest>`), or a
+    SRI (``sha256-<base64>``), a prefixed one (``sha256:<digest>``), or a
     bare digest in base16, Nix32 or base64. A bare digest is read as
-    `algorithm`, and refused without one. A hash whose own prefix
+    *algorithm*, and refused without one. A hash whose own prefix
     names another algorithm is refused with Nix's message."""
     Cxx("return nix::Hash::parseAny(text, algorithm);")
 
@@ -166,8 +166,8 @@ def parse_hash(text: Str, algorithm: Opt[HashAlgorithm] = None) -> Hash:
 @needs(Local("nix/util/hash.hh"))
 @threading("pool")
 def parse_hash_format(text: Str, algorithm: Opt[HashAlgorithm] = None) -> HashFormat:
-    """The format `text` is written in. `parse_hash` reads it, and
-    raises the same errors. `nix hash convert --from` compares it."""
+    """The format *text* is written in. :func:`parse_hash` reads it, and
+    raises the same errors. ``nix hash convert --from`` compares it."""
     Cxx("""
         return std::string{
             nix::printHashFormat(nix::Hash::parseAnyReturningFormat(text, algorithm).second)};
@@ -183,11 +183,11 @@ def parse_hash_format(text: Str, algorithm: Opt[HashAlgorithm] = None) -> HashFo
 @threading("pool")
 @blocks
 def hash_path(path: Path, method: FileIngestionMethod, algorithm: HashAlgorithm) -> Hash:
-    """The hash of the file system object at `path`, as `nix hash
-    path --mode` computes it.
+    """The hash of the file system object at *path*, as ``nix hash
+    path --mode`` computes it.
 
-    `flat` reads the file and follows a symlink, so a FIFO works, as
-    `nix hash file` does. `nar` and `git` serialise the object without
+    ``flat`` reads the file and follows a symlink, so a FIFO works, as
+    ``nix hash file`` does. ``nar`` and ``git`` serialise the object without
     following a symlink."""
     Cxx("""
         if (method == nix::FileIngestionMethod::Flat) {

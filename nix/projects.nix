@@ -22,7 +22,7 @@
         {
           name = "pynixd";
           tagline = "A Nix daemon in Python.";
-          blurb = "Speaks the daemon protocol between Nix clients and remote builders: deduplicates builds, caches path queries and schedules work across backends.";
+          blurb = "Its own store, sandbox and garbage collector, a build scheduler across machines, and plugins for derivations.";
         }
         {
           name = "pydd";

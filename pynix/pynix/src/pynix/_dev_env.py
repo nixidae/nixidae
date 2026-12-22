@@ -28,8 +28,8 @@ from typing import Any, Literal, cast
 GET_ENV_SH: Path = Path(str(importlib.resources.files("huggorm_bindings") / "get-env.sh"))
 
 #: Variables that the shell must keep from the caller rather than take from the
-#: build. ``develop.cc:315``, unchanged: `HOME` and `TERM` make a shell usable,
-#: and `NIX_BUILD_TOP` and the temp variables are set again further down.
+#: build. ``develop.cc:315``, unchanged: ``HOME`` and ``TERM`` make a shell usable,
+#: and ``NIX_BUILD_TOP`` and the temp variables are set again further down.
 IGNORED_VARIABLES: frozenset[str] = frozenset(
     {
         "BASHOPTS",
@@ -53,8 +53,8 @@ IGNORED_VARIABLES: frozenset[str] = frozenset(
 
 #: Colon-separated variables that are prepended to the caller's, rather than
 #: replacing them. ``develop.cc:356`` asks that this list stay short: every
-#: entry is a hole in the purity of the environment. `PATH` is what makes the
-#: shell able to run anything at all, and `XDG_DATA_DIRS` is what makes
+#: entry is a hole in the purity of the environment. ``PATH`` is what makes the
+#: shell able to run anything at all, and ``XDG_DATA_DIRS`` is what makes
 #: completion load.
 _PREPENDED_VARIABLES = ("PATH", "XDG_DATA_DIRS")
 

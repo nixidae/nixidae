@@ -1,15 +1,15 @@
 """
 EXPERIMENTAL: the server calling objects a client keeps (nixidae/nixidae#738).
 
-A class marked `@calls_back` crosses from a client as the client's id
+A class marked ``@calls_back`` crosses from a client as the client's id
 for its object. The server holds a PROXY in its place: an object whose
-`@virtual` methods are coroutines that send a CALL frame and await
-the client's RESULT or FAULT. It is an `Async<X>` object like any async
-program's, so the runtime's `adapt` gives it to Nix the same way, and a
+``@virtual`` methods are coroutines that send a ``CALL`` frame and await
+the client's ``RESULT`` or ``FAULT``. It is an ``Async<X>`` object like any async
+program's, so the runtime's :func:`adapt` gives it to Nix the same way, and a
 hook may call back into the state that reads it (nixidae/nixidae#740).
 
-Off unless the server runs with `--experimental-callbacks` and the
-client connects with `experimental_callbacks=True`. Accepted, by
+Off unless the server runs with ``--experimental-callbacks`` and the
+client connects with ``experimental_callbacks=True``. Accepted, by
 decision: a slow or gone client stalls the call that reads it, and a
 state that holds one client's objects is in practice tied to that
 client.
@@ -43,7 +43,7 @@ class Callbacks:
         self._proxies: dict[int, Any] = {}
 
     def obj(self, cls: str, client_id: int) -> Any:
-        """The proxy for the client's object `client_id`, made once."""
+        """The proxy for the client's object *client_id*, made once."""
         proxy = self._proxies.get(client_id)
         if proxy is None:
             proxy = self._proxies[client_id] = _proxy_class(cls)(self, client_id)
@@ -62,7 +62,7 @@ class Callbacks:
 
 @functools.cache
 def _proxy_class(cls: str) -> type:
-    """A class with one coroutine per `@virtual` of `cls`, each a
+    """A class with one coroutine per ``@virtual`` of *cls*, each a
     callback to the client."""
 
     def __init__(self: Any, callbacks: Callbacks, client_id: int) -> None:

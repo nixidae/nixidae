@@ -1,10 +1,10 @@
-"""`pynix`, the program: lazy imports first, then pynix.
+"""``pynix``, the program: lazy imports first, then pynix.
 
-Outside the `pynix` package, because Python runs `pynix/__init__.py` before any
+Outside the :mod:`pynix` package, because Python runs ``pynix/__init__.py`` before any
 module in it, and that file imports the whole CLI. Installed in
-`pynix/__init__.py`, the hook made every later import of a program that uses
-pynix as a library lazy too: solid-kubernetes' CLI imports `pynix.fod`, and
-OpenTelemetry's `_pb2` modules, which import their dependencies only to
+``pynix/__init__.py``, the hook made every later import of a program that uses
+pynix as a library lazy too: solid-kubernetes' CLI imports :mod:`pynix.fod`, and
+OpenTelemetry's ``_pb2`` modules, which import their dependencies only to
 register them, failed there (nixidae/nixidae#1714).
 """
 

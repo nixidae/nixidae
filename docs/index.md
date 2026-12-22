@@ -10,5 +10,6 @@ its own documentation.
 :caption: The repository
 
 placement
+docstrings
 architecture/nix/README
 ```

@@ -1,30 +1,30 @@
 """A SET of declarations, read once.
 
-`read.py` answers about ONE file. Every emitter wants the whole set,
-so every emitter grew the same three lines:
+``read.py`` answers about ONE file. Every emitter wants the whole set,
+so every emitter grew the same three lines::
 
     for name in NANOBIND:
         mod = read(str(DECLARATIONS / name))
         ...
 
-Five functions in `cppgen/generate.py` opened that way, and each then
+Five functions in ``cppgen/generate.py`` opened that way, and each then
 re-derived what it needed. That is a loop repeated, not a fact
 derived, and it costs three things.
 
-It costs correctness of scope. `Module.known` answers "what can THIS
+It costs correctness of scope. :attr:`Module.known` answers "what can THIS
 file name", which is the right question for emitting one translation
 unit and the wrong one for any question about the set - such as
 "which declared class is handed back by some other declaration".
 Every caller that wanted the wider answer built its own.
 
-It costs work. `read()` follows a declaration's imports and reads
-each one, so `words.py` is read again for every declaration that
+It costs work. :func:`read` follows a declaration's imports and reads
+each one, so ``words.py`` is read again for every declaration that
 names a vocabulary. Nine declarations, read five times over, with
 their imports re-read inside each - for a set that never changes
 during a build.
 
 And it costs the reader. A person looking for "which declarations
-exist" found a `for` loop, five times, and had to check that all five
+exist" found a ``for`` loop, five times, and had to check that all five
 looped over the same list.
 
 So this is the missing type rather than a convenience. A Corpus is
@@ -34,7 +34,7 @@ questions an emitter asks about the whole of it.
 It lives here, with the language, because "a set of declarations" is
 a fact about the language rather than about any one output. WHICH
 documents make up the set is a different fact, and that one stays
-with the documents: `huggorm_decl` builds the instance from its own
+with the documents: :mod:`huggorm_decl` builds the instance from its own
 lists.
 """
 
@@ -93,7 +93,7 @@ class Corpus:
     def module(self, name: str) -> Module:
         """One declaration, read.
 
-        Cached. `read()` imports the file and follows its imports, so
+        Cached. :func:`read` imports the file and follows its imports, so
         it is the expensive call in the build, and the answer cannot
         change while a build runs."""
         if name not in self._read:
@@ -103,10 +103,10 @@ class Corpus:
     def tree(self, name: str) -> ast.Module:
         """One declaration's syntax tree.
 
-        Some emitters read the tree directly rather than the `Module`
-        - `pyerrors` walks the exception hierarchy and `pyenum` wants
+        Some emitters read the tree directly rather than the :class:`Module`
+        \\- :mod:`pyerrors` walks the exception hierarchy and :mod:`pyenum` wants
         a docstring's exact text. They parsed it themselves, which
-        meant `errors.py` was parsed twice in one function."""
+        meant ``errors.py`` was parsed twice in one function."""
         if name not in self._parsed:
             self._parsed[name] = ast.parse(self.path(name).read_text())
         return self._parsed[name]
@@ -114,13 +114,13 @@ class Corpus:
     def resolved(self, name: str) -> ast.Module:
         """One declaration's tree, with its version branches chosen.
 
-        What `tree` gives, minus the arm this build does not have.
-        Both are here because they answer different questions: `tree`
+        What :meth:`tree` gives, minus the arm this build does not have.
+        Both are here because they answer different questions: :meth:`tree`
         is the document as written, which is what a docstring's exact
         text and a marker scan want, and this is the document as this
         build reads it.
 
-        For an emitter whose OUTPUT is the tree. `pyerrors` copies an
+        For an emitter whose OUTPUT is the tree. :mod:`pyerrors` copies an
         exception declaration through, so a branch it does not resolve
         reaches the emitted module unresolved (nixidae/nixidae#610)."""
         if name not in self._chosen:
@@ -169,16 +169,16 @@ class Corpus:
     def module_names(self) -> tuple[str, ...]:
         """The compiled module each declaration owns, by module name.
 
-        The stem, not the file name: `path.py` owns `path`. The build
+        The stem, not the file name: ``path.py`` owns :mod:`path`. The build
         loops over these to know what to emit and what to compile,
-        and `setup.py` reads the same list."""
+        and ``setup.py`` reads the same list."""
         return tuple(m.name for m in self.modules)
 
     @property
     def vocabularies(self) -> tuple[str, ...]:
         """The file name of each vocabulary declaration.
 
-        Names, like `nanobind`, rather than `Module`s like `modules`.
+        Names, like :attr:`nanobind`, rather than :class:`Module`\\ s like :attr:`modules`.
         The emitter that writes one wants the tree as well as the
         module, and both are keyed by name."""
         return self._vocabularies
@@ -187,8 +187,8 @@ class Corpus:
     def errors(self) -> str:
         """The exception declaration's file name, or "" if there is none.
 
-        A name rather than a `Module`, like `vocabularies`: the module
-        transform wants the tree as well as the `Module`."""
+        A name rather than a :class:`Module`, like :attr:`vocabularies`: the module
+        transform wants the tree as well as the :class:`Module`."""
         return self._errors
 
     # -- the whole set ---------------------------------------------
@@ -198,7 +198,7 @@ class Corpus:
         """Every class any declaration in the set declares.
 
         Unions are not here. A union names other types and binds no
-        C++ class of its own, which is the same split `Module` makes."""
+        C++ class of its own, which is the same split :class:`Module` makes."""
         return tuple(c for m in self.modules for c in m.classes)
 
     @property
@@ -211,7 +211,7 @@ class Corpus:
         """Every free function the set declares, startup hooks and
         translators included.
 
-        `Module.exported` is the filter that removes the two that are
+        :attr:`Module.exported` is the filter that removes the two that are
         not surface. It stays a filter rather than becoming the
         default here: the C++ emitter wants all three."""
         return tuple(f for m in self.modules for f in m.functions)
@@ -220,7 +220,7 @@ class Corpus:
     def known(self) -> dict[str, Class]:
         """Every type the SET can name, by name.
 
-        Wider than `Module.known`, and deliberately so. A module's
+        Wider than :attr:`Module.known`, and deliberately so. A module's
         answer is what that one translation unit may name, which is
         the right scope for emitting it. A question about the set -
         which class is handed back, which name is a union - needs the

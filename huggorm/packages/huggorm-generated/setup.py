@@ -2,27 +2,27 @@
 Build integration: the codegen runs, then setuptools packages what it
 wrote.
 
-`huggorm-gen` and the declarations arrive via build-system (see
-default.nix), so the imports below are satisfied by the standard PEP
-517 build environment - no PYTHONPATH manipulation anywhere.
+``huggorm-gen`` and the declarations arrive via ``build-system`` (see
+``default.nix``), so the imports below are satisfied by the standard PEP
+517 build environment - no ``PYTHONPATH`` manipulation anywhere.
 
-`huggorm-bindings` is not among them, and not in the build at all. The
+``huggorm-bindings`` is not among them, and not in the build at all. The
 generator reads the declarations and imports nothing compiled, so an
 import of the bindings fails this build (nixidae/nixidae#602, nixidae/nixidae#717).
 
-The generation happens HERE, at import, rather than from a `build_py`
+The generation happens HERE, at import, rather than from a :class:`build_py`
 hook. setuptools resolves and VALIDATES the package list while it
 builds metadata, which is before any command runs, so a package that
 does not exist yet is a package it will not build. Both spellings of
 that failure are silent:
 
-- `packages.find` answers "none", `build` decides `build_py` has
+- ``packages.find`` answers "none", ``build`` decides :class:`build_py` has
   nothing to do and skips it, the hook never fires, and the wheel
   comes out with no modules in it and no error.
-- an explicit `packages = [...]` fails instead, with
-  `package directory 'huggorm_generated' does not exist`.
+- an explicit ``packages = [...]`` fails instead, with
+  ``package directory 'huggorm_generated' does not exist``.
 
-So the package has to be on disk before `setup()` is called, and the
+So the package has to be on disk before :func:`setup` is called, and the
 simplest way to say that is to write it first.
 """
 
@@ -48,14 +48,14 @@ class build_with_stubs(build_py):
     """Only the stubs need a hook now.
 
     They are a PEP 561 stub-only package: a directory named
-    <package>-stubs holding .pyi files and NO __init__.py. build_py
+    ``<package>-stubs`` holding ``.pyi`` files and NO ``__init__.py``. build_py
     cannot collect one - the name is not an identifier and there is no
     module to find - so it is copied wholesale into build_lib, which
     is the wheel's root.
 
     Everything else the generator writes is ordinary package content
-    by the time setuptools looks, so `packages.find` and
-    `package_data` collect it with no help.
+    by the time setuptools looks, so ``packages.find`` and
+    ``package_data`` collect it with no help.
     """
 
     def run(self) -> None:

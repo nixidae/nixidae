@@ -106,7 +106,7 @@ async def detect_tofu_version(tofu_bin: str, store_exec_prefix: Sequence[str] = 
 
 
 def merge_schema_blocks(primary: SchemaBlock, fallback: SchemaBlock) -> SchemaBlock:
-    """Union two ``SchemaBlock``s' attributes/block_types, *primary* winning on key conflicts.
+    """Union two ``SchemaBlock``\\ s' attributes/block_types, *primary* winning on key conflicts.
 
     Used to blend a provider's resource-specific attributes (*primary*, more
     specific/current data) with the core schema's universal meta-arguments

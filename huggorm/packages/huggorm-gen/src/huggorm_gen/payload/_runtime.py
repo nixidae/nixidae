@@ -2,6 +2,7 @@
 Hand-written runtime for generated wrappers. NOT generated.
 
 Two execution strategies:
+
 - AffineRunner: one dedicated thread per wrapper. The target object is
   CONSTRUCTED on that thread and every call hops to it. Use for classes
   whose C++ implementation is not thread-safe.
@@ -9,11 +10,12 @@ Two execution strategies:
   Use for thread-safe classes.
 
 Both run each call on a thread they own and name. That thread settles
-the call with one `call_soon_threadsafe`, so the awaiting task wakes
+the call with one :meth:`call_soon_threadsafe`, so the awaiting task wakes
 once per call.
 
 Exception policy:
-- Typed errors (WrapperError subclasses) pass through untouched.
+
+- Typed errors (:class:`WrapperError` subclasses) pass through untouched.
   They are recognized by duck-typing: they carry a to_dict() method,
   which keeps error handling uniform regardless of where the failure came from.
 - Anything else is wrapped in InternalError with the original as
@@ -85,12 +87,12 @@ _TRACEPARENT: Callable[[], str] | None = None
 
 
 def set_traceparent_source(source: Callable[[], str] | None) -> Callable[[], str] | None:
-    """Name what answers the caller's W3C `traceparent`, or None to stop. Answers the one before.
+    """Name what answers the caller's W3C ``traceparent``, or None to stop. Answers the one before.
 
-    `source` runs on the event loop thread as each call starts, so it
-    sees the caller's context: `opentelemetry` keeps the current span in
+    *source* runs on the event loop thread as each call starts, so it
+    sees the caller's context: :mod:`opentelemetry` keeps the current span in
     a contextvar. Nix sends the answer with each operation to a daemon
-    that names the `open-telemetry` feature, and the daemon parents its
+    that names the ``open-telemetry`` feature, and the daemon parents its
     work on it. An empty answer sends nothing to parent on.
 
     A hook and not a dependency: this package imports no tracing
@@ -142,7 +144,7 @@ class InternalError(WrapperError):
 class TypedError(Protocol):
     """An error the declarations name, which crosses as itself.
 
-    A protocol, not `WrapperError`: the bindings are imported BY this
+    A protocol, not :class:`WrapperError`: the bindings are imported BY this
     runtime and cannot import it back, so a declared Nix error cannot
     subclass it."""
 
@@ -151,21 +153,21 @@ class TypedError(Protocol):
 
 def typed_or_internal(label: str, e: Exception) -> Exception:
     """What a failure crosses as: a typed error as itself, anything
-    else as an `InternalError` that carries it."""
+    else as an :class:`InternalError` that carries it."""
     if isinstance(e, TypedError):
         return e
     return InternalError(f"{label} failed", cause=e)
 
 
 def _with_async_parts(e: Exception) -> None:
-    """Put each in-process part of a typed error `e` that is a served
-    class in its async form, as a call's return is. Not in `typed_or_internal`,
+    """Put each in-process part of a typed error *e* that is a served
+    class in its async form, as a call's return is. Not in :func:`typed_or_internal`,
     which a server and a client call to encode a fault.
 
-    By name off `_local_fields`, which the declaration states and
+    By name off :attr:`_local_fields`, which the declaration states and
     the errors module carries: this module must not import the
     library it wraps. Only a pool class adopts here, because a part
-    has no producing runner; an affine one refuses in its `adopt`."""
+    has no producing runner; an affine one refuses in its :meth:`adopt`."""
     classes = _classes().CLASSES
     for name, _ in getattr(e, "_local_fields", ()):
         part = getattr(e, name)
@@ -176,7 +178,7 @@ def _with_async_parts(e: Exception) -> None:
 
 def _typed_failure(label: str, e: Exception) -> Exception:
     """What a failure of a call crosses to its caller as. The caller
-    raises it `from e` when it is not `e`."""
+    raises it ``from e`` when it is not *e*."""
     failure = typed_or_internal(label, e)
     if failure is e:
         _with_async_parts(e)
@@ -187,7 +189,7 @@ def _typed_failure(label: str, e: Exception) -> Exception:
 
 @contextlib.contextmanager
 def _typed(label: str) -> Iterator[None]:
-    """Raise what `typed_or_internal` makes of a failure."""
+    """Raise what :func:`typed_or_internal` makes of a failure."""
     try:
         yield
     except Exception as e:
@@ -227,7 +229,7 @@ def _start_with_eval_stack(thread: threading.Thread) -> None:
 
 
 class _Runnable(Protocol):
-    """Work a thread of `_Home` or `_Pool` runs. `run` raises nothing:
+    """Work a thread of :class:`_Home` or :class:`_Pool` runs. :meth:`run` raises nothing:
     it hands every outcome to whoever waits for it."""
 
     def run(self) -> None: ...
@@ -254,19 +256,19 @@ class _Job:
 
 
 class _Pool(concurrent.futures.Executor):
-    """The shared pool: `size` threads, plus one for each thread that
-    waits for a hook (`wait`).
+    """The shared pool: *size* threads, plus one for each thread that
+    waits for a hook (:meth:`wait`).
 
     A waiting thread holds a Nix call open until the loop answers, and
     the answer may need pool work. So the pool does not count it, as
     Java's ForkJoinPool does for managed blocking. It does not run other
-    work meanwhile, as `_Home` does: that work belongs to other calls,
+    work meanwhile, as :class:`_Home` does: that work belongs to other calls,
     and would run deep inside this call's Nix stack.
 
     A thread over the count retires after its job. Its Boehm
-    registration ends with it (`ThreadExit` in `gc.hpp`).
+    registration ends with it (``ThreadExit`` in ``gc.hpp``).
 
-    `post_to` gives a job to one thread: on a free-threaded build only
+    :meth:`post_to` gives a job to one thread: on a free-threaded build only
     the thread that made an object frees it, so a pool object's last
     reference is dropped on the thread that made it."""
 
@@ -298,7 +300,7 @@ class _Pool(concurrent.futures.Executor):
             self._give(job)
 
     def post_to(self, thread: threading.Thread | None, job: _Runnable) -> None:
-        """Run `job` on `thread`, or on any thread once that one has
+        """Run *job* on *thread*, or on any thread once that one has
         left the pool."""
         with self._lock:
             if self._shutdown:
@@ -310,7 +312,7 @@ class _Pool(concurrent.futures.Executor):
                 mine.put(job)
 
     def _give(self, job: _Runnable) -> None:
-        """Under the lock: `job` to an idle thread, else to the backlog."""
+        """Under the lock: *job* to an idle thread, else to the backlog."""
         if self._idle:
             self._queues[self._idle.pop()].put(job)
         else:
@@ -355,7 +357,7 @@ class _Pool(concurrent.futures.Executor):
             del job
 
     def _leave(self, me: threading.Thread) -> None:
-        """Under the lock: `me` stops. A job posted to it after it
+        """Under the lock: *me* stops. A job posted to it after it
         decided to stop goes to the other threads."""
         self._threads.discard(me)
         mine = self._queues.pop(me)
@@ -368,8 +370,8 @@ class _Pool(concurrent.futures.Executor):
                 self._give(left)
 
     def wait(self, done: concurrent.futures.Future[Any], start: Callable[[], None] = lambda: None) -> None:
-        """Wait for `done` on a thread of this pool, which counts as
-        not running meanwhile. `start` begins what completes `done`."""
+        """Wait for *done* on a thread of this pool, which counts as
+        not running meanwhile. *start* begins what completes *done*."""
         with self._lock:
             self._waiting += 1
             if self._backlog:
@@ -410,14 +412,14 @@ threading._register_atexit(_stop_pools)  # type: ignore[attr-defined]
 
 class _Home(concurrent.futures.Executor):
     """One thread with the evaluator's stack, whose work can also run
-    while that thread waits (`wait`).
+    while that thread waits (:meth:`wait`).
 
     A worker waits so for a hook that the loop answers.
     Work submitted during the wait runs on the waiting thread, as a C++
     call stack runs a nested call. Work queued before the wait stays
     queued, so it still runs after the call that waits.
 
-    Its own thread, not a `ThreadPoolExecutor`: `_hop` posts a `_Call`
+    Its own thread, not a :class:`ThreadPoolExecutor`: :meth:`_hop` posts a :class:`_Call`
     that settles itself on the loop, and a pool's future would cost a
     second hop per call."""
 
@@ -441,7 +443,7 @@ class _Home(concurrent.futures.Executor):
 
     @contextlib.contextmanager
     def running(self, call: _Call) -> Iterator[None]:
-        """On this home's thread: `call` runs on it."""
+        """On this home's thread: *call* runs on it."""
         with self._lock:
             self._calls.append(call)
         try:
@@ -474,9 +476,9 @@ class _Home(concurrent.futures.Executor):
             self._queue.put(job)
 
     def close_after(self, fn: Callable[[], Any]) -> None:
-        """Queue `fn` as the last work this home accepts, and refuse
+        """Queue *fn* as the last work this home accepts, and refuse
         every submit after it, in one step under the lock. Two steps
-        left a gap: work posted between them ran after `fn` dropped the
+        left a gap: work posted between them ran after *fn* dropped the
         target, so it built a fresh one or, through an object the old
         target made, reached into a destroyed one."""
         with self._lock:
@@ -498,11 +500,11 @@ class _Home(concurrent.futures.Executor):
             self._thread.join()
 
     def wait(self, done: concurrent.futures.Future[Any], start: Callable[[], None] = lambda: None) -> None:
-        """Run what is submitted here until `done` completes. Only on
+        """Run what is submitted here until *done* completes. Only on
         this executor's own thread, from inside a job it runs.
 
-        `start` runs once the inbox takes work. Whatever completes
-        `done` begins there, so a submit it causes cannot reach the
+        *start* runs once the inbox takes work. Whatever completes
+        *done* begins there, so a submit it causes cannot reach the
         queue behind this job."""
         inbox: queue.SimpleQueue[_Runnable | None] = queue.SimpleQueue()
         with self._lock:
@@ -543,7 +545,7 @@ _REQUEST_SEQ = 0
 def _next_request() -> int:
     """One number per wrapped call, for the life of the process.
 
-    A LOCK rather than `itertools.count`, whose atomicity is a
+    A LOCK rather than :class:`itertools.count`, whose atomicity is a
     CPython implementation detail and not a promise. The cost is paid
     once per call, beside a thread handover that costs far more.
 
@@ -568,7 +570,7 @@ _POSTED_WINDOW = 16
 WAKE_AGAIN_SECONDS = 1.0
 """How long a cancelled call may stay quiet before the cancel is sent
 again: the wake signal is lost when it lands between Nix's interrupt
-check and the read that then blocks (`interrupt.hpp`)."""
+check and the read that then blocks (``interrupt.hpp``)."""
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -586,17 +588,17 @@ class _Hooks:
 
     The coroutine runs each on the loop, inside the caller's task, so a
     cancel reaches the hook. The worker waits for the answer through
-    its executor: a `_Home` runs new work on it meanwhile, so a hook may
-    call the same object back, and the `_Pool` starts a thread in its
+    its executor: a :class:`_Home` runs new work on it meanwhile, so a hook may
+    call the same object back, and the :class:`_Pool` starts a thread in its
     place, so a hook may use the pool.
 
-    The worker and the loop share `_asked` under `_lock`. The worker
-    wakes the loop only when `_awake` is off, and the loop turns it off
-    only when it finds `_asked` empty, under the same lock. So a run of
+    The worker and the loop share :attr:`_asked` under :attr:`_lock`. The worker
+    wakes the loop only when :attr:`_awake` is off, and the loop turns it off
+    only when it finds :attr:`_asked` empty, under the same lock. So a run of
     posted hooks costs one hop to the loop, not one each.
 
     The worker builds it, at the first hook its call asks, so it holds
-    nothing that only the loop's thread can make: `signal` is
+    nothing that only the loop's thread can make: *signal* is
     thread-safe and wakes the awaiting coroutine."""
 
     __slots__ = ("_asked", "_awake", "_broken", "_closed", "_lock", "_posted", "_signal", "executor", "worker")
@@ -620,7 +622,7 @@ class _Hooks:
         self._posted: collections.deque[concurrent.futures.Future[Any]] = collections.deque()
 
     def ask(self, hook: Callable[[], Awaitable[Any]]) -> Any:
-        """From the worker, or a thread working for it: what `hook`
+        """From the worker, or a thread working for it: what *hook*
         answers on the loop."""
         answer: concurrent.futures.Future[Any] = concurrent.futures.Future()
         if threading.current_thread() is self.worker:
@@ -632,9 +634,9 @@ class _Hooks:
         return answer.result()
 
     def post(self, hook: Callable[[], Awaitable[Any]]) -> None:
-        """From the worker: queue `hook` and go on. A full window waits
+        """From the worker: queue *hook* and go on. A full window waits
         for the oldest. A failure raises here, at a later post, or at
-        `flush`."""
+        :meth:`flush`."""
         if isinstance(self.executor, _Home):
             # A posted hook runs while this thread works rather than
             # waits, so a call it makes to this thread queues behind the
@@ -681,7 +683,7 @@ class _Hooks:
 
     async def run_asked(self, beside: TaskGroup) -> None:
         """Run every hook asked so far: the worker's in order, and each
-        one a thread working for it asked in a task of `beside`."""
+        one a thread working for it asked in a task of *beside*."""
         while True:
             with self._lock:
                 if not self._asked:
@@ -721,10 +723,10 @@ class _Hooks:
 
 @functools.cache
 def _classes() -> types.ModuleType:
-    """The emitted `_classes`: each served class's async form and each
-    `@calls_back` binding, by declared name.
+    """The emitted :mod:`_classes`: each served class's async form and each
+    ``@calls_back`` binding, by declared name.
 
-    At first use, as `_stub_class` reads `_policy`: `_classes` exists
+    At first use, as :func:`_stub_class` reads :mod:`_policy`: :mod:`_classes` exists
     only beside the copy the build writes, and it imports every async
     class, each of which imports this module."""
     return importlib.import_module(f"{__package__}._classes")
@@ -735,8 +737,8 @@ def _cancelled() -> RuntimeError:
 
 
 def _adapted(spec: Call | Local, args: list[Any], home: _Home | None) -> list[Any]:
-    """Each argument a `@calls_back` parameter takes, as Nix can call
-    it. A `Local` spec declares no parameter of that kind."""
+    """Each argument a ``@calls_back`` parameter takes, as Nix can call
+    it. A :class:`Local` spec declares no parameter of that kind."""
     if isinstance(spec, Local):
         return args
     return [
@@ -746,7 +748,7 @@ def _adapted(spec: Call | Local, args: list[Any], home: _Home | None) -> list[An
 
 
 def answering(obj: Any, hook: Hook) -> Callable[..., Any]:
-    """`obj`'s method for `hook`. An object that lacks a `@batch_of`
+    """*obj*'s method for *hook*. An object that lacks a ``@batch_of``
     hook answers it with its item hook, once for each argument, in
     order."""
     name = hook.call.name
@@ -766,8 +768,8 @@ def answering(obj: Any, hook: Hook) -> Callable[..., Any]:
 
 
 def adapt(base: type, obj: Any, home: _Home | None = None) -> Any:
-    """`obj` as Nix can call it: itself when it is a `base`, else a
-    stub whose hooks run `obj`'s async methods. `home` is the thread of
+    """*obj* as Nix can call it: itself when it is a *base*, else a
+    stub whose hooks run *obj*'s async methods. *home* is the thread of
     the object it is handed to: a hook on a thread no call runs on goes
     to the call that runs there."""
     if obj is None or isinstance(obj, base):
@@ -777,7 +779,7 @@ def adapt(base: type, obj: Any, home: _Home | None = None) -> Any:
 
 @functools.cache
 def _stub_class(base: type) -> type:
-    """A subclass of `base` whose every hook asks the running call. A
+    """A subclass of *base* whose every hook asks the running call. A
     class attribute per hook, because nanobind's trampoline finds an
     override on the type."""
     # By name: this file is a payload, and `_policy` exists only beside
@@ -810,14 +812,14 @@ def _stub_class(base: type) -> type:
 
 
 def pooled(base: type, obj: Any) -> Any:
-    """`obj` as an async program awaits it: itself when it is not a
-    `base`, else an object whose hooks run `obj`'s on the shared pool.
-    The inverse of `adapt`.
+    """*obj* as an async program awaits it: itself when it is not a
+    *base*, else an object whose hooks run *obj*'s on the shared pool.
+    The inverse of :func:`adapt`.
 
     On the loop, a sync hook holds the loop until it answers, as a
     whole tree read to send it does. A failure the hook raises is
-    raised as itself, as on the loop. Every `@calls_back` class is a
-    pool class (`called_back_on_the_pool`)."""
+    raised as itself, as on the loop. Every ``@calls_back`` class is a
+    pool class (:func:`called_back_on_the_pool`)."""
     # nixidae/nixidae#1688
     if not isinstance(obj, base):
         return obj
@@ -865,7 +867,7 @@ class _InRequest:
     so an explicit argument is the only plumbing that works.
 
     The bindings are imported here rather than at module scope,
-    exactly as `_release_gc_thread` does it: the runtime otherwise
+    exactly as :func:`_release_gc_thread` does it: the runtime otherwise
     knows nothing about them."""
 
     __slots__ = ("_hooks", "_outer", "_previous", "_previous_traceparent", "_request", "_traceparent")
@@ -907,13 +909,13 @@ class _InRequest:
 class _Call:
     """One wrapped call, between the loop and the thread that runs it.
 
-    The thread settles it with one `call_soon_threadsafe`. `wake` is
+    The thread settles it with one :meth:`call_soon_threadsafe`. :attr:`wake` is
     only a signal, and a cancel cancels it while the thread still
-    runs, so whether the thread is done is `finished`, which only the
+    runs, so whether the thread is done is :attr:`finished`, which only the
     loop writes.
 
-    It is what `_CALLING.hooks` holds while it runs, and builds its
-    `_Hooks` only when a hook first asks: most calls ask none."""
+    It is what :attr:`_CALLING.hooks` holds while it runs, and builds its
+    :class:`_Hooks` only when a hook first asks: most calls ask none."""
 
     __slots__ = (
         "_closed",
@@ -961,7 +963,7 @@ class _Call:
         self._error: BaseException | None = None
 
     def run(self) -> None:
-        """On the worker. `_typed` inline: a generator context costs
+        """On the worker. :func:`_typed` inline: a generator context costs
         0.76 µs a call, measured beside a 20 µs hop."""
         with self._lock:
             if self._withdrawn:
@@ -1045,13 +1047,13 @@ class _Call:
 
 
 async def _until_done(call: _Call) -> Any:
-    """Await `call` on its thread, and stop it when cancelled.
+    """Await *call* on its thread, and stop it when cancelled.
 
     Cancelling the awaiting task does not stop a thread that is
     already running. So on cancellation this marks the request
-    cancelled, which Nix sees at its next `checkInterrupt` on that
+    cancelled, which Nix sees at its next ``checkInterrupt`` on that
     thread; the thread is woken from a blocking read, and woken again
-    each `WAKE_AGAIN_SECONDS` it stays quiet.
+    each :data:`WAKE_AGAIN_SECONDS` it stays quiet.
 
     Then it waits again, shielded, until the thread has stopped. A
     caller whose cancellation returned while the evaluator still ran
@@ -1101,9 +1103,9 @@ async def _until_done(call: _Call) -> Any:
 
 
 async def _hop(executor: _Home | _Pool, label: str, fn: Callable[[], Any]) -> Any:
-    """Run `fn` on `executor` as one wrapped call: named, with its
+    """Run *fn* on *executor* as one wrapped call: named, with its
     hooks run on the loop, stopped when cancelled, and failing as
-    `typed_or_internal` says.
+    :func:`typed_or_internal` says.
 
     The request is allocated HERE, on the loop thread, and passed in:
     the worker carries no context, so a contextvar set on this side
@@ -1119,15 +1121,15 @@ async def _hop(executor: _Home | _Pool, label: str, fn: Callable[[], Any]) -> An
 def _refuse_foreign(callee: Any, arg: Any, x: Any) -> None:
     """Refuse a proxy that belongs to another isolation.
 
-    An affine object IS its own isolation. A `nix::Value` is only
-    meaningful to the `EvalState` that allocated it - an attribute
-    name is a `Symbol`, an index into that state's own table - so
+    An affine object IS its own isolation. A ``nix::Value`` is only
+    meaningful to the ``EvalState`` that allocated it - an attribute
+    name is a ``Symbol``, an index into that state's own table - so
     handing one to a second state reads whatever that state's table
     holds at the same index. Not an error there: a wrong answer, or a
     crash.
 
     The EXECUTOR is the identity, not the runner. A value produced by
-    a state gets an `AttachedRunner` over the producer's executor, so
+    a state gets an :class:`AttachedRunner` over the producer's executor, so
     two objects belong to the same isolation exactly when they run on
     the same thread - which is also why one state per thread is the
     rule this can be checked against.
@@ -1181,20 +1183,20 @@ def unwrap_arg(x: Any) -> Any:
 def _check_isolation(callee: Any, args: Iterable[Any]) -> None:
     """Every argument of one call, against the isolation receiving it.
 
-    BEFORE the executor hop and before `_materialize_args`, which is
-    why it is here rather than inside `unwrap_arg`. Two reasons, and
-    the first is the one that made it move: `_hop` wraps anything
-    it catches in an `InternalError`, so a refusal raised down there
+    BEFORE the executor hop and before :func:`_materialize_args`, which is
+    why it is here rather than inside :func:`unwrap_arg`. Two reasons, and
+    the first is the one that made it move: :func:`_hop` wraps anything
+    it catches in an :class:`InternalError`, so a refusal raised down there
     reached a caller as "force failed" with the reason buried in a
     cause. A rule the caller has to act on may not arrive as an
     internal bug. The second is cheaper: refusing costs no thread
     handover, and materializes nothing on behalf of a call that will
     not happen.
 
-    `run` is NOT checked, and needs no check: it takes a FUNCTION
+    :meth:`run` is NOT checked, and needs no check: it takes a FUNCTION
     rather than wrapper arguments, so there is nothing to compare.
     Its one caller walks the target's own value on the target's own
-    thread. `call_function` is not checked either - a free function
+    thread. :func:`call_function` is not checked either - a free function
     belongs to no isolation, so there is nothing for an argument to
     be foreign TO."""
     for x in args:
@@ -1259,7 +1261,7 @@ class BaseRunner:
 
     @classmethod
     def adopt(cls, obj: Any, parent: BaseRunner) -> BaseRunner:
-        """A runner of this kind over `obj`, which `parent`'s call
+        """A runner of this kind over *obj*, which *parent*'s call
         produced. The build picks the class from the produced type's
         declared execution."""
         return cls(None, obj=obj)
@@ -1312,7 +1314,7 @@ class BaseRunner:
         return [unwrap_arg(a) for a in args]
 
     def _invoke(self, method: str, args: list[Any]) -> Any:
-        """Call `method` on the target, on the thread this runs on. The
+        """Call *method* on the target, on the thread this runs on. The
         bindings bind methods only, so a non-callable attribute fails
         here rather than reading as a value."""
         try:
@@ -1355,7 +1357,7 @@ class BaseRunner:
         """Run one function against the target, on the target's own
         executor.
 
-        `call` runs one declared method, which costs a thread
+        :meth:`call` runs one declared method, which costs a thread
         handover per call. This is for work that has to visit an object
         many times - walking a value that holds values - and must not
         pay a handover for every visit. The function runs on the home
@@ -1363,7 +1365,7 @@ class BaseRunner:
         return await _hop(self._executor(), "run", lambda: fn(self._resolve()))
 
     def _adopted(self, returns: Wire | None, result: Any) -> Any:
-        """`result` in its async form when the call returns a served
+        """*result* in its async form when the call returns a served
         class, which then runs as that class's execution says."""
         if result is None or returns is None or returns.kind is not WireKind.PROXY:
             return result
@@ -1491,9 +1493,9 @@ class InlineRunner(BaseRunner):
 
     For a pool class none of whose methods can wait. A hop would buy
     neither a home thread nor a released GIL. A request id would make
-    `end_request` push a "finalized" marker from a pool thread, which
+    :func:`end_request` push a "finalized" marker from a pool thread, which
     has no queue, so the marker falls through to the process queue -
-    one per call, and a log drain calls every `LOG_POLL`."""
+    one per call, and a log drain calls every :data:`LOG_POLL`."""
 
     async def call(self, spec: Call | Local, args: list[Any]) -> Any:
         args = self._adapted_args(spec, args)
@@ -1539,7 +1541,7 @@ class AttachedRunner(BaseRunner):
 
 
 class Client(Protocol):
-    """What a `Remote` needs from its client. The client owns the
+    """What a :class:`Remote` needs from its client. The client owns the
     connection, the codec and the handle's lifetime."""
 
     async def invoke(self, spec: Call, handle_id: str | None, args: list[Any]) -> Any: ...
@@ -1550,7 +1552,7 @@ class Client(Protocol):
 class Remote:
     """A backend on a server: one handle, through one client.
 
-    `handle_id` is None once the lease is given back, and the client
+    *handle_id* is None once the lease is given back, and the client
     refuses a call through it with a message that says so."""
 
     def __init__(self, client: Client, handle_id: str) -> None:
@@ -1573,8 +1575,8 @@ Backend = BaseRunner | Remote
 
 
 class _Raised:
-    """What a `run` function raised that no declaration names. It
-    crosses as itself, not as an `InternalError`: it is the caller's
+    """What a :meth:`run` function raised that no declaration names. It
+    crosses as itself, not as an :class:`InternalError`: it is the caller's
     own code that raised it."""
 
     __slots__ = ("error",)
@@ -1584,7 +1586,7 @@ class _Raised:
 
 
 def _sync_object(result: Any, bindings: types.ModuleType, seen: set[int]) -> str | None:
-    """The declared name of a sync binding object inside `result`, or
+    """The declared name of a sync binding object inside *result*, or
     None. Only through the containers Python builds data from."""
     kind = type(result)
     if kind.__name__ in _classes().CLASSES and getattr(bindings, kind.__name__, None) is kind:
@@ -1597,15 +1599,15 @@ def _sync_object(result: Any, bindings: types.ModuleType, seen: set[int]) -> str
 
 
 async def run_on(backend: Backend, fn: Callable[[Any], T]) -> T:
-    """`fn` against the object, on the object's own thread, as one
-    call. Each Nix call `fn` makes costs what the sync binding costs,
+    """*fn* against the object, on the object's own thread, as one
+    call. Each Nix call *fn* makes costs what the sync binding costs,
     not a thread handover.
 
     In process only: a function cannot cross to a server. A cancel
-    stops `fn` at its next Nix call, because the call runs under one
+    stops *fn* at its next Nix call, because the call runs under one
     request. A sync object in the result is refused, and dropped on
     its own thread: on the caller's thread it would break the rule
-    that one `EvalState`'s objects stay on its thread."""
+    that one ``EvalState``'s objects stay on its thread."""
     if not isinstance(backend, BaseRunner):
         raise TypeError(
             "run takes a function, and a function cannot cross to a server. "
@@ -1643,8 +1645,8 @@ async def call_function(spec: Call | Local, fn: Callable[..., Any], args: list[A
     Free functions have no instance, so there is no runner to own them
     and no lazy construction to do - only the executor hop and the same
     error policy every wrapped call gets. Arguments still go through
-    unwrap_arg: a caller holding an async wrapper passes it here exactly
-    as it would to a method. `spec` adapts the arguments and adopts the
+    :func:`unwrap_arg`: a caller holding an async wrapper passes it here exactly
+    as it would to a method. *spec* adapts the arguments and adopts the
     return as a method's does, with the pool as the producer."""
     args = _adapted(spec, args, None)
     await _materialize_args(args)

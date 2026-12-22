@@ -140,7 +140,7 @@ class _Plan:
     #: 0700, from mkdtemp: its mode is the only access control on the sockets.
     work: Path
     rosetta: bool
-    #: The guest then has /dev/kvm, and its daemon offers `kvm`.
+    #: The guest then has /dev/kvm, and its daemon offers ``kvm``.
     nested: bool
     #: The host directory to share at the same path, for ``pynix run``. With
     #: it the guest also lets the run's key log in over ssh.

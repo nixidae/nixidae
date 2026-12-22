@@ -1,9 +1,9 @@
 """
 nix::Signature, nix::PublicKey and nix::SecretKey:
-`nix/util/signature/local-keys.hh`.
+``nix/util/signature/local-keys.hh``.
 
 A signature is a MESSAGE rather than a string, for the reason
-`decl/hash.py` gives. `<key-name>:<base64>` is one rendering of two
+``decl/hash.py`` gives. ``<key-name>:<base64>`` is one rendering of two
 facts - who vouched, and what they wrote - and a caller who wants to
 know WHICH key signed a path should not be splitting a string to find
 out.
@@ -12,9 +12,9 @@ A key is the opposite case: its text is the only form Nix reads or
 writes, and its constructor is the parser, so a key crosses as text.
 
 Determinate Nix makes a key polymorphic: one class per algorithm, made by
-`parse` and `generate` as a `unique_ptr`, and no public constructor. So
-there Python holds a key through a `shared_ptr`, and a factory opens one.
-The surface is the same, plus the `KeyType` that `generate` takes.
+``parse`` and ``generate`` as a ``unique_ptr``, and no public constructor. So
+there Python holds a key through a ``shared_ptr``, and a factory opens one.
+The surface is the same, plus the :class:`KeyType` that ``generate`` takes.
 """
 
 from huggorm_decl.decl.words import KeyType
@@ -72,7 +72,7 @@ class Signature:
 
     @reads("keyName")
     def key_name(self) -> Str:
-        """Which key signed it - `cache.nixos.org-1`, usually."""
+        """Which key signed it - ``cache.nixos.org-1``, usually."""
 
     @reads("sig")
     def sig(self) -> Bytes:
@@ -86,8 +86,8 @@ class Signature:
     @local
     @instant
     def to_string(self) -> Str:
-        """`<key-name>:<base64>` - what a .narinfo carries and what
-        `nix path-info --sigs` prints."""
+        """``<key-name>:<base64>`` - what a ``.narinfo`` carries and what
+        ``nix path-info --sigs`` prints."""
 
 
 @header(Local("nix/util/signature/local-keys.hh"))
@@ -104,20 +104,20 @@ class Signature:
     text="to_string",
 )
 class PublicKey:
-    """A key that verifies signatures, as `trusted-public-keys` lists it."""
+    """A key that verifies signatures, as ``trusted-public-keys`` lists it."""
 
     if DETERMINATE:
 
         def __init__(self) -> None:
-            """Parse `<name>:<base64>`. Raises when the key is corrupt.
+            """Parse ``<name>:<base64>``. Raises when the key is corrupt.
 
-            `parse_public_key` is the factory, because each key type is
+            :func:`parse_public_key` is the factory, because each key type is
             its own class."""
 
     else:
 
         def __init__(self, text: Str) -> None:
-            """Parse `<name>:<base64>`. Raises when the key is corrupt."""
+            """Parse ``<name>:<base64>``. Raises when the key is corrupt."""
             ...
 
     @reads("name")
@@ -127,13 +127,13 @@ class PublicKey:
     @local
     @instant
     def to_string(self) -> Str:
-        """`<name>:<base64>`, as `nix key convert-secret-to-public` prints it."""
+        """``<name>:<base64>``, as ``nix key convert-secret-to-public`` prints it."""
         ...
 
     @local
     @instant
     def verify_detached(self, data: Str, sig: Signature) -> Bint:
-        """Whether `sig` is this key's signature of `data`. A signature
+        """Whether *sig* is this key's signature of *data*. A signature
         of another key name is false."""
         Cxx("return self.verifyDetached(data, sig);")
 
@@ -142,8 +142,8 @@ class PublicKey:
         @local
         @instant
         def to_pem(self) -> Str:
-            """PEM SubjectPublicKeyInfo, without the key name, as `nix key
-            convert-public-to-pem` prints it. Only an ML-DSA or ECDSA P-384
+            """PEM SubjectPublicKeyInfo, without the key name, as ``nix key
+            convert-public-to-pem`` prints it. Only an ML-DSA or ECDSA P-384
             key has one: an ed25519 key raises."""
             Cxx("return self.toPEM();")
 
@@ -174,20 +174,20 @@ class PublicKey:
     shown="name",
 )
 class SecretKey:
-    """A key that signs store paths, as `secret-key-files` names one."""
+    """A key that signs store paths, as ``secret-key-files`` names one."""
 
     if DETERMINATE:
 
         def __init__(self) -> None:
-            """Parse `<name>:<base64>`. Raises when the key is corrupt.
+            """Parse ``<name>:<base64>``. Raises when the key is corrupt.
 
-            `parse_secret_key` is the factory, because each key type is
+            :func:`parse_secret_key` is the factory, because each key type is
             its own class."""
 
     else:
 
         def __init__(self, text: Str) -> None:
-            """Parse `<name>:<base64>`. Raises when the key is corrupt."""
+            """Parse ``<name>:<base64>``. Raises when the key is corrupt."""
             ...
 
     @reads("name")
@@ -197,7 +197,7 @@ class SecretKey:
     @local
     @instant
     def to_string(self) -> Str:
-        """`<name>:<base64>`, as `nix key generate-secret` prints it."""
+        """``<name>:<base64>``, as ``nix key generate-secret`` prints it."""
         ...
 
     @local
@@ -209,10 +209,10 @@ class SecretKey:
     @local
     @instant
     def sign_detached(self, data: Str) -> Signature:
-        """The signature of `data`, under this key's name.
+        """The signature of *data*, under this key's name.
 
-        For a store path, `data` is `Store.fingerprint` of its path info,
-        as `ValidPathInfo::sign` signs it."""
+        For a store path, *data* is :meth:`Store.fingerprint` of its path info,
+        as ``ValidPathInfo::sign`` signs it."""
         Cxx("return self.signDetached(data);")
 
     if DETERMINATE:
@@ -220,8 +220,8 @@ class SecretKey:
         @local
         @instant
         def to_pem(self) -> Str:
-            """The key as a PEM private key, without the key name, as `nix
-            key convert-secret-to-pem` prints it. Only an ML-DSA or ECDSA
+            """The key as a PEM private key, without the key name, as ``nix
+            key convert-secret-to-pem`` prints it. Only an ML-DSA or ECDSA
             P-384 key has one: an ed25519 key raises."""
             Cxx("return self.toPEM();")
 
@@ -246,20 +246,20 @@ if DETERMINATE:
     @needs(Local("nix/util/signature/local-keys.hh"))
     @threading("pool")
     def parse_public_key(text: Str) -> PublicKey:
-        """Parse `<name>:<base64>` as the key type its bytes say."""
+        """Parse ``<name>:<base64>`` as the key type its bytes say."""
         Cxx("return nix::PublicKey::parse(text);")
 
     @constructs(SecretKey)
     @needs(Local("nix/util/signature/local-keys.hh"))
     @threading("pool")
     def parse_secret_key(text: Str) -> SecretKey:
-        """Parse `<name>:<base64>` as the key type its bytes say."""
+        """Parse ``<name>:<base64>`` as the key type its bytes say."""
         Cxx("return nix::SecretKey::parse(text);")
 
     @needs(Local("nix/util/signature/local-keys.hh"))
     @threading("pool")
     def generate_secret_key(name: Str, key_type: KeyType = KeyType.ED25519) -> SecretKey:
-        """A new random key called `name`, as `nix key generate-secret` makes one."""
+        """A new random key called *name*, as ``nix key generate-secret`` makes one."""
         Cxx("return nix::SecretKey::generate(name, key_type);")
 
 else:
@@ -267,7 +267,7 @@ else:
     @needs(Local("nix/util/signature/local-keys.hh"))
     @threading("pool")
     def generate_secret_key(name: Str, key_type: KeyType = KeyType.ED25519) -> SecretKey:
-        """A new random key called `name`, as `nix key generate-secret` makes one."""
+        """A new random key called *name*, as ``nix key generate-secret`` makes one."""
         Cxx("""
             (void) key_type;
             return nix::SecretKey::generate(name);

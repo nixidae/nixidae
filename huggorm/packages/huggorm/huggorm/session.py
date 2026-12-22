@@ -4,15 +4,15 @@ A session owns a default store URI and every store and evaluator
 handed out from it. Two sessions with different URIs coexist in one
 process. An evaluator only accepts a store from its own session.
 
-`AsyncSession` is local: wrappers build lazily, so `store()` and
-`eval()` are plain methods. `AsyncRemoteSession` builds over RPC, so
+:class:`AsyncSession` is local: wrappers build lazily, so :meth:`store` and
+:meth:`eval` are plain methods. :class:`AsyncRemoteSession` builds over RPC, so
 its two are coroutines. That asymmetry is honest rather than agreed:
 making the local pair async would pretend to do work, and a remote
 build cannot be sync. Each flavour has its own protocol for that
 reason; the objects they hand out already share one.
 
-Both scopes stream what Nix says while it works. `logs()` passes the
-records through as they arrive; `capture()` collects them for the
+Both scopes stream what Nix says while it works. :meth:`logs` passes the
+records through as they arrive; :meth:`capture` collects them for the
 length of a block.
 """
 
@@ -53,7 +53,7 @@ T = TypeVar("T")
 LogBatch = tuple[list["LogRecord"], int]
 """One drain: the records waiting, and how many the bound refused.
 
-`dropped` is cumulative over the subscription, so a reader that
+*dropped* is cumulative over the subscription, so a reader that
 missed a batch still sees the number grow. A reader wanting the
 per-batch figure subtracts.
 """
@@ -61,9 +61,9 @@ per-batch figure subtracts.
 
 @dataclass
 class CapturedLogs:
-    """What Nix said while a `capture()` block ran.
+    """What Nix said while a :meth:`capture` block ran.
 
-    `records` in arrival order; `dropped` the highest count any drain
+    :attr:`records` in arrival order; :attr:`dropped` the highest count any drain
     reported, so a quiet capture and a lossy one read differently.
     """
 
@@ -78,7 +78,7 @@ def _fanout(state: AsyncEvalState) -> Fanout:
     """This state's fan-out, made on first use and kept while the
     state lives.
 
-    The fan-out holds the state WEAKLY: `_FANOUTS` is keyed weakly by
+    The fan-out holds the state WEAKLY: :data:`_FANOUTS` is keyed weakly by
     it, and a strong reference here would keep the key alive forever."""
     fan = _FANOUTS.get(state)
     if fan is None:
@@ -103,7 +103,7 @@ _PROCESS_FANOUT: Fanout | None = None
 def _process_fanout() -> Fanout:
     """The fan-out of the process stream, made on first use.
 
-    One per process, because `subscribe_process_logs` REPLACES the
+    One per process, because :func:`subscribe_process_logs` REPLACES the
     queue that was there and closes it. Two direct subscribers would
     silence each other; two readers of one fan-out do not."""
     global _PROCESS_FANOUT
@@ -114,7 +114,7 @@ def _process_fanout() -> Fanout:
 
 @contextlib.asynccontextmanager
 async def _capture(reader: Reader) -> AsyncIterator[CapturedLogs]:
-    """Collect what `reader` gets while the block runs. `capture` says
+    """Collect what *reader* gets while the block runs. :meth:`capture` says
     what this promises."""
     out = CapturedLogs(records=[])
     try:
@@ -130,7 +130,7 @@ async def _capture(reader: Reader) -> AsyncIterator[CapturedLogs]:
 
 @contextlib.asynccontextmanager
 async def _forward(reader: Reader, callback: Callable[[LogRecord], None]) -> AsyncIterator[None]:
-    """Pump `reader` into `callback` while the block runs. `forward`
+    """Pump *reader* into *callback* while the block runs. :meth:`forward`
     says what this promises."""
 
     async def pump() -> None:
@@ -164,10 +164,10 @@ async def _forward(reader: Reader, callback: Callable[[LogRecord], None]) -> Asy
 
 
 class _Pump:
-    """Hands a remote stream's records to `callback` until it meets the
-    "finalized" record of `barrier`, which is not a record of the block.
+    """Hands a remote stream's records to *callback* until it meets the
+    "finalized" record of *barrier*, which is not a record of the block.
 
-    `seen` keeps every other marker's request: the barrier's marker can
+    *seen* keeps every other marker's request: the barrier's marker can
     pass before the caller learns its id, and then the tail is already
     handed over."""
 
@@ -195,8 +195,8 @@ async def _forward_remote(
     callback: Callable[[LogRecord], None],
     finish: Callable[[_Pump, anyio.CancelScope], Awaitable[None]],
 ) -> AsyncIterator[None]:
-    """Pump a remote stream into `callback` while the block runs, then
-    let `finish` decide when the tail is in. Errors as `_forward`."""
+    """Pump a remote stream into *callback* while the block runs, then
+    let *finish* decide when the tail is in. Errors as :func:`_forward`."""
     it = stream.__aiter__()
     try:
         await anext(it)
@@ -241,7 +241,7 @@ class AsyncSessionLike(Protocol):
         build_store: AsyncStore | None = None,
         contents: FileContents | None = None,
     ) -> AsyncEvalState:
-        """An evaluator bound to `store`, not yet opened."""
+        """An evaluator bound to *store*, not yet opened."""
         ...
 
     async def aclose(self) -> None:
@@ -270,8 +270,8 @@ class AsyncSessionLike(Protocol):
 class AsyncSession:
     """A scope for local async Nix objects.
 
-    `store()` and `eval()` build wrappers lazily: nothing runs until
-    the first call. `aclose()` shuts the evaluators down, each on its
+    :meth:`store` and :meth:`eval` build wrappers lazily: nothing runs until
+    the first call. :meth:`aclose` shuts the evaluators down, each on its
     own thread, then the stores. Stores share the process pool, so
     closing one releases nothing but the wrapper.
     """
@@ -285,8 +285,8 @@ class AsyncSession:
     def store(self, uri: str | None = None) -> AsyncStore:
         """Make a store, tracked by this session.
 
-        `None` means the session default, and a session with none opens
-        the store Nix's `store` setting names. The wrapper builds
+        ``None`` means the session default, and a session with none opens
+        the store Nix's ``store`` setting names. The wrapper builds
         lazily, so this never touches Nix.
         """
         store = AsyncStore(uri if uri is not None else self._store_uri)
@@ -302,7 +302,7 @@ class AsyncSession:
     ) -> AsyncEvalState:
         """Make an evaluator on a store this session made.
 
-        A foreign store raises `ValueError`. An evaluator reads its
+        A foreign store raises :exc:`ValueError`. An evaluator reads its
         store's configuration at build time, so one from another
         session would silently keep the wrong one.
         """
@@ -320,7 +320,7 @@ class AsyncSession:
     ) -> AsyncGenerator[LogBatch]:
         """Records raised on this state's thread, as they arrive.
 
-        `capacity` and `level` mean what `subscribe_logs` says.
+        *capacity* and *level* mean what :meth:`subscribe_logs` says.
         The FIRST batch is empty and says the subscription is
         installed, as on the remote stream: start the work after
         reading it. Every batch after it holds at least one record.
@@ -328,7 +328,7 @@ class AsyncSession:
         Any state's records read here, not only one this session
         made. Watching creates no lease, so there is nothing to own.
         Every reader on one state shares one subscription, so a
-        `capture()` inside this loop silences nothing. Stopping the
+        :meth:`capture` inside this loop silences nothing. Stopping the
         iteration leaves it, and the last reader out ends it.
         """
         reader = await _fanout(state).join(capacity, level)
@@ -353,20 +353,20 @@ class AsyncSession:
         capacity: int = LOG_CAPACITY,
         level: int = LOG_LEVEL,
     ) -> AsyncIterator[None]:
-        """Hand each record this state raises to `callback`, while the
+        """Hand each record this state raises to *callback*, while the
         block runs.
 
-        Live, as `logs` is, and complete, as `capture` is: when the
+        Live, as :meth:`logs` is, and complete, as :meth:`capture` is: when the
         block ends, one last drain hands over what is still queued. A
-        consumer of `logs` cannot have that tail, because a cancelled
+        consumer of :meth:`logs` cannot have that tail, because a cancelled
         generator yields nothing more, and the record lost is the one
         raised last - often the warning a caller most needs.
 
-        `callback` runs on the event loop, between batches, and must not
+        *callback* runs on the event loop, between batches, and must not
         block. An error in the block reaches the caller as itself, not
-        wrapped in the task group's `ExceptionGroup`. That holds for a
-        `SystemExit` too, which a CLI raises from inside the block;
-        wrapped, it reaches no `except SystemExit`.
+        wrapped in the task group's :exc:`ExceptionGroup`. That holds for a
+        :exc:`SystemExit` too, which a CLI raises from inside the block;
+        wrapped, it reaches no ``except SystemExit``.
         """
         async with _forward(await _fanout(state).join(capacity, level), callback):
             yield
@@ -378,11 +378,11 @@ class AsyncSession:
         capacity: int = LOG_CAPACITY,
         level: int = LOG_LEVEL,
     ) -> AsyncIterator[None]:
-        """`forward` for the records no evaluator's thread claims: a
+        """:meth:`forward` for the records no evaluator's thread claims: a
         build, a fetch, a download.
 
-        `level` raises the process default while the block runs, as
-        `subscribe_process_logs` says. The last reader out unsubscribes,
+        *level* raises the process default while the block runs, as
+        :func:`subscribe_process_logs` says. The last reader out unsubscribes,
         which puts the default back.
         """
         async with _forward(await _process_fanout().join(capacity, level), callback):
@@ -399,9 +399,9 @@ class AsyncSession:
 
         Subscribing installs synchronously, so everything the block
         raises is already queued when it ends, and one last drain
-        collects it: complete, not eventual. The `finally` drains on
+        collects it: complete, not eventual. The ``finally`` drains on
         the way out however the block ends, and leaves the shared
-        subscription, as `logs` does.
+        subscription, as :meth:`logs` does.
         """
         async with _capture(await _fanout(state).join(capacity, level)) as out:
             yield out
@@ -412,8 +412,8 @@ class AsyncSession:
         capacity: int = LOG_CAPACITY,
         level: int = LOG_LEVEL,
     ) -> AsyncIterator[CapturedLogs]:
-        """`capture` for the process stream, as `forward_process` is
-        `forward` for it. A build that fails reports the cause of a
+        """:meth:`capture` for the process stream, as :meth:`forward_process` is
+        :meth:`forward` for it. A build that fails reports the cause of a
         failed dependency here, not in its own error."""
         async with _capture(await _process_fanout().join(capacity, level)) as out:
             yield out
@@ -424,7 +424,7 @@ class AsyncSession:
         Evaluators go first: a store cannot shut down while an
         evaluator still reads it. Each failure is collected, so the
         first one does not strand the rest. One failure raises alone;
-        several raise as an `ExceptionGroup`. A closed session stays
+        several raise as an :exc:`ExceptionGroup`. A closed session stays
         closed.
         """
         if self._closed:
@@ -472,7 +472,7 @@ class AsyncSession:
 class AsyncRemoteSessionLike(Protocol):
     """What every remote async session promises.
 
-    `detach`, `share` and `token` stay off this protocol: they are
+    :meth:`detach`, :meth:`share` and :attr:`token` stay off this protocol: they are
     the lease mechanics of one connection, and a protocol promising
     them would make every future flavour carry leases too.
     """
@@ -490,7 +490,7 @@ class AsyncRemoteSessionLike(Protocol):
         build_store: AsyncStore | None = None,
         contents: FileContents | None = None,
     ) -> AsyncEvalState:
-        """An evaluator on the server, bound to `store`."""
+        """An evaluator on the server, bound to *store*."""
         ...
 
     async def aclose(self) -> None:
@@ -540,7 +540,7 @@ class AsyncRemoteSessionLike(Protocol):
         capacity: int = 0,
         level: int | None = None,
     ) -> contextlib.AbstractAsyncContextManager[None]:
-        """Hand each record this state raises to `callback`."""
+        """Hand each record this state raises to *callback*."""
         ...
 
     def forward_process(
@@ -550,7 +550,7 @@ class AsyncRemoteSessionLike(Protocol):
         level: int | None = None,
         settle: float = 1.0,
     ) -> contextlib.AbstractAsyncContextManager[None]:
-        """Hand each process-stream record to `callback`."""
+        """Hand each process-stream record to *callback*."""
         ...
 
 
@@ -558,14 +558,14 @@ class AsyncRemoteSession:
     """A scope onto one connection, and the handles it holds.
 
     Takes an open, bound client: entering and binding stays with
-    `remote.connect`, so this class never owns the ping loop. It
+    :func:`remote.connect`, so this class never owns the ping loop. It
     holds every object it hands out strongly, so no finalizer frees
-    a handle behind it; `aclose` releases evaluators before stores,
+    a handle behind it; :meth:`aclose` releases evaluators before stores,
     as locally. A handle released twice is skipped, not reported:
     the caller already did that work.
 
     A swept connection is reported, never repaired. The next call
-    raises `ConnectionExpired`, and re-binding is the caller's call:
+    raises :exc:`ConnectionExpired`, and re-binding is the caller's call:
     a fresh bind would hand back live-looking objects whose handles
     are gone.
     """
@@ -587,12 +587,12 @@ class AsyncRemoteSession:
         claim: str | None = None,
         store_uri: str | None = None,
     ) -> AsyncIterator[AsyncRemoteSession]:
-        """Connect, bind (claiming escrow with `claim`), and scope one session.
+        """Connect, bind (claiming escrow with *claim*), and scope one session.
 
-        `server` is a Unix socket's path, or a dialer from
-        `huggorm.transport` for a server on a pipe.
+        *server* is a Unix socket's path, or a dialer from
+        :mod:`huggorm.transport` for a server on a pipe.
 
-        `claim` is a token a previous session detached under: the
+        *claim* is a token a previous session detached under: the
         server adopts its escrowed leases onto this connection.
         """
         async with connect(server, claim=claim) as client:
@@ -623,10 +623,10 @@ class AsyncRemoteSession:
     ) -> AsyncEvalState:
         """Build an evaluator on a store this session made.
 
-        A foreign store raises `ValueError`: the evaluator would pin
+        A foreign store raises :exc:`ValueError`: the evaluator would pin
         a store this connection tracks elsewhere, and releasing it
-        here would pull it out from under its owner. `contents` is the
-        server's to pass, so any but None raises `TypeError`.
+        here would pull it out from under its owner. *contents* is the
+        server's to pass, so any but None raises :exc:`TypeError`.
         """
         if store not in self._stores:
             raise ValueError("this store belongs to another session; make the evaluator where the store was made")
@@ -637,9 +637,9 @@ class AsyncRemoteSession:
     async def detach(self, obj: Any = None, all: bool = False) -> bool:
         """Move leases into escrow under this connection's token.
 
-        The objects outlive this session: a later `connect` with
-        `claim=self.token` adopts them. What is detached is untracked
-        here, so `aclose` does not end what detaching saved.
+        The objects outlive this session: a later :meth:`connect` with
+        ``claim=self.token`` adopts them. What is detached is untracked
+        here, so :meth:`aclose` does not end what detaching saved.
         """
         done = await self._client.detach(obj, all=all)
         if done:
@@ -652,18 +652,18 @@ class AsyncRemoteSession:
         return done
 
     async def share(self, obj: Any, to_token: str, mode: ShareMode = ShareMode.COPY) -> None:
-        """Give another live connection a lease on `obj`."""
+        """Give another live connection a lease on *obj*."""
         await self._client.share(obj, to_token, mode)
 
     def attach(self, cls: type[T], handle_id: str) -> T:
         """Adopt a live handle onto this connection, tracked here.
 
-        The other half of `share` and of detach-then-`claim`: a handle
+        The other half of :meth:`share` and of detach-then-*claim*: a handle
         id passed out of band, or noted before its session closed,
         becomes a usable object here. Naming it makes this connection
         a holder, so the object stays alive. Only session-level
-        classes (`AsyncStore`, `AsyncEvalState`) attach here; anything
-        else goes through `client.proxy` directly.
+        classes (:class:`AsyncStore`, :class:`AsyncEvalState`) attach here; anything
+        else goes through :meth:`client.proxy` directly.
         """
         # Before `proxy`: an object made and dropped releases the handle.
         kind: type[Any] = cls
@@ -690,7 +690,7 @@ class AsyncRemoteSession:
     ) -> AsyncGenerator[LogBatch]:
         """Records raised on this state's server thread, as they arrive.
 
-        Passes `client.logs` through unchanged: batches, `dropped`
+        Passes :meth:`client.logs` through unchanged: batches, :attr:`dropped`
         and the empty first batch mean what they mean there. That
         first batch is empty, and it says the subscription is
         installed - start the work after reading it.
@@ -705,7 +705,7 @@ class AsyncRemoteSession:
     ) -> AsyncGenerator[LogBatch]:
         """Records no subscribed thread claimed, as they arrive.
 
-        Passes `client.process_logs` through: fetcher threads, file
+        Passes :meth:`client.process_logs` through: fetcher threads, file
         transfers and builds. Read both streams to see everything,
         and neither repeats the other.
         """
@@ -728,17 +728,17 @@ class AsyncRemoteSession:
         A state's capture is COMPLETE. When the block ends, a barrier
         call on the state's thread answers a request id, and the
         capture reads until that request's "finalized" record, which
-        the thread queued after everything it raised before. `settle`
+        the thread queued after everything it raised before. *settle*
         plays no part.
 
-        `state=None` captures the process stream, which has no such
+        ``state=None`` captures the process stream, which has no such
         order: its records come from threads no call owns. It reads
-        for `settle` seconds after the block, and a record later than
-        that is not in `records`.
+        for *settle* seconds after the block, and a record later than
+        that is not in :attr:`records`.
 
         Nothing reads during the block. The server holds the records
-        meanwhile, and `dropped` counts what its bound refused - so
-        raise `capacity` for chatty work, and stream `logs()` for a
+        meanwhile, and :attr:`dropped` counts what its bound refused - so
+        raise *capacity* for chatty work, and stream :meth:`logs` for a
         tail with no end.
         """
         stream = (
@@ -779,7 +779,7 @@ class AsyncRemoteSession:
         level: int | None = None,
         settle: float = 1.0,
     ) -> AsyncIterator[CapturedLogs]:
-        """`capture(None, ...)`, by the local session's name."""
+        """``capture(None, ...)``, by the local session's name."""
         async with self.capture(None, capacity, level, settle) as out:
             yield out
 
@@ -791,9 +791,9 @@ class AsyncRemoteSession:
         capacity: int = 0,
         level: int | None = None,
     ) -> AsyncIterator[None]:
-        """Hand each record this state raises to `callback`, while the
-        block runs, and the tail after it: complete, as `capture` is,
-        through the same barrier. Errors as the local `forward`.
+        """Hand each record this state raises to *callback*, while the
+        block runs, and the tail after it: complete, as :meth:`capture` is,
+        through the same barrier. Errors as the local :meth:`forward`.
 
         "finalized" markers pass through, as they do locally. The
         barrier's own marker passes too when it arrives before the
@@ -815,8 +815,8 @@ class AsyncRemoteSession:
         level: int | None = None,
         settle: float = 1.0,
     ) -> AsyncIterator[None]:
-        """`forward` for the process stream. It has no barrier, so the
-        tail is what arrives within `settle` seconds of the block."""
+        """:meth:`forward` for the process stream. It has no barrier, so the
+        tail is what arrives within *settle* seconds of the block."""
 
         async def finish(_pump: _Pump, scope: anyio.CancelScope) -> None:
             await anyio.sleep(settle)
@@ -833,7 +833,7 @@ class AsyncRemoteSession:
         the server already forgot the connection, and the handles are
         gone either way, which is the outcome this wanted. One failure
         on a live connection raises alone; several raise as an
-        `ExceptionGroup`.
+        :exc:`ExceptionGroup`.
         """
         if self._closed:
             return

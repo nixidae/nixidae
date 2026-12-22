@@ -9,7 +9,7 @@ semantics), awaits the method on the wrapper's backend, encodes the
 result. Handlers are built in a loop from the emitted specs; nothing is
 hand-written per method.
 
-`protocol` holds the frames. One connection is one token: the HELLO
+:mod:`protocol` holds the frames. One connection is one token: the HELLO
 binds it, and every call on the connection runs under it.
 """
 
@@ -89,8 +89,8 @@ class Target(enum.Enum):
 class CallHandler:
     """One call, with no transport in it.
 
-    `run` takes the caller's token, then the resolved target when
-    `target` is HANDLE, then the decoded arguments. It answers the
+    *run* takes the caller's token, then the resolved target when
+    *target* is HANDLE, then the decoded arguments. It answers the
     plain result and raises plain exceptions. The transport decodes,
     leases and encodes around it."""
 
@@ -108,14 +108,14 @@ def _runner(obj: Any) -> BaseRunner:
 
 
 def _roles(specs: Iterable[Call]) -> dict[Subscription, Call]:
-    """The calls among `specs` that open and close a shared
+    """The calls among *specs* that open and close a shared
     subscription, by the role the declaration gives them."""
     return {s.subscription: s for s in specs if s.subscription is not None}
 
 
 def _method(spec: Call) -> Callable[..., Awaitable[Any]]:
     """The call on the object a handle names. By the method, not
-    through a runner: a log reader is a fan-out `Reader`, duck-typed as
+    through a runner: a log reader is a fan-out :class:`Reader`, duck-typed as
     the class the spec belongs to."""
 
     async def run(token: str, target: Any, *args: Any, **supplied: Any) -> Any:
@@ -148,7 +148,7 @@ class Dispatcher:
         supplies: Supplies | None = None,
     ) -> None:
         """Every table it reads is emitted, in
-        `huggorm_generated._policy`, so this reads them by name.
+        :mod:`huggorm_generated._policy`, so this reads them by name.
 
         The handlers are built in a loop and that is right: the
         body of one is a RULE - decode, call, encode - and it reads
@@ -258,14 +258,14 @@ class Dispatcher:
         """Shut a dropped wrapper's runner down, off the sweep.
 
         The task group OWNS it, which is why nothing retains it here.
-        `asyncio.create_task` held only a weak reference, so a
+        :func:`asyncio.create_task` held only a weak reference, so a
         fire-and-forget task could be collected before it ever ran -
         and this is the path that shuts an affine thread down, which
         is also where that thread leaves the collector's list. Losing
         it silently cost both, and a hand-kept set of tasks was the
         old defence (nixidae/nixidae#572).
 
-        `start_soon` is a plain method, not a coroutine, so a
+        :meth:`start_soon` is a plain method, not a coroutine, so a
         callback the sweep calls synchronously can still use it."""
 
         async def _close() -> None:
@@ -336,7 +336,7 @@ class Dispatcher:
         """Every call's handler, by its index in CALLS.
 
         Built from the three by-name tables, because only the table
-        says whether a `Call` is a method or a free function. CALLS is
+        says whether a :class:`Call` is a method or a free function. CALLS is
         the fourth table, so a call it lists and nothing serves stops
         the server here, before it listens.
 
@@ -392,7 +392,7 @@ class Dispatcher:
         ]
 
     def _supplied(self, spec: Call | Acquire, principal: str) -> dict[str, Any]:
-        """Each `@supplied` parameter, by name, as this principal's own."""
+        """Each ``@supplied`` parameter, by name, as this principal's own."""
         if self.supplies is None:
             return {}
         return {a.name: self.supplies.of(a.type.name, principal) for a in spec.args if a.type.kind is WireKind.SUPPLIED}
@@ -436,7 +436,7 @@ class Dispatcher:
     # -- session operations ---------------------------------------------
     def bind(self, claim: str | None) -> tuple[str, float]:
         """A connection token, and the lease TTL it must ping within.
-        `claim` takes back the escrow a detached connection left."""
+        *claim* takes back the escrow a detached connection left."""
         return self.table.bind(claim), self.table.ttl or 0.0
 
     def ping(self, token: str) -> bool:
@@ -488,7 +488,7 @@ class Dispatcher:
         every one of them is a network round trip plus a thread
         handover. This walks it once, on the value's own thread.
 
-        It forces nothing unless `force` asks. What is already forced
+        It forces nothing unless *force* asks. What is already forced
         serializes; a thunk crosses as a handle, and the caller forces
         it with the call that already exists. A forcing walk forces
         what it visits, inside the same bounds, and a node whose force
@@ -528,11 +528,11 @@ class Dispatcher:
         )
 
     async def logs(self, token: str, hid: str | None, capacity: int, level: int) -> str:
-        """A log reader's handle: on the state `hid` names, or on the
+        """A log reader's handle: on the state *hid* names, or on the
         process sink when it names none.
 
-        Not `subscribe_logs`: a reader opened here is outside the set
-        a remote `unsubscribe_logs` leaves, so a caller reading a
+        Not :meth:`subscribe_logs`: a reader opened here is outside the set
+        a remote :meth:`unsubscribe_logs` leaves, so a caller reading a
         state's log keeps reading through a subscribe and an
         unsubscribe on the same state (nixidae/nixidae#622). Releasing the
         handle leaves the fan-out. The reader pins the state it
@@ -544,7 +544,7 @@ class Dispatcher:
         return self.put(await fan.join(capacity, level), token, parents=[hid])
 
     async def logs_next(self, token: str, hid: str) -> list[Any]:
-        """The next batch of the log reader `hid` names, and its drop
+        """The next batch of the log reader *hid* names, and its drop
         count, once it has one.
 
         It waits on the reader, so an idle stream costs one request in
@@ -563,9 +563,9 @@ class Dispatcher:
     async def logs_barrier(self, token: str, hid: str) -> int:
         """The request id whose "finalized" ends the records so far.
 
-        One call on the state's own thread. `end_request` pushes
+        One call on the state's own thread. :func:`end_request` pushes
         its marker into that thread's queue after every record the
-        thread raised before, so a `Logs` reader that sees it has
+        thread raised before, so a ``Logs`` reader that sees it has
         all of them. The process stream has no such order: its
         records come from threads no call owns."""
         from huggorm_bindings import current_request
@@ -610,11 +610,11 @@ class Dispatcher:
     async def connection(self, stream: ByteStream, *, trusted: bool = False, principal: str | None = None) -> None:
         """Serve one connection until the peer closes it.
 
-        `trusted` skips the uid check, for a stream whose other end
+        *trusted* skips the uid check, for a stream whose other end
         started this process: a pipe pair has no peer credentials, and
         whoever holds the pipes spawned the server.
 
-        `principal` is who the peer logged in as (`huggorm.supply`).
+        *principal* is who the peer logged in as (:mod:`huggorm.supply`).
         None is the server's own user, which is all the socket admits
         and whoever runs a stdio server.
 
@@ -766,16 +766,16 @@ async def dispatching(
     TWO task groups, nested, because the tasks divide into two kinds
     and one exit rule does not fit both.
 
-    `work` is the outer one and it is AWAITED. It holds the runner
-    shutdowns `_on_drop` starts, and each of those releases an affine
+    ``work`` is the outer one and it is AWAITED. It holds the runner
+    shutdowns :meth:`_on_drop` starts, and each of those releases an affine
     thread from the collector's list - a thing that must finish, not
     be cancelled. A task group waiting for its children is exactly
     right here.
 
-    `loops` is the inner one and it is CANCELLED. It holds the
+    ``loops`` is the inner one and it is CANCELLED. It holds the
     sweeper, which never returns on its own, so waiting for it would
     hang the shutdown. Being inner is what orders the two: the loops
-    stop first, and anything they started is still awaited by `work`
+    stop first, and anything they started is still awaited by ``work``
     afterwards.
 
     That split is the trap nixidae/nixidae#572 names first: a task group does
@@ -829,7 +829,7 @@ async def serve(
     supplies: Supplies | None = None,
     task_status: Any = anyio.TASK_STATUS_IGNORED,
 ) -> None:
-    """The server on the Unix socket at `path`, on SSH as `ssh` says, or
+    """The server on the Unix socket at *path*, on SSH as *ssh* says, or
     on both: one dispatcher, so a client may detach on one and claim on
     the other.
 
@@ -837,7 +837,7 @@ async def serve(
     as well: only this uid may connect. An SSH session is admitted by
     its key alone.
 
-    `supplies` gives each principal's states their own file store;
+    *supplies* gives each principal's states their own file store;
     None keeps each state's in memory."""
     if path is None and ssh is None:
         raise ValueError("serve needs a socket path, an SSH listener, or both")
@@ -879,26 +879,26 @@ async def serve_stream(
     or the channel of an SSH session.
 
     One connection, so a client cannot detach and claim it back over
-    another. No `--ready-fd`: WELCOME is the ready signal."""
+    another. No ``--ready-fd``: WELCOME is the ready signal."""
     async with dispatching(lease_ttl, escrow_ttl=escrow_ttl, callbacks=callbacks, supplies=supplies) as dispatcher:
         task_status.started()
         await dispatcher.connection(stream, trusted=True)
 
 
 def main(argv: list[str] | None = None) -> None:
-    """`python -m huggorm.server (PATH | --stdio) [--option NAME VALUE]...`
+    """``python -m huggorm.server (PATH | --stdio) [--option NAME VALUE]...``
 
-    `--option` sets a process setting as `nix --option` does, after
+    ``--option`` sets a process setting as ``nix --option`` does, after
     everything else. The server reads nix.conf only with
-    `--load-config`; without it the caller says what differs.
+    ``--load-config``; without it the caller says what differs.
 
-    `--overlay ROOT` serves from a private user namespace over an
+    ``--overlay ROOT`` serves from a private user namespace over an
     overlay store laid out under ROOT; a client opens
-    `OverlayNamespace.under(ROOT, ...).store_uri()`. With
-    `--remove-overlay` the server holds ROOT and removes it at exit.
+    ``OverlayNamespace.under(ROOT, ...).store_uri()``. With
+    ``--remove-overlay`` the server holds ROOT and removes it at exit.
 
-    `--ssh-listen HOST:PORT` listens on SSH itself, with or without a
-    socket PATH beside it; `--ssh-host-key` and `--ssh-authorized-keys`
+    ``--ssh-listen HOST:PORT`` listens on SSH itself, with or without a
+    socket PATH beside it; ``--ssh-host-key`` and ``--ssh-authorized-keys``
     go with it."""
     parser = _parser()
     args = parser.parse_args(argv)
@@ -934,8 +934,8 @@ def _ssh_listen(parser: argparse.ArgumentParser, args: argparse.Namespace) -> Ss
 
 
 def serve_on_socket(sock: socket.socket, options: ServerOptions) -> None:
-    """A `multiprocessing` child's server: set up as `options` says,
-    with one connection on `sock`."""
+    """A :mod:`multiprocessing` child's server: set up as *options* says,
+    with one connection on *sock*."""
 
     async def serving(*, task_status: anyio.abc.TaskStatus[None]) -> None:
         stream = await anyio.abc.SocketStream.from_socket(sock)
@@ -1028,7 +1028,7 @@ def _owned(options: ServerOptions) -> contextlib.AbstractContextManager[None]:
 
 
 def _configure(options: ServerOptions) -> None:
-    """Apply the process settings `options` names, in the order Nix needs."""
+    """Apply the process settings *options* names, in the order Nix needs."""
     from huggorm_bindings import (
         enable_experimental_feature,
         load_config,

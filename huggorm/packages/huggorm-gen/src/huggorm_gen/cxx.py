@@ -38,10 +38,10 @@ def held(cls: Declared) -> str:
     """The C++ type this class binds.
 
     Two sources, and which one applies is the difference between a
-    HANDLE and a RECORD. `@binding(cxx=...)` names a type libstore
+    HANDLE and a RECORD. ``@binding(cxx=...)`` names a type libstore
     already has, and the binding holds one of those. A produced value
     names none, because libstore has no type shaped like the answer -
-    `queryPathInfo` hands back a ValidPathInfo whose fields a caller
+    ``queryPathInfo`` hands back a ValidPathInfo whose fields a caller
     reads one at a time. So the emitter declares the struct, and the
     name is the class's own."""
     return cls.decl.cxx or f"{NAMESPACE}::{cls.name}"
@@ -86,7 +86,7 @@ def arms_type(cls: Class, known: Mapping[str, Class]) -> str:
     """A union as the std::variant of the arms PYTHON has.
 
     Not what a signature says any more - that is the union's own C++
-    type - but what the caster casts through, and what `from_arms`
+    type - but what the caster casts through, and what ``from_arms``
     takes."""
     inner = ", ".join(arm(cls, a, known) for a in cls.decl.arms)
     return f"std::variant<{inner}>"
@@ -120,7 +120,7 @@ def value(t: TypeRef, known: Mapping[str, Class]) -> tuple[str, Caster | None]:
     The value form, not the parameter form. A return is a value, a
     vector's element is a value, and an optional's payload is a
     value - so this is the shape everything else is built from and
-    `param` adds the reference where a parameter wants one."""
+    :func:`param` adds the reference where a parameter wants one."""
     other = t.required.declared
     if other is not None and other.decl.kind is DeclKind.ERROR:
         # A live Python EXCEPTION, handed over rather than raised. A
@@ -166,8 +166,8 @@ def param(t: TypeRef, known: Mapping[str, Class]) -> tuple[str, Caster | None]:
     """The C++ spelling of a declared type, and the caster it needs.
 
     A BOUND type - one naming another declared class - is spelled
-    through that class's declaration. So `is_valid_path(path:
-    StorePath)` becomes `const nix::StorePath &`, and neither
+    through that class's declaration. So ``is_valid_path(path:
+    StorePath)`` becomes ``const nix::StorePath &``, and neither
     declaration repeats the other's C++ name."""
     if t.optional or t.origin:
         spelled, caster = value(t, known)
@@ -203,7 +203,7 @@ def param(t: TypeRef, known: Mapping[str, Class]) -> tuple[str, Caster | None]:
 
 
 def absent(pr: Param) -> bool:
-    """Whether this parameter's absence is spelled `None`.
+    """Whether this parameter's absence is spelled ``None``.
 
     A CONTAINER whose declared default is None. The declaration's own
     docstring says what that means - a repeated field has no presence
@@ -225,13 +225,13 @@ def default(pr: Param) -> str:
     declaration to resolve them.
 
     A VOCABULARY member is a name in Python and a string in C++:
-    `HashAlgorithm.SHA256` is `"sha256"`, and only the vocabulary
+    :attr:`HashAlgorithm.SHA256` is ``"sha256"``, and only the vocabulary
     knows which. Emitting the Python spelling put an undeclared
     identifier in the C++.
 
-    `None` on a CONTAINER is an empty one. A repeated field has no
+    ``None`` on a CONTAINER is an empty one. A repeated field has no
     presence and needs none - an absent container IS an empty one,
-    which is what the declaration's own docstring says - so `nullptr`
+    which is what the declaration's own docstring says - so ``nullptr``
     would be a null reference where a value belongs."""
     if not pr.has_default:
         return ""

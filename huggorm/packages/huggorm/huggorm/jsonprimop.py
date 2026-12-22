@@ -1,9 +1,9 @@
 """A primop over plain data: JSON in, JSON out.
 
-`register_primop` hands a callable forced Values and wants a Value back.
+:meth:`register_primop` hands a callable forced Values and wants a Value back.
 Most Python worth calling from Nix - a parser, a validator - works on
 plain data instead, so this converts both ways. Each argument crosses
-as `realise_json`, which builds the store paths it names first, so the
+as :meth:`realise_json`, which builds the store paths it names first, so the
 function can read them. The result is built back as a Nix value, and
 every string in it carries the arguments' string context: a result
 read from a store path keeps the dependency on it.
@@ -58,9 +58,9 @@ def _value(state: EvalState, obj: object, context: list[str]) -> Value:
 
 
 def json_primop(state: EvalState, fn: Callable[..., Any]) -> Callable[..., Value]:
-    """`fn` as a callable `register_primop` takes, on `state`'s thread.
+    """*fn* as a callable :meth:`register_primop` takes, on *state*'s thread.
 
-    A `ValueError` from `fn` rejects the input, so Nix shows its
+    A :exc:`ValueError` from *fn* rejects the input, so Nix shows its
     message bare, as for a C++ primop. Anything else keeps its class
     name in the message."""
 
@@ -77,7 +77,7 @@ def json_primop(state: EvalState, fn: Callable[..., Any]) -> Callable[..., Value
 
 
 async def register_json_primop(state: AsyncEvalState, name: str, arity: int, fn: Callable[..., Any]) -> None:
-    """Publish `fn` as `builtins.<name>`, over plain data.
+    """Publish *fn* as ``builtins.<name>``, over plain data.
 
     The registration runs on the state's own thread, because the bridge
     builds its result with that state."""

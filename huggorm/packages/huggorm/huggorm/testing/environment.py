@@ -1,10 +1,10 @@
 """Hermetic Nix stores for a test suite: a chroot store, or one behind its own daemon.
 
-Every store here is a chroot store: `root=` moves the physical store under a
-temporary directory and leaves the logical store dir at `/nix/store`. Nix
-builds in such a store on Linux alone (`derivation-builder.cc` throws
+Every store here is a chroot store: ``root=`` moves the physical store under a
+temporary directory and leaves the logical store dir at ``/nix/store``. Nix
+builds in such a store on Linux alone (``derivation-builder.cc`` throws
 "building using a diverted store is not supported on this platform"
-elsewhere), so a test that builds carries `LINUX_CHROOT_BUILD`.
+elsewhere), so a test that builds carries :data:`LINUX_CHROOT_BUILD`.
 """
 
 from __future__ import annotations
@@ -33,9 +33,9 @@ if TYPE_CHECKING:
 BACKENDS = ("local", "daemon")
 
 #: The features every store and daemon here runs with. The daemon gets them on
-#: its command line, because otherwise it reads the host's `nix.conf` and
+#: its command line, because otherwise it reads the host's ``nix.conf`` and
 #: disagrees with the client on any host that enables a different set. Only
-#: those this Nix still calls experimental: Determinate Nix made `flakes`
+#: those this Nix still calls experimental: Determinate Nix made ``flakes``
 #: stable, and refuses to enable it.
 EXPERIMENTAL_FEATURES = tuple(
     feature
@@ -76,14 +76,14 @@ class NixTestEnvironment:
     backend: str
     root: Path
     store_uri: str
-    #: False for the store of the machine, which `root` does not hold.
+    #: False for the store of the machine, which *root* does not hold.
     relocated: bool = True
 
     def pynix_store_args(self) -> list[str]:
         return ["--store", self.store_uri]
 
     def physical_path(self, store_path: str) -> Path:
-        """Where a logical `/nix/store/...` path is on disk."""
+        """Where a logical ``/nix/store/...`` path is on disk."""
         if not self.relocated:
             return Path(store_path)
         return self.root / store_path.removeprefix("/")
@@ -91,8 +91,8 @@ class NixTestEnvironment:
     def store_uri_matches(self, uri: str) -> bool:
         """Whether *uri*, as an open store reports it, names this environment's store.
 
-        Nix may report a daemon store as `daemon`, and older versions drop
-        the `root` parameter, so a daemon store matches on its scheme.
+        Nix may report a daemon store as ``daemon``, and older versions drop
+        the ``root`` parameter, so a daemon store matches on its scheme.
         """
         if uri == self.store_uri:
             return True
@@ -102,7 +102,7 @@ class NixTestEnvironment:
 
 
 def with_nixpkgs(source: str, nixpkgs_path: str) -> str:
-    """Put a hermetic path in place of a literal `<nixpkgs>`."""
+    """Put a hermetic path in place of a literal ``<nixpkgs>``."""
     return source.replace("<nixpkgs>", nixpkgs_path)
 
 
@@ -299,7 +299,7 @@ def isolated_nix_environment(
 ) -> Iterator[NixTestEnvironment]:
     """A store of this test's own, always a chroot store.
 
-    Not under `tmp_path`: a test often evaluates that directory as a path
+    Not under :obj:`tmp_path`: a test often evaluates that directory as a path
     flake, and Nix refuses the daemon socket in it.
     """
     root = tmp_path_factory.mktemp(f"nix-{nix_backend}")

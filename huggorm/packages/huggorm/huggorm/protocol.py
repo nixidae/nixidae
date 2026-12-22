@@ -2,14 +2,14 @@
 The frames huggorm speaks on its Unix socket.
 
 A frame is a u32 big-endian length, then a msgpack array whose first
-element is an `Op`. Values inside a frame are `codec` shapes. When the
+element is an :class:`Op`. Values inside a frame are :mod:`codec` shapes. When the
 length's top bit is set, the body is that array compressed with zstd:
-a sender compresses a body of `COMPRESS_FROM` bytes or more, off the
+a sender compresses a body of :data:`COMPRESS_FROM` bytes or more, off the
 loop, and sends whichever is smaller.
 
 Both ends run the same build, so nothing here negotiates. HELLO
 carries the build identity, and a server refuses any other
-(nixidae/nixidae#714). Only the server's own uid may connect.
+(nixidae/nixidae#714). Only the server's own uid may connect::
 
     HELLO     [Op, identity, claim | None]
     WELCOME   [Op, token, lease_ttl]
@@ -22,7 +22,7 @@ carries the build identity, and a server refuses any other
 
 With experimental callbacks on (nixidae/nixidae#738), the server
 calls an object the client keeps. It asks with a CALL of its own body,
-and the client answers with RESULT or FAULT:
+and the client answers with RESULT or FAULT::
 
     CALL      [Op, call_id, client_id, method, [arg, ...]]
 
@@ -31,9 +31,9 @@ never meet one reader. The server sends CANCEL when the call that
 waits for a callback is cancelled. The client cancels that hook and
 answers nothing.
 
-`call_id` is the asker's, and a RESULT or FAULT carries it back, so
+``call_id`` is the asker's, and a RESULT or FAULT carries it back, so
 calls on one connection may finish in any order. A CALL names its call
-by its index in the emitted `CALLS`. A FAULT with no `call_id` answers
+by its index in the emitted :data:`CALLS`. A FAULT with no ``call_id`` answers
 the HELLO, and the server closes the connection after it.
 
 A CANCEL gets no answer. A late RESULT for a cancelled call can still
@@ -126,7 +126,7 @@ class ProtocolError(Exception):
 
 
 class Refusal(enum.StrEnum):
-    """Why a server will not serve a connection. A fault's `code`."""
+    """Why a server will not serve a connection. A fault's ``code``."""
 
     # The HELLO named another build.
     IDENTITY = "refused_identity"
@@ -148,7 +148,7 @@ class Refused(Exception):
         self.message = message
 
 
-#: A fault's `code` for a `CallbackLost`.
+#: A fault's ``code`` for a :class:`CallbackLost`.
 CALLBACK_LOST: Final = "callback_lost"
 
 
@@ -156,7 +156,7 @@ class CallbackLost(Exception):
     """An object a client handed the server cannot answer, because the
     connection of the client that holds it closed (nixidae/nixidae#738).
 
-    Not `ConnectionLost`: the caller's own connection is fine. A mount
+    Not :class:`ConnectionLost`: the caller's own connection is fine. A mount
     whose client left raises this until a client mounts again at the
     same path, which rebinds it."""
 
@@ -221,7 +221,7 @@ class Channel:
                 await self.stream.send(_LENGTH.pack(head) + body)
 
     async def receive(self) -> list[Any]:
-        """The next frame, as `[Op, ...]`. Raises EndOfStream when the
+        """The next frame, as ``[Op, ...]``. Raises EndOfStream when the
         peer closed between frames."""
         # `receive_exactly` reports a close as IncompleteRead, even
         # one that lands between frames.
@@ -264,7 +264,7 @@ class ConnectionLost(ConnectionError):
 
 @dataclass
 class _Waiting:
-    """One request waiting for its answer. `frame` stays None when the
+    """One request waiting for its answer. :attr:`frame` stays None when the
     connection closed first."""
 
     done: anyio.Event = field(default_factory=anyio.Event)
@@ -293,7 +293,7 @@ class Peer:
 
         An asker that stops waiting for any reason sends CANCEL, so
         the other end stops work nobody will read. The answer may still
-        arrive, and `deliver` drops it."""
+        arrive, and :meth:`deliver` drops it."""
         if self.closed.is_set():
             raise ConnectionLost("the connection is closed")
         n = next(self._ids)
@@ -324,7 +324,7 @@ class Peer:
         raise ProtocolError(f"an answer arrived as {waiting.frame!r:.80}")
 
     def deliver(self, frame: list[Any]) -> None:
-        """An answer: `[op, id, value or fault]`. One for a request
+        """An answer: ``[op, id, value or fault]``. One for a request
         nobody waits on any more is dropped."""
         waiting = self._waiting.get(frame[1])
         if waiting is not None:
@@ -332,14 +332,14 @@ class Peer:
             waiting.done.set()
 
     def serve(self, tasks: TaskGroup, n: int, answer: Callable[[], Awaitable[list[Any]]]) -> None:
-        """Answer request `n` in a task of `tasks`: send the frame
-        `answer` makes. A CANCEL for `n` ends it with no answer.
+        """Answer request *n* in a task of *tasks*: send the frame
+        *answer* makes. A CANCEL for *n* ends it with no answer.
 
         The scope is registered before the task starts, so a CANCEL
         read at once finds it. Nothing has to checkpoint in between.
 
-        A second request with an `n` still being answered is refused: it would take the first one's scope, and a
-        CANCEL for `n` would then reach only one of the two (nixidae/nixidae#1452)."""
+        A second request with an *n* still being answered is refused: it would take the first one's scope, and a
+        CANCEL for *n* would then reach only one of the two (nixidae/nixidae#1452)."""
         if n in self._answering:
             raise ProtocolError(f"request {n} arrived while request {n} is still being answered")
         scope = self._answering[n] = anyio.CancelScope()
@@ -359,7 +359,7 @@ class Peer:
                 del self._answering[n]
 
     def cancel(self, n: int) -> None:
-        """A CANCEL from the other end, for its request `n`."""
+        """A CANCEL from the other end, for its request *n*."""
         scope = self._answering.get(n)
         if scope is not None:
             scope.cancel()
@@ -382,20 +382,20 @@ _ERRORS = tuple(ERROR_FIELDS)
 
 
 class Faults:
-    """A failure as one msgpack value, and back.
+    """A failure as one msgpack value, and back::
 
         [code, message, cause_type, cause_message, error, parts, handles]
 
-    A DECLARED error crosses as itself: `error` indexes the declared
-    error classes and `parts` are its parts, and the far side rebuilds
-    that class, so `except BadStorePath` works over the wire
+    A DECLARED error crosses as itself: ``error`` indexes the declared
+    error classes and ``parts`` are its parts, and the far side rebuilds
+    that class, so ``except BadStorePath`` works over the wire
     (nixidae/nixidae#603). Anything else crosses as an InternalError: its cause
     crosses as itself when declared, and by builtin name when not.
 
-    `handles` are the error's in-process parts that are handles
-    (`ERROR_LEASES`), leased to the caller's connection by the `lease`
-    that `encode` takes, and rebuilt by `proxy` (nixidae/nixidae#1300).
-    An end that passes no `lease` sends None, and the far side's error
+    ``handles`` are the error's in-process parts that are handles
+    (:data:`ERROR_LEASES`), leased to the caller's connection by the ``lease``
+    that :meth:`encode` takes, and rebuilt by *proxy* (nixidae/nixidae#1300).
+    An end that passes no ``lease`` sends None, and the far side's error
     has no handle."""
 
     def __init__(
@@ -415,7 +415,7 @@ class Faults:
         return self._module
 
     def _declared(self, err: BaseException | None) -> int | None:
-        """The index of `err`'s class among the declared errors. By
+        """The index of *err*'s class among the declared errors. By
         identity: a class that only shares a declared name is not it."""
         if err is None:
             return None
@@ -436,8 +436,8 @@ class Faults:
         return [self.codec.encode(f.type, getattr(err, f.name), lease) for f in fields]
 
     def encode(self, wrapper: Any, lease: Callable[[Any], str] | None = None) -> list[Any]:
-        """`wrapper` is a declared error, a WrapperError or a Refused.
-        `lease` gives a handle part to the caller and answers its id."""
+        """*wrapper* is a declared error, a :class:`WrapperError` or a :class:`Refused`.
+        *lease* gives a handle part to the caller and answers its id."""
         if isinstance(wrapper, Refused):
             return [wrapper.code, wrapper.message, "", "", None, None, None]
         lost = wrapper if isinstance(wrapper, CallbackLost) else getattr(wrapper, "__cause__", None)
@@ -469,7 +469,7 @@ class Faults:
         ]
 
     def _adopt(self, index: int, err: BaseException, handles: Any) -> None:
-        """Put the proxies for `handles` on the rebuilt `err`."""
+        """Put the proxies for *handles* on the rebuilt *err*."""
         fields = ERROR_LEASES.get(_ERRORS[index], ())
         if type(handles) is not list or len(handles) != len(fields):
             raise ProtocolError(f"{_ERRORS[index]} arrived with handles {handles!r:.80}")
@@ -510,7 +510,7 @@ def _no_proxy(_: Any) -> Any:
 def _approximate(type_name: str, message: str) -> BaseException:
     """A cause nothing declared, rebuilt from its builtin name.
 
-    The name must resolve in `builtins` AND be an exception class, so
+    The name must resolve in :mod:`builtins` AND be an exception class, so
     no other name the peer sends reaches a constructor. One whose
     constructor wants more than a message, such as UnicodeDecodeError,
     becomes an Exception that names it."""

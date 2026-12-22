@@ -1,11 +1,11 @@
 """
-nix::fetchers::Input: `nix/fetchers/fetchers.hh`.
+nix::fetchers::Input: ``nix/fetchers/fetchers.hh``.
 
-What a fetcher fetches, before anything is fetched: `github:NixOS/nixpkgs`
-or `{ type = "path"; path = "/src"; }`. A flake reference is one of these
+What a fetcher fetches, before anything is fetched: ``github:NixOS/nixpkgs``
+or ``{ type = "path"; path = "/src"; }``. A flake reference is one of these
 plus the flake's directory inside it.
 
-A VALUE, as `FlakeRef` is and for its reason: Nix 2.34's `Input` keeps no
+A VALUE, as :class:`FlakeRef` is and for its reason: Nix 2.34's :class:`Input` keeps no
 pointer to the settings it was parsed with, so it outlives them and crosses
 as a copy of its attributes.
 """
@@ -44,12 +44,12 @@ from huggorm_dsl.declare import (
 class Input:
     """A fetcher input, parsed.
 
-    Produced, not constructed, as `FlakeRef` is: a constructor takes the
+    Produced, not constructed, as :class:`FlakeRef` is: a constructor takes the
     parts that cross the wire, and a URL is not one of them."""
 
     @local
     def to_string(self) -> Str:
-        """The input as a URL, as `nix flake metadata` prints it."""
+        """The input as a URL, as ``nix flake metadata`` prints it."""
         # A call, not the member: Determinate Nix adds a defaulted
         # `abbreviate`, which a member pointer would make a parameter.
         Cxx("return self.to_string();")
@@ -61,7 +61,7 @@ class Input:
         Cxx("return self.toURLString();")
 
     def to_attrs(self) -> Map[Str, Attr]:
-        """The input's attributes, what `builtins.fetchTree` takes."""
+        """The input's attributes, what ``builtins.fetchTree`` takes."""
         Cxx("return self.toAttrs();")
 
     @local
@@ -82,7 +82,7 @@ class Input:
     )
     def _from_parts() -> Input:
         """Rebuild one from its attributes, with the process's fetcher
-        settings, as `FlakeRef` does."""
+        settings, as :class:`FlakeRef` does."""
         Cxx("""
             auto fetch = huggorm::call_settings<nix::fetchers::Settings>({});
             return huggorm::input_of_attrs(*fetch, std::move(to_attrs));
@@ -97,7 +97,7 @@ class Input:
 )
 @threading("pool")
 def input_from_url(url: Str) -> Input:
-    """Parse `url` as `builtins.fetchTree` parses a URL.
+    """Parse *url* as ``builtins.fetchTree`` parses a URL.
 
     No fetcher setting a caller passes takes part: a Nix whose parser
     takes settings gets the process's."""
@@ -115,10 +115,10 @@ def input_from_url(url: Str) -> Input:
 )
 @threading("pool")
 def input_from_attrs(attrs: Map[Str, Attr]) -> Input:
-    """Build an input from its attributes, as `builtins.fetchTree` does
+    """Build an input from its attributes, as ``builtins.fetchTree`` does
     from an attribute set. Refuses an attribute the input's scheme
     does not take. No fetcher setting takes part, as in
-    `input_from_url`."""
+    :func:`input_from_url`."""
     Cxx("""
         auto fetch = huggorm::call_settings<nix::fetchers::Settings>({});
         return huggorm::input_of_attrs(*fetch, nix::fetchers::Attrs(attrs));

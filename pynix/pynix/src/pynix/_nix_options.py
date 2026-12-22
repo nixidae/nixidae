@@ -13,10 +13,10 @@ does every import that reaches the evaluator inside the function that a
 completion calls. So a command that lists an option pays for a function object
 and not for ``pynix.target``.
 
-**``--flake`` names its search, and each command names a different one.**
+``--flake`` names its search, and each command names a different one.
 ``nix develop F#<TAB>`` offers what is under ``devShells.<system>`` and ``nix
 build F#<TAB>`` does not, because the two commands override
-`getDefaultFlakeAttrPathPrefixes` differently. So :func:`flake_option` takes
+``getDefaultFlakeAttrPathPrefixes`` differently. So :func:`flake_option` takes
 the name of the search, and a command module passes the one it already passes
 to :func:`~pynix._evaluate.evaluate_target` at run time. A name and not the search
 itself: building one means importing ``pynix._evaluate``, which is the 101 ms that
@@ -82,8 +82,8 @@ def attrs_option() -> list[str]:
 def flake_option(*, search: FlakeSearch = "base") -> str | None:
     """``--flake``, completing a fragment against the search *search* names.
 
-    ``"base"`` is the pair of `SourceExprCommand`, which is what `nix build`,
-    `nix eval` and `nix derivation show` use. A command that overrides the pair
+    ``"base"`` is the pair of ``SourceExprCommand``, which is what ``nix build``,
+    ``nix eval`` and ``nix derivation show`` use. A command that overrides the pair
     passes the name of its own: ``"dev-shell"``, ``"repl"``, or ``"exact"`` for
     a command that applies no search at all.
     """

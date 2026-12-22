@@ -1,6 +1,6 @@
 """The typed model every generator stage reads (nixidae/nixidae#566).
 
-The reader hands back structured types: `read.Type` knows its origin,
+The reader hands back structured types: :class:`read.Type` knows its origin,
 its arguments and its leaf. This module keeps that structure and adds
 what a type IS - a scalar, a vocabulary, a union, an error, a value or
 a proxy - resolved ONCE, against the declaration set. A name nothing
@@ -121,7 +121,7 @@ class Kind(StrEnum):
 class Resolver:
     """What each name a declaration set can write IS.
 
-    Built from a reader `Module` - its `known` already names every
+    Built from a reader :class:`Module` - its :attr:`known` already names every
     class, union, vocabulary and error that module can see, its
     imports' included - so the corpus and a test's one-file
     declaration resolve the same way."""
@@ -166,8 +166,8 @@ class Resolver:
 class TypeRef:
     """One declared type, resolved.
 
-    `spelling` is the annotation a caller sees. `origin` and `args`
-    are the structure (None for a leaf), and `kind` and `name` say
+    *spelling* is the annotation a caller sees. *origin* and *args*
+    are the structure (None for a leaf), and *kind* and *name* say
     what the leaf is."""
 
     spelling: str
@@ -205,7 +205,7 @@ class TypeRef:
     def parsed_by(self) -> str:
         """The C++ that turns this vocabulary's string into its type.
 
-        `@words(parsed_by=...)` names it. Empty for anything that is
+        ``@words(parsed_by=...)`` names it. Empty for anything that is
         not a vocabulary. A vocabulary with neither a parser nor a C++
         enum still crosses as its string, through a check the emitter
         writes."""
@@ -228,7 +228,7 @@ class TypeRef:
 
     @property
     def collection(self) -> str:
-        """The C++ collection a `list[T]` becomes, when T names one.
+        """The C++ collection a ``list[T]`` becomes, when T names one.
         Empty for everything else, which a vector holds."""
         if self.origin is not Origin.LIST:
             return ""
@@ -238,7 +238,7 @@ class TypeRef:
     @property
     def handle(self) -> Class | None:
         """The declared class behind this type, maybe None, when it
-        binds a HANDLE: its `@binding` carries `via`, so the bound C++
+        binds a HANDLE: its ``@binding`` carries ``via``, so the bound C++
         type owns a lifetime and the object worth calling is one step
         further in."""
         other = self.required.declared
@@ -258,7 +258,7 @@ class TypeRef:
     @property
     def inner(self) -> TypeRef:
         """What this node wraps. Every walk that follows one argument
-        comes through here, so a new `Origin` fails type-check here
+        comes through here, so a new :class:`Origin` fails type-check here
         rather than being skipped (nixidae/nixidae#711)."""
         match self.origin:
             case None:
@@ -271,7 +271,7 @@ class TypeRef:
     @property
     def key(self) -> TypeRef:
         """What a map is keyed by. A map holds it second, after the
-        value `inner` reads."""
+        value :attr:`inner` reads."""
         if self.origin is not Origin.DICT:
             raise TypeError(f"'{self.spelling}' is not a map")
         return self.args[1]
@@ -300,7 +300,7 @@ class TypeRef:
 
     @property
     def is_bytes(self) -> bool:
-        """`bytes` itself: not optional, not in a container."""
+        """:class:`bytes` itself: not optional, not in a container."""
         return not self.origin and self.name == shapes.Scalar.BYTES
 
     @property
@@ -313,15 +313,15 @@ class TypeRef:
 
     @property
     def fixed_int(self) -> bool:
-        """An integer with a declared C++ width. Every `int` leaf is
-        one: a signature refuses a bare `int`, so `I64` or `U64` is the
-        only way an `int` reaches here."""
+        """An integer with a declared C++ width. Every :class:`int` leaf is
+        one: a signature refuses a bare :class:`int`, so :data:`I64` or :data:`U64` is the
+        only way an :class:`int` reaches here."""
         return not self.origin and self.name == "int"
 
     @property
     def pyobject(self) -> bool:
-        """Crosses as a bare `nb::object`, which takes None as a value.
-        An error drops its `| None` to get there (`cxx.value`)."""
+        """Crosses as a bare ``nb::object``, which takes None as a value.
+        An error drops its ``| None`` to get there (:func:`cxx.value`)."""
         t = self.required if self.kind is Kind.ERROR else self
         return not t.origin and t.kind in (Kind.ERROR, Kind.OPAQUE)
 
@@ -337,7 +337,7 @@ class TypeRef:
 
     @classmethod
     def dict_of(cls, t: TypeRef, key: TypeRef | None = None) -> TypeRef:
-        """A map of `t`, keyed by `key` or by a string."""
+        """A map of *t*, keyed by *key* or by a string."""
         key = key or cls("str", None, (), Kind.SCALAR, "str", spelled=STRING)
         return cls(f"dict[{key.spelling}, {t.spelling}]", Origin.DICT, (t, key), t.kind, t.name, spelled=MAP)
 
@@ -414,7 +414,7 @@ def wire_blocker(t: TypeRef, served: frozenset[str]) -> str | None:
 
 
 def checked_word(name: str) -> str:
-    """The emitted function that refuses a word the vocabulary `name`
+    """The emitted function that refuses a word the vocabulary *name*
     does not hold, for a vocabulary with no C++ enum and no parser."""
     return f"checked_word_{name}"
 
@@ -425,10 +425,10 @@ def enumerated(cls: Class | None) -> bool:
 
 
 def type_ref(t: Type, resolver: Resolver, *, spelled: bool = True) -> TypeRef:
-    """`t`, resolved against the declaration set. Each leaf is looked
-    up here and nowhere after: every later stage reads `declared`.
+    """*t*, resolved against the declaration set. Each leaf is looked
+    up here and nowhere after: every later stage reads :attr:`declared`.
 
-    `spelled=False` leaves the C++ spelling out, for a type no C++
+    ``spelled=False`` leaves the C++ spelling out, for a type no C++
     signature names."""
     # The vocabulary already says the Python half: `Bint` is
     # `Annotated[bool, Cxx("bool")]`, so `python` is `bool`.
@@ -457,12 +457,12 @@ def type_ref(t: Type, resolver: Resolver, *, spelled: bool = True) -> TypeRef:
 def _keyable(t: TypeRef) -> None:
     """Refuse a map key that one of its three readers cannot use.
 
-    `std::map` needs `<`, a Python dict needs a hash, and the wire
+    ``std::map`` needs ``<``, a Python dict needs a hash, and the wire
     crosses each key as a value. A string has all three. A declared
-    class has them when it is a wire value whose `==` and `<` are the
-    C++ type's own (`@wire_value(compare="cxx", order=True)`): then
+    class has them when it is a wire value whose ``==`` and ``<`` are the
+    C++ type's own (``@wire_value(compare="cxx", order=True)``): then
     C++ and Python order and compare it by the same operators, and
-    the hash follows `==`."""
+    the hash follows ``==``."""
     key = t.key
     if key.kind is Kind.SCALAR and key.name == "str":
         return
@@ -479,7 +479,7 @@ def _keyable(t: TypeRef) -> None:
 @dataclass(frozen=True)
 class FieldModel:
     """One part a wire value or an error is rebuilt from. Parts are in
-    constructor order: the far side calls `cls(*parts)`."""
+    constructor order: the far side calls ``cls(*parts)``."""
 
     name: str
     type: TypeRef
@@ -506,7 +506,7 @@ def crossable(t: Type | None, where: str) -> None:
 
     A leaf carries its width to the schema and the codec. A container
     of one does not: the width reaches the reader on the container,
-    and naming the container `uint` would be wrong (nixidae/nixidae#616)."""
+    and naming the container ``uint`` would be wrong (nixidae/nixidae#616)."""
     held = t.required if t is not None else None
     if held is not None and held.origin and held.leaf.cxx is not None and held.leaf.cxx.width is not None:
         raise TypeError(
@@ -570,8 +570,8 @@ class Answer(StrEnum):
 
 @dataclass(frozen=True)
 class Member:
-    """A vocabulary member as a default, `HashAlgorithm.SHA256`. The
-    value `'sha256'` says nothing about which vocabulary it is from."""
+    """A vocabulary member as a default, :attr:`HashAlgorithm.SHA256`. The
+    value ``'sha256'`` says nothing about which vocabulary it is from."""
 
     vocabulary: str
     name: str
@@ -680,20 +680,20 @@ def blockers(params: Sequence[ParamModel], returns: TypeRef | None, served: froz
 
 @dataclass(frozen=True)
 class ArmTest:
-    """The test that a tagged union holds one arm: `ask(*hold) == tag`."""
+    """The test that a tagged union holds one arm: ``ask(*hold) == tag``."""
 
     hold: str
     ask: str
     tag: str
 
     def asked(self, obj: str) -> str:
-        """Which arm `obj`'s union holds, as C++."""
+        """Which arm *obj*'s union holds, as C++."""
         return f"{self.ask}(*{obj}.{self.hold})"
 
 
 @dataclass(frozen=True)
 class Tagged:
-    """`@tagged`: how a handle reaches the tagged union it wraps, how it
+    """``@tagged``: how a handle reaches the tagged union it wraps, how it
     asks which arm the union holds, and each arm as (word, enumerator),
     in declared order."""
 
@@ -702,7 +702,7 @@ class Tagged:
     arms: tuple[tuple[str, str], ...]
 
     def asked(self, obj: str) -> str:
-        """Which arm `obj`'s union holds, as C++."""
+        """Which arm *obj*'s union holds, as C++."""
         return f"{self.ask}(*{obj}.{self.hold})"
 
     @classmethod
@@ -721,8 +721,8 @@ class Tagged:
 
 @dataclass(frozen=True)
 class Fill:
-    """`@fills(maker, arm)`: the first parameter, `target`, is a builder
-    `maker` made for that arm."""
+    """``@fills(maker, arm)``: the first parameter, *target*, is a builder
+    *maker* made for that arm."""
 
     maker: str
     target: str
@@ -730,11 +730,11 @@ class Fill:
 
 
 def _spells(m: Method, where: str, resolver: Resolver) -> tuple[str, ...]:
-    """`@spells`, each name checked to BE an enum-backed vocabulary.
+    """``@spells``, each name checked to BE an enum-backed vocabulary.
 
     The decorator takes a string because a declaration holds constants,
     so nothing else catches a typo - and a skipped name fails much
-    later, as a missing `huggorm::as_word` overload in the C++."""
+    later, as a missing ``huggorm::as_word`` overload in the C++."""
     for name in m.spells:
         if not enumerated(resolver.known.get(name)):
             raise TypeError(
@@ -750,7 +750,7 @@ def _unconverted(
 ) -> None:
     """Refuse a vocabulary or a handle no emitted line converts.
 
-    `_derived` parses a vocabulary parameter, renders a vocabulary
+    :meth:`_derived` parses a vocabulary parameter, renders a vocabulary
     return, and unwraps or wraps a handle, one value each. A container
     of them has no such line, and a bound name is called with what
     nanobind casts: the C++ type, not the declared one. The failure
@@ -773,17 +773,17 @@ def _unconverted(
 
 
 def _attribute(owner: Class, m: Method) -> TypeError:
-    """The refusal a `@property` accessor gets, and why it is one.
+    """The refusal a ``@property`` accessor gets, and why it is one.
 
-    `@property` says an accessor is an ATTRIBUTE rather than a call.
+    ``@property`` says an accessor is an ATTRIBUTE rather than a call.
     No stage honours that, and four would have to:
 
-    - `nbemit`, which would bind `def_prop_ro` instead of `def`;
-    - `nbemit._identity_semantics`, which writes `h.attr("nar_size")()`
-      into `__repr__`, `__hash__` and `_parts` - a call, on every part;
-    - `pyi.py`, which emits `def nar_size(self) -> int` in the stub;
-    - `wire.py` and the generated wrappers, which read a part the way
-      `_parts` does.
+    - :mod:`~huggorm_gen.cppgen.nbemit`, which would bind ``def_prop_ro`` instead of ``def``;
+    - :meth:`nbemit._identity_semantics`, which writes ``h.attr("nar_size")()``
+      into :meth:`__repr__`, :meth:`__hash__` and :attr:`_parts` - a call, on every part;
+    - ``pyi.py``, which emits ``def nar_size(self) -> int`` in the stub;
+    - ``wire.py`` and the generated wrappers, which read a part the way
+      :attr:`_parts` does.
 
     So a binding that honoured the word alone would disagree with its
     own stub and drop the value off the wire (nixidae/nixidae#613)."""
@@ -797,7 +797,7 @@ def _attribute(owner: Class, m: Method) -> TypeError:
 
 
 def _tagged(owner: Class, m: Method) -> Tagged | None:
-    """The owner's union, for a method that `@guard`s or `@names` it."""
+    """The owner's union, for a method that ``@guard``\\ s or ``@names`` it."""
     if not (m.guard or m.names):
         return None
     tagged = Tagged.of(owner.decl)
@@ -811,8 +811,8 @@ def _tagged(owner: Class, m: Method) -> Tagged | None:
 
 
 def _fill(owner: Class, m: Method, params: Sequence[ParamModel], resolver: Resolver) -> Fill | None:
-    """A `@fills` method's target check. The TARGET's class holds the
-    arm table, not the owner's: `list_append` is declared on the
+    """A ``@fills`` method's target check. The TARGET's class holds the
+    arm table, not the owner's: :meth:`list_append` is declared on the
     evaluator and fills a Value."""
     if m.fills is None:
         return None
@@ -941,7 +941,7 @@ class MethodModel:
 
 
 class Execution(StrEnum):
-    """Where a wrapped call runs: a `Threading`, or on the calling
+    """Where a wrapped call runs: a :class:`Threading`, or on the calling
     thread for a class that cannot wait."""
 
     POOL = "pool"
@@ -1019,7 +1019,7 @@ class FunctionModel:
 
 @dataclass(frozen=True)
 class Semantics:
-    """What a value owes Python, from `@wire_value`."""
+    """What a value owes Python, from ``@wire_value``."""
 
     # The accessor `str()` answers with, or "".
     text: str = ""
@@ -1038,18 +1038,18 @@ class Semantics:
 
     @property
     def fieldless_shown(self) -> str:
-        """The accessor a repr with no fields shows: `shown`, else `text`."""
+        """The accessor a repr with no fields shows: :attr:`shown`, else :attr:`text`."""
         return self.shown or self.text
 
     @property
     def cxx_order(self) -> bool:
-        """`<` and the rest are the C++ type's own operators."""
+        """``<`` and the rest are the C++ type's own operators."""
         return self.cxx_equal and self.ordered
 
 
 def _factory(cls: Class, functions: Sequence[Method]) -> Method | None:
     """The free function that builds one of these, when this module
-    declares it and the class has an `__init__` for it to stand in for."""
+    declares it and the class has an :meth:`__init__` for it to stand in for."""
     if not cls.decl.factory or cls.ctor is None:
         return None
     return next((f for f in functions if f.name == cls.decl.factory), None)
@@ -1126,11 +1126,11 @@ class ClassModel:
     @property
     def callables(self) -> tuple[MethodModel, ...]:
         """Every callable the binding writes for this class: the bound
-        methods, `__init__` and `_from_parts`.
+        methods, :meth:`__init__` and :meth:`_from_parts`.
 
         Every walker over a unit reads this, not a subset of its own:
-        a subset without `__init__` drops the header its `@needs`
-        names and the conversion its `@spells` names
+        a subset without :meth:`__init__` drops the header its ``@needs``
+        names and the conversion its ``@spells`` names
         (nixidae/nixidae#873)."""
         return (*self.bound, *(c for c in (self.init, self.from_parts) if c is not None))
 
@@ -1201,7 +1201,7 @@ class ClassModel:
 
     @property
     def hooks(self) -> tuple[MethodModel, ...]:
-        """The `@virtual` methods: what Nix calls on an object a
+        """The ``@virtual`` methods: what Nix calls on an object a
         program implements."""
         return tuple(m for m in self.bound if m.virtual)
 
@@ -1217,7 +1217,7 @@ class ClassModel:
 
     @property
     def held(self) -> str:
-        """The C++ type this class binds: the one `cxx` names, or the
+        """The C++ type this class binds: the one :attr:`cxx` names, or the
         record the emitter declares."""
         return self.cxx or f"{cxx.NAMESPACE}::{self.name}"
 
@@ -1225,7 +1225,7 @@ class ClassModel:
     def bindable(self) -> bool:
         """nanobind binds it: a C++ type, or a record the emitter
         declares. A vocabulary has no C++ object, and a produced value
-        with no `@binding(cxx=...)` has none until the emitter declares
+        with no ``@binding(cxx=...)`` has none until the emitter declares
         its struct."""
         return bool(self.cxx) or self.is_value
 
@@ -1242,7 +1242,7 @@ class ClassModel:
     @property
     def copied(self) -> bool:
         """An argument of this class crosses as a copy, not a handle.
-        The one fact about `wire` the runtime reads."""
+        The one fact about :attr:`wire` the runtime reads."""
         return self.wire is Crossing.VALUE
 
     @property
@@ -1274,8 +1274,8 @@ class ClassModel:
 
 
 def _subscription(where: str, m: Method) -> shapes.Subscription | None:
-    """`@subscription`, in the shape the server calls: an OPEN takes
-    `(capacity, level)` and answers a reader, and a CLOSE takes nothing
+    """``@subscription``, in the shape the server calls: an OPEN takes
+    ``(capacity, level)`` and answers a reader, and a CLOSE takes nothing
     and answers nothing."""
     if m.subscription is None:
         return None
@@ -1290,7 +1290,7 @@ def _subscription(where: str, m: Method) -> shapes.Subscription | None:
 
 
 def _posted(owner: Class, m: Method) -> bool:
-    """`@posted`, refused where no caller could go on without it."""
+    """``@posted``, refused where no caller could go on without it."""
     if not m.posted:
         return False
     if not owner.decl.calls_back:
@@ -1310,7 +1310,7 @@ def _posted(owner: Class, m: Method) -> bool:
 def _batch_of(
     owner: Class, m: Method, params: tuple[ParamModel, ...], returns: TypeRef | None, resolver: Resolver
 ) -> str:
-    """`@batch_of`, refused unless the runtime can answer it from its
+    """``@batch_of``, refused unless the runtime can answer it from its
     item hook: one list parameter of what the item takes, and a list
     of what the item answers."""
     if not m.batch_of:
@@ -1340,7 +1340,7 @@ def _batch_of(
 
 
 def _virtual(owner: Class, m: Method) -> bool:
-    """`@virtual`, refused where no trampoline can carry it."""
+    """``@virtual``, refused where no trampoline can carry it."""
     if not m.virtual:
         return False
     if owner.decl.wire is not Crossing.LOCAL:
@@ -1409,10 +1409,10 @@ def _buildable(cls: ClassModel, spec: shapes.Builds[str]) -> None:
 
 
 def _shaped(cls: ClassModel) -> ClassModel:
-    """`cls`, refused when its value shape cannot round-trip.
+    """*cls*, refused when its value shape cannot round-trip.
 
-    Each check is one the binding depends on: `text=` renders through
-    an accessor, and `_from_parts` rebuilds a value from its wire
+    Each check is one the binding depends on: ``text=`` renders through
+    an accessor, and :meth:`_from_parts` rebuilds a value from its wire
     fields, in order."""
     text = cls.semantics.text
     if text and not any(m.name == text for m in cls.bound):
@@ -1470,11 +1470,11 @@ def _shaped(cls: ClassModel) -> ClassModel:
 class Alternative:
     """One arm as the C++ union's variant holds it.
 
-    `arm` is the arm's own C++, as the arms' `std::variant` holds it.
-    `cxx` is the type the union's variant holds, and `member` the
-    member inside it - both `arm` and "" for every arm no `wraps`
-    names, which the variant holds as itself. `read` and `write` are
-    a `Wrap`'s lambda bodies, when it gives them."""
+    *arm* is the arm's own C++, as the arms' ``std::variant`` holds it.
+    *cxx* is the type the union's variant holds, and *member* the
+    member inside it - both *arm* and "" for every arm no ``wraps``
+    names, which the variant holds as itself. *read* and *write* are
+    a :class:`Wrap`'s lambda bodies, when it gives them."""
 
     arm: str
     cxx: str
@@ -1487,7 +1487,7 @@ class Alternative:
 class CxxVariant:
     """The C++ union behind a sum type: its type, the member that
     reaches its std::variant ("" when it IS one), the header that
-    declares it, whether it is the arms' `std::variant` outright, and
+    declares it, whether it is the arms' ``std::variant`` outright, and
     each arm's alternative in declared order."""
 
     cxx: str
@@ -1569,7 +1569,7 @@ class CxxEnum:
 class EnumModel:
     """One vocabulary. A StrEnum member is a str, so it crosses as
     one. An IntEnum member is Nix's number, and crosses nowhere: a
-    signature names it as an `I64`."""
+    signature names it as an :data:`I64`."""
 
     name: str
     module: str
@@ -1586,7 +1586,7 @@ class EnumModel:
 
     @property
     def base(self) -> str:
-        """The `enum` class the emitted module subclasses."""
+        """The :mod:`enum` class the emitted module subclasses."""
         return "IntEnum" if self.numeric else "StrEnum"
 
     @classmethod
@@ -1682,7 +1682,7 @@ class Errors:
 
     @classmethod
     def of(cls, module: str, declared: Sequence[Class], resolver: Resolver) -> Errors:
-        """`declared` in file order, which breaks a tie in depth."""
+        """*declared* in file order, which breaks a tie in depth."""
         classes = {e.name: ErrorModel.of(e, resolver) for e in sorted(declared, key=lambda e: e.name)}
         caught = sorted((e.name for e in declared if classes[e.name].cxx), key=lambda name: -_depth(name, classes))
         return cls(module, classes, tuple(caught))
@@ -1745,7 +1745,7 @@ class ModuleModel:
         """The classes nanobind binds: a C++ type, or a record the
         emitter declares.
 
-        `generate.emit_module` prints what this leaves out."""
+        :func:`generate.emit_module` prints what this leaves out."""
         return tuple(c for c in self.classes if c.bindable)
 
     @property
@@ -1790,8 +1790,8 @@ class Model:
 
     @property
     def exports(self) -> dict[str, list[str]]:
-        """Every name `huggorm_bindings` offers, by the module it comes
-        from, both sorted. The real `__init__.py` and its stub both
+        """Every name :mod:`huggorm_bindings` offers, by the module it comes
+        from, both sorted. The real ``__init__.py`` and its stub both
         say this, so it is said once.
 
         A declaration's CLASSES and its exported FREE FUNCTIONS come
@@ -1799,12 +1799,12 @@ class Model:
         the plain-Python module the enum emitter writes.
 
         A FACTORY is not among the functions, and it must not be.
-        `nbemit` binds one as its class's constructor and as no module
+        :mod:`~huggorm_gen.cppgen.nbemit` binds one as its class's constructor and as no module
         function, so a front door naming it fails to import. Measured:
-        keeping it makes the package raise `cannot import name
-        'open_store'`. `ModuleModel.exported` holds that rule, and its
+        keeping it makes the package raise ``cannot import name
+        'open_store'``. :attr:`ModuleModel.exported` holds that rule, and its
         edge: only a factory whose class declares a constructor is
-        dropped, so `parse_store_reference` stays a function."""
+        dropped, so :func:`parse_store_reference` stays a function."""
         out: dict[str, list[str]] = {}
         for unit in self.modules:
             names = [c.name for c in unit.classes]
@@ -1839,17 +1839,17 @@ class Model:
     @cached_property
     def producers(self) -> dict[str, tuple[str, ...]]:
         """Each call that hands back a class, by the class's name,
-        sorted. A set's question: `Store.query_path_info` makes a
-        `PathInfo`, and `pathinfo.py` does not import `Store`.
+        sorted. A set's question: :meth:`Store.query_path_info` makes a
+        :class:`PathInfo`, and ``pathinfo.py`` does not import :class:`Store`.
 
         A call makes the class at each leaf of its return type, inside
-        any container: `X | None`, `list[X]` and `dict[str, X]` all
-        make an `X`, and `dict[K, X]` makes a `K` too. Read off the
+        any container: ``X | None``, ``list[X]`` and ``dict[str, X]`` all
+        make an ``X``, and ``dict[K, X]`` makes a ``K`` too. Read off the
         return types so no declaration names it twice.
 
-        A union at the leaf makes each of its arms too: `to_attrs`
-        answers `dict[str, Attr]`, and on Nix 2.35 that makes a
-        `LazyAttr`."""
+        A union at the leaf makes each of its arms too: :meth:`to_attrs`
+        answers ``dict[str, Attr]``, and on Nix 2.35 that makes a
+        :class:`LazyAttr`."""
 
         def leaves(t: TypeRef) -> list[TypeRef]:
             return [t] if not t.origin else [leaf for a in t.args for leaf in leaves(a)]
@@ -1877,13 +1877,13 @@ class Model:
     @cached_property
     def returned(self) -> frozenset[str]:
         """The classes a call hands back and nothing builds: produced,
-        and in `producers`."""
+        and in :attr:`producers`."""
         return frozenset(n for n in self.producers if n in self.classes and self.classes[n].produced)
 
     @property
     def blocking_methods(self) -> list[FunctionModel]:
-        """The async form of each `@blocks` method on a value: a free
-        coroutine, `input_fingerprint(input, store)`.
+        """The async form of each ``@blocks`` method on a value: a free
+        coroutine, ``input_fingerprint(input, store)``.
 
         A value has no wrapper (nixidae/nixidae#554), so its methods run on the
         caller's thread. That is right for a read and wrong for a call
@@ -1927,8 +1927,8 @@ class Model:
         return frozenset(n for n, c in self.classes.items() if c.served)
 
     def adopted(self, t: TypeRef | None) -> ClassModel | None:
-        """The served class a return of `t` is adopted as - `X` or
-        `X | None` - or None. Every layer attaches a runner to ONE
+        """The served class a return of *t* is adopted as - ``X`` or
+        ``X | None`` - or None. Every layer attaches a runner to ONE
         object, so a container of them is never adopted."""
         if t is None or t.required.origin or t.leaf.kind != Kind.PROXY:
             return None
@@ -1954,12 +1954,12 @@ class Model:
 
     @property
     def called_back(self) -> list[ClassModel]:
-        """Every `@calls_back` class, by name."""
+        """Every ``@calls_back`` class, by name."""
         return [self.classes[n] for n in sorted(self.classes) if self.classes[n].calls_back]
 
     @property
     def supplied(self) -> list[ClassModel]:
-        """Every `@supplied` class, by name."""
+        """Every ``@supplied`` class, by name."""
         return [self.classes[n] for n in sorted(self.classes) if self.classes[n].supplied]
 
     @property

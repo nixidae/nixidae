@@ -30,15 +30,15 @@ from pynix._package_search import SearchablePackage
 from pynix._search_merge import SearchHit, make_merged_ranker, name as hit_name
 
 #: The style classes of both detail panes. Neither namespace is one that
-#: `prompt_toolkit` already owns, and
-#: `test_no_style_class_collides_with_a_prompt_toolkit_default` states that.
+#: :mod:`prompt_toolkit` already owns, and
+#: :func:`test_no_style_class_collides_with_a_prompt_toolkit_default` states that.
 STYLE: dict[str, str] = {**options_tui.STYLE, **package_tui.STYLE}
 
 #: What a cell says the answer came from. Both are two columns wide, so the
 #: names of a mixed list line up under each other.
 #:
 #: **An emoji is one character and two columns.** Every measurement of the
-#: layout is a display width for that reason, and `pynix._impl._columns` says
+#: layout is a display width for that reason, and :mod:`pynix._impl._columns` says
 #: so where it does the arithmetic.
 TAGS = {"option": "🔩", "package": "📦"}
 

@@ -17,7 +17,7 @@ class PynixLsp(PynixCommand):
     """Run pynix as a Nix language server (stdio transport).
 
     Files opt in to real hover/completion by naming a bound identifier and a
-    Nix expression to evaluate in a header comment near the top of the file:
+    Nix expression to evaluate in a header comment near the top of the file::
 
         # pynix-lsp: cfg = (import ./flake.nix).nixosConfigurations.myhost.config.services.foo
 
@@ -31,18 +31,18 @@ class PynixLsp(PynixCommand):
 
 
 def main() -> None:
-    """Run the server as the `pynix-lsp` program.
+    """Run the server as the ``pynix-lsp`` program.
 
-    **One name.** An editor configures one command, and `pynix-lsp` is the name
-    that every other Nix language server uses. `libpynix` reads the name of a
-    command from the name of its class, so this class is spelled `PynixLsp` and
-    the program is `pynix-lsp`.
+    **One name.** An editor configures one command, and ``pynix-lsp`` is the name
+    that every other Nix language server uses. :mod:`libpynix` reads the name of a
+    command from the name of its class, so this class is spelled :class:`PynixLsp` and
+    the program is ``pynix-lsp``.
 
-    `pynix` used to mount this command as its `lsp` subcommand as well, through
+    ``pynix`` used to mount this command as its ``lsp`` subcommand as well, through
     an optional import. That alias is gone: it cost a subcommand union written
     twice, a meta test to keep the two halves in step, a third question in
-    `checks.pynix-isolated`, and a dev shell that loaded 647 modules for
-    `import pynix` where a release build loads 202. Issue #107 made the split
+    ``checks.pynix-isolated``, and a dev shell that loaded 647 modules for
+    ``import pynix`` where a release build loads 202. Issue #107 made the split
     and issue #123 removed the alias.
     """
     parser = build_parser(PynixLsp)

@@ -1,14 +1,14 @@
-"""Lay emitted Python out with ruff: import order, then `ruff format`.
+"""Lay emitted Python out with ruff: import order, then ``ruff format``.
 
-The emitters build an AST and `ast.unparse` it, which writes valid
+The emitters build an AST and :func:`ast.unparse` it, which writes valid
 code with no layout: one line per statement, in the order the emitter
 appended it. ruff owns the order and the layout instead, so an emitter
 appends each import it needs and nothing else.
 
-`--isolated`: the build sandbox holds no `ruff.toml`, and a checkout
+``--isolated``: the build sandbox holds no ``ruff.toml``, and a checkout
 holds the lab's. The settings are stated here so both agree: the line
-length and `combine-as-imports` are nixidae's shared base
-(`nix/shared/ruff.toml`), and the first-party list is the lab's, so the
+length and ``combine-as-imports`` are nixidae's shared base
+(``nix/shared/ruff.toml``), and the first-party list is the lab's, so the
 front door lints clean there.
 """
 

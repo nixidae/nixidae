@@ -1,39 +1,39 @@
 """A development shell derivation, rewritten from another derivation.
 
-The first half of what `nix print-dev-env` does: take a derivation,
+The first half of what ``nix print-dev-env`` does: take a derivation,
 replace its builder with a script that dumps the build environment,
 and write the rewrite back. Building the answer prints the
 environment as JSON.
 
-`getDerivationEnvironment` in Nix's `develop.cc` is the reference,
-and this follows it: refuse a non-`bash` builder the way `nix
-develop` does, drop the reference checks a shell never answers,
+``getDerivationEnvironment`` in Nix's ``develop.cc`` is the reference,
+and this follows it: refuse a non-``bash`` builder the way ``nix
+develop`` does, drop the reference checks a shell never answers,
 and invalidate only the outputs that name a path or a hash. The
 document surgery is JSON throughout, so no hash is computed here;
-`add_derivation` fills in the deferred output paths.
+:meth:`add_derivation` fills in the deferred output paths.
 
 Two flavours, like the session's: the sync one over a local
-`Store`, the async one over a local `AsyncStore`. The document half
-crosses RPC - `awrite_dev_shell_derivation` takes any `AsyncStore`,
+:class:`Store`, the async one over a local :class:`AsyncStore`. The document half
+crosses RPC - :func:`awrite_dev_shell_derivation` takes any :class:`AsyncStore`,
 a remote one too - but the build half does not follow it across:
-`build_paths` would build on the server's store and `real_path`
+:meth:`build_paths` would build on the server's store and :meth:`real_path`
 answers the server's filesystem, while the environment has to be
 built where it will be sourced. The script text stays a parameter
 in both, because the bytes follow the caller's Nix.
 
 The second half is here too: build the rewrite, read the JSON file
-`get-env.sh` wrote, and render it. `get_build_environment` is Nix's
-`getBuildEnvironment` minus the installable and the profile: it
+``get-env.sh`` wrote, and render it. :func:`get_build_environment` is Nix's
+``getBuildEnvironment`` minus the installable and the profile: it
 builds, keeps the answer alive with a temporary root, and returns
 the environment beside the path it read, the same pair upstream
-returns. `print_dev_env` renders that environment as shell code,
-which is what the command prints without `--json`. With `--json`
-the command prints the document itself, and that is `json.dumps`
-over `to_dict` here.
+returns. :func:`print_dev_env` renders that environment as shell code,
+which is what the command prints without ``--json``. With ``--json``
+the command prints the document itself, and that is :func:`json.dumps`
+over :meth:`to_dict` here.
 
 What is NOT ported needs an installable to mean anything: output
 redirects resolve installables, and the interactive shell, its
-prompt and its `bashInteractive` lookup belong to `nix develop`
+prompt and its ``bashInteractive`` lookup belong to ``nix develop``
 rather than to this command.
 """
 
@@ -62,7 +62,7 @@ if TYPE_CHECKING:
     from huggorm_bindings import Store, StorePath
     from huggorm_generated import AsyncStore
 
-#: What `to_bash` leaves out. `Common::ignoreVars` in `develop.cc`,
+#: What :meth:`to_bash` leaves out. ``Common::ignoreVars`` in ``develop.cc``,
 #: verbatim: the caller already has a terminal, a shell and a temp
 #: dir, so the build's copies would only break them.
 IGNORE_VARS: Final[frozenset[str]] = frozenset(
@@ -92,7 +92,7 @@ SAVED_VARS: Final[tuple[str, ...]] = ("PATH", "XDG_DATA_DIRS")
 
 #: A bash variable's value: a plain or exported string, an indexed
 #: array, or an associative one. The three arms of Nix's
-#: `BuildEnvironment::Value`, in the same order.
+#: ``BuildEnvironment::Value``, in the same order.
 EnvValue = Union["Var", list[str], dict[str, str]]
 
 
@@ -100,9 +100,9 @@ EnvValue = Union["Var", list[str], dict[str, str]]
 class Var:
     """A string variable, and whether the shell exports it.
 
-    `get-env.sh` tells the two apart from `declare -p`: `-x` is
-    exported, `--` is not. Anything else is an array, an
-    associative, or an `unknown` that `from_json` drops the way
+    ``get-env.sh`` tells the two apart from ``declare -p``: ``-x`` is
+    exported, ``--`` is not. Anything else is an array, an
+    associative, or an ``unknown`` that :meth:`from_json` drops the way
     upstream's unmatched branch does.
     """
 
@@ -112,13 +112,13 @@ class Var:
 
 @dataclass(frozen=True)
 class BuildEnvironment:
-    """The build environment of a derivation, as dumped by `get-env.sh`.
+    """The build environment of a derivation, as dumped by ``get-env.sh``.
 
-    Nix's `BuildEnvironment` struct in `develop.cc`, minus the one
-    member that only serves `nix develop`: `getSystem` answers which
+    Nix's ``BuildEnvironment`` struct in ``develop.cc``, minus the one
+    member that only serves ``nix develop``: ``getSystem`` answers which
     platform an interactive shell would run on, and nothing here runs
-    one. `structured_attrs` is the `.attrs.json` beside the
-    `.attrs.sh`, in that order, or nothing when the derivation has no
+    one. *structured_attrs* is the ``.attrs.json`` beside the
+    ``.attrs.sh``, in that order, or nothing when the derivation has no
     structured attributes.
     """
 
@@ -128,11 +128,11 @@ class BuildEnvironment:
 
     @classmethod
     def from_json(cls, document: dict[str, Any]) -> BuildEnvironment:
-        """Parse what `get-env.sh` printed.
+        """Parse what ``get-env.sh`` printed.
 
-        A variable whose type is none of `var`, `exported`, `array`
-        or `associative` matches no arm upstream either - the script
-        writes `unknown` for integer, readonly and nameref flags -
+        A variable whose type is none of ``var``, ``exported``, ``array``
+        or ``associative`` matches no arm upstream either - the script
+        writes ``unknown`` for integer, readonly and nameref flags -
         so it is dropped here the same way.
         """
         vars: dict[str, EnvValue] = {}
@@ -153,9 +153,9 @@ class BuildEnvironment:
 
     @classmethod
     def parse(cls, data: bytes) -> BuildEnvironment:
-        """Parse the file `get-env.sh` wrote.
+        """Parse the file ``get-env.sh`` wrote.
 
-        Strict throughout, like the `nlohmann::json` parse upstream:
+        Strict throughout, like the ``nlohmann::json`` parse upstream:
         the bytes decode as UTF-8 and the document parses as JSON, or
         this raises rather than guessing. The caller names the file
         it failed on.
@@ -163,10 +163,10 @@ class BuildEnvironment:
         return cls.from_json(json.loads(data.decode("utf-8")))
 
     def to_dict(self) -> dict[str, Any]:
-        """The document the command prints with `--json`.
+        """The document the command prints with ``--json``.
 
-        Upstream asserts the round trip in `toJSON`; an `assert`
-        compiles out under `python -O`, so the same check raises
+        Upstream asserts the round trip in ``toJSON``; an ``assert``
+        compiles out under ``python -O``, so the same check raises
         here instead.
         """
         variables: dict[str, Any] = {}
@@ -194,11 +194,11 @@ class BuildEnvironment:
     def to_bash(self, ignore_vars: frozenset[str] = IGNORE_VARS) -> str:
         """The variables and functions as shell code.
 
-        Nix's `toBash`: sorted, because upstream iterates a
-        `std::map` and document order is whatever `declare -p`
+        Nix's ``toBash``: sorted, because upstream iterates a
+        ``std::map`` and document order is whatever ``declare -p``
         printed. Exported strings assign and export, arrays declare
-        `-a`, associatives declare `-A` with sorted keys for the same
-        reason, functions keep the `name ()` shape `type` printed.
+        ``-a``, associatives declare ``-A`` with sorted keys for the same
+        reason, functions keep the ``name ()`` shape ``type`` printed.
         """
         chunks: list[str] = []
         for name in sorted(self.vars):
@@ -231,9 +231,9 @@ class BuildEnvironment:
     def _require_string(self, name: str) -> str:
         """The string behind this variable, or a refusal.
 
-        Upstream asserts presence and throws `getString`'s error for
+        Upstream asserts presence and throws ``getString``'s error for
         the wrong kind; both are crashes there, and both are
-        `NixError` here.
+        :exc:`NixError` here.
         """
         value = self.vars.get(name)
         if value is None:
@@ -245,12 +245,12 @@ class BuildEnvironment:
     def to_rc_script(self, outputs_dir: str | None = None, tmp_dir: str | None = None) -> str:
         """Shell code that reproduces this environment when sourced.
 
-        Nix's `makeRcScript` minus the CLI: the saved-variable dance,
-        the ignored variables, a fresh build top, the `shellHook`,
+        Nix's ``makeRcScript`` minus the CLI: the saved-variable dance,
+        the ignored variables, a fresh build top, the ``shellHook``,
         and the output paths rewritten from the store to a directory
-        of real paths - `cwd/"outputs"`, as upstream defaults, unless
-        told otherwise. Structured attributes move from `/build` to
-        files under `tmp_dir`, because the build directory is gone by
+        of real paths - ``cwd/"outputs"``, as upstream defaults, unless
+        told otherwise. Structured attributes move from ``/build`` to
+        files under *tmp_dir*, because the build directory is gone by
         the time anyone sources this; without one a directory is made
         and stays, and cleaning it is the caller's.
         """
@@ -308,7 +308,7 @@ class BuildEnvironment:
 
 
 def _escape_shell_arg(value: str) -> str:
-    """Quote one shell word, always. Nix's `escapeShellArgAlways`,
+    """Quote one shell word, always. Nix's ``escapeShellArgAlways``,
     exactly: single quotes around, and each inner quote closes,
     escapes and reopens.
     """
@@ -318,10 +318,10 @@ def _escape_shell_arg(value: str) -> str:
 def _rewrite_strings(script: str, rewrites: dict[str, str]) -> str:
     """Replace every occurrence of each source with its target.
 
-    Nix's `rewriteStrings` (`util.cc`): the map in key order, the
+    Nix's ``rewriteStrings`` (``util.cc``): the map in key order, the
     identity skipped, and the next search starting AT the last
     replacement rather than past it. So text a replacement forms with
-    what follows it is replaced too: `ab -> a` over `abb` answers `a`.
+    what follows it is replaced too: ``ab -> a`` over ``abb`` answers ``a``.
 
     A target that contains its source makes upstream loop forever.
     That raises here instead, before any rewrite runs.
@@ -381,17 +381,17 @@ def write_dev_shell_derivation(
     drv_path: StorePath,
     get_env_script: bytes,
 ) -> StorePath:
-    """Store a rewrite of `drv_path` whose builder dumps its environment.
+    """Store a rewrite of *drv_path* whose builder dumps its environment.
 
-    `get_env_script` is the dumping script's bytes, and the caller
-    owns them: Nix keeps its own copy inside the `nix` binary, where
+    *get_env_script* is the dumping script's bytes, and the caller
+    owns them: Nix keeps its own copy inside the ``nix`` binary, where
     no library can reach it. The script has to enter the store before
     the derivation is hashed, which is why its bytes are the
-    argument. `huggorm_bindings/get-env.sh` holds the bytes the
+    argument. ``huggorm_bindings/get-env.sh`` holds the bytes the
     binary of the same version stores.
 
-    Raises `NixError` when the builder of `drv_path` is not `bash`,
-    which is the same refusal `nix develop` makes.
+    Raises :exc:`NixError` when the builder of *drv_path* is not ``bash``,
+    which is the same refusal ``nix develop`` makes.
     """
     document = json.loads(store.read_derivation(drv_path).to_json())
     script = store.add_to_store("get-env.sh", get_env_script, ContentAddressMethod.TEXT, HashAlgorithm.SHA256)
@@ -404,11 +404,11 @@ async def awrite_dev_shell_derivation(
     drv_path: StorePath,
     get_env_script: bytes,
 ) -> StorePath:
-    """The async flavour, over any `AsyncStore`: in this process or
+    """The async flavour, over any :class:`AsyncStore`: in this process or
     on a server, by the same code.
 
     Same rewrite, awaited. Every call here crosses the wire, and the
-    derivation handle answers `to_json` the same way; only the build
+    derivation handle answers :meth:`to_json` the same way; only the build
     stays where the environment will be sourced.
     """
     document = json.loads(await (await store.read_derivation(drv_path)).to_json())
@@ -418,7 +418,7 @@ async def awrite_dev_shell_derivation(
 
 
 def _first_env_output(store: Store, shell_drv: StorePath) -> StorePath:
-    """The file `get-env.sh` wrote its JSON to.
+    """The file ``get-env.sh`` wrote its JSON to.
 
     Upstream returns the first non-empty output path, in map order,
     and errors when the script produced nothing. The outputs are
@@ -453,7 +453,7 @@ def get_build_environment(
 ) -> tuple[BuildEnvironment, StorePath]:
     """The build environment of this derivation, built and read.
 
-    The rest of `getDerivationEnvironment`: rewrite the derivation,
+    The rest of ``getDerivationEnvironment``: rewrite the derivation,
     build every output the normal way, and parse the JSON file the
     script wrote. The environment comes back beside the path it was
     read from, which is the pair upstream returns, and that path
@@ -462,7 +462,7 @@ def get_build_environment(
     instead.
 
     A failed build raises its own error, as in Nix: the build log
-    reaches a caller through the logger, which `logs()` streams.
+    reaches a caller through the logger, which :meth:`logs` streams.
     """
     shell_drv = write_dev_shell_derivation(store, drv_path, get_env_script)
     store.build_paths([DerivedPathBuilt(shell_drv, OutputsSpec(all=True))])
@@ -480,11 +480,11 @@ async def aget_build_environment(
     drv_path: StorePath,
     get_env_script: bytes,
 ) -> tuple[BuildEnvironment, StorePath]:
-    """The async flavour, over a local `AsyncStore`.
+    """The async flavour, over a local :class:`AsyncStore`.
 
     Same build, awaited: every store call here crosses into the
     pool. The parse is sync - bytes already in hand - and the file
-    reads through `anyio.Path`, which is the async spelling of one.
+    reads through :class:`anyio.Path`, which is the async spelling of one.
     """
     shell_drv = await awrite_dev_shell_derivation(store, drv_path, get_env_script)
     await store.build_paths([DerivedPathBuilt(shell_drv, OutputsSpec(all=True))])
@@ -506,11 +506,11 @@ def print_dev_env(
 ) -> str:
     """Shell code that reproduces this derivation's environment.
 
-    What `nix print-dev-env` prints without `--json`, less the newline
+    What ``nix print-dev-env`` prints without ``--json``, less the newline
     its logger writes after: build the environment and render it
     sourcable. The JSON half needs no
-    function - it is `json.dumps` over `get_build_environment`'s
-    `to_dict` - so this is the only rendering here.
+    function - it is :func:`json.dumps` over :func:`get_build_environment`'s
+    :meth:`to_dict` - so this is the only rendering here.
     """
     environment, _ = get_build_environment(store, drv_path, get_env_script)
     return environment.to_rc_script(outputs_dir=outputs_dir, tmp_dir=tmp_dir)
@@ -523,6 +523,6 @@ async def aprint_dev_env(
     outputs_dir: str | None = None,
     tmp_dir: str | None = None,
 ) -> str:
-    """The async flavour, over a local `AsyncStore`."""
+    """The async flavour, over a local :class:`AsyncStore`."""
     environment, _ = await aget_build_environment(store, drv_path, get_env_script)
     return environment.to_rc_script(outputs_dir=outputs_dir, tmp_dir=tmp_dir)
