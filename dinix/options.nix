@@ -590,9 +590,9 @@ in
         This is dinit's own compiled-in default. **dinit exits 1 at startup
         when it cannot create this socket**, so on a read-only root filesystem
         this must name a writable volume. Under Kubernetes that means the path
-        an `emptyDir` is mounted at, and `/dev` does not serve: the kubelet
-        creates it mode 755 owned by root, so a container running as a normal
-        user cannot write there either.
+        an `emptyDir` is mounted at, and `/dev` does not serve: the container
+        runtime creates it mode 755 owned by root, so a container running as a
+        normal user cannot write there either.
       '';
     };
 
@@ -761,8 +761,9 @@ in
       type = types.package;
       default = pkgs.callPackage ./dinix-init/package.nix { };
       description = ''
-        The helper that makes {option}`dirs`. Statically linked and about
-        500 KiB in a single store path with no dependencies.
+        The helper that makes {option}`dirs`. About 330 KiB, with no crate
+        dependencies. It links the C library that dinit links too, so it adds
+        one store path to an image.
       '';
     };
 
@@ -771,7 +772,7 @@ in
       default = pkgs.callPackage ./dinix-unless/package.nix { };
       description = ''
         `dinix-unless <marker> <program> [argument ...]`, which execs the
-        program only when the marker path is absent. About 320 KiB, no
+        program only when the marker path is absent. About 320 KiB, no crate
         dependencies, and nothing references it until a service does — so it
         reaches no image that has not asked for it.
 

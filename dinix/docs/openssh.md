@@ -2,11 +2,12 @@
 
 `services/openssh.nix` renders `sshd_config`, runs `sshd`, and supplies the
 three things sshd needs from the system around it. One entry in
-`system.services` is one sshd:
+`system.services` is one sshd. `dinixSource` is the archive that you import dinix
+from:
 
 ```nix
 system.services.sshd = {
-  imports = [ (lib.modules.importApply ./services/openssh.nix { inherit (pkgs) openssh; }) ];
+  imports = [ (lib.modules.importApply "${dinixSource}/services/openssh.nix" { inherit (pkgs) openssh; }) ];
   openssh.hostKeys = [ "/keys/ssh_host_ed25519_key" ];
   openssh.settings.PermitRootLogin = "prohibit-password";
   dinit.service.dinix.critical = true;

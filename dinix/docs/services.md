@@ -13,7 +13,11 @@ when the derivation has one, and the store path itself otherwise, so both
 
 ```nix
 services.nginx = {
-  command = pkgs.writeShellApplication { name = "nginx"; text = "exec nginx -g 'daemon off;'"; };
+  command = pkgs.writeShellApplication {
+    name = "nginx-launcher";
+    runtimeInputs = [ pkgs.nginx ];
+    text = "exec nginx -e stderr -g 'daemon off;'";
+  };
   depends-on = [ "database" ];
   dinix.critical = true;
 };
@@ -29,10 +33,19 @@ dinix implements the interface, and `system.services.<name>` is where one goes.
 ```nix
 system.services.tunnel = {
   imports = [ pkgs.ghostunnel.services.default ];
-  ghostunnel.listen = "127.0.0.1:8443";
+  ghostunnel = {
+    listen = "127.0.0.1:8443";
+    target = "127.0.0.1:8080";
+    # The clients show no certificate.
+    disableAuthentication = true;
+    extraArguments = [ "--cert=/keys/tls.crt" "--key=/keys/tls.key" ];
+  };
   dinit.service.dinix.critical = true;
 };
 ```
+
+An upstream module can do more under systemd than here. This one passes its own
+`cert` and `key` options to systemd only, so `extraArguments` names the files.
 
 Each entry becomes a dinit service of the same name, and a sub-service becomes
 `<parent>-<child>`. A module carries a file through `configData`, and reads
@@ -46,7 +59,8 @@ module reaches them through `lib.optionalAttrs (options ? dinit)` and still
 evaluates where dinit is absent — the same way nixpkgs' own `php` module
 carries its systemd and finit sections.
 
-A ported service comes from dinix's own `services/` directory. Give its package to
+A ported service comes from dinix's own `services/` directory. `dinixSource` is the
+archive that you import dinix from. Give the package of the service to
 `importApply`, because a service module takes no `pkgs`:
 
 ```nix

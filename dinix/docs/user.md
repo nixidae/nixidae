@@ -8,8 +8,14 @@ $ nix build --file services.nix config.userWrapper
 $ ./result/bin/dinit --user
 ```
 
-Set `privileged = false`. dinix then writes no setting that needs root, such as a
-change of user.
+Do not set `run-as` on a service: dinit cannot change the user without root. A
+configuration that also runs as root reads the option `privileged`, which changes
+nothing by itself:
+
+```nix
+privileged = false;
+services.db.run-as = lib.mkIf config.privileged "nobody";
+```
 
 ## Choose where services keep their data
 

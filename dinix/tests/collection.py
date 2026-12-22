@@ -13,7 +13,7 @@ Four modes, one per reasonable environment (`vms.settings["mode"]`):
              so no chown, no run-as, and the services run as the
              container user
     vm-root  no container at all; dinit runs as root on the guest, state
-             under $DINIX_STATE_DIR, no dinix-init
+             under $DINIX_STATE_DIR
     vm-user  no container and no privilege; dinit --user runs as an
              ordinary guest account, state just the same
 

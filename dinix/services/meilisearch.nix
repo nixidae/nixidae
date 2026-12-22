@@ -85,10 +85,9 @@ in
 
   config = lib.mkMerge [
     {
-      # meilisearch is configured only through MEILI_* environment variables,
-      # and the database path is one of them. `env` carries them, because a
-      # service manager substitutes a command line and meilisearch reads no
-      # configuration file. See services/caddy.nix.
+      # Every option has a MEILI_* environment variable, the database path
+      # among them. `env` carries them, because a service manager substitutes
+      # a command line. See services/caddy.nix.
       process.argv = [
         (lib.getExe' coreutils "env")
         "MEILI_DB_PATH=${cfg.dataDir}/data"

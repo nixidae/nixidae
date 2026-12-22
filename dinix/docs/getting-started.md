@@ -38,7 +38,9 @@ $ ./result/bin/dinitctl --user list
 Stop it with Ctrl-C. dinit stops the services in the reverse order.
 
 A mistake in a service, such as a dependency that does not exist, fails the
-build: `dinit-check` reads the configuration there.
+build: `dinit-check` reads the configuration there. It reads `boot` and the
+services that `boot` needs, so a service that nothing starts is not checked
+([the defect](https://github.com/nixidae/nixidae/issues/2067)).
 
 ## What the function returns
 

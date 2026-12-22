@@ -5,8 +5,9 @@ Each file in `services/` is a service module, which one entry in
 inside that entry. Every entry also takes the `dinit` options, such as
 `dinit.service.dinix.critical`, which [](options.md) lists.
 
-Every module runs in four tests: as root and as a user, in a container and in a
-virtual machine.
+Every module but OpenSSH runs in four tests: as root and as a user, in a
+container and in a virtual machine. OpenSSH has a test of its own, in a container
+as root and as a user.
 
 ## Caddy
 
@@ -55,7 +56,7 @@ No configuration file at all. `--database` is not optional in practice: without 
 
 ## Meilisearch
 
-Configured only through `MEILI_*` variables, the database path among them, so `env` carries them.
+The port sets everything through `MEILI_*` variables, the database path among them, so `env` carries them.
 
 ```{nix-options}
 :source: services

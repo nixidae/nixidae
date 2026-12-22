@@ -42,8 +42,8 @@ A service that `boot` only waits for is restarted without a limit, every 5 secon
 
 ## Run one program without dinit
 
-dinit always exits 0. It has no mechanism for reporting that a service
-failed; `dinit.cc` ends in an unconditional `return EXIT_SUCCESS`. A critical
+Once dinit runs, it exits 0 whatever its services did. It has no mechanism for
+reporting that a service failed: `dinit.cc` ends in `return EXIT_SUCCESS`. A critical
 service that fails to start still stops the container, and the container still
 restarts under `restartPolicy: Always`, which is the common case. But under
 `restartPolicy: OnFailure`, in a Job, or under a `docker run` whose caller reads
@@ -64,9 +64,9 @@ in the image. `program` refuses services, `env-file` and
 
 **dinit exits 1 at startup when it cannot create this socket.** On a read-only
 root filesystem it must name a writable volume. Under Kubernetes that is
-wherever an `emptyDir` is mounted. `/dev` does not serve: the kubelet creates
-it mode 755 owned by root, so a container running as a normal user cannot write
-there.
+wherever an `emptyDir` is mounted. `/dev` does not serve: the container runtime
+creates it mode 755 owned by root, so a container running as a normal user cannot
+write there.
 
 `containerWrapper` puts `DINIT_SOCKET_PATH` on its `dinitctl` and
 `dinit-monitor`, so both work from an absolute store path with an empty

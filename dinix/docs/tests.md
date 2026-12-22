@@ -4,14 +4,17 @@
 up. That takes running one:
 
 ```
-nix build --file ./dev.nix checks                       # everything
+nix build --file ./dev.nix checks                       # all but the slow ones
+nix build --file ./dev.nix checksExtended               # the slow ones
 nix build --file ./dev.nix containerTest rootlessTest   # in a build sandbox
 nix run   --file ./dev.nix containerTest.driver         # outside it
 ```
 
-`checks` is every collection in every mode and the container tests, under one
+`checks` is the collections in every mode and the container tests, under one
 name, which is what CI builds. A collection added under `tests/collections`
-joins it by existing.
+joins it by existing. The container modes of a collection that takes over a
+minute are in `checksExtended`, which CI builds on a schedule: `dev.nix` lists
+them in `extendedCollections`.
 
 The test boots a guest with
 [vivarium](https://github.com/nixidae/vivarium), runs podman in
@@ -54,7 +57,7 @@ it separates privileges and dinix renders a different configuration for each.
 `rootlessTest` adds `tests/rootless.nix` and `podman run --user 1000:1000`, and
 checks that the login arrives as uid 1000 and that no `/var/empty` was made.
 
-It checks eight things:
+It checks nine things:
 `dinix-init` makes its directories on mounts that arrive 1777; `sshd-keygen`
 runs before sshd with no shell in the image; a key login reaches a command; a
 `buffer` service stays out of the collected stream and its output is in the

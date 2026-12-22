@@ -239,6 +239,8 @@ in
       system.services.my-tunnel = {
         imports = [ pkgs.ghostunnel.services.default ];
         ghostunnel.listen = "127.0.0.1:8443";
+        ghostunnel.target = "127.0.0.1:8080";
+        ghostunnel.disableAuthentication = true;
       };
       ```
 

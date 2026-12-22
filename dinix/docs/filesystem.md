@@ -20,7 +20,8 @@ own vocabulary. Checks run before `dirs` is made.
 
 Both are done by `dinix-init`, a small Rust binary in this repository:
 
-- **413 KiB, one store path, statically linked, no dependencies.**
+- **330 KiB, with no crate dependencies.** It links the C library that dinit
+  links too, so it adds one store path to an image.
 - **It cannot run a program.** There is no `exec` step and there must never be
   one; that is the whole reason it exists instead of a shell. Unknown steps are
   rejected rather than ignored.
@@ -44,7 +45,7 @@ container one file at a time: a volume over `/etc` hides the `/etc/hosts` and
 **Under Kubernetes, a file at a time means `subPath`, and a `subPath` mount
 never updates.** The kubelet refreshes whole-directory mounts only: "A
 container using a ConfigMap as a `subPath` volume mount will not receive
-updates when the ConfigMap changes." So mounting the user database a file at a
+ConfigMap updates." So mounting the user database a file at a
 time and rotating it without restarting the pod cannot both be true. Restart
 the pod, or mount a directory somewhere harmless and symlink into it.
 
