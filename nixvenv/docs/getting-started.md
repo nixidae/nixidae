@@ -8,17 +8,8 @@ package list, as `python.withPackages` does, and returns a venv.
 Put this in `venv.nix`. Pass your own `pkgs`, so that the venv uses your
 package set:
 
-```nix
-{ pkgs ? import <nixpkgs> { } }:
-let
-  inherit ((import (builtins.fetchTarball "https://github.com/nixidae/nixvenv/archive/main.tar.gz") {
-    inherit pkgs;
-  }).lib) nixvenv;
-in
-nixvenv {
-  python = pkgs.python3;
-  packages = ps: [ ps.httpx ];
-}
+```{literalinclude} getting-started/venv.nix
+:language: nix
 ```
 
 Build it, and run its interpreter:

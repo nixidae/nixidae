@@ -215,26 +215,13 @@ in
     };
 
   /**
-    One project's directory, filtered to what its build reads, as the `src`
-    of its derivation.
+    One project's directory, filtered to what its build reads.
 
-    **A raw project path copies the working directory of that project, and
-    nanopynix#130 put a test suite in every one of them.** A local run then
-    writes `.pytest-agent/` inside the project, and that directory becomes part
-    of the source: measured at 27 MiB of 36 MiB for `nanopynix`. The directory
-    changes on every run, so every local `pytest` gave the package a new source
-    hash and rebuilt it, along with everything downstream.
+    It keeps `pyproject.toml` and the files that hatchling reads from it: the
+    `packages` of the wheel, `readme` and `license-files`. An edit to a test, or
+    the cache that a test run writes, then does not rebuild the package.
 
-    **The tracked half of the same problem is `tests/`, and nanopynix#145
-    measured it.** The `nanopynix` source was 2.2 MB over 147 files, of which
-    `tests/` was 1.3 MB over 86, so an edit to a test file rebuilt everything
-    downstream of the package.
-
-    `buildInputsOf` is the allowlist. `cacheDirs` still runs over it, for the
-    `__pycache__` directories that live inside `src/`.
-
-    An editable install must point at the real checkout, so it takes the
-    unfiltered path: a store path there would stop the install being live.
+    Not for `mkEditableProject`, which needs the real directory.
 
     # Inputs
 
@@ -265,25 +252,30 @@ in
       };
     };
 
-  /*
-    The nixpkgs packages a set of our own projects depend on, read out of
-    their pyproject.toml files.
+  /**
+    The nixpkgs packages that some projects depend on, read from each
+    `pyproject.toml`: the dependencies, every extra, and the build system.
 
-    Used to seed `mkPythonSet`'s `nixpkgsRoots`. The obvious alternative --
-    asking the previously nixpkgs-built copies of our projects for their
-    `propagatedBuildInputs` -- is circular once those projects are built by
-    the builders set instead, and would also mean the roots were derived from
-    a build we are in the middle of replacing. Reading the declarations is
-    both acyclic and closer to the truth.
+    A name that `python.pkgs` does not have is an evaluation error.
 
-    The projects' own names are never looked up: a project is supplied by the
-    overlay, not by nixpkgs, and they depend on each other. `exclude` is for
-    anything *else* the overlay provides. Everything remaining is resolved
-    against `python.pkgs`, which is where a name is expected to be resolvable
-    -- an unresolvable one is a real error and says so, rather than being
-    silently dropped and reappearing as an import failure inside a venv.
+    # Inputs
 
-    Type: nixpkgsRootsFor :: AttrSet -> [derivation]
+    `python`
+    : The interpreter, whose `pkgs` holds the packages
+
+    `projectRoots`
+    : Directories that hold a `pyproject.toml`. The projects can depend on each
+      other: the name of each directory is left out, because the overlay gives
+      that package.
+
+    `exclude`
+    : Other names that the overlay gives (default `[ ]`)
+
+    # Type
+
+    ```
+    nixpkgsRootsFor :: { python, projectRoots, exclude ? [ ] } -> [Derivation]
+    ```
   */
   nixpkgsRootsFor =
     {
@@ -325,12 +317,28 @@ in
       }
     ) wanted;
 
-  /*
-    A builders package set for `python`, containing the transitive closure of
-    every nixpkgs package in `nixpkgsRoots` plus whatever `overlay` adds on
-    top (this repo's own projects).
+  /**
+    A pyproject.nix package set: some nixpkgs packages, everything that they
+    need, and your projects.
 
-    Type: mkPythonSet :: AttrSet -> AttrSet
+    `set.mkVirtualEnv NAME { PACKAGE = [ EXTRA ... ]; }` makes a venv from it.
+
+    # Inputs
+
+    `python`
+    : The interpreter
+
+    `nixpkgsRoots`
+    : nixpkgs packages to take, usually from `nixpkgsRootsFor`
+
+    `overlay`
+    : `final: prev: { ... }` that adds your projects (default: none)
+
+    # Type
+
+    ```
+    mkPythonSet :: { python, nixpkgsRoots, overlay ? _ } -> AttrSet
+    ```
   */
   mkPythonSet =
     {
@@ -382,23 +390,36 @@ in
       ) overlay
     );
 
-  /*
-    One of this repo's own pyproject.toml projects, as a function ready for
-    `pythonSet.callPackage`.
+  # The renderer is called with the two hooks and not through `callPackage`,
+  # as in uv2nix (`lib/build.nix:196`). `callPackage` adds `override` and
+  # `overrideDerivation` to the attribute set, and `mkDerivation` then fails on
+  # them with `cannot coerce a set to a string`.
+  /**
+    A project with a `pyproject.toml`, as a function for `final.callPackage` in
+    the overlay of `mkPythonSet`.
 
-    The renderer is invoked directly with the two hooks rather than through
-    `callPackage`, which is what uv2nix does (`lib/build.nix:196`) and is not
-    a style choice: `callPackage` returns its result wrapped by
-    `makeOverridable`, so the attrset picks up `override` and
-    `overrideDerivation`. Handing that to `stdenv.mkDerivation` makes it try
-    to turn those functors into environment variables and fail with
-    `cannot coerce a set to a string`.
+    # Inputs
 
-    `extra` receives the rendered attrs so a caller can append to
-    `nativeBuildInputs` or extend `passthru` rather than silently replacing
-    what the renderer derived from pyproject.toml.
+    `projectRoot`
+    : The project's directory, or `projectSource` of it
 
-    Type: mkProject :: AttrSet -> (AttrSet -> derivation)
+    `python`
+    : The interpreter
+
+    `extra`
+    : Function from the derivation's attributes to more attributes, for example
+      to add to `nativeBuildInputs` (default: none)
+
+    # Example
+
+    ```nix
+    overlay = final: _prev: {
+      hello = final.callPackage (ps.mkProject {
+        inherit python;
+        projectRoot = ./.;
+      }) { };
+    };
+    ```
   */
   mkProject =
     {
@@ -423,25 +444,25 @@ in
     in
     stdenv.mkDerivation (rendered // extra rendered);
 
-  /*
-    The same, as an *editable* install: the project's `src` is left in the
-    working tree and the venv gets a path hook pointing back at it, so an
-    edit is live without a rebuild.
+  /**
+    As `mkProject`, but the venv imports the project from your working tree, so
+    an edit needs no build.
 
-    This is what the dev shell and the test runner install our own projects
-    as. Under the nixpkgs builders that role was filled by `pytest.ini`'s
-    `pythonpath`, which worked but meant the tests were importing something
-    the packaging had never built -- a project could pass its whole suite and
-    still not be installable. An editable install is the same liveness with
-    the real dependency graph behind it.
+    # Inputs
 
-    Type: mkEditableProject :: AttrSet -> (AttrSet -> derivation)
+    `projectRoot`
+    : The project's directory, which Nix reads
+
+    `root`
+    : The same directory as an absolute string, which Python reads: `toString
+      ./.`. A path would be copied to the store.
+
+    `python`, `extra`
+    : As for `mkProject`
   */
   mkEditableProject =
     {
       projectRoot,
-      # Absolute path to the source root, as a string. Not a `path` value:
-      # that would copy the tree into the store and defeat the point.
       root,
       python,
       extra ? (_rendered: { }),
