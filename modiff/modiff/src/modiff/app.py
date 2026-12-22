@@ -836,7 +836,7 @@ NAVIGATION: Final = (
 
 
 def help_text(keys: list[tuple[str, str]]) -> RenderableType:
-    """`keys` are the app's bindings as (key, description)."""
+    """`keys` are the app's bindings as (key, what it does)."""
     rows = Text()
     for key, does in [*keys, *NAVIGATION]:
         rows.append(f"  {key:<8}", style="bold")
@@ -903,15 +903,29 @@ class ModiffApp(App[None]):
     #status { height: 1; background: $boost; padding: 0 1; }
     """
     BINDINGS: ClassVar[list[BindingType]] = [
-        Binding("slash", "browse", "Find option"),
-        Binding("a", "add_edit", "Add edit"),
-        Binding("e", "edit_here", "Edit this option"),
-        Binding("space", "toggle_edit", "Toggle edit"),
-        Binding("x", "delete_edit", "Delete edit"),
-        Binding("w", "write_module", "Write module"),
-        Binding("D", "all_definitions", "All definitions"),
-        Binding("question_mark", "help", "Help"),
-        Binding("q", "quit", "Quit"),
+        Binding(
+            "slash",
+            "browse",
+            "Find option",
+            tooltip="find any option by words of its path, and show it first in the cascade",
+        ),
+        Binding(
+            "a", "add_edit", "Add edit", tooltip="add an edit: an option path (tab completes) and a Nix expression"
+        ),
+        Binding("e", "edit_here", "Edit this option", tooltip="edit the option under the cursor"),
+        Binding("space", "toggle_edit", "Toggle edit", tooltip="turn the selected edit on or off"),
+        Binding("x", "delete_edit", "Delete edit", tooltip="delete the selected edit"),
+        Binding(
+            "w", "write_module", "Write module", tooltip="write the edits that are on to a file, as a module to import"
+        ),
+        Binding(
+            "D",
+            "all_definitions",
+            "All definitions",
+            tooltip="show every definition of an option; by default the ones the edits left alone fold after three",
+        ),
+        Binding("question_mark", "help", "Help", tooltip="show the keys and what each mark in the cascade means"),
+        Binding("q", "quit", "Quit", tooltip="quit"),
     ]
 
     def __init__(self, engine: EngineThread, edits: list[Edit], nix_log: NixLog | None = None) -> None:
@@ -1282,7 +1296,7 @@ class ModiffApp(App[None]):
         self.show_node(self.query_one("#cascade", Tree).cursor_node)
 
     def action_help(self) -> None:
-        keys = [(self.get_key_display(b), b.description) for b in self.BINDINGS if isinstance(b, Binding)]
+        keys = [(self.get_key_display(b), b.tooltip) for b in self.BINDINGS if isinstance(b, Binding)]
         self.push_screen(HelpScreen(keys))
 
     def action_add_edit(self) -> None:

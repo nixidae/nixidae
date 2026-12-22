@@ -66,6 +66,24 @@ let
   devEnv = editableSet.mkVirtualEnv "modiff-dev-env" {
     modiff = [ "test" ];
   };
+
+  docsEnv =
+    (huggormLane.pythonSetWith {
+      projectRoots = [ projectRoot ];
+      inherit overlay;
+      nixpkgsRoots = with huggormLane.python3.pkgs; [
+        sphinx
+        myst-parser
+        furo
+      ];
+    }).mkVirtualEnv
+      "modiff-docs-env"
+      {
+        modiff = [ ];
+        sphinx = [ ];
+        myst-parser = [ ];
+        furo = [ ];
+      };
 in
 {
   packages = {
@@ -81,6 +99,7 @@ in
     devEnv = checkEnv;
     nixpkgsPath = pkgs.path;
   };
+  docs.default = pkgs.python3Packages.callPackage ./nix/docs.nix { inherit docsEnv; };
   shell = pkgs.mkShell {
     packages = [
       devEnv

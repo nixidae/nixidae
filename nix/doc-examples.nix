@@ -92,6 +92,7 @@ let
     dinix-image = dinixImage;
     havsorm = system "havsorm" "nixos/configuration.nix";
     kappy = example "kappy" "env.nix";
+    modiff = (example "modiff" "configuration.nix").config.unit;
     nixkube = (example "nixkube" "deployment.nix").manifestJSONFile;
     pydd = example "pydd" "env.nix";
     pynix = system "pynix" "getting-started/configuration.nix";

@@ -95,5 +95,17 @@
         }
       ];
     }
+    {
+      title = "Developer tools";
+      intro = "Programs that show what a change did.";
+      projects = [
+        {
+          name = "modiff";
+          trivia = "A diff of modules.";
+          tagline = "Edit a module configuration live, and see what each edit changes.";
+          blurb = "Set one option of a NixOS, home-manager or other module configuration, and see each option it reaches and each derivation it rebuilds.";
+        }
+      ];
+    }
   ];
 }

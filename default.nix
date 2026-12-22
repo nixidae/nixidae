@@ -192,6 +192,7 @@ rec {
       "havsorm"
       "huggorm"
       "kappy"
+      "modiff"
       "nixkube"
       "nixvenv"
       "pydd"
@@ -216,6 +217,7 @@ rec {
           havsorm
           huggorm
           kappy
+          modiff
           nixkube
           nixvenv
           pydd
