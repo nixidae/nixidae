@@ -47,12 +47,12 @@ locks land as a commit of their own.
 
 ## Landing
 
-    jj commit -m ...
-    nix run --file . lock-subtrees      # commits the locks, if a source moved
-    jj bookmark set main -r @-
-    jj git push --bookmark main
+A contributor opens a pull request and leaves the locks alone:
+[CONTRIBUTING.md](dotgithub/CONTRIBUTING.md) has the steps.
 
-Then read the export run. `lock-subtrees --check` fails the export when a
+A maintainer lands with `pyjj wf land`, which rebases onto `main`, writes the
+locks and moves `main`. [CLAUDE.md](CLAUDE.md#landing) has the procedure, its
+setup and the way without jj. `lock-subtrees --check` fails the export when a
 lock names a commit with other changes after it.
 
 ## Building
