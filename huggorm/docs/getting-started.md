@@ -7,14 +7,8 @@ you pass. Put it in a Python environment.
 
 Put this in `env.nix`:
 
-```nix
-{ pkgs ? import <nixpkgs> { } }:
-let
-  huggorm = import (builtins.fetchTarball "https://github.com/nixidae/huggorm/archive/main.tar.gz") {
-    inherit pkgs;
-  };
-in
-pkgs.python3.withPackages (_: [ huggorm.packages.huggorm ])
+```{literalinclude} getting-started/env.nix
+:language: nix
 ```
 
 huggorm compiles against the Nix that its own lock names. The first build
@@ -25,12 +19,8 @@ compiles that Nix too.
 Put this in `hello.py`. `dummy://` is a store in memory, so it needs no
 daemon. It is read-only unless you say otherwise:
 
-```python
-import huggorm
-
-store = huggorm.Store("dummy://?read-only=false")
-path = store.add_to_store("hello", b"hello\n")
-print(store.print_store_path(path))
+```{literalinclude} getting-started/hello.py
+:language: python
 ```
 
 ```console

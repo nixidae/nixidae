@@ -272,6 +272,10 @@ rec {
       inherit sources pkgs callFlake;
     };
 
+    # That the example of every getting-started page evaluates, and runs where
+    # it needs no cluster and no guest.
+    docExamples = pkgs.callPackage ./nix/doc-examples.nix { inherit sources; };
+
     licenses = pkgs.callPackage ./nix/licenses.nix { inherit sources; };
 
     pythonpath = pkgs.callPackage ./nix/pythonpath.nix { inherit sources; };

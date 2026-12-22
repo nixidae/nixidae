@@ -18,13 +18,8 @@ system-features = recursive-nix
 
 Put this in `env.nix`, beside `pyproject.toml` and `uv.lock`:
 
-```nix
-let
-  pydd = (import (builtins.fetchTarball "https://github.com/nixidae/pydd/archive/main.tar.gz") { }).lib.recursive;
-in
-pydd.python.uv {
-  project = ./.;
-}
+```{literalinclude} getting-started/env.nix
+:language: nix
 ```
 
 `lib.recursive` brings its own Nix, huggorm and Python, so it takes no

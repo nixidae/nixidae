@@ -28,6 +28,9 @@ jobs:
       - name: Build the site
         run: nix build --file . docs.default --out-link result --print-build-logs
 
+      - name: Run the examples of the getting-started pages
+        run: nix build --file . checks.docExamples --no-link --print-build-logs
+
       # The site holds copies, not links: the artifact would keep a link into
       # the store as a link.
       - name: Prepare the Pages artifact

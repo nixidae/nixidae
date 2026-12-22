@@ -7,22 +7,8 @@ A phase is a Python file with one coroutine. `lib.mkTest` makes the test.
 
 Put this in `test.nix`:
 
-```nix
-let
-  inherit ((import (builtins.fetchTarball "https://github.com/nixidae/vivarium/archive/main.tar.gz") { }).lib) mkTest;
-in
-mkTest {
-  name = "hello";
-  nodes.machine =
-    { pkgs, ... }:
-    {
-      environment.systemPackages = [ pkgs.hello ];
-    };
-  phases.check = {
-    script = ./check.py;
-    after = [ "boot" ];
-  };
-}
+```{literalinclude} getting-started/test.nix
+:language: nix
 ```
 
 `boot` is a phase that every test has. It waits until each guest is up.
@@ -39,12 +25,8 @@ flake, Nix needs the `fetch-tree` feature for it:
 
 Put the phase in `check.py`:
 
-```python
-from vivarium_runner import Machines
-
-
-async def test(vms: Machines) -> None:
-    await vms.machine.succeed("hello")
+```{literalinclude} getting-started/check.py
+:language: python
 ```
 
 ## Run it

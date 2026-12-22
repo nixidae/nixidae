@@ -15,16 +15,8 @@ $ nix run --file https://github.com/nixidae/pynix/archive/main.tar.gz packages.p
 Add the package to a NixOS configuration. Pass your own `pkgs`, so that
 pynix uses your package set:
 
-```nix
-{ pkgs, ... }:
-let
-  pynix = import (builtins.fetchTarball "https://github.com/nixidae/pynix/archive/main.tar.gz") {
-    inherit pkgs;
-  };
-in
-{
-  environment.systemPackages = [ pynix.packages.pynix ];
-}
+```{literalinclude} getting-started/configuration.nix
+:language: nix
 ```
 
 home-manager takes the same package in `home.packages`. A flake

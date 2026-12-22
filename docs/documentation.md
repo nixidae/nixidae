@@ -50,7 +50,10 @@ A reader copies the first code block of a page before reading the text.
 - An example that an outside reader starts from fetches the project with
   `builtins.fetchTarball`, as the getting-started pages do.
 - Put the example in a file and show it with `literalinclude`, so that a check
-  can run it.
+  can run it. The example of a getting-started page is in
+  `docs/getting-started/`, and `checks.docExamples` (`nix/doc-examples.nix`)
+  runs it against this tree. An example that needs a cluster, a host or a guest
+  is evaluated only.
 
 ## Prose
 

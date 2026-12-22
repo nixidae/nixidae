@@ -1,0 +1,138 @@
+/**
+  Runs the example of each getting-started page, against this tree.
+
+  A page shows its example from `<source>/docs/getting-started/`. The files
+  fetch the projects with `fetchTarball`, as a reader does. Here that call
+  returns the source in this tree, and `<nixpkgs>` is the caller's `pkgs`.
+
+  An example that needs a cluster, a host or a guest is evaluated and not
+  run. The check holds its derivation path and builds nothing of it.
+*/
+{
+  lib,
+  pkgs,
+  sources,
+}:
+let
+  fetchTarball =
+    url:
+    let
+      name = builtins.match "https://github.com/nixidae/([a-z-]+)/archive/(main|HEAD).tar.gz" url;
+    in
+    if url == "https://github.com/pyproject-nix/pyproject.nix/archive/HEAD.tar.gz" then
+      sources.pyproject-nix
+    else if name == null then
+      throw "nix/doc-examples.nix: an example fetches ${url}, which is no source of this repository"
+    else
+      sources.${lib.head name};
+
+  # A source that reads its own lock takes the siblings of another commit.
+  importSource =
+    path:
+    let
+      value = import path;
+    in
+    if lib.elem path (lib.attrValues sources) then
+      args: value (lib.optionalAttrs ((lib.functionArgs value) ? sources) { inherit sources; } // args)
+    else
+      value;
+
+  load = builtins.scopedImport {
+    inherit fetchTarball;
+    import = importSource;
+    builtins = builtins // {
+      inherit fetchTarball;
+      import = importSource;
+    };
+  };
+
+  example =
+    source: file:
+    let
+      value = load (sources.${source} + "/docs/getting-started/${file}");
+    in
+    if lib.isFunction value then value { inherit pkgs; } else value;
+
+  # The first Nix block of a README, which GitHub shows and no page includes.
+  readme =
+    source:
+    let
+      text = lib.readFile (sources.${source} + "/README.md");
+      block = lib.head (lib.splitString "```" (lib.elemAt (lib.splitString "```nix\n" text) 1));
+    in
+    load (builtins.toFile "README.nix" block);
+
+  # A NixOS module, in the smallest system that evaluates.
+  system =
+    source: file:
+    (import (pkgs.path + "/nixos/lib/eval-config.nix") {
+      system = null;
+      modules = [
+        (load (sources.${source} + "/docs/getting-started/${file}"))
+        {
+          nixpkgs.pkgs = pkgs;
+          boot.isContainer = true;
+          system.stateVersion = lib.trivial.release;
+        }
+      ];
+    }).config.system.build.toplevel;
+
+  deployment = example "easykubenix" "deployment.nix";
+
+  nixvenvProject = load (sources.nixvenv + "/docs/project") { inherit pkgs; };
+  ghanixRender = load (sources.ghanix + "/docs/render/workflows.nix") { inherit pkgs; };
+  easykubenixReadme = deployment.extend { modules = [ (readme "easykubenix") ]; };
+
+  files = source: "${sources.${source}}/docs/getting-started";
+
+  evaluated = {
+    kappy = example "kappy" "env.nix";
+    nixkube = (example "nixkube" "deployment.nix").manifestJSONFile;
+    pydd = example "pydd" "env.nix";
+    pynix = system "pynix" "configuration.nix";
+    pynixd = system "pynixd" "configuration.nix";
+    vivarium = example "vivarium" "test.nix";
+  };
+in
+pkgs.runCommand "nixidae-doc-examples"
+  {
+    evaluated = builtins.toJSON (
+      lib.mapAttrs (_: drv: builtins.unsafeDiscardStringContext drv.drvPath) evaluated
+    );
+    passAsFile = [ "evaluated" ];
+  }
+  ''
+    export HOME=$TMPDIR
+    mkdir $out
+    cp "$evaluatedPath" $out/evaluated.json
+
+    echo "ghanix: the workflow is YAML with the steps of the page"
+    cp ${example "ghanix" "ci.nix"} $out/ghanix.yml
+    grep "nix build --file ." $out/ghanix.yml
+    (mkdir ghanix && cd ghanix && ${lib.getExe ghanixRender.update} && ls .github/workflows/build.yml)
+    echo ${
+      lib.escapeShellArg (builtins.toJSON (readme "ghanix" { inherit pkgs; }))
+    } > $out/ghanix-readme.json
+
+    echo "nixvenv: the venv imports httpx"
+    ${example "nixvenv" "venv.nix"}/bin/python -c 'import sys, httpx; print(sys.prefix)' | tee $out/nixvenv
+
+    echo "nixvenv: the packaged project runs"
+    ${nixvenvProject.app}/bin/hello | grep "hello from httpx"
+    ${nixvenvProject.test}/bin/python -c 'import hello, pytest'
+
+    echo "huggorm: hello.py adds a path to a store"
+    ${example "huggorm" "env.nix"}/bin/python ${files "huggorm"}/hello.py | tee $out/huggorm
+    grep -E '^/nix/store/[a-z0-9]{32}-hello$' $out/huggorm
+
+    echo "havsorm: salt-call applies the state"
+    cp -r --no-preserve=mode ${files "havsorm"} havsorm
+    (cd havsorm && ${example "havsorm" "env.nix"}/bin/salt-call --local --config-dir conf state.apply hello) | tee $out/havsorm
+    grep "hello from Linux" $out/havsorm
+
+    echo "easykubenix: the manifest fits the schemas"
+    ls -d ${deployment.config.validation.schemaCheck}
+    cp ${deployment.manifestYAMLFile} $out/easykubenix.yaml
+    grep "mode: production" $out/easykubenix.yaml
+    ls -d ${easykubenixReadme.config.validation.schemaCheck}
+  ''

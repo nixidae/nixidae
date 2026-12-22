@@ -8,18 +8,8 @@ and `lib.projectRoot` tells the set where kappy declares its dependencies.
 Put this in `env.nix`. pynix's set resolves kr8s to the version that
 kappy tests against:
 
-```nix
-{ pkgs ? import <nixpkgs> { } }:
-let
-  fetch = repo: builtins.fetchTarball "https://github.com/nixidae/${repo}/archive/main.tar.gz";
-  pynix = import (fetch "pynix") { inherit pkgs; };
-  kappy = (import (fetch "kappy") { inherit pkgs; }).lib;
-  pythonSet = pynix.lib.pythonSetWith {
-    projectRoots = [ kappy.projectRoot ];
-    inherit (kappy) overlay;
-  };
-in
-pythonSet.mkVirtualEnv "kappy-env" { kappy = [ ]; }
+```{literalinclude} getting-started/env.nix
+:language: nix
 ```
 
 Add your own project to `projectRoots` and to the overlay, and kappy
@@ -30,33 +20,8 @@ resolves in the same set as your dependencies.
 kappy has no labels and no field manager of its own. You name them in each
 call. Put this in `apply.py`:
 
-```python
-import anyio
-import kr8s.asyncio
-from kappy.apply import apply_and_prune
-
-OBJECTS = [
-    {
-        "apiVersion": "v1",
-        "kind": "ConfigMap",
-        "metadata": {"name": "hello", "namespace": "default"},
-        "data": {"greeting": "hello"},
-    }
-]
-
-
-async def main() -> None:
-    await apply_and_prune(
-        OBJECTS,
-        api=await kr8s.asyncio.api(),
-        environment="dev",
-        environment_label="example.com/environment",
-        unit_label="example.com/unit",
-        field_manager="example",
-    )
-
-
-anyio.run(main)
+```{literalinclude} getting-started/apply.py
+:language: python
 ```
 
 ```console

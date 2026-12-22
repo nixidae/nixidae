@@ -7,11 +7,8 @@
 
 Put this in `env.nix`:
 
-```nix
-{ pkgs ? import <nixpkgs> { } }:
-(import (builtins.fetchTarball "https://github.com/nixidae/havsorm/archive/main.tar.gz") {
-  inherit pkgs;
-}).packages.saltEnv
+```{literalinclude} getting-started/env.nix
+:language: nix
 ```
 
 The first build compiles huggorm and the Nix it links.
@@ -21,24 +18,14 @@ The first build compiles huggorm and the Nix it links.
 A masterless minion needs one configuration file. Put this in
 `conf/minion`:
 
-```yaml
-file_client: local
-root_dir: .
-file_roots:
-  base:
-    - srv
+```{literalinclude} getting-started/conf/minion
+:language: yaml
 ```
 
 Put the state in `srv/hello.sls`. The function gets the minion's grains:
 
-```nix
-#!nix
-{ grains, ... }:
-{
-  greeting."test.succeed_without_changes" = [
-    { name = "hello from ${grains.kernel}"; }
-  ];
-}
+```{literalinclude} getting-started/srv/hello.sls
+:language: nix
 ```
 
 Apply it:
