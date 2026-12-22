@@ -107,7 +107,7 @@ class FailureGroup:
     nodeids: list[str] = field(default_factory=list[str])
 
 
-def _build_parser() -> argparse.ArgumentParser:
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="pytest-agent",
         description="Query the per-test detail written by a previous `pytest --agent` run.",
@@ -201,7 +201,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
 def run(argv: Sequence[str]) -> int:
     """Entry point for the query subcommands. Returns a process exit code."""
-    parser = _build_parser()
+    parser = build_parser()
     args = parser.parse_args(list(argv))
     if args.command == "help":
         parser.print_help()

@@ -1,0 +1,205 @@
+/* The nixidae look on top of furo. nixidae_sphinx.py adds this file. */
+
+/* The link back to nixidae.org, above the brand. */
+.nixidae-home {
+  display: block;
+  padding: 0.6rem var(--sidebar-item-spacing-horizontal);
+  font-size: var(--sidebar-item-font-size);
+  color: var(--color-foreground-secondary);
+  text-decoration: none;
+  border-bottom: 1px solid var(--color-sidebar-search-border);
+}
+.nixidae-home:hover { color: var(--color-brand-primary); }
+.nixidae-home-all { color: var(--color-foreground-muted); }
+
+/* The project list under it (nixidae.js). */
+.nixidae-projects {
+  font-size: var(--sidebar-item-font-size);
+  border-bottom: 1px solid var(--color-sidebar-search-border);
+}
+.nixidae-projects > summary {
+  padding: 0.5rem var(--sidebar-item-spacing-horizontal);
+  color: var(--color-foreground-secondary);
+  cursor: pointer;
+}
+.nixidae-projects > summary:hover { color: var(--color-brand-primary); }
+.nixidae-projects-list { padding: 0 var(--sidebar-item-spacing-horizontal) 0.6rem; }
+.nixidae-projects-group {
+  margin: 0.6rem 0 0.2rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-foreground-muted);
+}
+.nixidae-projects-list ul { list-style: none; margin: 0; padding: 0; }
+.nixidae-projects-list a {
+  display: block;
+  padding: 0.15rem 0;
+  color: var(--color-sidebar-link-text);
+  text-decoration: none;
+}
+.nixidae-projects-list a:hover { color: var(--color-brand-primary); }
+.nixidae-projects-list a[aria-current="page"] { font-weight: 700; color: var(--color-brand-primary); }
+
+/* The mark beside the project name, not stacked above it. */
+.sidebar-brand { flex-direction: row; align-items: center; gap: 0.65rem; padding-top: 1rem; padding-bottom: 0.6rem; }
+.sidebar-brand .sidebar-logo-container { margin: 0; flex-shrink: 0; }
+.sidebar-brand .sidebar-logo { width: 2.5rem; height: 2.5rem; max-width: none; }
+.sidebar-brand-text { margin: 0; font-weight: 700; font-size: 1.4rem; letter-spacing: -0.01em; }
+
+/* The mark in the mobile header too. The file sits beside this one in _static. */
+.mobile-header .header-center a { display: inline-flex; align-items: center; gap: 0.5rem; font-weight: 700; }
+.mobile-header .header-center a::before {
+  content: "";
+  width: 1.6rem;
+  height: 1.6rem;
+  background: url("nixidae.svg") center / contain no-repeat;
+}
+
+/* The toctree in a page body, such as an index page: cards, not bullets. */
+article .toctree-wrapper > p.caption {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-foreground-muted);
+  margin-top: 2rem;
+}
+article .toctree-wrapper > ul {
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0 1.5rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: 0.75rem;
+}
+article .toctree-wrapper > ul > li {
+  margin: 0;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--color-background-border);
+  border-radius: 0.5rem;
+  background: var(--color-background-secondary);
+}
+article .toctree-wrapper > ul > li > a { font-weight: 650; text-decoration: none; }
+article .toctree-wrapper > ul > li > ul {
+  list-style: none;
+  padding: 0;
+  margin: 0.45rem 0 0;
+  font-size: 0.875em;
+  line-height: 1.5;
+}
+article .toctree-wrapper > ul > li > ul > li { margin: 0.1rem 0; }
+article .toctree-wrapper > ul > li > ul a { color: var(--color-foreground-secondary); text-decoration: none; }
+article .toctree-wrapper > ul > li > ul a:hover { color: var(--color-brand-content); }
+article .toctree-wrapper ul ul ul { display: none; }
+/* A card is an overview: eight entries at most. The sidebar lists them all. */
+article .toctree-wrapper > ul > li > ul > li:nth-child(n + 9) { display: none; }
+article .toctree-wrapper > ul > li > ul:has(> li:nth-child(9))::after {
+  content: "…";
+  color: var(--color-foreground-muted);
+}
+
+/* An option name in a reference table stays on one line. */
+table.docutils td:first-child code.literal { white-space: nowrap; }
+
+/* A Nix option (nixidae_options.py): a divider between options, the name
+   in code, and its fields in two columns. */
+dl.nix.option { margin: 0; padding-top: 1.1rem; border-top: 1px solid var(--color-background-border); }
+dl.nix.option + dl.nix.option, dl.nix.option:first-of-type { margin-top: 0; }
+dl.nix.option > dt .sig-name { color: var(--color-foreground-primary); }
+dl.nix.option dl.field-list {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  gap: 0.3rem 1rem;
+  margin: 0.6rem 0 1rem;
+  font-size: 0.9em;
+}
+/* furo styles an API object's fields behind a chain of :not() selectors that
+   outranks a plain one, so these few are !important. */
+dl.nix.option dl.field-list > dt {
+  margin: 0 !important;
+  font-size: inherit !important;
+  font-weight: 600;
+  text-transform: none !important;
+  color: var(--color-foreground-muted);
+}
+dl.nix.option dl.field-list .colon { display: none; }
+dl.nix.option dl.field-list > dd { margin: 0 !important; min-width: 0; }
+dl.nix.option dl.field-list > dd > * { margin: 0 !important; }
+.nix-option-badge {
+  margin-left: 0.6rem;
+  padding: 0.05rem 0.45rem;
+  font-family: var(--font-stack);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-foreground-secondary);
+  border: 1px solid var(--color-background-border);
+  border-radius: 999px;
+  vertical-align: middle;
+}
+.nixidae-hide-internal .nix-internal { display: none; }
+.nix-internal-toggle { margin: 0.5rem 0 1rem; }
+.nixidae-internal-button {
+  font: inherit;
+  font-size: 0.85rem;
+  padding: 0.3rem 0.8rem;
+  color: var(--color-brand-content);
+  background: var(--color-background-secondary);
+  border: 1px solid var(--color-background-border);
+  border-radius: 0.4rem;
+  cursor: pointer;
+}
+
+/* The copy button nixidae.js adds to a code block. */
+.nixidae-copyable { position: relative; }
+.nixidae-copy {
+  position: absolute;
+  top: 0.4rem;
+  right: 0.4rem;
+  padding: 0.15rem 0.5rem;
+  font: inherit;
+  font-size: 0.75rem;
+  color: var(--color-foreground-secondary);
+  background: var(--color-background-primary);
+  border: 1px solid var(--color-background-border);
+  border-radius: 0.3rem;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.nixidae-copyable:hover .nixidae-copy,
+.nixidae-copy:focus-visible { opacity: 1; }
+/* Without hover the button stays, so a line's end scrolls clear of it. */
+@media (hover: none) {
+  .nixidae-copy { opacity: 0.85; }
+  .nixidae-copyable pre { padding-right: 4.5rem; }
+}
+
+/* furo's mobile breakpoint. A table of three or more columns does not fit a
+   phone, so each row becomes a card: the first cell as its heading, the rest
+   below it. */
+@media (max-width: 46em) {
+  article h1 { font-size: 2em; }
+  article table.docutils:has(th:nth-child(3)) { display: block; border: 0; box-shadow: none; }
+  article table.docutils:has(th:nth-child(3)) thead { display: none; }
+  article table.docutils:has(th:nth-child(3)) tbody { display: block; }
+  article table.docutils:has(th:nth-child(3)) tr {
+    display: block;
+    margin: 0 0 0.75rem;
+    padding: 0.6rem 0.8rem;
+    border: 1px solid var(--color-background-border);
+    border-radius: 0.5rem;
+    background: var(--color-background-primary);
+  }
+  article table.docutils:has(th:nth-child(3)) td {
+    display: block;
+    border: 0;
+    padding: 0.15rem 0;
+    text-align: left;
+  }
+  article table.docutils:has(th:nth-child(3)) td:first-child { font-weight: 650; }
+  .table-wrapper:has(table.docutils th:nth-child(3)) { overflow: visible; }
+}

@@ -18,7 +18,7 @@ from pytest_agent._capture import (
 )
 
 
-def _report(  # noqa: PLR0913 -- tracked complexity/arg-count debt, see TODO.md
+def _report(  # noqa: PLR0913 -- one argument per field of a report
     nodeid: str,
     when: str,
     *,

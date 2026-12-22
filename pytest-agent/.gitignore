@@ -5,9 +5,9 @@
 !/LICENSE
 !/README.md
 !/SKILL.md
-!/TODO.md
 !/ci/
 !/default.nix
+!/docs/
 !/flake.lock
 !/flake.nix
 !/mypy.ini

@@ -62,19 +62,7 @@ def _run_pytest(args: list[str]) -> int:
     return int(pytest.main(["--agent", *args], plugins=extra_plugins))
 
 
-def _rerun(argv: list[str]) -> int:
-    """`pytest-agent rerun` -- run exactly the tests that failed in a recorded run.
-
-    pytest's own `--lf` answers this from a cache holding only the *last* run
-    in a rootdir, so the first re-run of a subset overwrites the list an agent
-    is working through, and a `-k`-filtered run overwrites it with a fragment.
-    Reading runs-NNNN instead means `--run N` can re-run a failure set from any
-    run still on disk, and the ids come back already exact -- no quoting a
-    parametrized `[in_process-local]` through a shell that treats brackets as
-    globs. `--run` also takes a label, which is what makes "re-run what the
-    background suite found" a single command that doesn't depend on how many
-    focused runs happened in between.
-    """
+def build_rerun_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="pytest-agent rerun",
         description="Re-run the tests that failed in a recorded run. Unrecognized arguments go to pytest.",
@@ -89,7 +77,23 @@ def _rerun(argv: list[str]) -> int:
         help="Re-run the failures of a run named by number, or by its --agent-label.",
     )
     parser.add_argument("--dir", default=None, metavar="PATH", help="Agent directory to read.")
-    args, forwarded = parser.parse_known_args(argv)
+    return parser
+
+
+def _rerun(argv: list[str]) -> int:
+    """`pytest-agent rerun` -- run exactly the tests that failed in a recorded run.
+
+    pytest's own `--lf` answers this from a cache holding only the *last* run
+    in a rootdir, so the first re-run of a subset overwrites the list an agent
+    is working through, and a `-k`-filtered run overwrites it with a fragment.
+    Reading runs-NNNN instead means `--run N` can re-run a failure set from any
+    run still on disk, and the ids come back already exact -- no quoting a
+    parametrized `[in_process-local]` through a shell that treats brackets as
+    globs. `--run` also takes a label, which is what makes "re-run what the
+    background suite found" a single command that doesn't depend on how many
+    focused runs happened in between.
+    """
+    args, forwarded = build_rerun_parser().parse_known_args(argv)
 
     try:
         nodeids, run_dir = failing_nodeids(args.dir, args.run)

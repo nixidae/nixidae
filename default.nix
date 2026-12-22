@@ -198,6 +198,7 @@ rec {
       "pydd"
       "pynix"
       "pynixd"
+      "pytest-agent"
       "vivarium"
     ];
   };
@@ -224,6 +225,7 @@ rec {
           pynix
           pynix-review
           pynixd
+          pytest-agent
           vivarium
           ;
       };

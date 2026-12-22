@@ -105,6 +105,11 @@
           tagline = "Edit a module configuration live, and see what each edit changes.";
           blurb = "Set one option of a NixOS, home-manager or other module configuration, and see each option it reaches and each derivation it rebuilds.";
         }
+        {
+          name = "pytest-agent";
+          tagline = "A pytest plugin for test runs that a coding agent drives.";
+          blurb = "A few lines on the terminal, and the full detail of each test on disk, with commands that say what broke and why.";
+        }
       ];
     }
   ];

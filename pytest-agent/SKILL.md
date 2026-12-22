@@ -12,7 +12,7 @@ it is already on — it auto-activates when a coding-agent harness env var
 is present, with no flag needed.
 
 The consequence for you: **the terminal is not where the answer is.** A run
-prints a progress line every 10s and one path per failure. Everything else —
+prints a progress line every 10s at first and every 60s later, and one path per failure. Everything else —
 tracebacks, captured stdout/stderr/logging, per-test records — is on disk, and
 there are commands that read it.
 
@@ -294,13 +294,15 @@ releases the GIL, which the Python watchdog cannot cover; use it (with
 | `--agent` | `PYTEST_AGENT` | auto-detected | Turn on agent mode |
 | `--agent-dir` | `PYTEST_AGENT_DIR` | `.pytest-agent` | Where run detail goes (relative to rootdir) |
 | `--agent-label` | `PYTEST_AGENT_LABEL` | *(none)* | Name this run for later queries |
-| `--agent-heartbeat` | `PYTEST_AGENT_HEARTBEAT` | `10` | Seconds between progress lines (0 prints none) |
+| `--agent-heartbeat` | `PYTEST_AGENT_HEARTBEAT` | 10, widening to 60 | Seconds between progress lines (0 prints none); a value set here does not widen |
 | `--agent-stuck-after` | `PYTEST_AGENT_STUCK_AFTER` | `300` | Dump thread stacks after one test runs this long (0 disables) |
 | `--agent-status-interval` | `PYTEST_AGENT_STATUS_INTERVAL` | `2` | Seconds between rewrites of `status.json`, which `pytest-agent watch` reads (0 writes none) |
+| `--agent-max-note-lines` | `PYTEST_AGENT_MAX_NOTE_LINES` | `60` | Terminal lines the notes block may take; the rest stays in `notes.jsonl` |
+| `--agent-max-summary-lines` | `PYTEST_AGENT_MAX_SUMMARY_LINES` | `40` | Terminal lines another plugin's report may take before it is pointed at instead (0: no bound) |
 | `--agent-keep-runs` | `PYTEST_AGENT_KEEP_RUNS` | `20` | Keep the newest N `runs-*` dirs; labeled runs get a second budget of the same size; `history.jsonl` is kept forever |
 | n/a | `PYTEST_AGENT_NO_AUTODETECT` | off | Disable harness auto-activation |
 
-(The guard has an override. It is documented in the README, for a human who
+(The guard has an override. It is documented on the site, for a human who
 means it, and left out here on purpose: an agent that hits the refusal should
 stop truncating, not learn a flag for truncating anyway.)
 

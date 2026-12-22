@@ -197,7 +197,7 @@ def pytest_cmdline_main(config: pytest.Config) -> int | None:
     if reader is None:
         return None
     # Deliberately no mention of --agent-allow-pipe here. The flag exists
-    # (documented in the README) for the rare human who means it, but naming
+    # (documented in docs/pipe-guard.md) for the rare human who means it, but naming
     # it in the refusal an agent is reading turns "stop truncating" into
     # "add this flag and carry on truncating" -- the opposite of the point.
     sys.stderr.write(
@@ -237,8 +237,7 @@ def pytest_configure(config: pytest.Config) -> None:
     # report: note() and attach() run inside the worker. With no runtime
     # registered there they fall back to printing, and that print lands in the
     # worker's captured output -- which *is* shipped, so a note still reaches
-    # the test's .log, just not notes.jsonl or the index. See the xdist
-    # section of the README.
+    # the test's .log, just not notes.jsonl or the index. See docs/xdist.md.
     if _xdist_role(config) == "worker":
         return
 
@@ -300,7 +299,7 @@ def pytest_configure(config: pytest.Config) -> None:
     # dump would show the controller idling in its own event loop and name an
     # innocent test -- worse than no dump, because it reads like evidence.
     # Turned off rather than reimplemented: doing it properly means dumping
-    # from inside the worker, which is worker-side recording (see the README).
+    # from inside the worker, which is worker-side recording (see docs/xdist.md).
     distributed = _xdist_role(config) == "controller"
     if distributed:
         stuck_after = 0.0

@@ -146,6 +146,18 @@ pkgs.runCommand "nixidae-doc-examples"
     (cd havsorm && ${example "havsorm" "env.nix"}/bin/salt-call --local --config-dir conf state.apply hello) | tee $out/havsorm
     grep "hello from Linux" $out/havsorm
 
+    echo "pytest-agent: the example has two failures with one cause"
+    cp -r --no-preserve=mode ${files "pytest-agent"} pytest-agent
+    (
+      cd pytest-agent
+      export PATH=${example "pytest-agent" "env.nix"}/bin:$PATH
+      ! pytest --agent
+      pytest-agent digest | tee $out/pytest-agent
+      sed -i 's/"pear": 3/"pear": 3, "plum": 4/' test_cart.py
+      pytest-agent rerun
+    )
+    grep "2x  KeyError: 'plum'" $out/pytest-agent
+
     echo "easykubenix: the manifest fits the schemas"
     ls -d ${deployment.config.validation.schemaCheck}
     cp ${deployment.manifestYAMLFile} $out/easykubenix.yaml
