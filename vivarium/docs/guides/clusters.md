@@ -238,8 +238,9 @@ cert-manager.io/cluster-issuer: vivarium   # an Ingress annotation
 ```
 
 The issuer signs with a CA made for the run. Its root is yours, made once
-in `~/.local/state/vivarium/ca` (platformdirs' state directory). The root's
-key never leaves the host. Each run writes two files to `access/`:
+in `~/.local/state/vivarium/ca` (platformdirs' state directory, or the one
+`VIVARIUM_STATE` names). The root's key never leaves the host. Each run
+writes two files to `access/`:
 
 - `ca.pem`: the root. Import it into a browser once; every later run
   chains to it.
