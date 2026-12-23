@@ -7,8 +7,9 @@ use it.
 
 Each statement names the file that does the work. Each box in a graph
 names its file and its definition in the graph's source,
-`docs/architecture/*.dot`. `checks.docs` fails when a named file or
-definition is gone, so a graph cannot point at code that does not exist.
+`docs/architecture/*.dot`, and links to the file. `checks.docGraphs` at the
+root of nixidae fails when a named file or definition is gone, so a graph
+cannot point at code that does not exist.
 The check does not prove that an edge is still true: read the code when
 the two disagree, and correct the page.
 

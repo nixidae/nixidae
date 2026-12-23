@@ -10,7 +10,7 @@ from sphinx_shared import (
     autodoc_default_options as autodoc_default_options,
     autodoc_member_order as autodoc_member_order,
     exclude_patterns as shared_exclude_patterns,
-    extensions as shared_extensions,
+    extensions as extensions,
     html_theme as html_theme,
     intersphinx_mapping as intersphinx_mapping,
     myst_enable_extensions as myst_enable_extensions,
@@ -26,10 +26,5 @@ from sphinx_shared import (
 # file, not as a page.
 exclude_patterns = [*shared_exclude_patterns, "design/history"]
 
-extensions = [*shared_extensions, "sphinx.ext.graphviz"]
-graphviz_output_format = "svg"
-# Black on a white ground of its own, so furo's dark theme does not put
-# black text on a dark page.
-graphviz_dot_args = ["-Gbgcolor=white", "-Gfontname=sans-serif", "-Nfontname=sans-serif", "-Efontname=sans-serif"]
 
 project = "vivarium"

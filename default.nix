@@ -280,6 +280,9 @@ rec {
     # it needs no cluster and no guest.
     docExamples = pkgs.callPackage ./nix/doc-examples.nix { inherit sources; };
 
+    # That the graphs and the architecture pages name code that exists.
+    docGraphs = pkgs.callPackage ./nix/doc-graphs.nix { inherit sources; };
+
     licenses = pkgs.callPackage ./nix/licenses.nix { inherit sources; };
 
     pythonpath = pkgs.callPackage ./nix/pythonpath.nix { inherit sources; };

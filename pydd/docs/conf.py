@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 from sphinx_shared import (
     author as author,
     exclude_patterns as shared_exclude_patterns,
-    extensions as shared_extensions,
+    extensions as extensions,
     html_theme as html_theme,
     intersphinx_mapping as intersphinx_mapping,
     myst_enable_extensions as myst_enable_extensions,
@@ -18,10 +18,6 @@ from sphinx_shared import (
 )
 
 project = "pydd"
-
-extensions = [*shared_extensions, "sphinx.ext.graphviz"]
-
-graphviz_output_format = "svg"
 
 myst_heading_anchors = 3
 

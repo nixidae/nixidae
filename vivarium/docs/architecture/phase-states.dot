@@ -4,16 +4,16 @@ digraph states {
   rankdir = LR;
   node [shape = box, style = rounded];
 
-  pending;
-  running;
+  pending [label = "pending"];
+  running [label = "running"];
   // An end state of the scheduler. `ctl run` and a reload are in the key.
   node [peripheries = 2];
-  passed;
-  failed;
-  unneeded;
-  skipped;
-  interrupted;
-  deselected;
+  passed [label = "passed"];
+  failed [label = "failed"];
+  unneeded [label = "unneeded"];
+  skipped [label = "skipped"];
+  interrupted [label = "interrupted"];
+  deselected [label = "deselected"];
   node [peripheries = 1];
 
   // The code behind each edge, as a box beside the graph.

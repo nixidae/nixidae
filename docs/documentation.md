@@ -55,6 +55,49 @@ A reader copies the first code block of a page before reading the text.
   runs it against this tree. An example that needs a cluster, a host or a guest
   is evaluated only.
 
+## Architecture pages
+
+`docs/architecture/` explains how a project works. Its first reader knows the
+problem and not the code, the protocol or Nix's internals. Such a page follows
+one event from its start to its end: a pod starts, a client asks for a build.
+
+1. One paragraph: what starts it, and what exists at the end.
+2. The terms that the page needs, one sentence each, before their first use.
+3. The graph of the data flow.
+4. The steps, in order and with numbers. A step says who acts, what goes in,
+   what comes out, and why the step is there. A reader who skips every code
+   name still understands it.
+5. What happens when a step fails.
+6. A table "Where in the code": each step, its file and its definition.
+
+Link a page that already explains a part. Do not say it a second time.
+
+## Graphs
+
+A graph is a Graphviz file beside its page, shown with
+`{graphviz} name.dot`. Every site has the same look for it
+(`nix/shared/nixidae_sphinx.py`), and Graphviz scales it to the text column.
+
+- **Keep it small**: at most about 15 nodes and 600 points wide. A wider graph
+  is scaled down until its text is too small. Draw from top to bottom, and
+  divide a large flow into two graphs.
+- **A label is for the reader**: "Fetch the missing paths", not a function
+  name. An edge label says what travels, such as "the store path".
+- **A node names its code** in two attributes that the page does not show:
+  `file`, a path from the root of the project, then `symbol`, a definition in
+  that file (`name` or `Class.method`). The node becomes a link to the file.
+  `checks.docGraphs` fails when the file or the definition is gone. It does not
+  prove that an edge is true: read the code when you change one.
+- **A colour says who acts**, with `style = "rounded,filled"`:
+
+| `fillcolor` | who |
+| --- | --- |
+| `"#dbeafe"`, blue | the one who asks: a client, a user, the kubelet, the API server |
+| `"#dcfce7"`, green | the project that the page explains |
+| `"#fef3c7"`, yellow | data at rest: the Nix store, a database, a file, an image |
+| `"#ede9fe"`, purple | the kernel, a container runtime, another daemon or machine |
+| `"#fee2e2"`, red | a failure or a refusal |
+
 ## Prose
 
 - Short sentences, active voice, present tense. Use one word for one thing.
