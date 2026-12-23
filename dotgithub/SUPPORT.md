@@ -1,7 +1,9 @@
 # Getting help
 
-Nixidae projects are maintained in spare time. There is no support contract and
-no on-call rota, but questions are welcome and get answered.
+[Dynamist](https://dynamist.se/) funds a large part of the work on the Nixidae
+projects indirectly: it pays for SOLID Kubernetes, which needs them. That is not
+a support contract, and there is no on-call rota, but questions are welcome and
+get answered.
 
 ## Where to ask
 

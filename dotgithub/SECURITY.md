@@ -25,7 +25,7 @@ Useful things to include:
 
 ## What to expect
 
-These are small projects maintained in spare time, so there is no
+These are small projects with no on-call rota, so there is no
 around-the-clock response. In practice:
 
 - **Acknowledgement** within a few days.
