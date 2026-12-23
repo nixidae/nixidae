@@ -2,9 +2,7 @@
 
 A minion takes what a builder made. The states below substitute store paths and
 never build, so the minion needs a binary cache that holds them. Each state
-reports what it changed. `test=True` changes nothing, with one exception:
-`havsorm.store_present` creates an empty store where there is none
-([the defect](https://github.com/nixidae/nixidae/issues/2065)).
+reports what it changed. `test=True` changes nothing.
 
 ## Install Nix
 

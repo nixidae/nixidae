@@ -70,6 +70,50 @@ def _store(store: str | None) -> Any:
     return huggorm_bindings.Store(store or config.store)
 
 
+def _absent_root(store: str | None) -> str | None:
+    """The root of a local store that does not exist, or None.
+
+    Nix creates a local store when it opens one, so a query asks here first.
+    None also covers a store on another machine, and one whose state
+    directory is set by hand: opening those answers for itself.
+    """
+    from huggorm_bindings import StoreReferenceAuto, StoreReferenceLocal, StoreReferenceSpecified, parse_store_reference
+
+    reference = parse_store_reference(store or _config().store)
+    variant, params = reference.variant(), reference.params()
+    if "state" in params or {"NIX_STATE_DIR", "NIX_STORE_DIR"} & os.environ.keys():
+        return None
+    if isinstance(variant, StoreReferenceSpecified):
+        if variant.scheme() != "local":
+            return None
+        root = params.get("root") or variant.authority() or "/"
+    elif isinstance(variant, StoreReferenceAuto | StoreReferenceLocal):
+        root = params.get("root") or "/"
+    else:
+        return None
+    if os.path.exists(os.path.join(root, "nix/var/nix")):
+        return None
+    if isinstance(variant, StoreReferenceAuto) and not params and os.geteuid() != 0:
+        # Nix's own choice for a user who cannot make /nix.
+        root = os.path.join(_nix_data_dir(), "root")
+        if os.path.exists(os.path.join(root, "nix/var/nix")):
+            return None
+    return root
+
+
+def _nix_data_dir() -> str:
+    """Nix's ``getDataDir``."""
+    if own := os.environ.get("NIX_DATA_HOME"):
+        return own
+    return os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "nix")
+
+
+def _queried_store(store: str | None) -> Any:
+    """The store a query reads: an empty one in place of a store that does
+    not exist, which opening would create."""
+    return _store("dummy://" if _absent_root(store) else store)
+
+
 def _call(what: str, fn: Any) -> Any:
     from huggorm_bindings.errors import NixError
 
@@ -86,7 +130,7 @@ def is_realised(path: str, store: str | None = None) -> bool:
 
         salt '*' havsorm.is_realised /nix/store/...-hello-2.12.1
     """
-    nix_store = _store(store)
+    nix_store = _queried_store(store)
     valid: bool = _call(path, lambda: nix_store.is_valid_path(nix_store.parse_store_path(path)))
     return valid
 
@@ -316,7 +360,7 @@ def store_path_of(path: str, store: str | None = None) -> str:
 
         salt '*' havsorm.store_path_of /nix/store/...-nginx/bin/nginx
     """
-    nix_store = _store(store)
+    nix_store = _queried_store(store)
     holder: str = _call(path, lambda: nix_store.print_store_path(nix_store.to_store_path(path).path()))
     return holder
 
@@ -328,9 +372,13 @@ def free_bytes(store: str | None = None) -> int:
 
         salt '*' havsorm.free_bytes
     """
-    nix_store = _store(store)
-    root = nix_store.root_dir()
-    where = os.path.join(str(root), nix_store.store_dir().lstrip("/")) if root else nix_store.store_dir()
+    if where := _absent_root(store):
+        while not os.path.exists(where):
+            where = os.path.dirname(where)
+    else:
+        nix_store = _store(store)
+        root = nix_store.root_dir()
+        where = os.path.join(str(root), nix_store.store_dir().lstrip("/")) if root else nix_store.store_dir()
     stat = os.statvfs(where)
     return stat.f_bavail * stat.f_frsize
 
@@ -347,6 +395,8 @@ def collect_garbage(max_freed: int | None = None, test: bool = False, store: str
     """
     from huggorm_bindings import GCAction, GCOptions
 
+    if test and _absent_root(store):
+        return {"paths": [], "bytes_freed": 0}
     nix_store = _store(store)
     action = GCAction.RETURN_DEAD if test else GCAction.DELETE_DEAD
     options = GCOptions(action=action, max_freed=max_freed)
@@ -392,11 +442,11 @@ def release_path(version: str | None = None, system: str | None = None, url: str
 
 def store_root(store: str | None = None) -> str:
     """The directory the store's ``/nix`` lives under: ``/`` for the system's
-    store, or a chroot store's root.
+    store, or a chroot store's root. It does not create a store.
 
     CLI Example::
 
         salt '*' havsorm.store_root
     """
-    root = _store(store).root_dir()
+    root = _absent_root(store) or _store(store).root_dir()
     return str(root) if root else "/"

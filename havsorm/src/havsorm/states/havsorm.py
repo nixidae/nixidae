@@ -359,7 +359,8 @@ def store_present(
     except CommandExecutionError as e:
         return {**ret, "result": False, "comment": str(e)}
     profile_link = os.path.join(root, "nix/var/nix/profiles/default")
-    os.makedirs(os.path.dirname(profile_link), exist_ok=True)
+    if not __opts__["test"]:
+        os.makedirs(os.path.dirname(profile_link), exist_ok=True)
     parts = [profile(profile_link, path, store=store)]
 
     if settings is not None:

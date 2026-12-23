@@ -213,6 +213,24 @@ def test_garbage_collection_keeps_what_a_root_reaches(tmp_path: pathlib.Path) ->
     assert again["changes"] == {}, again
 
 
+@pytest.mark.parametrize(
+    ("fun", "args", "result"),
+    [
+        ("havsorm.realised", ("{path}",), None),
+        ("havsorm.unit", ("demo.service", "path={path}", "unit_dir={tmp}/units", "root={tmp}/root"), None),
+        ("havsorm.garbage_collected", ("gc",), True),
+        ("havsorm.garbage_collected", ("gc", "keep_free=1000000T"), True),
+    ],
+)
+def test_a_dry_run_creates_no_store(
+    tmp_path: pathlib.Path, cached: tuple[str, str], fun: str, args: tuple[str, ...], result: bool | None
+) -> None:
+    cache, path = cached
+    ret = _state(tmp_path, cache, fun, *(arg.format(path=path, tmp=tmp_path) for arg in args), "test=True")
+    assert ret["result"] is result, ret
+    assert not (tmp_path / "minion").exists()
+
+
 def test_store_present_installs_nix_from_its_release(tmp_path: pathlib.Path) -> None:
     """A fake Nix closure in a cache, and a release file that names it:
     the state reads the release, substitutes Nix, points the default
@@ -247,7 +265,7 @@ def test_store_present_installs_nix_from_its_release(tmp_path: pathlib.Path) -> 
     dry = _state(tmp_path, cache, "havsorm.store_present", *args, "test=True")
     assert dry["result"] is None, dry
     assert not conf_dir.exists()
-    assert not (tmp_path / "minion" / "nix/var/nix/daemon-socket").exists()
+    assert not (tmp_path / "minion").exists()
 
     done = _state(tmp_path, cache, "havsorm.store_present", *args)
     assert done["result"] is True, done
