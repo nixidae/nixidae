@@ -1,0 +1,104 @@
+From: vivarium <https://github.com/Lillecarl/vivarium>
+Subject: [PATCH] um: line: keep reading input after the tty unthrottles
+
+line_throttle() calls deactivate_chan(), which removes the input fd from
+the epoll set and clears its read registration. line_unthrottle() then
+reads what is already there once, through chan_interrupt(), and never
+adds the fd back. Input that arrives after that raises no interrupt, so
+the line never reads again.
+
+n_tty throttles when its 4096-byte buffer fills before the reader takes
+the input. So one burst of about 4 KiB into a UML serial line ends all
+input on that line for good. vivarium's guest agent reads its requests
+from ssl0: a host write of 3500 bytes worked, and one of 4000 bytes
+stopped the guest answering (nixidae/nixidae#1573).
+
+The fd is in the epoll set with EPOLLET. Keep it there while the line is
+throttled, and let chan_interrupt() read nothing then. Input that comes
+in meanwhile stays in the host fd. line_unthrottle() calls
+chan_interrupt(), which reads until EAGAIN and so arms the next edge.
+line_timer_cb() already reads only when the line is not throttled.
+
+With the fd active while throttled, the read interrupt can now fire
+while line_unthrottle() or line_timer_cb() runs chan_interrupt(). The
+flip buffer takes one producer. A nested call between
+tty_buffer_request_room() and tty_insert_flip_char() drops a byte, and
+the agent then waits for the rest of a frame for good. A spinlock taken
+with interrupts off serialises chan_interrupt(). Measured: writes up to
+700 KB arrived intact three times out of three; 800 KB left the host
+socket empty within 0.6 s and never reached the agent. The tty layer's
+flip buffer limit is 640 KiB.
+
+--- a/arch/um/drivers/chan_kern.c
++++ b/arch/um/drivers/chan_kern.c
+@@ -579,21 +579,35 @@
+ {
+ 	struct tty_port *port = &line->port;
+ 	struct chan *chan = line->chan_in;
+-	int err;
++	unsigned long flags;
++	int err = 0;
+ 	u8 c;
+ 
+ 	if (!chan || !chan->ops->read)
+ 		goto out;
+ 
+-	do {
++	/*
++	 * The read interrupt, line_timer_cb() and line_unthrottle() all call
++	 * this. The flip buffer takes one producer: a nested call between
++	 * tty_buffer_request_room() and tty_insert_flip_char() drops a byte.
++	 */
++	spin_lock_irqsave(&line->input_lock, flags);
++	/*
++	 * The fd stays in the edge-triggered epoll set while the line is
++	 * throttled: unread input raises no new event, and line_unthrottle()
++	 * reads it.
++	 */
++	while (!line->throttled) {
+ 		if (!tty_buffer_request_room(port, 1)) {
+ 			schedule_delayed_work(&line->task, 1);
+-			goto out;
++			break;
+ 		}
+ 		err = chan->ops->read(chan->fd_in, &c, chan->data);
+-		if (err > 0)
+-			tty_insert_flip_char(port, c, TTY_NORMAL);
+-	} while (err > 0);
++		if (err <= 0)
++			break;
++		tty_insert_flip_char(port, c, TTY_NORMAL);
++	}
++	spin_unlock_irqrestore(&line->input_lock, flags);
+ 
+ 	if (err == -EIO) {
+ 		if (chan->primary) {
+--- a/arch/um/drivers/line.c
++++ b/arch/um/drivers/line.c
+@@ -215,7 +215,6 @@
+ {
+ 	struct line *line = tty->driver_data;
+ 
+-	deactivate_chan(line->chan_in, line->read_irq);
+ 	line->throttled = 1;
+ }
+ 
+@@ -565,6 +564,7 @@
+ 		tty_port_init(&lines[i].port);
+ 		lines[i].port.ops = &line_port_ops;
+ 		spin_lock_init(&lines[i].lock);
++		spin_lock_init(&lines[i].input_lock);
+ 		lines[i].driver = line_driver;
+ 		INIT_LIST_HEAD(&lines[i].chan_list);
+ 	}
+--- a/arch/um/drivers/line.h
++++ b/arch/um/drivers/line.h
+@@ -41,6 +41,8 @@
+ 
+ 	/*This lock is actually, mostly, local to*/
+ 	spinlock_t lock;
++	/* Serialises chan_interrupt(): the flip buffer takes one producer. */
++	spinlock_t input_lock;
+ 	int throttled;
+ 	/* Yes, this is a real circular buffer.
+ 	 * XXX: And this should become a struct kfifo!

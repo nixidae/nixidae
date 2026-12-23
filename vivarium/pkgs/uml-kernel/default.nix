@@ -451,6 +451,12 @@ in
       name = "um-vector-get-ringparam-when-down";
       patch = ./0003-um-vector-get-ringparam-when-down.patch;
     }
+    {
+      # Without this, one request of about 4 KiB to the guest agent on ssl0 ends all its input for good.
+      # nixidae/nixidae#1573. See the patch.
+      name = "um-line-read-after-unthrottle";
+      patch = ./0005-um-line-read-after-unthrottle.patch;
+    }
   ]
   ++ lib.optional speed {
     name = "um-stub-spin-and-fault-around";
