@@ -9,11 +9,17 @@ This is a library and not a test.  ``tests/k8s.py`` is the three-node case,
 and a phase outside this repository can build its own:
 
     from vivarium_runner import Machines
-    from vivarium_k8s import bring_up, kubectl
+    from vivarium_k8s import apply_all, bring_up, cluster, wait_for_pods
 
     async def test(vms: Machines) -> None:
         cp = await bring_up(vms)
-        await kubectl(cp, "apply --filename /nix/store/...")
+        api = await cluster(vms)
+        await apply_all(api, Path("/nix/store/...").read_text())
+        await wait_for_pods(api, cp, "app=web", namespace="default")
+
+The API server is asked from the host, through kr8s (`cluster`). The
+control plane's Machine goes with it for what a wait says and for the
+report a failed one makes.
 
 `vivarium.recipes.kubernetes` puts this package in the run's venv and
 writes the nodes to the run's settings, where `bring_up` reads them.
@@ -21,22 +27,70 @@ writes the nodes to the run's settings, where `bring_up` reads them.
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import json
 import os
 import re
+import secrets
 import shlex
 import shutil
-import time
 import uuid
-from collections.abc import Awaitable, Callable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, TypedDict, cast
 
 import anyio
+import kr8s
+import kr8s.asyncio
+import yaml
+from cryptography import x509
+from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+from kr8s.asyncio.objects import DaemonSet, Deployment, Node, Secret
 from vivarium_runner.machine import Machine, MachineError
 from vivarium_runner.machines import Issuer, Machines
 
+from .api import (
+    CALL_TIMEOUT as CALL_TIMEOUT,
+    FIELD_MANAGER as FIELD_MANAGER,
+    Manifest as Manifest,
+    apply as apply,
+    apply_all as apply_all,
+    as_object as as_object,
+    condition as condition,
+    connect as connect,
+    delete as delete,
+    drain as drain,
+    edit_taints,
+    find as find,
+    listed as listed,
+    logs as logs,
+    manifests as manifests,
+    pod_ready as pod_ready,
+    pod_state as pod_state,
+    pod_summary as pod_summary,
+    raw as raw,
+    retry as retry,
+    rolled_out as rolled_out,
+    run_in as run_in,
+    status_code as status_code,
+    wait_for_condition as wait_for_condition,
+    wait_for_pod as wait_for_pod,
+    wait_for_pods as wait_for_pods,
+    wait_rolled_out as wait_rolled_out,
+)
 from .images import ImageError as ImageError, already_held, held_images, image_ids, latest, listed_as, store_path
+from .waits import (
+    INIT_TIMEOUT as INIT_TIMEOUT,
+    JOIN_TIMEOUT as JOIN_TIMEOUT,
+    POLL as POLL,
+    READY_TIMEOUT as READY_TIMEOUT,
+    UNIT_TIMEOUT as UNIT_TIMEOUT,
+    diagnose as diagnose,
+    unanswered as unanswered,
+    until as until,
+)
 
 
 class NodeFacts(TypedDict):
@@ -101,39 +155,6 @@ def _which_cluster(vms: Machines, cluster: str | None, node: str | None = None) 
     return names[0]
 
 
-# These are stuck-detectors, and that is the only thing they are.
-#
-# Nothing here is slow.  A guest is a process, its store is the host's, and
-# every image was imported before kubelet started -- so there is nothing to
-# compile, nothing to pull and nothing to fetch.  A control plane that is
-# working is serving inside a couple of minutes.
-#
-# Not 30, 20 and 15 minutes, on the theory that a failure here is "nearly
-# always slowness rather than breakage".  That theory makes a bug look like a
-# delay: a stuck kubeadm and a slow one are indistinguishable for half an
-# hour, and the half hour is spent either way.  Short deadlines
-# turn the same bug into a report with the pod list, the events, kubelet,
-# containerd and the pod logs attached.
-#
-# If one of these fires on something that was genuinely still working, the
-# answer is to find out what took the time and fix that -- not to raise the
-# number.
-INIT_TIMEOUT = 5 * 60
-JOIN_TIMEOUT = 5 * 60
-READY_TIMEOUT = 5 * 60
-
-# A systemd unit reaching `active`.  Same reasoning, and the same number:
-# these units start local programs against local files.
-UNIT_TIMEOUT = 5 * 60
-
-# A check is a kubectl call or two, about 0.1 s in the guest. At 10 s the
-# sleep was the run: nixkube's chaos phase spent 53 of 594 s in commands,
-# and each of its five waits per scenario rounded up to the next 10 s.
-POLL = 1
-
-# How often `until` says what it is still waiting for.
-_SAY_EVERY = 30
-
 # The taint kubeadm puts on a control plane so that nothing schedules there.
 CONTROL_PLANE_TAINT = "node-role.kubernetes.io/control-plane"
 
@@ -164,167 +185,16 @@ STORAGE_MANIFEST = "/etc/vivarium-k8s/storage.yaml"
 RUNTIME_MANIFEST = "/etc/vivarium-k8s/runtimes.yaml"
 KUBEADM_CONFIG = "/etc/vivarium-k8s/kubeadm-config.yaml"
 
-KUBE_PROXY = "--selector k8s-app=kube-proxy"
-KUBE_DNS = "--selector k8s-app=kube-dns"
+KUBE_PROXY = "k8s-app=kube-proxy"
+KUBE_DNS = "k8s-app=kube-dns"
 
 DEFAULT_ADDONS = (KUBE_PROXY, KUBE_DNS)
 
 
-async def kubectl(cp: Machine, args: str, timeout: float = 120) -> str:
-    """Run kubectl on the control plane; returns its stdout."""
-    return (await cp.succeed(f"kubectl {args}", timeout=timeout)).stdout
-
-
-async def get_json(cp: Machine, args: str, timeout: float = 120) -> dict[str, Any]:
-    # kubectl prints the object's JSON; its keys are the Kubernetes API's, read where used.
-    return cast(dict[str, Any], json.loads(await kubectl(cp, f"{args} --output json", timeout=timeout)))
-
-
-async def until[T](
-    what: str,
-    check: Callable[[], Awaitable[tuple[bool, T]]],
-    timeout: float,
-    machine: Machine,
-) -> T:
-    """Poll *check* until it says yes; returns what it last saw.
-
-    *check* returns ``(done, evidence)``.  The evidence is reported on
-    both paths, because "timed out waiting for nodes" on its own says
-    nothing about which node was not ready.
-
-    It is also reported while waiting, so that a watcher can tell a slow
-    thing from a stopped one without waiting for the deadline.
-
-    The report names how long the evidence has been *unchanged*, which is
-    the number that says whether anything is happening.  A pod that goes
-    Pending -> ContainerCreating -> Running is working; the same three
-    words for four minutes are not, and the elapsed clock alone cannot
-    tell them apart.  That figure is in the failure too: "stuck for 290s"
-    and "still moving, just slow" are different bugs and want different
-    fixes.
-
-    Timed as one step by `Machine.until`, because this is the only poll
-    loop a cluster test has and it is most of the run: measured on
-    nixkube's nine scenarios, 632 of 786 seconds were in here.
-    """
-    started = time.monotonic()
-    said: float | None = None
-    seen: object = None
-    changed = started
-
-    async def step() -> tuple[T] | None:
-        nonlocal said, seen, changed
-        done, evidence = await check()
-        # A 1-tuple, so a check that is done with `None` as its evidence
-        # still ends the wait.
-        if done:
-            return (evidence,)
-        now = time.monotonic()
-        if evidence != seen:
-            seen = evidence
-            changed = now
-        if said is None or now - said >= _SAY_EVERY:
-            said = now
-            first = str(evidence).strip().splitlines()[:1]
-            machine.say(
-                f"[{machine.name}] {what}: {int(now - started)}s elapsed, "
-                f"{int(now - changed)}s unchanged, {int(started + timeout - now)}s left"
-                + (f" -- {first[0]}" if first else "")
-            )
-        return None
-
-    async def stuck() -> str:
-        return (
-            f"the last {int(time.monotonic() - changed)}s with nothing changing.\n"
-            f"Nothing here is slow enough for this to be patience: the images "
-            f"are on the node and the store is the host's. Something is "
-            f"stuck.\n{seen}\n" + await diagnose(machine)
-        )
-
-    (result,) = await machine.until(what, step, timeout, POLL, evidence=stuck)
-    return result
-
-
-async def unscheduled(vm: Machine) -> str:
-    """The events, and a describe of every pod that is not Running.
-
-    **A pod that never leaves Pending leaves no other trace.** It starts no
-    container, so `crictl ps -a` does not list it; it writes no pod log, so
-    the log dump below is empty for it; and the kubelet never sees it, so
-    its journal says nothing either. The reason is the scheduler's, and the
-    scheduler writes it to an Event and to `describe`.
-
-    Measured on nixkube's `test-qemu-ci-cache`: two runs reported
-    `pynixd-0: Pending` for 300s each, and everything this function did not
-    yet collect said nothing at all about it.
-
-    `execute` and not `succeed`: this runs on a machine that is already in
-    trouble, and a diagnostic must never be the thing that fails.
-    """
-    # `--output name` gives `pod/<name>` and no namespace, so the namespace
-    # comes from custom columns instead.
-    columns = "NS:.metadata.namespace,NAME:.metadata.name"
-    return (
-        await vm.execute(
-            "kubectl get events --all-namespaces"
-            " --sort-by=.lastTimestamp 2>&1 | tail -n 60;"
-            " echo;"
-            " kubectl get pods --all-namespaces --no-headers"
-            " --field-selector=status.phase!=Running,status.phase!=Succeeded"
-            f" --output custom-columns={columns} 2>/dev/null"
-            " | while read -r ns name; do"
-            "     kubectl describe pod -n $ns $name 2>&1 | tail -n 30;"
-            "   done"
-        )
-    ).stdout
-
-
-async def diagnose(vm: Machine) -> str:
-    """Everything worth knowing about a node that would not come up.
-
-    A CI round trip on a cluster test is the better part of an hour, so a
-    failure should answer the next question as well as the first one.
-    kubelet says why it will not start; containerd says why a container
-    would not; crictl says which ones exist; and the pod logs are where
-    the control plane itself complains -- kubeadm's own output shows none
-    of that, because from where it stands the apiserver simply never
-    answered.
-    """
-    # A test's own pods, and only then the control plane.
-    #
-    # Not every pod log under one 400-line budget, which the control plane
-    # wins every time: etcd narrates each slow read and kube-apiserver each
-    # synced cache, so on a UML guest the two of them
-    # produce more than the budget by themselves.  Measured -- a failing
-    # nixkube DaemonSet whose init container was the whole question, and
-    # whose log did not appear in the report at all.
-    #
-    # kube-system is still worth having, so it gets a budget of its own.
-    # Second, because `tail` keeps the end.
-    logs = (
-        await vm.execute(
-            "{ for f in /var/log/pods/*/*/*.log; do"
-            "   case $f in /var/log/pods/kube-system_*) ;;"
-            '               *) tail -n 40 -v "$f";; esac;'
-            " done; } 2>&1 | tail -n 300;"
-            " echo;"
-            " tail -n 15 -v /var/log/pods/kube-system_*/*/*.log 2>&1 | tail -n 150"
-        )
-    ).stdout
-    # containerd or crio: the unit `services.vivarium-k8s.cri` put behind the target.
-    runtime = (
-        await vm.execute("systemctl show --property Requires --value vivarium-k8s-cri.target")
-    ).stdout.split() or ["containerd.service"]
-    return (
-        f"--- [{vm.name}] addresses and routes ---\n"
-        f"{(await vm.execute('{ ip -brief addr; ip route; ip -6 route; } 2>&1')).stdout}\n"
-        f"--- [{vm.name}] events, and the pods that are not running ---\n"
-        f"{await unscheduled(vm)}\n"
-        f"--- [{vm.name}] crictl ps -a ---\n{(await vm.execute('crictl ps -a 2>&1')).stdout}\n"
-        f"--- [{vm.name}] kubelet ---\n{await vm.journal('kubelet.service', lines=80)}\n"
-        f"--- [{vm.name}] {runtime[0]} ---\n{await vm.journal(runtime[0], lines=40)}\n"
-        f"--- [{vm.name}] pod logs ---\n{logs}"
-    )
+async def kubectl(vm: Machine, args: str, timeout: float = 120) -> str:
+    """Run the node's own kubectl; returns its stdout. For a request whose
+    way from the guest is the subject. Any other goes through `cluster`."""
+    return (await vm.succeed(f"kubectl {args}", timeout=timeout)).stdout
 
 
 async def wait_for_images(vms: Mapping[str, Machine]) -> None:
@@ -350,12 +220,8 @@ async def wait_for_images(vms: Mapping[str, Machine]) -> None:
 INIT_LOG = "/tmp/kubeadm-init.log"
 
 
-async def init_control_plane(cp: Machine, *, patch_proxy: bool = True) -> None:
-    """`kubeadm init` on *cp*.
-
-    *patch_proxy* gives kube-proxy the store, which a node needs when its
-    images are symlinks into `/nix/store` and kubeadm installs kube-proxy.
-    """
+async def init_control_plane(cp: Machine) -> None:
+    """`kubeadm init` on *cp*."""
     cp.say("[k8s] cp: kubeadm init ...")
     # Redirected and then printed, rather than piped through `tee`: a pipe
     # would report tee's exit status, and /bin/sh here has no `pipefail`.
@@ -371,13 +237,10 @@ async def init_control_plane(cp: Machine, *, patch_proxy: bool = True) -> None:
         ) from err
     if done.returncode != 0:
         raise MachineError(f"[cp] kubeadm init failed (exit {done.returncode}):\n{done.stdout}\n" + await diagnose(cp))
-    # A skipped kube-proxy has no DaemonSet to patch: kubectl answers "not found".
-    if patch_proxy:
-        await patch_kube_proxy(cp)
     cp.say("[k8s] cp: control plane is up")
 
 
-# kube-proxy's store mount, as a strategic-merge patch.
+# kube-proxy's store mount, as a server-side apply of these fields alone.
 #
 # Every image on these nodes is symlinks into /nix/store, so every
 # container built from one needs the store to resolve them.  kubeadm's
@@ -390,70 +253,85 @@ async def init_control_plane(cp: Machine, *, patch_proxy: bool = True) -> None:
 # hands the store to pods that never asked for it cannot be used to test
 # anything that puts /nix into a pod.  It would pass with its subject
 # switched off.
-KUBE_PROXY_PATCH = json.dumps(
-    {
-        "spec": {
-            "template": {
-                "spec": {
-                    "containers": [
-                        {
-                            "name": "kube-proxy",
-                            "volumeMounts": [
-                                {
-                                    "name": "nix-store",
-                                    "mountPath": "/nix/store",
-                                    "readOnly": True,
-                                }
-                            ],
-                        }
-                    ],
-                    "volumes": [
-                        {
-                            "name": "nix-store",
-                            "hostPath": {"path": "/nix/store", "type": "Directory"},
-                        }
-                    ],
-                }
+KUBE_PROXY_STORE: Manifest = {
+    "apiVersion": "apps/v1",
+    "kind": "DaemonSet",
+    "metadata": {"name": "kube-proxy", "namespace": "kube-system"},
+    "spec": {
+        "template": {
+            "spec": {
+                "containers": [
+                    {
+                        "name": "kube-proxy",
+                        "volumeMounts": [{"name": "nix-store", "mountPath": "/nix/store", "readOnly": True}],
+                    }
+                ],
+                "volumes": [{"name": "nix-store", "hostPath": {"path": "/nix/store", "type": "Directory"}}],
             }
         }
-    }
-)
+    },
+}
 
 
-async def patch_kube_proxy(cp: Machine) -> None:
+async def patch_kube_proxy(api: kr8s.asyncio.Api, cp: Machine) -> None:
     """Give kube-proxy the store, since kubeadm will not."""
-    done = await cp.execute(
-        f"kubectl --namespace kube-system patch daemonset kube-proxy --type strategic --patch '{KUBE_PROXY_PATCH}' 2>&1",
-        timeout=UNIT_TIMEOUT,
-    )
-    if done.returncode != 0:
-        raise MachineError(f"[cp] could not give kube-proxy the store (exit {done.returncode}):\n{done.stdout}")
+
+    # Asked for first: an apply to a DaemonSet that is not there would
+    # try to create one of these few fields, and say so instead.
+    async def installed() -> DaemonSet:
+        found = await find(DaemonSet, "kube-proxy", api, namespace="kube-system")
+        if found is None:
+            raise MachineError(f"[{cp.name}] kubeadm installed no kube-proxy DaemonSet to give the store")
+        return found
+
+    await retry("the kube-proxy DaemonSet", installed, cp)
+    await retry("kube-proxy to take the store", lambda: apply(api, KUBE_PROXY_STORE), cp)
     cp.say("[k8s] cp: kube-proxy has the store")
 
 
+def ca_hash(certificate: bytes) -> str:
+    """What `kubeadm join` pins a cluster's CA by: the digest of its public key."""
+    key = x509.load_pem_x509_certificate(certificate).public_key()
+    return "sha256:" + hashlib.sha256(key.public_bytes(Encoding.DER, PublicFormat.SubjectPublicKeyInfo)).hexdigest()
+
+
+TOKEN_LIFE = timedelta(hours=2)
+"""As long as kubeadm keeps the certificates `upload-certs` uploads."""
+
+
+def bootstrap_token(now: datetime) -> tuple[str, Manifest]:
+    """A new token a node joins with, and the Secret that makes it one:
+    what `kubeadm token create` makes."""
+    token_id, secret = secrets.token_hex(3), secrets.token_hex(8)
+    return f"{token_id}.{secret}", {
+        "apiVersion": "v1",
+        "kind": "Secret",
+        "type": "bootstrap.kubernetes.io/token",
+        "metadata": {"name": f"bootstrap-token-{token_id}", "namespace": "kube-system"},
+        "stringData": {
+            "token-id": token_id,
+            "token-secret": secret,
+            "expiration": (now + TOKEN_LIFE).isoformat(timespec="seconds"),
+            "usage-bootstrap-authentication": "true",
+            "usage-bootstrap-signing": "true",
+            "auth-extra-groups": "system:bootstrappers:kubeadm:default-node-token",
+        },
+    }
+
+
 async def join(
-    cp: Machine, workers: Sequence[Machine], control_planes: Sequence[Machine] = (), *, node_ip: bool = False
+    api: kr8s.asyncio.Api,
+    cp: Machine,
+    workers: Sequence[Machine],
+    control_planes: Sequence[Machine] = (),
+    *,
+    node_ip: bool = False,
 ) -> None:
     """Bring the workers and *control_planes* in with a token minted for this run.
 
-    The token and the CA hash come from kubeadm rather than being read
-    out of /etc/kubernetes, but the join itself does not use the command
-    line kubeadm prints -- see `vivarium-k8s-join`, which wraps them in a
-    configuration carrying this cluster's timeouts.
-
-    --config is not optional here, even though the cluster already
-    exists and this command only mints a token.  Without it kubeadm
-    defaults an InitConfiguration first, and defaulting always calls
-    ChooseAPIServerBindAddress -- which asks the kernel which interface
-    owns the default route and then wants a global address on it.  That
-    tolerates finding no default route at all (it warns and uses
-    0.0.0.0), but treats a default route whose interface has no global
-    address as fatal: "unable to select an IP from default routes", on a
-    control plane that is up and serving.
-
-    Passing the config we ran init with avoids the question rather than
-    answering it: ResolveBindAddress returns an advertise address that
-    is already concrete without looking at an interface at all.
+    `vivarium-k8s-join` wraps the token, the endpoint and the CA's hash in
+    a configuration carrying this cluster's timeouts, where the command
+    line kubeadm prints would get kubeadm's defaults.
 
     A control plane joins with the key of certificates uploaded now, as
     the token is minted now: kubeadm deletes them after two hours. They
@@ -467,17 +345,13 @@ async def join(
     """
     if not workers and not control_planes:
         return
-    printed = (await cp.succeed(f"kubeadm token create --print-join-command --config {KUBEADM_CONFIG}")).stdout
-    fields = printed.split()
-    try:
-        # The control plane endpoint, or the control plane's own address.
-        endpoint = fields[fields.index("join") + 1]
-        token = fields[fields.index("--token") + 1]
-        # Pins the cluster CA, so a worker cannot be talked into
-        # bootstrapping against something else answering on that address.
-        digest = fields[fields.index("--discovery-token-ca-cert-hash") + 1]
-    except (ValueError, IndexError):
-        raise MachineError(f"[cp] could not read a join command out of:\n{printed}") from None
+    # The control plane endpoint, or the control plane's own address.
+    endpoint = (await _admin_config(cp))["clusters"][0]["cluster"]["server"].removeprefix("https://")
+    # Pins the cluster CA, so a worker cannot be talked into
+    # bootstrapping against something else answering on that address.
+    digest = ca_hash(await cp.read_bytes(CA_CERTIFICATE))
+    token, secret = bootstrap_token(datetime.now(UTC))
+    await retry("a token to join with", lambda: apply(api, secret), cp)
     key = ""
     if control_planes:
         # kubeadm makes the key: it refuses `--certificate-key` beside `--config`.
@@ -527,7 +401,12 @@ async def join(
             group.start_soon(one, worker, "")
 
 
-async def wire_pod_network(cp: Machine, vms: Mapping[str, Machine]) -> None:
+async def _node_cidrs(api: kr8s.asyncio.Api) -> dict[str, str | None]:
+    """Every Node, with the podCIDR it was given, if it was."""
+    return {node.name: raw(node)["spec"].get("podCIDR") for node in await listed(Node, api)}
+
+
+async def wire_pod_network(api: kr8s.asyncio.Api, cp: Machine, vms: Mapping[str, Machine]) -> None:
     """Give each node its CNI config, and a route to everyone else's pods.
 
     kube-controller-manager hands out a /24 per node, but nothing sets up
@@ -544,9 +423,8 @@ async def wire_pod_network(cp: Machine, vms: Mapping[str, Machine]) -> None:
     cidrs: dict[str, str | None] = {}
 
     async def assigned() -> tuple[bool, str]:
-        nodes = await get_json(cp, "get nodes")
         cidrs.clear()
-        cidrs.update({item["metadata"]["name"]: item["spec"].get("podCIDR") for item in nodes["items"]})
+        cidrs.update(await _node_cidrs(api))
         missing = sorted(name for name, cidr in cidrs.items() if not cidr)
         return not missing and len(cidrs) == len(vms), (
             f"without a podCIDR: {', '.join(missing) or 'none'}; nodes: {', '.join(sorted(cidrs)) or 'none'}"
@@ -570,31 +448,14 @@ async def _wire(vm: Machine, peers: Sequence[Machine], cidrs: Mapping[str, str |
         await vm.succeed(f"ip route replace {cidrs[peer.name]} via {peer.ip} dev vec1")
 
 
-async def wait_for_ready_nodes(cp: Machine, expected: int) -> None:
+async def wait_for_ready_nodes(api: kr8s.asyncio.Api, cp: Machine, expected: int) -> None:
     async def check() -> tuple[bool, str]:
-        out = await kubectl(cp, "get nodes --no-headers")
-        ready = [line for line in out.splitlines() if " Ready " in f" {line} "]
-        return len(ready) == expected, out
+        found = {node.name: condition(raw(node), "Ready") for node in await listed(Node, api)}
+        said = ", ".join(f"{name}={'Ready' if ready else 'NotReady'}" for name, ready in sorted(found.items()))
+        return sum(found.values()) == expected, said or "no nodes"
 
     await until(f"{expected} Ready nodes", check, READY_TIMEOUT, cp)
     cp.say(f"[k8s] all {expected} nodes Ready")
-
-
-async def wait_for_pods(cp: Machine, selector: str, namespace: str = "kube-system") -> None:
-    """Wait until every pod matching *selector* is Ready."""
-
-    async def check() -> tuple[bool, str]:
-        pods = await get_json(cp, f"get pods --namespace {namespace} {selector}")
-        items = pods["items"]
-        ready = [
-            pod
-            for pod in items
-            if any(c["type"] == "Ready" and c["status"] == "True" for c in pod["status"].get("conditions", []))
-        ]
-        summary = "\n".join(f"    {pod['metadata']['name']}: {pod['status'].get('phase')}" for pod in items)
-        return bool(items) and len(ready) == len(items), summary
-
-    await until(f"pods {selector}", check, READY_TIMEOUT, cp)
 
 
 async def wait_for_dns(vm: Machine, host: str = "registry.k8s.io", timeout: float = 120) -> None:
@@ -632,34 +493,31 @@ async def wait_for_dns(vm: Machine, host: str = "registry.k8s.io", timeout: floa
     await until(f"{vm.name} to resolve {host}", check, timeout, vm)
 
 
-async def untaint(cp: Machine) -> None:
+async def untaint(api: kr8s.asyncio.Api, cp: Machine) -> None:
     """Let workloads run on the control plane.
 
     kubeadm taints it so that nothing schedules there, which is right for a
     cluster with workers and leaves a single-node cluster unable to run
-    anything at all.  The trailing ``-`` is kubectl's syntax for removing a
-    taint.  A node without it, such as a kept control plane a first run
-    untainted, is left alone: kubectl would fail with "not found".
+    anything at all.
     """
-    if await _tainted(cp):
-        await kubectl(cp, f"taint node {cp.name} {CONTROL_PLANE_TAINT}-")
+    await edit_taints(api, cp, cp.name, lambda taints: [each for each in taints if each["key"] != CONTROL_PLANE_TAINT])
     cp.say("[k8s] control plane will schedule workloads")
 
 
-async def taint(cp: Machine) -> None:
+async def taint(api: kr8s.asyncio.Api, cp: Machine) -> None:
     """Keep workloads off the control plane, as kubeadm does: for a kept
     cluster that an earlier run made schedulable."""
-    if not await _tainted(cp):
-        await kubectl(cp, f"taint node {cp.name} {CONTROL_PLANE_TAINT}:NoSchedule")
+
+    def tainted(taints: list[Manifest]) -> list[Manifest]:
+        if any(each["key"] == CONTROL_PLANE_TAINT for each in taints):
+            return taints
+        return [*taints, {"key": CONTROL_PLANE_TAINT, "effect": "NoSchedule"}]
+
+    if await edit_taints(api, cp, cp.name, tainted):
         cp.say("[k8s] control plane is tainted again")
 
 
-async def _tainted(cp: Machine) -> bool:
-    taints = await kubectl(cp, f"get node {cp.name} --output jsonpath={{.spec.taints[*].key}}")
-    return CONTROL_PLANE_TAINT in taints.split()
-
-
-async def provision_storage(cp: Machine, vms: Mapping[str, Machine]) -> None:
+async def provision_storage(api: kr8s.asyncio.Api, vms: Mapping[str, Machine]) -> None:
     """Apply the PersistentVolumes every node declares, if any does.
 
     A node writes ``STORAGE_MANIFEST`` when
@@ -668,32 +526,31 @@ async def provision_storage(cp: Machine, vms: Mapping[str, Machine]) -> None:
     and a test that wants storage says so in one place.
 
     Each node's file names volumes pinned to that node, so the file is
-    read where it was written and piped to the one machine that has a
-    kubeconfig.  Applying the same StorageClass once per node is
-    deliberate and costs nothing: `kubectl apply` is idempotent.
+    read where it was written.  Applying the same StorageClass once per
+    node is deliberate and costs nothing: an apply is idempotent.
     """
-    for name in await _apply_node_manifests(cp, vms, STORAGE_MANIFEST):
+    for name in await _apply_node_manifests(api, vms, STORAGE_MANIFEST):
         vms[name].say(f"[k8s] {name} offers storage")
 
 
-async def provision_runtimes(cp: Machine, vms: Mapping[str, Machine]) -> None:
+async def provision_runtimes(api: kr8s.asyncio.Api, vms: Mapping[str, Machine]) -> None:
     """Apply the RuntimeClasses every node declares, if any does.
 
     ``services.vivarium-k8s.runtimes`` writes ``RUNTIME_MANIFEST``, on the same
     terms as ``provision_storage``.
     """
-    for name in await _apply_node_manifests(cp, vms, RUNTIME_MANIFEST):
+    for name in await _apply_node_manifests(api, vms, RUNTIME_MANIFEST):
         vms[name].say(f"[k8s] {name} offers runtime classes")
 
 
-async def _apply_node_manifests(cp: Machine, vms: Mapping[str, Machine], path: str) -> list[str]:
+async def _apply_node_manifests(api: kr8s.asyncio.Api, vms: Mapping[str, Machine], path: str) -> list[str]:
     """Apply *path* from every node that has it; return those nodes' names."""
     applied: list[str] = []
     for name, vm in vms.items():
-        if (await vm.execute(f"test -e {path}")).returncode != 0:
+        if not await vm.exists(path):
             continue
-        manifest = (await vm.succeed(f"cat {path}")).stdout
-        await cp.succeed(f"kubectl apply --filename - <<'EOF'\n{manifest}\nEOF")
+        text = await vm.read_text(path)
+        await retry(f"{path} of {name}", lambda text=text: apply_all(api, text), vm)
         applied.append(name)
     return applied
 
@@ -709,15 +566,12 @@ def _state_key(cluster: str) -> str:
 
 
 ADMIN_CONF = "/etc/kubernetes/admin.conf"
+CA_CERTIFICATE = "/etc/kubernetes/pki/ca.crt"
 KUBELET_CONF = "/etc/kubernetes/kubelet.conf"
 
 
-async def _has(vm: Machine, path: str) -> bool:
-    return (await vm.execute(f"test -e {path}")).returncode == 0
-
-
 async def _fingerprint(cp: Machine) -> str:
-    return (await cp.succeed(f"sha256sum {KUBEADM_CONFIG}")).stdout.split()[0]
+    return hashlib.sha256(await cp.read_bytes(KUBEADM_CONFIG)).hexdigest()
 
 
 async def kept_cluster(
@@ -732,8 +586,8 @@ async def kept_cluster(
     so a kept cluster with another one would ignore this run's.
     """
     fingerprint = await _fingerprint(cp)
-    joined = {vm.name for vm in workers if await _has(vm, KUBELET_CONF)}
-    if not await _has(cp, ADMIN_CONF):
+    joined = {vm.name for vm in workers if await vm.exists(KUBELET_CONF)}
+    if not await cp.exists(ADMIN_CONF):
         if joined:
             raise MachineError(
                 f"{sorted(joined)} kept a cluster that the control plane {cp.name} did not;"
@@ -756,15 +610,26 @@ async def kept_cluster(
     return [vm for vm in workers if vm.name not in joined]
 
 
-async def wait_for_api(cp: Machine) -> None:
+KEPT_CHECKS = ("etcd", "poststarthook/rbac/bootstrap-roles")
+"""The checks under `/readyz` that a kept control plane answers last: its
+data, and the grants that let the admin in. Not `/readyz` itself: kr8s
+cannot ask for a path with no part after it (nixidae/nixidae#2050)."""
+
+
+async def wait_for_api(vms: Machines, cp: Machine, cluster_name: str) -> kr8s.asyncio.Api:
     """A kept control plane starts its static pods at boot; wait until the
-    API server answers."""
+    API server is ready, and return its API."""
 
-    async def check() -> tuple[bool, str]:
-        done = await cp.execute("kubectl get --raw /readyz 2>&1")
-        return done.returncode == 0, done.stdout.strip()
+    async def ready() -> tuple[bool, kr8s.asyncio.Api | str]:
+        api = await cluster(vms, cluster_name)
+        for check in KEPT_CHECKS:
+            async with api.call_api("GET", version="", base="/readyz", url=check, raise_for_status=False) as response:
+                if not response.is_success:
+                    return False, f"{check}: {response.text}"
+        return True, api
 
-    await until("the kept API server", check, INIT_TIMEOUT, cp)
+    # `until` returns the evidence of the check that passed: the API.
+    return cast(kr8s.asyncio.Api, await until("the kept API server", ready, INIT_TIMEOUT, cp))
 
 
 async def bring_up(
@@ -778,48 +643,48 @@ async def bring_up(
 
     Returns the control plane machine.
 
-    *cluster* is the `services.vivarium-k8s.cluster` to bring up. The
+    *cluster* is the ``services.vivarium-k8s.cluster`` to bring up. The
     default is the cluster of *cp_name*, or the run's one cluster. A run
-    with several brings each up with its own call; phases whose `nodes`
+    with several brings each up with its own call; phases whose ``nodes``
     are different clusters bring them up at the same time.
 
-    `services.vivarium-k8s.images` decides how the nodes start, and must be
-    the same on every node.  Under `"nix"` the node imports every image at
-    boot and each one is symlinks into `/nix/store`, so this waits for that
-    import and gives kube-proxy the store.  Under `"pull"` there is no
+    ``services.vivarium-k8s.images`` decides how the nodes start, and must be
+    the same on every node.  Under ``"nix"`` the node imports every image at
+    boot and each one is symlinks into ``/nix/store``, so this waits for that
+    import and gives kube-proxy the store.  Under ``"pull"`` there is no
     import to wait for -- waiting would hang until the deadline on a unit
     nobody created -- and nothing needs patching.  It waits for a name to
     resolve instead, which is the thing a pulling node cannot start
-    without.  See `wait_for_dns`.
+    without.  See :func:`wait_for_dns`.
 
     *schedulable* removes the control planes' taint.  The default decides by
     size: a cluster of control planes has nowhere else to put a pod, and
     one with workers should keep the control planes for the control plane.
 
-    *cp_name* runs `kubeadm init`, or the first control plane by name when
+    *cp_name* runs ``kubeadm init``, or the first control plane by name when
     no control plane has that name; the others join it with
-    `--control-plane`, behind the endpoint the run's router balances
-    (`vivarium.recipes.kubernetes`, nixidae/nixidae#1592).
+    ``--control-plane``, behind the endpoint the run's router balances
+    (``vivarium.recipes.kubernetes``, nixidae/nixidae#1592).
 
-    *addons* are the addon pods to wait for, as label selectors.  Pass `()`
-    for a cluster that runs neither -- see `DEFAULT_ADDONS`.  It has to
-    agree with `services.vivarium-k8s.skipAddons`, which decides what kubeadm
+    *addons* are the addon pods to wait for, as label selectors.  Pass ``()``
+    for a cluster that runs neither -- see ``DEFAULT_ADDONS``.  It has to
+    agree with ``services.vivarium-k8s.skipAddons``, which decides what kubeadm
     installs in the first place: waiting for a pod nobody created hangs
     until the deadline, and not waiting for one that exists lets a test
     start before cluster DNS answers.
 
-    The nodes are what `vivarium.recipes.kubernetes` wrote to
-    `vms.settings`: every guest with `services.vivarium-k8s` enabled. The
+    The nodes are what ``vivarium.recipes.kubernetes`` wrote to
+    ``vms.settings``: every guest with ``services.vivarium-k8s`` enabled. The
     rest of the run, a cache guest for one, is left alone.
 
-    A cluster kept with `services.vivarium-k8s.persist` skips `kubeadm
-    init` and the kube-proxy patch, and joins only a worker that kept
-    nothing, in place of its old Node: see `kept_cluster`. It deletes a
+    A cluster kept with ``services.vivarium-k8s.persist`` skips ``kubeadm
+    init`` and the kube-proxy patch, and joins only a worker that kept
+    nothing, in place of its old Node: see ``kept_cluster``. It deletes a
     Node that no guest of this run is. The rest runs
     again and leaves what is already done, since the guests' roots, the
     host's forwards and the router start blank each run.
 
-    Nodes with `services.vivarium-k8s.cni = "external"` get no pod network
+    Nodes with ``services.vivarium-k8s.cni = "external"`` get no pod network
     from here: the test deploys its own CNI. Until it does, no node is
     Ready and no pod-network pod runs, CoreDNS included, so this returns
     without waiting for either; host-network addons such as kube-proxy are
@@ -860,52 +725,57 @@ async def bring_up(
         for vm in guests.values():
             await wait_for_dns(vm)
 
+    # Several control planes sit behind the router, which balances them.
+    balancer = vms.settings.get("kubernetes", {}).get("api", {}).get("router")
+    door = None if balancer is None else vms[balancer]
     joining = await kept_cluster(cp, others + workers, vms, which)
     if joining is None:
-        await init_control_plane(
-            cp,
-            patch_proxy=sources == {"nix"} and "kube-proxy" not in facts[first]["skipAddons"],
-        )
+        await init_control_plane(cp)
         vms.state.setdefault(STATE_KEY, {})[_state_key(which)] = await _fingerprint(cp)
+        await host_kubeconfig(cp, vms, through=door, cluster=which)
+        api = await retry("the API server", lambda: connect(kubeconfig_path(vms, which)), cp)
+        # Every image on the node is symlinks into the store. A skipped
+        # kube-proxy has no DaemonSet to give it to.
+        if sources == {"nix"} and "kube-proxy" not in facts[first]["skipAddons"]:
+            await patch_kube_proxy(api, cp)
         joining = others + workers
     else:
-        await wait_for_api(cp)
+        await host_kubeconfig(cp, vms, through=door, cluster=which)
+        api = await wait_for_api(vms, cp, which)
         # A worker that kept nothing left its Node behind, maybe still
         # Ready: kubeadm refuses to join a second Node of that name. A
         # Node no guest is (a worker gone from the test, an instance a
         # live run added) would hold a podCIDR nothing routes.
-        listed = (await kubectl(cp, "get nodes --output jsonpath={.items[*].metadata.name}")).split()
-        stale = sorted({vm.name for vm in joining} | (set(listed) - set(guests)))
+        known = {node.name for node in await retry("the Nodes", lambda: listed(Node, api), cp)}
+        stale = sorted(known & {vm.name for vm in joining} | (known - set(guests)))
         for name in stale:
-            await kubectl(cp, f"delete node {name} --ignore-not-found --wait")
+            await delete(Node(name, api=api), cp)
         if stale:
             cp.say(f"[k8s] {cp.name}: deleted the Nodes {stale}")
-    await join(cp, [vm for vm in joining if vm in workers], [vm for vm in joining if vm in others])
+    await join(api, cp, [vm for vm in joining if vm in workers], [vm for vm in joining if vm in others])
     if not external:
-        await wire_pod_network(cp, guests)
-        await wait_for_ready_nodes(cp, len(guests))
-    await provision_storage(cp, guests)
-    await provision_runtimes(cp, guests)
+        await wire_pod_network(api, cp, guests)
+        await wait_for_ready_nodes(api, cp, len(guests))
+    await provision_storage(api, guests)
+    await provision_runtimes(api, guests)
     for selector in addons:
         if external and selector == KUBE_DNS:
             continue
-        await wait_for_pods(cp, selector)
+        await wait_for_pods(api, cp, selector)
 
     # Every run, both ways: a kept cluster keeps whatever its last run left.
     for name in control_planes:
-        await (untaint if schedulable else taint)(guests[name])
+        await (untaint if schedulable else taint)(api, guests[name])
 
-    api = vms.settings.get("kubernetes", {}).get("api", {}).get("router")
-    await host_kubeconfig(cp, vms, through=None if api is None else vms[api], cluster=which)
     router = vms.settings.get("kubernetes", {}).get("loadBalancer", {}).get("router")
     if router is not None:
-        await connect_load_balancer(cp, vms[router])
+        await connect_load_balancer(api, cp, vms[router])
     cert_manager = vms.settings.get("kubernetes", {}).get("certManager")
     if cert_manager is not None:
         if vms.trust is None:
             raise MachineError("certManager needs the run's lab CA, and this session has none")
-        await install_cert_manager(cp, cert_manager["manifest"])
-        await connect_issuer(cp, await vms.trust.issuer(), cert_manager["issuer"])
+        await install_cert_manager(api, cp, cert_manager["manifest"])
+        await connect_issuer(api, cp, await vms.trust.issuer(), cert_manager["issuer"])
     return cp
 
 
@@ -930,35 +800,30 @@ def _control_plane(vms: Machines, cluster: str) -> Machine:
     return vms[planes[0]]
 
 
-async def _members(cp: Machine, vms: Mapping[str, Machine]) -> dict[str, Machine]:
+async def _members(api: kr8s.asyncio.Api, vms: Mapping[str, Machine]) -> dict[str, Machine]:
     """The guests the cluster has a Node for."""
-    listed = (await kubectl(cp, "get nodes --output jsonpath={.items[*].metadata.name}")).split()
-    return {name: vms[name] for name in listed if name in vms}
+    return {node.name: vms[node.name] for node in await listed(Node, api) if node.name in vms}
 
 
-async def _pod_cidrs(cp: Machine, name: str) -> dict[str, str | None]:
+async def _pod_cidrs(api: kr8s.asyncio.Api, cp: Machine, name: str) -> dict[str, str | None]:
     """Every Node's podCIDR, once the Node *name* has one."""
-    cidrs: dict[str, str | None] = {}
 
-    async def assigned() -> tuple[bool, str]:
-        listed = await get_json(cp, "get nodes")
-        cidrs.clear()
-        cidrs.update({item["metadata"]["name"]: item["spec"].get("podCIDR") for item in listed["items"]})
-        return bool(cidrs.get(name)), f"{name}: {cidrs.get(name, 'no Node')}"
+    async def assigned() -> tuple[bool, dict[str, str | None]]:
+        cidrs = await _node_cidrs(api)
+        return bool(cidrs.get(name)), cidrs
 
-    await until(f"{name} to be given a podCIDR", assigned, JOIN_TIMEOUT, cp)
-    return cidrs
+    return await until(f"{name} to be given a podCIDR", assigned, JOIN_TIMEOUT, cp)
 
 
 async def add_node(vms: Machines, template: str, name: str) -> Machine:
     """Launch *name* from *template* and join it to the running cluster as
     a worker; return it once its Node is Ready.
 
-    *template* is one of `templates`: a template with
-    `services.vivarium-k8s.enable`. The instance registers its address on
+    *template* is one of :func:`templates`: a template with
+    ``services.vivarium-k8s.enable``. The instance registers its address on
     the lan, which the runner gives it at launch, and every node routes to
     its pods. A resumed environment deletes its Node, since no guest is it
-    then (`bring_up`).
+    then (:func:`bring_up`).
     """
     facts = templates(vms)
     if template not in facts:
@@ -967,7 +832,9 @@ async def add_node(vms: Machines, template: str, name: str) -> Machine:
         raise MachineError(
             f"template {template!r} is a {facts[template]['role']}; a node added at run time is a worker"
         )
-    cp = _control_plane(vms, cluster_of(facts[template]))
+    which = cluster_of(facts[template])
+    cp = _control_plane(vms, which)
+    api = await cluster(vms, which)
     async with ADDING:
         vm = await vms.launch(template, name)
         await vm.wait_for_unit("vivarium-k8s-cri.target", timeout=UNIT_TIMEOUT)
@@ -975,24 +842,24 @@ async def add_node(vms: Machines, template: str, name: str) -> Machine:
             await wait_for_images({name: vm})
         else:
             await wait_for_dns(vm)
-        await join(cp, [vm], node_ip=True)
+        await join(api, cp, [vm], node_ip=True)
 
         # kubelet registers the Node after `kubeadm join` returns: measured 0.4 s.
         async def registered() -> tuple[bool, str]:
-            listed = (await kubectl(cp, "get nodes --output jsonpath={.items[*].metadata.name}")).split()
-            return name in listed, f"Nodes: {', '.join(sorted(listed))}"
+            known = await _node_cidrs(api)
+            return name in known, f"Nodes: {', '.join(sorted(known))}"
 
         await until(f"a Node {name}", registered, JOIN_TIMEOUT, cp)
-        members = await _members(cp, vms)
+        members = await _members(api, vms)
         if facts[template]["cni"] != "external":
-            cidrs = await _pod_cidrs(cp, name)
+            cidrs = await _pod_cidrs(api, cp, name)
             peers = [peer for peer in members.values() if peer is not vm]
             async with anyio.create_task_group() as group:
                 group.start_soon(_wire, vm, peers, cidrs)
                 for peer in peers:
                     group.start_soon(_route, peer, vm, cidrs[name])
-            await kubectl(cp, f"wait --for=condition=Ready node/{name} --timeout={READY_TIMEOUT}s", READY_TIMEOUT + 10)
-        await provision_runtimes(cp, {name: vm})
+            await wait_for_condition(Node(name, api=api), "Ready", cp)
+        await provision_runtimes(api, {name: vm})
     vm.say(f"[k8s] {name}: added from {template}")
     return vm
 
@@ -1002,18 +869,19 @@ async def _route(vm: Machine, peer: Machine, cidr: str | None) -> None:
     await vm.succeed(f"ip route replace {cidr} via {peer.ip} dev vec1")
 
 
-async def remove_node(vms: Machines, name: str, cluster: str | None = None) -> None:
-    """Delete the Node of *name*, an instance `add_node` launched, its
-    routes on the other nodes, and the instance. *cluster* is the one it
+async def remove_node(vms: Machines, name: str, cluster_name: str | None = None) -> None:
+    """Delete the Node of *name*, an instance :func:`add_node` launched, its
+    routes on the other nodes, and the instance. *cluster_name* is the one it
     joined; the default is the run's one cluster."""
-    cp = _control_plane(vms, _which_cluster(vms, cluster))
+    which = _which_cluster(vms, cluster_name)
+    cp = _control_plane(vms, which)
+    api = await cluster(vms, which)
     async with ADDING:
-        node = await get_json(cp, f"get node {name}")
-        cidr = node["spec"].get("podCIDR")
-        await kubectl(cp, f"drain {name} --ignore-daemonsets --delete-emptydir-data --force --timeout=120s", 150)
-        await kubectl(cp, f"delete node {name} --wait")
+        cidr = (await _node_cidrs(api)).get(name)
+        await drain(api, cp, name)
+        await delete(Node(name, api=api), cp)
         if cidr:
-            for peer in (await _members(cp, vms)).values():
+            for peer in (await _members(api, vms)).values():
                 await peer.succeed(f"ip route del {cidr} || true")
         await vms.terminate(name)
     cp.say(f"[k8s] {name}: removed")
@@ -1028,17 +896,17 @@ IMPORT_TIMEOUT = 10 * 60
 
 async def load_images(vms: Machines, tarballs: Sequence[str | Path], on: Sequence[str] = ()) -> dict[str, list[str]]:
     """Import *tarballs* into the container runtime of the nodes *on*, by
-    default every node: `docker save` or OCI archives, gzipped or not, each
+    default every node: ``docker save`` or OCI archives, gzipped or not, each
     image whole. Returns the images each node now has, by node. A node
     whose runtime holds every image of a tarball under the same ID skips
     that tarball.
 
     A tarball in the host's store reaches a node through its store view;
-    one outside it is linked into the node's `/artifacts` and removed after
+    one outside it is linked into the node's ``/artifacts`` and removed after
     the import. A pod that runs a loaded image asks for its tag with
-    `imagePullPolicy: IfNotPresent` or `Never`, as on kind. An image whose
-    layers point into `/nix/store` (`includeStorePaths = false`) is no case
-    for this: give it to `services.vivarium-k8s.extraImages`.
+    ``imagePullPolicy: IfNotPresent`` or ``Never``, as on kind. An image whose
+    layers point into ``/nix/store`` (``includeStorePaths = false``) is no case
+    for this: give it to ``services.vivarium-k8s.extraImages``.
     """
     targets = list(on) or list(nodes(vms))
     absent = sorted(set(targets) - set(vms))
@@ -1136,24 +1004,38 @@ def _rename(config: dict[str, Any], cluster: str) -> None:
     config["current-context"] = cluster
 
 
+async def _admin_config(cp: Machine) -> Manifest:
+    """*cp*'s admin kubeconfig, with its certificates and key in it."""
+    return cast(Manifest, yaml.safe_load(await cp.read_text(ADMIN_CONF)))
+
+
+async def cluster(vms: Machines, name: str | None = None, namespace: str = "default") -> kr8s.asyncio.Api:
+    """The API of the cluster *name*, by default the run's one cluster, from
+    the host. *namespace* is where an object that names none goes.
+
+    :func:`bring_up` writes the kubeconfig this reads, so it runs first."""
+    path = kubeconfig_path(vms, name)
+    if not await anyio.Path(path).exists():
+        raise MachineError(f"no kubeconfig at {path}: `bring_up` writes it, in this phase or an earlier one")
+    return await connect(path, namespace)
+
+
 async def host_kubeconfig(
     cp: Machine, vms: Machines, through: Machine | None = None, cluster: str | None = None
-) -> Path | None:
+) -> Path:
     """*cp*'s admin kubeconfig at `kubeconfig_path`, aimed at the host's
     forward of the API server on *through*, *cp* itself by default: the
-    router, for a cluster with several control planes. `None`, with a
-    note, when nothing forwards it: `modules/k8s.nix` forwards 6443 on a
-    control plane unless the test sets its own `vivarium.inbound`.
+    router, for a cluster with several control planes. `modules/k8s.nix`
+    forwards 6443 on a control plane; where the test's own
+    `vivarium.inbound` does not, this opens a forward.
 
     In a run with several clusters, the context is the cluster's name and
     the exported `KUBECONFIG` lists every cluster's file written so far."""
-    reachable = (through or cp).reachable(APISERVER_PORT)
-    if not reachable:
-        cp.say(f"[k8s] {(through or cp).name}: no host forward of {APISERVER_PORT}; no kubeconfig for the host")
-        return None
-    config = json.loads((await cp.succeed("kubectl config view --raw --flatten --output json")).stdout)
+    door = through or cp
+    server = f"https://{(door.reachable(APISERVER_PORT) or await door.open_inbound(APISERVER_PORT))[0]}"
+    config = await _admin_config(cp)
     for entry in config["clusters"]:
-        entry["cluster"]["server"] = f"https://{reachable[0]}"
+        entry["cluster"]["server"] = server
         entry["cluster"]["tls-server-name"] = APISERVER_NAME
     several = len(clusters(vms)) > 1
     which = _which_cluster(vms, cluster, cp.name)
@@ -1169,7 +1051,7 @@ async def host_kubeconfig(
     written = [kubeconfig_path(vms, name) for name in clusters(vms)] if several else [path]
     present = [str(each) for each in written if await anyio.Path(each).exists()]
     await vms.export("KUBECONFIG", os.pathsep.join(present))
-    cp.say(f"[k8s] host kubeconfig: {path} (server https://{reachable[0]})")
+    cp.say(f"[k8s] host kubeconfig: {path} (server {server})")
     return path
 
 
@@ -1210,26 +1092,22 @@ LOAD_BALANCER_CREDENTIALS = "/run/vivarium-lb/serviceaccount"
 the controller."""
 
 
-async def connect_load_balancer(cp: Machine, router: Machine) -> None:
+async def connect_load_balancer(api: kr8s.asyncio.Api, cp: Machine, router: Machine) -> None:
     """Give the router's LoadBalancer controller a ServiceAccount: what it
     may read and patch, nothing more. Its token, CA and namespace go to
     `LOAD_BALANCER_CREDENTIALS` on *router*, the token last."""
-    await cp.succeed(f"kubectl apply --filename - <<'EOF'\n{LOAD_BALANCER_RBAC}\nEOF")
+    await retry("the vivarium-lb ServiceAccount", lambda: apply_all(api, LOAD_BALANCER_RBAC), cp)
 
-    async def token() -> tuple[bool, str]:
-        out = await kubectl(cp, "--namespace kube-system get secret vivarium-lb --output jsonpath='{.data.token}'")
-        return bool(out.strip()), out.strip()
+    async def issued() -> tuple[bool, dict[str, str]]:
+        secret = await find(Secret, "vivarium-lb", api, namespace="kube-system")
+        data: dict[str, str] = {} if secret is None else raw(secret).get("data", {})
+        # The token is no evidence to print.
+        return "token" in data, data if "token" in data else {"has": ", ".join(sorted(data))}
 
-    encoded = await until("the vivarium-lb token", token, READY_TIMEOUT, cp)
-    ca = await kubectl(cp, "--namespace kube-system get secret vivarium-lb --output jsonpath='{.data.ca\\.crt}'")
-    files = {"namespace": "a3ViZS1zeXN0ZW0=", "ca.crt": ca.strip(), "token": encoded}
-    await router.succeed(f"install -d -m 0700 {LOAD_BALANCER_CREDENTIALS}")
-    for name, value in files.items():
-        # base64 in, decoded on the router: no quoting of a PEM in a shell.
-        await router.succeed(
-            f"echo {value} | base64 -d > {LOAD_BALANCER_CREDENTIALS}/{name}.part"
-            f" && mv {LOAD_BALANCER_CREDENTIALS}/{name}.part {LOAD_BALANCER_CREDENTIALS}/{name}"
-        )
+    data = await until("the vivarium-lb token", issued, READY_TIMEOUT, cp)
+    for name in ("namespace", "ca.crt", "token"):
+        value = base64.b64decode(data[name])
+        await router.write_bytes(f"{LOAD_BALANCER_CREDENTIALS}/{name}", value, mode=0o600, parents=0o700)
     cp.say(f"[k8s] {router.name}: LoadBalancer controller credentials written")
 
 
@@ -1239,99 +1117,48 @@ CA_SECRET = "vivarium-ca"
 cert-manager reads a ClusterIssuer's secret."""
 
 
-async def install_cert_manager(cp: Machine, manifest: str) -> None:
-    """Apply *manifest* and wait until its webhook can admit an issuer.
+async def install_cert_manager(api: kr8s.asyncio.Api, cp: Machine, manifest: str) -> None:
+    """Apply *manifest*, a file on the host, and wait until its webhook can
+    admit an issuer."""
+    text = await anyio.Path(manifest).read_text()
+    await retry("cert-manager's manifest", lambda: apply_all(api, text), cp)
 
-    Server-side: the CRDs are larger than the annotation a client-side
-    apply keeps of them."""
-    await cp.succeed(f"kubectl apply --server-side --filename {manifest}", timeout=180)
-    await cp.succeed(
-        f"kubectl --namespace {CERT_MANAGER_NAMESPACE} wait --for=condition=Available deployment --all --timeout=300s",
-        timeout=320,
-    )
+    async def available() -> tuple[bool, str]:
+        found = {
+            each.name: condition(raw(each), "Available")
+            for each in await listed(Deployment, api, namespace=CERT_MANAGER_NAMESPACE)
+        }
+        return bool(found) and all(found.values()), str(found)
+
+    await until("cert-manager's Deployments", available, READY_TIMEOUT, cp)
     cp.say("[k8s] cert-manager is available")
 
 
-async def connect_issuer(cp: Machine, issuer: Issuer, name: str) -> None:
+async def connect_issuer(api: kr8s.asyncio.Api, cp: Machine, issuer: Issuer, name: str) -> None:
     """A ClusterIssuer *name* that signs with *issuer*.
 
-    The key reaches the guest in the command's environment, which no
-    event records, and leaves the disk once the Secret holds it. The
-    Secret's chain ends in the root, so each issued Secret's `ca.crt` is
-    the root a client trusts."""
-    staging = "/run/vivarium-ca"
-    await cp.succeed(
-        f"install -d -m 0700 {staging}"
-        f' && printf %s "$CHAIN" > {staging}/tls.crt && printf %s "$KEY" > {staging}/tls.key'
-        f" && kubectl --namespace {CERT_MANAGER_NAMESPACE} create secret tls {CA_SECRET}"
-        f" --cert {staging}/tls.crt --key {staging}/tls.key --dry-run=client --output yaml"
-        " | kubectl apply --filename -"
-        f"; status=$?; rm -rf {staging}; exit $status",
-        env={"CHAIN": issuer.certificate + issuer.root, "KEY": issuer.key},
-    )
+    The Secret's chain ends in the root, so each issued Secret's `ca.crt`
+    is the root a client trusts."""
+    chain, key = issuer.certificate + issuer.root, issuer.key
+    secret = {
+        "apiVersion": "v1",
+        "kind": "Secret",
+        "type": "kubernetes.io/tls",
+        "metadata": {"name": CA_SECRET, "namespace": CERT_MANAGER_NAMESPACE},
+        "data": {
+            "tls.crt": base64.b64encode(chain.encode()).decode(),
+            "tls.key": base64.b64encode(key.encode()).decode(),
+        },
+    }
     cluster_issuer = {
         "apiVersion": "cert-manager.io/v1",
         "kind": "ClusterIssuer",
         "metadata": {"name": name},
         "spec": {"ca": {"secretName": CA_SECRET}},
     }
-    # The webhook may still refuse for a moment after its Deployment is Available.
-    await cp.wait_until_succeeds(
-        f"kubectl apply --filename - <<'EOF'\n{json.dumps(cluster_issuer)}\nEOF", timeout=READY_TIMEOUT
-    )
-    await cp.succeed(f"kubectl wait --for=condition=Ready clusterissuer/{name} --timeout=120s", timeout=130)
+    await retry("the run's intermediate CA", lambda: apply(api, secret), cp)
+    # The webhook may still refuse for a moment after its Deployment is
+    # Available: a 500, which `retry` asks again.
+    made = await retry(f"the ClusterIssuer {name}", lambda: apply(api, cluster_issuer), cp)
+    await wait_for_condition(made, "Ready", cp)
     cp.say(f"[k8s] ClusterIssuer {name} signs with the run's intermediate CA")
-
-
-__all__ = [
-    "ADMIN_CONF",
-    "APISERVER_NAME",
-    "APISERVER_PORT",
-    "CA_SECRET",
-    "CERT_MANAGER_NAMESPACE",
-    "CONTROL_PLANE_TAINT",
-    "DEFAULT_ADDONS",
-    "DEFAULT_CLUSTER",
-    "INIT_TIMEOUT",
-    "JOIN_TIMEOUT",
-    "KUBEADM_CONFIG",
-    "KUBELET_CONF",
-    "KUBE_DNS",
-    "KUBE_PROXY",
-    "LOAD_BALANCER_CREDENTIALS",
-    "LOAD_BALANCER_RBAC",
-    "POLL",
-    "READY_TIMEOUT",
-    "RUNTIME_MANIFEST",
-    "STATE_KEY",
-    "STORAGE_MANIFEST",
-    "UNIT_TIMEOUT",
-    "NodeFacts",
-    "bring_up",
-    "cluster_of",
-    "clusters",
-    "connect_issuer",
-    "connect_load_balancer",
-    "diagnose",
-    "get_json",
-    "host_kubeconfig",
-    "init_control_plane",
-    "install_cert_manager",
-    "join",
-    "kept_cluster",
-    "kubeconfig_path",
-    "kubectl",
-    "load_images",
-    "nodes",
-    "provision_runtimes",
-    "provision_storage",
-    "taint",
-    "untaint",
-    "until",
-    "wait_for_api",
-    "wait_for_dns",
-    "wait_for_images",
-    "wait_for_pods",
-    "wait_for_ready_nodes",
-    "wire_pod_network",
-]

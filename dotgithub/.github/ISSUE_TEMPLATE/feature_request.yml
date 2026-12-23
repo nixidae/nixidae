@@ -1,6 +1,6 @@
 name: Feature request
 description: Suggest something the project should be able to do
-labels: ["enhancement"]
+type: Feature
 body:
   - type: markdown
     attributes:
@@ -8,6 +8,29 @@ body:
         Proposals are welcome, including ones that get declined — these are
         small projects with opinions about scope, and saying no to a good idea
         that does not belong here is a normal outcome.
+
+  - type: dropdown
+    id: project
+    attributes:
+      label: Project
+      options:
+        - dinix
+        - easykubenix
+        - ghanix
+        - havsorm
+        - huggorm
+        - kappy
+        - modiff
+        - nixkube
+        - nixvenv
+        - pydd
+        - pynix
+        - pynixd
+        - pytest-agent
+        - vivarium
+        - "Another part, or not sure"
+    validations:
+      required: true
 
   - type: textarea
     id: problem

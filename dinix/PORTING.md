@@ -10,22 +10,27 @@ dinit. dinix implements the interface; see the `system.services` option.
 ```nix
 system.services.tunnel = {
   imports = [ pkgs.ghostunnel.services.default ];
-  ghostunnel.listen = "127.0.0.1:8443";
+  ghostunnel = {
+    listen = "127.0.0.1:8443";
+    target = "127.0.0.1:8080";
+    disableAuthentication = true;
+    extraArguments = [ "--cert=/keys/tls.crt" "--key=/keys/tls.key" ];
+  };
   dinit.service.dinix.critical = true;
 };
 ```
 
 **If a service already ships one, use it and port nothing.** `pkgs.<name>.services.default`
-is where it lives. About ten exist today, `php` among them, and the number
-grows.
+is where it lives. Eight packages of nixpkgs have one today, `php` among them,
+and the number grows.
 
 If none exists, write one. Every service in `services/` is a modular service,
 and the same file would work under systemd or finit. What the interface cannot
 express yet is the part our ports lean on — no user is created, no directory is
 made and nothing is owned — so a module that needs those carries a
 dinix-specific tree beside the portable half. The interface is new in NixOS
-25.11 and changing, so track it rather than wrap it. Issue #15 collects what is
-missing.
+25.11 and changing, so track it rather than wrap it. nixidae/nixidae#1435
+collects what is missing.
 
 `tests/collections/php-upstream.nix` runs nixpkgs' own php-fpm module
 unmodified, beside `tests/collections/phpfpm.nix`, which runs ours. Two things
@@ -38,7 +43,7 @@ is generated, so it cannot be relocatable.
 Two libraries of service modules, and the same port works from either:
 
 - [services-flake](https://github.com/juspay/services-flake),
-  `nix/services/<name>.nix`. About thirty services, supervised by
+  `nix/services/<name>.nix`. About forty services, supervised by
   process-compose.
 - [devenv](https://github.com/cachix/devenv), `src/modules/services/<name>.nix`.
   About forty, supervised by process-compose as well. Most of the
@@ -61,7 +66,7 @@ Two things to check before you spend time on a service:
   CI cannot run it.
   Measured: `mongodb` is unfree (SSPL) and `minio` is marked insecure.
 - **How big is the closure?** Every mode boots a guest that unpacks it. A
-  JVM service is gigabytes, and `checks` already builds thirty of these.
+  JVM service is gigabytes, and `checks` already builds sixty of these.
 
 A port is two files, and nothing else is edited.
 
@@ -175,8 +180,8 @@ A data directory defaults to `dinit.stateDir`, which is
 `$DINIX_STATE_DIR/<service>`, or `/var/lib/<service>` when the variable is
 unset. The containers run writable, with
 a tmpfs for `/run` and one for the state directory, and dinix-init makes the
-data directories on it; the vm modes run no dinix-init at all, so the driver
-makes the `collection.writable` paths on the guest instead.
+data directories on it. The vm modes run dinix-init too, and the driver makes
+the state directory alone.
 Uncontainerized never means the host gets trashed: every path a run creates
 sits under the state directory.
 
@@ -238,7 +243,8 @@ Six things change on the way across, and they are the whole of the work:
   and dinit expands it when it loads the service — which is what lets one
   store path run in a container, uncontained and under systemd. dinit
   substitutes `command`, `stop-command`, `working-dir`, `env-file`,
-  `pid-file`, `logfile` and `socket-listen`, and nothing else. A config file
+  `pid-file`, `logfile`, `socket-listen` and the names of dependencies, and
+  nothing else. A config file
   is read by the program, which knows nothing of this and would open a
   directory literally called `${DINIX_STATE_DIR:-/var/lib}`.
 
@@ -250,11 +256,11 @@ Six things change on the way across, and they are the whole of the work:
 
   **`env` is the way out when there is no flag.** It is a program, so it goes
   in `process.argv` and every service manager substitutes it, and it execs, so
-  nothing extra stays running. Three ports need it, each for a different
-  reason:
+  nothing extra stays running. Three ports need it, for two reasons:
 
   - an environment variable — Caddy takes its state directory from
-    `XDG_DATA_HOME` and `XDG_CONFIG_HOME` and from no argument at all;
+    `XDG_DATA_HOME` and `XDG_CONFIG_HOME` and from no argument at all, and the
+    Meilisearch port sets its options as `MEILI_*`;
   - a `PATH` — `mariadb-install-db` is a shell script that calls `sed`, and an
     image of store paths has no `PATH`. It exits 1 at `sed: command not
     found`.
@@ -305,8 +311,8 @@ Six things change on the way across, and they are the whole of the work:
   quiet one: without `user root` it drops to `nobody` and then cannot write
   into the directory root made, while still running and answering.
 - **Secrets and passwords are mounted**, never rendered into the store.
-  Everything dinix generates is world-readable. See the host key note in
-  README.md.
+  Everything dinix generates is world-readable. See the host keys in
+  `docs/openssh.md`.
 
 ## Initialising a data directory once
 

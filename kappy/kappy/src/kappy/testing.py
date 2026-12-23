@@ -1,4 +1,4 @@
-"""A kr8s `Api` double, for tests of code that applies and prunes.
+"""A kr8s ``Api`` double, for tests of code that applies and prunes.
 
 Shipped with kappy rather than kept in its tests, because callers of the engine
 test against the same double.
@@ -39,9 +39,9 @@ class _FakeResponse:
 
 
 def _selected(metadata: Metadata, selector: str | None) -> bool:
-    """Comma-joined `key=value`, `key in (...)` and `key notin (...)` clauses: what the sweep and the prune send.
+    """Comma-joined ``key=value``, ``key in (...)`` and ``key notin (...)`` clauses: what the sweep and the prune send.
 
-    `notin` matches an object without the label, as the API server's does.
+    ``notin`` matches an object without the label, as the API server's does.
     """
     labels = metadata.get("labels")
     present = labels if isinstance(labels, dict) else {}
@@ -60,19 +60,19 @@ def _selected(metadata: Metadata, selector: str | None) -> bool:
 
 
 class FakeApi:
-    """Stands in for kr8s's real Api for `apply_and_prune` tests.
+    """Stands in for kr8s's real Api for :func:`~kappy.apply.apply_and_prune` tests.
 
     Two pieces of surface, and both are there to reproduce something real.
 
-    `async_api_resources` is what `kappy.apply.discover` reads, so a test can
+    ``async_api_resources`` is what :func:`~kappy.apply.discover` reads, so a test can
     describe a kind exactly as an API server would -- including one whose
     singular is not the lowercased Kind, which is the case kr8s' own lookup
     cannot resolve at all.
 
-    `call_api` answers what the engine sends: a GET is a metadata LIST of the
-    kind `_resources` serves at that url, filtered by its label selector, a
-    PATCH an apply, a DELETE a prune. A url `_resources` does not serve is an
-    `AssertionError`, so a test cannot pass by listing nothing.
+    ``call_api`` answers what the engine sends: a GET is a metadata LIST of the
+    kind ``_resources`` serves at that url, filtered by its label selector, a
+    PATCH an apply, a DELETE a prune. A url ``_resources`` does not serve is an
+    ``AssertionError``, so a test cannot pass by listing nothing.
     """
 
     namespace = "default"
@@ -215,11 +215,11 @@ class FakeApi:
             self.in_flight -= 1
 
     def as_api(self) -> Api:
-        """This double where an `Api` is wanted. It implements the surface the engine touches, not all of `Api`."""
+        """This double where an ``Api`` is wanted. It implements the surface the engine touches, not all of ``Api``."""
         return cast("Api", self)
 
     def write(self, key: ObjectKey) -> None:
-        """Somebody other than this apply wrote the object: a `kubectl edit`.
+        """Somebody other than this apply wrote the object: a ``kubectl edit``.
 
         Only the resourceVersion moves, which is the whole of what the gate
         reads and the whole of what such an edit is guaranteed to leave.
@@ -233,7 +233,7 @@ class FakeApi:
         params: dict[str, str],
         headers: dict[str, str],
     ) -> dict[str, JsonValue]:
-        """One kind's `ObjectMeta` list, recording the request for a caller to check."""
+        """One kind's ``ObjectMeta`` list, recording the request for a caller to check."""
         self.list_requests.append((dict(params), dict(headers)))
         kind = self._kind_at(version, url)
         self.swept.append(kind)

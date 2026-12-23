@@ -1,7 +1,6 @@
 # pynix
 
 [![Documentation](https://img.shields.io/badge/docs-nixidae.org-blue)](https://nixidae.org/pynix/)
-[![codecov](https://codecov.io/gh/nixidae/pynix/graph/badge.svg)](https://codecov.io/gh/nixidae/pynix)
 
 `pynix`, a Nix CLI in Python, with its command-line layer (`libpynix`) and its
 language server (`pynix-lsp`). They run Nix through

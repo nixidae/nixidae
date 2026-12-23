@@ -10,21 +10,16 @@ $ nix run --file https://github.com/nixidae/pynix/archive/main.tar.gz packages.p
 2
 ```
 
+The first run compiles huggorm, the binding to Nix, unless you use the
+[binary cache](https://nixidae.org/repo/cache.html).
+
 ## Install pynix
 
 Add the package to a NixOS configuration. Pass your own `pkgs`, so that
 pynix uses your package set:
 
-```nix
-{ pkgs, ... }:
-let
-  pynix = import (builtins.fetchTarball "https://github.com/nixidae/pynix/archive/main.tar.gz") {
-    inherit pkgs;
-  };
-in
-{
-  environment.systemPackages = [ pynix.packages.pynix ];
-}
+```{literalinclude} getting-started/configuration.nix
+:language: nix
 ```
 
 home-manager takes the same package in `home.packages`. A flake
@@ -33,6 +28,7 @@ configuration takes the same package from
 
 ## Next steps
 
-- {doc}`pynix/index` shows the common commands.
+- {doc}`guides/nix-users` compares it with `nix`.
+- {doc}`pynix/index` says how to name what to build.
 - {doc}`pynix/configuration` sets a default once, not on each command.
-- `packages.pynix-lsp` is the language server for an editor.
+- {doc}`language-server` gives completion and hover in an editor.

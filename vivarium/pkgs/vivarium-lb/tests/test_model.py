@@ -15,7 +15,6 @@ from vivarium_lb.model import (
     status_changes,
     status_patch,
 )
-from vivarium_lb.routes import PROTOCOL, parse, replace_args
 
 POOL = ipaddress.IPv4Network("10.200.0.0/29")
 CLASS = "vivarium.dev/router"
@@ -120,17 +119,3 @@ def test_status_changes_leave_other_controllers_alone() -> None:
         ("default", "gone"): None,
     }
     assert status_patch(None) == {"status": {"loadBalancer": {"ingress": []}}}
-
-
-def test_ip_json_routes_and_arguments() -> None:
-    raw = [
-        {"dst": "10.200.0.1", "nexthops": [{"gateway": "10.0.2.16"}, {"gateway": "10.0.2.15"}]},
-        {"dst": "10.244.0.0/24", "gateway": "10.0.2.15"},
-    ]
-    assert parse(raw) == {
-        Route(ipaddress.IPv4Network("10.200.0.1/32"), ("10.0.2.15", "10.0.2.16")),
-        Route(ipaddress.IPv4Network("10.244.0.0/24"), ("10.0.2.15",)),
-    }
-    multi = replace_args(Route(ipaddress.IPv4Network("10.200.0.1/32"), ("10.0.2.15", "10.0.2.16")), 1000)
-    assert multi[-6:] == ["nexthop", "via", "10.0.2.15", "nexthop", "via", "10.0.2.16"]
-    assert str(PROTOCOL) in multi

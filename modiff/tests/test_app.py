@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import io
-import re
 from pathlib import Path
 from typing import Final
 
@@ -19,7 +18,6 @@ from toy import FALLBACK, FORCE, SOURCE, TOY
 
 from modiff import app as app_module, walk
 from modiff.app import (
-    NAVIGATION,
     DrvRow,
     EditScreen,
     HelpScreen,
@@ -213,7 +211,7 @@ async def test_question_mark_opens_the_help(tmp_path: Path) -> None:
         console = Console(width=200, record=True, file=io.StringIO())
         console.print(app.screen.query_one("#help", Static).content)
         text = console.export_text()
-        assert "/       Find option" in text
+        assert "/       find any option" in text
         assert "~ rebuilt" in text
         assert "«thunk»" in text
         assert "«failed»" in text
@@ -350,14 +348,9 @@ async def test_the_status_counts_derivations_as_the_row_does(tmp_path: Path) -> 
         assert status.endswith(", derivations: " + summary.removeprefix("Derivations: "))
 
 
-def test_the_readme_lists_every_key() -> None:
-    readme = (Path(__file__).parent.parent / "README.md").read_text()
-    table = readme.split("## Keys", 1)[1].split("\n\n", 2)[1]
-    documented = {key for row in table.splitlines()[2:] for key in re.findall(r"`([^`]+)`", row.split("|")[1])}
-    shown = {"slash": "/", "question_mark": "?"}
-    bound = {shown.get(b.key, b.key) for b in ModiffApp.BINDINGS if isinstance(b, Binding)}
-    navigation = {key for keys, _ in NAVIGATION for key in keys.split()}
-    assert documented == bound | navigation
+def test_every_key_says_what_it_does() -> None:
+    """The help dialog and the site's page of keys print these."""
+    assert [b for b in ModiffApp.BINDINGS if not (isinstance(b, Binding) and b.tooltip)] == []
 
 
 def test_failure_summary_reads_past_a_heading() -> None:

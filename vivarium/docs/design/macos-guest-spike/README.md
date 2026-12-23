@@ -364,9 +364,8 @@ on darwin.
 
 ### vivarium's guest agent in macOS
 
-`vivarium-runner` built for aarch64-darwin (its `meta.platforms` is Linux
-only; the build passes with the check phase off) runs unchanged: the agent
-opens `/dev/cu.vivarium-agent`, sets it raw and serves arpyc. From the host
+`vivarium-agent` builds for aarch64-darwin and runs unchanged: it opens
+`/dev/cu.vivarium-agent`, sets it raw and serves arpyc. From the host
 (`host/agent_probe.py`) it ran commands as root, returned exit codes and
 answered a round trip in 2.3 ms. `prepare` with `AGENT` installs it as
 `guest/vivarium-agent.plist`, rooted in the profile
@@ -685,8 +684,9 @@ of starting, so it needs more work before it is useful.
    pynix (`pynix darwin-builder prepare|save`). The tart image and the
    snapshot are machine state, not store paths: tens of GB for each macOS
    version, and the snapshot names the image's absolute path.
-3. vivarium: a darwin host. The runner assumes Linux (passt, crun, UML,
-   `-accel kvm`). A macOS guest needs slirp or vmnet networking, HVF, the
+3. vivarium: a macOS guest. vivarium runs on macOS since, with Linux
+   guests under krun (nixidae/nixidae#1163), and its QEMU backend still
+   asks for KVM. A macOS guest needs slirp or vmnet networking, HVF, the
    vmapple arguments from `qemu_args`, and an agent without the systemd and
    `/proc` calls. The agent already runs (above).
 4. macOS 27 from tart: convert its ASIF disk to raw in `prepare`, so the

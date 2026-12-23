@@ -9,7 +9,7 @@
   },
 }:
 let
-  inherit ((import sources.nixvenv { inherit pkgs sources; }).lib) ps nixvenv;
+  inherit ((import sources.nixvenv { inherit pkgs sources; }).lib) ps;
   python = pkgs.python3;
   # The fork nixidae pins. A nixpkgs package of nixidae's own and not the
   # tree's, so the set lifts it as a root rather than looking it up by name.
@@ -46,17 +46,21 @@ let
     }) { };
   };
 
-  pythonSet = ps.mkPythonSet {
-    inherit python overlay;
-    nixpkgsRoots = [
-      kr8s
-    ]
-    ++ ps.nixpkgsRootsFor {
-      inherit python;
-      projectRoots = [ projectRoot ];
-      exclude = [ "kr8s" ];
+  setWith =
+    extraRoots:
+    ps.mkPythonSet {
+      inherit python overlay;
+      nixpkgsRoots = [
+        kr8s
+      ]
+      ++ extraRoots
+      ++ ps.nixpkgsRootsFor {
+        inherit python;
+        projectRoots = [ projectRoot ];
+        exclude = [ "kr8s" ];
+      };
     };
-  };
+  pythonSet = setWith [ ];
 
   # The environment the tests and the shell run in: kappy's closure and its
   # `test` extra. The tests read the working tree through `pythonpath` in
@@ -76,7 +80,21 @@ in
   nixosModules = { };
   easykubenixModules = { };
   checks = pkgs.callPackages ./nix/checks.nix { inherit devEnv; };
-  docs.default = pkgs.python3Packages.callPackage ./nix/docs.nix { inherit nixvenv; };
+  docs.default = pkgs.python3Packages.callPackage ./nix/docs.nix {
+    docsEnv =
+      (setWith [
+        python.pkgs.sphinx
+        python.pkgs.myst-parser
+        python.pkgs.furo
+      ]).mkVirtualEnv
+        "kappy-docs-env"
+        {
+          kappy = [ ];
+          sphinx = [ ];
+          myst-parser = [ ];
+          furo = [ ];
+        };
+  };
   shell = pkgs.mkShell {
     packages = [
       devEnv

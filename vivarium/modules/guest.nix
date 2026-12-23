@@ -38,7 +38,7 @@ in
   # Under UML there is no firmware, no bootloader and no initrd: the
   # kernel jumps straight into /init on the root image (see image.nix),
   # nothing is modular, and there is no /lib/modules. A QEMU guest boots
-  # the host's own kernel, where every virtio driver is a module, so it
+  # the stock NixOS kernel, where every virtio driver is a module, so it
   # keeps the initrd and the modprobe script. See qemu.nix.
   boot.initrd.enable = lib.mkIf (cfg.backend == "uml") false;
   boot.loader.grub.enable = false;
@@ -53,11 +53,11 @@ in
         "krun"
       ]
     then
-      pkgs.writeShellScript "vivarium-install-bootloader" ''
-        if [ -e "$1/boot.json" ] && ${lib.getExe' pkgs.util-linux "mountpoint"} -q /artifacts; then
-          ${lib.getExe' pkgs.coreutils "install"} -m 0644 "$1/boot.json" /artifacts/bootloader.json
-        fi
-      ''
+      lib.getExe (
+        pkgs.writers.writePython3Bin "vivarium-install-bootloader" {
+          flakeIgnore = [ "E501" ];
+        } ./scripts/install-bootloader.py
+      )
     else
       lib.getExe' pkgs.coreutils "true"
   );

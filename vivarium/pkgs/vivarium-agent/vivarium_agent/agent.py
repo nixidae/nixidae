@@ -24,11 +24,12 @@ from pathlib import Path
 
 import anyio
 import anyio.to_thread
+import psutil
 from anyio.abc import SocketAttribute
 from dinit_client import DinitClient
 from dinit_client.protocol import ServiceState, ServiceStatus, ShutdownType, StoppedReason
 
-from . import cloud
+from . import cloud, files, systemd
 from .arpyc import AsyncConnection, Service, connect, listen
 from .channel import AGENT_READY, ProcessInfo, SystemState, UnitInfo
 
@@ -114,6 +115,31 @@ async def _sh_thread(command: str, timeout: float) -> subprocess.CompletedProces
     return await anyio.to_thread.run_sync(_sh, command, timeout, None)
 
 
+def _listening() -> list[int]:
+    sockets = psutil.net_connections("tcp")
+    return sorted({sock.laddr.port for sock in sockets if sock.status == psutil.CONN_LISTEN})
+
+
+def _processes() -> list[ProcessInfo]:
+    found: list[ProcessInfo] = []
+    for process in psutil.process_iter(["pid", "ppid", "name", "cmdline"]):
+        info = process.info
+        # None for a zombie, which has no command line left.
+        cmdline = " ".join(info["cmdline"] or []).strip()
+        found.append({"pid": info["pid"], "ppid": info["ppid"] or 0, "name": info["name"] or "", "cmdline": cmdline})
+    return sorted(found, key=lambda one: one["pid"])
+
+
+DROP_CACHES = Path("/proc/sys/vm/drop_caches")
+
+
+def _drop_caches(what: int) -> None:
+    # The kernel drops clean pages only.
+    if what & 1:
+        os.sync()
+    DROP_CACHES.write_text(str(what))
+
+
 def _systemd(call: str) -> None:
     if INIT is not Init.SYSTEMD:
         raise RuntimeError(f"{call} asks systemd, and this guest's init is {INIT}")
@@ -183,16 +209,7 @@ class Agent(Service):
         """Wait up to *timeout* for the boot to end, then say how it went."""
         if INIT is Init.DINIT:
             return await _dinit_state(timeout)
-        try:
-            state = (await _sh_thread("systemctl is-system-running --wait", timeout)).stdout.strip()
-        except TimeoutError:
-            # `--wait` returns once the boot ends, so only a boot that did
-            # not end is still `starting`.
-            state = "starting"
-        if state == "running":
-            return {"state": state, "failed": ()}
-        units = await _sh_thread("systemctl list-units --state=failed --no-legend --plain", 30)
-        return {"state": state, "failed": tuple(line.split()[0] for line in units.stdout.splitlines() if line.strip())}
+        return await systemd.system_state(timeout)
 
     async def exposed_poweroff(self) -> None:
         """Begin an orderly power-off. It returns before the guest is down."""
@@ -200,17 +217,24 @@ class Agent(Service):
             async with DinitClient.connect(DINIT_SOCKET) as client:
                 await client.shutdown(ShutdownType.POWEROFF)
             return
-        await _sh_thread("systemctl poweroff", 30)
+        await systemd.poweroff()
 
     async def exposed_unit_state(self, unit: str) -> str:
         """ActiveState of *unit*, or ``unknown`` if systemd won't say."""
         _systemd("unit_state")
-        out = (await _sh_thread(f"systemctl show --property=ActiveState -- {unit!r}", 30)).stdout
-        _, sep, state = out.strip().partition("ActiveState=")
-        return state if sep else "unknown"
+        return await systemd.unit_state(unit)
+
+    async def exposed_wait_unit(self, unit: str, timeout: float) -> str:
+        """Wait up to *timeout* until *unit* is active or failed; its ActiveState then."""
+        _systemd("wait_unit")
+        return await systemd.wait_unit(unit, timeout)
 
     async def exposed_unit_info(self, unit: str) -> dict[str, str]:
-        """Every property ``systemctl show`` reports for *unit*."""
+        """Every property ``systemctl show`` reports for *unit*.
+
+        From `systemctl` and not over D-Bus: a nixos-test script compares
+        these with the text `systemctl` gives a time, a list or a size.
+        """
         _systemd("unit_info")
         out = (await _sh_thread(f"systemctl show --no-pager -- {unit!r}", 30)).stdout
         pairs = (line.partition("=") for line in out.strip().splitlines())
@@ -219,80 +243,37 @@ class Agent(Service):
     async def exposed_list_units(self, pattern: str = "*") -> list[UnitInfo]:
         """Units matching *pattern*, one dict per systemctl column."""
         _systemd("list_units")
-        out = (await _sh_thread(f"systemctl list-units --all --no-legend -- {pattern!r}", 30)).stdout
-        units: list[UnitInfo] = []
-        for line in out.splitlines():
-            fields = line.split(maxsplit=4)
-            if len(fields) >= 4:
-                name, load, active, sub, *rest = fields
-                units.append(
-                    {
-                        "name": name,
-                        "load": load,
-                        "active": active,
-                        "sub": sub,
-                        "description": rest[0] if rest else "",
-                    }
-                )
-        return units
+        return await systemd.list_units(pattern)
 
-    def exposed_listening(self) -> list[int]:
+    async def exposed_listening(self) -> list[int]:
         """Ports this guest has a TCP socket listening on.
 
-        Read out of ``/proc/net/tcp`` rather than asked of ``ss``,
-        because it works whatever the guest has installed.  The forwards
-        themselves are `vivarium.inbound`, so this is here to say what is
-        reachable and what came up somewhere nothing is listening for it.
+        The forwards themselves are `vivarium.inbound`, so this is here to
+        say what is reachable and what came up somewhere nothing is
+        listening for it.
         """
-        ports: set[int] = set()
-        for family in ("tcp", "tcp6"):
-            try:
-                lines = Path(f"/proc/net/{family}").read_text().splitlines()[1:]
-            except OSError:
-                continue
-            for line in lines:
-                fields = line.split()
-                # st == 0A is TCP_LISTEN; local_address is HEXADDR:HEXPORT.
-                if len(fields) > 3 and fields[3] == "0A":
-                    ports.add(int(fields[1].rsplit(":", 1)[1], 16))
-        return sorted(ports)
+        return await anyio.to_thread.run_sync(_listening)
 
-    def exposed_processes(self) -> list[ProcessInfo]:
-        """Every process in this guest: pid, ppid, name and command line.
+    async def exposed_processes(self) -> list[ProcessInfo]:
+        """Every process in this guest: pid, ppid, name and command line."""
+        return await anyio.to_thread.run_sync(_processes)
 
-        Out of ``/proc`` and not asked of ``ps``, for the reason
-        :meth:`exposed_listening` reads ``/proc/net/tcp``: a guest that
-        installs no procps still answers.
+    async def exposed_exists(self, path: str) -> bool:
+        """Whether *path* is there. A symlink to nothing is not."""
+        return await anyio.Path(path).exists()
 
-        ``name`` is ``stat``'s comm, so the first 15 characters of the
-        executable's name and nothing longer.  Match on ``cmdline`` for
-        anything named longer than that.
-        """
-        found: list[ProcessInfo] = []
-        for entry in os.scandir("/proc"):
-            if not entry.name.isdigit():
-                continue
-            try:
-                stat = Path(f"/proc/{entry.name}/stat").read_text()
-                raw = Path(f"/proc/{entry.name}/cmdline").read_bytes()
-            except OSError:
-                # It exited between the listing and the read, which is
-                # the answer: it is not running.
-                continue
-            # comm is in brackets and may hold spaces and brackets of its
-            # own, so split on the last one rather than on whitespace.
-            head, _, rest = stat.rpartition(")")
-            name = head.partition("(")[2]
-            fields = rest.split()
-            found.append(
-                {
-                    "pid": int(entry.name),
-                    "ppid": int(fields[1]) if len(fields) > 1 else 0,
-                    "name": name,
-                    "cmdline": raw.replace(b"\0", b" ").decode(errors="replace").strip(),
-                }
-            )
-        return sorted(found, key=lambda p: p["pid"])
+    async def exposed_read_file(self, path: str) -> bytes:
+        """All of *path*."""
+        return await anyio.Path(path).read_bytes()
+
+    async def exposed_write_file(self, path: str, data: bytes, mode: int, parents: int) -> None:
+        """Make *path* hold *data*; see `files.write`."""
+        await anyio.to_thread.run_sync(files.write, Path(path), data, mode, parents)
+
+    async def exposed_drop_caches(self, what: int) -> None:
+        """Free clean cache as ``/proc/sys/vm/drop_caches`` takes *what*:
+        1 for pages, 2 for dentries and inodes, 3 for both."""
+        await anyio.to_thread.run_sync(_drop_caches, what)
 
     async def exposed_journal(self, unit: str | None = None, lines: int = 50) -> str:
         """Tail of the journal, optionally restricted to one unit."""

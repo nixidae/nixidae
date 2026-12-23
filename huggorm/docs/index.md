@@ -8,11 +8,38 @@ Questions and talk about bindings to Nix, in any language, go to the Matrix
 room [#nix-bindings:nixos.org](https://matrix.to/#/#nix-bindings:nixos.org).
 
 ```{toctree}
-:maxdepth: 2
-:caption: Contents
+:maxdepth: 1
+:caption: Start
 
 getting-started
+```
+
+```{toctree}
+:maxdepth: 1
+:caption: Guides
+
+evaluate
 quickstart
+async
+```
+
+```{toctree}
+:maxdepth: 1
+:caption: Reference
+
 api/index
-parity
+```
+
+```{toctree}
+:maxdepth: 1
+:caption: Explanation
+
+threads
+```
+
+```{toctree}
+:maxdepth: 1
+:caption: Contributing
+
+architecture
 ```

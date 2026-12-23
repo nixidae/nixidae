@@ -7,30 +7,22 @@ you pass. Put it in a Python environment.
 
 Put this in `env.nix`:
 
-```nix
-{ pkgs ? import <nixpkgs> { } }:
-let
-  huggorm = import (builtins.fetchTarball "https://github.com/nixidae/huggorm/archive/main.tar.gz") {
-    inherit pkgs;
-  };
-in
-pkgs.python3.withPackages (_: [ huggorm.packages.huggorm ])
+```{literalinclude} getting-started/env.nix
+:language: nix
 ```
 
-huggorm compiles against the Nix that its own lock names. The first build
-compiles that Nix too.
+huggorm compiles against the newest Nix release in that `pkgs`, with patches of
+its own. The first build compiles that Nix too. The
+[binary cache](https://nixidae.org/repo/cache.html)
+has both, for the nixpkgs that nixidae pins.
 
 ## Add a path to a store
 
 Put this in `hello.py`. `dummy://` is a store in memory, so it needs no
 daemon. It is read-only unless you say otherwise:
 
-```python
-import huggorm
-
-store = huggorm.Store("dummy://?read-only=false")
-path = store.add_to_store("hello", b"hello\n")
-print(store.print_store_path(path))
+```{literalinclude} getting-started/hello.py
+:language: python
 ```
 
 ```console
@@ -40,5 +32,10 @@ $ ./result/bin/python hello.py
 ```
 
 `huggorm.Store("auto")` opens the store that your Nix configuration names,
-usually the daemon. The [quickstart](quickstart.md) shows the rest of the
-API: path information, evaluation, the async classes and workers.
+usually the daemon.
+
+## Next steps
+
+- [Evaluate Nix](evaluate.md): expressions, functions, flakes and builds.
+- [Use a store](quickstart.md): path information and the closure graph.
+- [Async, threads and processes](async.md): the async classes, servers and workers.

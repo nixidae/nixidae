@@ -98,7 +98,7 @@ class SharedEvalCache:
     real seconds (confirmed: ~8.7s cold vs. ~0.3s once the underlying
     ``EvalState`` has already forced it once), so re-paying that cost once
     per *file* rather than once per server session wastes real, user-visible
-    time. Reference-counted so the underlying ``EvalSession`` is only closed
+    time. Reference-counted so the underlying ``AsyncEvalState`` is only closed
     once no open file still depends on it -- a fast open/close of one file
     while a sibling file sharing the same entry is still open must not tear
     down the value out from under it.
@@ -176,7 +176,7 @@ class SharedEvalCache:
 class FileContext:
     """One open file's evaluation context.
 
-    Resolves one ``EvalSession``/root value per bound directive via a
+    Resolves one ``AsyncEvalState``/root value per bound directive via a
     server-lifetime ``SharedEvalCache``, so two files sharing the same
     directive expression (and base directory) reuse the same already-warm
     evaluation instead of paying its cost again -- see

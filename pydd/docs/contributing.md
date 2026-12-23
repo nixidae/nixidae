@@ -38,6 +38,10 @@ Nix that the mode needs, so the daemon of your machine does not matter:
 | `test-node` | the npm projects of `tests/node`, in five modes |
 | `test-live`, `test-rust-live`, `test-node-live` | projects from GitHub, pinned and unchanged |
 
+The private store still reads the `nix.conf` of your machine. A
+`secret-key-files` there that you cannot read fails each build
+(nixidae/nixidae#2081).
+
 A suite fails when two modes that build a source the same way give different
 paths. After `--`: names of projects, `--modes` with the modes to run, and
 `--jobs`. `--pynixd` puts a pynixd in front of each store:

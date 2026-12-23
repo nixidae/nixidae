@@ -192,7 +192,8 @@ def render() -> dict[str, str]:
     pages["index"] = (
         "API reference\n=============\n\n"
         "Everything ``import huggorm`` exports, read from the module itself. "
-        "Each class has an async form, ``Async<Name>``, with the same methods as coroutines.\n\n"
+        "A class that can wait, such as ``Store``, has an async form, ``AsyncStore``, "
+        "with the same methods as coroutines.\n\n"
         f".. toctree::\n   :maxdepth: 1\n\n{toc}\n"
     )
     return pages

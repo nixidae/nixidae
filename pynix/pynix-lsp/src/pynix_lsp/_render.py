@@ -7,7 +7,7 @@ from pynix_lsp._dialect import Dialect
 from pynix_lsp._value import EVAL_FAILURES, LazyValue
 
 
-async def render_value(value: LazyValue, dialects: list[Dialect]) -> str:  # noqa: C901 -- tracked complexity/arg-count debt, see TODO.md
+async def render_value(value: LazyValue, dialects: list[Dialect]) -> str:  # noqa: C901 -- tracked complexity/arg-count debt, nixidae/nixidae#2027
     """Render *value* as hover Markdown, letting *dialects* supply extra sections.
 
     The first dialect whose ``extra_hover_sections`` returns non-None wins,

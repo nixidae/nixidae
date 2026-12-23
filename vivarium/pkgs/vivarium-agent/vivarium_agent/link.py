@@ -88,10 +88,10 @@ class Direction:
 
 @dataclass(frozen=True, slots=True)
 class Link:
-    """`vivarium.uplink.link` and `vivarium.interfaces.<name>.link`, field for field.
+    """``vivarium.uplink.link`` and ``vivarium.interfaces.<name>.link``, field for field.
 
-    The top-level conditions apply in both directions; `send` and
-    `receive` override them for one.
+    The top-level conditions apply in both directions; ``send`` and
+    ``receive`` override them for one.
     """
 
     delay: str | None = None
@@ -101,7 +101,7 @@ class Link:
     send: Direction = field(default_factory=Direction)
     receive: Direction = field(default_factory=Direction)
     buffer: str = "100ms"
-    """tbf's `latency`: how long a frame may wait for `rate`."""
+    """tbf's ``latency``: how long a frame may wait for ``rate``."""
     limit: int = 100000
     """The frames netem holds per direction while they wait out the delay."""
 

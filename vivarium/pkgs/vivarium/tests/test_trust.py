@@ -18,6 +18,10 @@ def _own_root(tmp_path: Path) -> tuple[Path, str]:
     return path, pem
 
 
+def test_the_lab_root_lives_under_state(private_places: Path) -> None:
+    assert trust.directory() == private_places / "state" / "ca"
+
+
 @pytest.mark.anyio
 async def test_a_run_with_no_roots_writes_nothing_at_start(tmp_path: Path) -> None:
     exported = Exports()

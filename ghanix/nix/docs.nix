@@ -7,7 +7,12 @@
 callPackage ./shared/sphinx-site.nix { inherit nixvenv; } {
   name = "ghanix";
   root = ../.;
-  # `docs/usage.md` includes the README.
-  files = [ ../README.md ];
+  # The doc comments that the reference pages render.
+  files = [
+    ../default.nix
+    ../matrix.nix
+    ../schema.nix
+    ../steps.nix
+  ];
   inherit optionsJson;
 }

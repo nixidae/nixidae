@@ -20,7 +20,8 @@ has no network, so there is nothing to pull from:
 
 from __future__ import annotations
 
-from vivarium_k8s import KUBE_DNS, KUBE_PROXY, bring_up, kubectl, until
+from kr8s.asyncio.objects import DaemonSet, Pod
+from vivarium_k8s import KUBE_DNS, KUBE_PROXY, apply_all, bring_up, cluster, logs, pod_state, raw, until
 from vivarium_runner import Machines
 
 # Nothing built it, nothing imported it, and it is not in the guest's Nix
@@ -43,20 +44,16 @@ spec:
 
 async def test(vms: Machines) -> None:
     cp = await bring_up(vms, addons=(KUBE_PROXY, KUBE_DNS))
+    api = await cluster(vms)
 
     # The node is stock. Under `images = "nix"` every one of these would
     # carry a nix-store volume, and that is the difference this test is
     # here to keep.
-    for kind, name in (
-        ("pod", "kube-apiserver-cp"),
-        ("pod", "etcd-cp"),
-        ("daemonset", "kube-proxy"),
-    ):
-        out = await kubectl(
-            cp,
-            f"get {kind} {name} --namespace kube-system --output jsonpath='{{..volumes[*].name}}'",
-        )
-        assert "nix-store" not in out, f"{kind}/{name} still has the store mounted: {out}"
+    specs = {name: raw(await Pod.get(name, "kube-system", api))["spec"] for name in ("kube-apiserver-cp", "etcd-cp")}
+    specs["kube-proxy"] = raw(await DaemonSet.get("kube-proxy", "kube-system", api))["spec"]["template"]["spec"]
+    for name, spec in specs.items():
+        volumes = [volume["name"] for volume in spec.get("volumes", [])]
+        assert volumes and "nix-store" not in volumes, f"{name} still has the store mounted: {volumes}"
     print("[test] the control plane has no store mounted into it")
 
     # And the images really came from a registry rather than from a
@@ -65,13 +62,13 @@ async def test(vms: Machines) -> None:
     assert "registry.k8s.io/kube-apiserver" in images, "no upstream apiserver image"
     print("[test] images are the upstream ones")
 
-    await kubectl(cp, f"create --filename - <<'EOF'\n{POD}\nEOF")
+    await apply_all(api, POD)
 
     async def ran() -> tuple[bool, str]:
-        out = await kubectl(cp, "get pod pulled --output jsonpath='{.status.phase}'")
-        return out.strip() == "Succeeded", out.strip() or "(no phase yet)"
+        found = raw(await Pod.get("pulled", api=api))
+        return found["status"].get("phase") == "Succeeded", pod_state(found)
 
     await until(f"the pod to pull {WORKLOAD} and run", ran, 300, cp)
-    logs = await kubectl(cp, "logs pulled")
-    assert "pulled-ok" in logs, f"the pod ran but said {logs!r}"
+    said = await logs(await Pod.get("pulled", api=api))
+    assert "pulled-ok" in said, f"the pod ran but said {said!r}"
     print(f"[test] a pod pulled {WORKLOAD} and ran it")

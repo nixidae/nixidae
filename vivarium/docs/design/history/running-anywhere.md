@@ -1,6 +1,23 @@
-1 # Running anywhere: a design, not a plan
-1
-1 **Status: draft. Nothing here is decided.** Carl and Claude write this
+# Running anywhere: a design, not a plan
+
+**This is a closed record, up to 2026-09-30.** [The runner's
+design](../runner.md) holds what is decided now. The record keeps the
+names of its time: the project was `user-mode-nixos`, its commands `uml`
+and `uml-eval`, its evaluator nanopynix, and its uplink passt. Its files and
+line numbers are of that time too. A bare `#N` is an issue of the old
+repository:
+
+| here | now |
+| --- | --- |
+| #8 | nixidae/nixidae#428 |
+| #10 | nixidae/nixidae#495 |
+| #11 | nixidae/nixidae#502 |
+| #14 | nixidae/nixidae#521 |
+| #15 | nixidae/nixidae#522 |
+| #16 | nixidae/nixidae#523 |
+| #17 | nixidae/nixidae#530 |
+
+1 **Status then: draft, nothing decided.** Carl and Claude write this
 1 together. It exists because the next four changes cement the shape of the
 1 runner, and some of them replace what is there now.
 1

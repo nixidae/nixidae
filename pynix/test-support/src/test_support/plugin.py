@@ -175,9 +175,7 @@ if not _pytest_agent_installed():
         pytest-agent out -- it auto-activates on import, and that runner is what
         CI executes. Without this fallback, every test that records a note
         errors at *collection* with "fixture 'agent_notes' not found", so it
-        fails in CI on every Nix version and both backends while passing in any
-        dev shell. That is how ``test_error_detail_survives_every_boundary``
-        failed: not on its own subject matter at all.
+        fails in CI on every Nix version while passing in any dev shell.
 
         Defined only when the real plugin is absent, so a normal run still gets
         pytest-agent's own fixture rather than this one -- a plugin fixture

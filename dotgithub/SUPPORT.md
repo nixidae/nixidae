@@ -1,14 +1,15 @@
 # Getting help
 
-Nixidae projects are maintained in spare time. There is no support contract and
-no on-call rota, but questions are welcome and get answered.
+[Dynamist](https://dynamist.se/) funds a large part of the work on the Nixidae
+projects indirectly: it pays for SOLID Kubernetes, which needs them. That is not
+a support contract, and there is no on-call rota, but questions are welcome and
+get answered.
 
 ## Where to ask
 
 **Read the docs first.** [nixidae.org](https://nixidae.org/) holds the
 documentation of every project, each under its own name: for example
-[nixidae.org/pynix](https://nixidae.org/pynix/). A project without a page there
-documents itself in its `README.md` and under `docs/` in its repository.
+[nixidae.org/pynix](https://nixidae.org/pynix/).
 
 **Then open an issue** on [nixidae/nixidae](https://github.com/nixidae/nixidae/issues),
 the one tracker for every project. Use the *Question* template, and name the

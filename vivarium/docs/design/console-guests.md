@@ -4,9 +4,10 @@ Carl and Claude write this together. Status: **milestone 1 built**
 (2026-10-21): the `routeros` test boots CHR, applies its config and
 answers through the console, sandboxed; the `sonic` test boots SONiC VS
 and answers a shell on the console, the same framework with a Linux-shell
-dialect. nixidae/nixidae#945 (RouterOS) is the first user; #657 (other
-operating systems), #948 (containerlab's NOS recipes) and #950 (agents as
-computer users, replayed) are the wider frame.
+dialect. nixidae/nixidae#945 (RouterOS) is the first user;
+nixidae/nixidae#657 (other operating systems), nixidae/nixidae#948
+(containerlab's NOS recipes) and nixidae/nixidae#950 (agents as computer
+users, replayed) are the wider frame.
 
 Two kinds of console guest share the framework. RouterOS is a **device
 CLI** (RouterOS script, no exit status, its own line editor). SONiC is a
@@ -129,15 +130,17 @@ uplink stays `ether1`.
 
 ### 3. Backend: QEMU disk boot (`Qemu._launch_disk`)
 
-Taken when the spec's `boot` holds `image`. Also #657's.
+Taken when the guest has a `vivarium.boot.root`. Also
+nixidae/nixidae#657's.
 
 - The disk is the image, through a per-run qcow2 over it, with
   `bootindex=0`. The config disk follows, as a per-run copy, read-write.
 - No `-kernel`, no virtiofs, no balloon, no subordinate-id check.
 - **The serial port is the control socket**: the end of the socketpair
   the agent would get.
-- The first NIC is the uplink (passt), so `ether1` gets the default DHCP
-  client. Segment NICs follow in `interfaces` order, as `ether2..N`.
+- The first NIC is the uplink, a segment that the run's router serves, so
+  `ether1`'s default DHCP client gets a lease. Segment NICs follow in
+  `interfaces` order, as `ether2..N`.
 
 ### 4. Control (`vivarium_runner/control.py`, anyio)
 
@@ -145,7 +148,7 @@ Taken when the spec's `boot` holds `image`. Also #657's.
 
 ```python
 class Control(Protocol):
-    async def execute(self, command: str, timeout: float, env: Mapping[str, str] | None = None) -> tuple[int, str]: ...
+    async def execute(self, command: str, timeout: float, env: Mapping[str, str] | None = None) -> CommandResult: ...
     async def aclose(self) -> None: ...
 ```
 
@@ -156,7 +159,8 @@ class Control(Protocol):
   a result. One command at a time (`anyio.Lock`), deadlines with
   `anyio.fail_after`. On a timeout it sends Ctrl-C and waits for the
   prompt; if none comes, every later command fails with that reason.
-  Its exit status is 0, or 1 with the guest's message as the last line.
+  Its exit status is 0, or 1 with the guest's message as `stderr`. It
+  takes no `env`.
   Every byte read goes to `console.raw` among the guest's artifacts.
 
 The agent-only calls (`unit_state`, `journal`, `listening`, ...) stay
@@ -209,8 +213,9 @@ The shell dialect (`vivarium_runner/shell.py` + `sonic.py`):
 - `shell.frame` is the Linux analogue, OS-independent: the command goes in
   as base64, a fresh shell decodes and runs it, and the combined output
   comes back as one base64 line between `<n>-B` and `<n>-D <status>`. One
-  typed line, under the terminal's 4 KB canonical limit; chunking a longer
-  command is not built yet (milestone 1 commands are short).
+  typed line, under the terminal's 4 KB canonical limit. A longer command
+  is refused; chunking it is not built yet (milestone 1 commands are
+  short).
 - `shell.parse` keys off the markers alone on a line, so the echo does not
   count; a non-zero status is a failure, carried in the message.
 - `sonic.py` adds only the login (`admin` / `YourPaSsWoRd`) and the Debian
@@ -233,7 +238,7 @@ The shell dialect (`vivarium_runner/shell.py` + `sonic.py`):
   chunking, and `ConsoleControl` against a fake CHR (login, failure,
   chunked command, timeout recovery, a looping login); and every frame
   of a real run's `console.raw` (`tests/fixtures/`) parsed again.
-- `routeros` (`default.nix`): CHR under QEMU, config disk, a command, a
+- `checks.routeros`: CHR under QEMU, config disk, a command, a
   failing command's message, 3000 lines of output, a 36 KB chunked
   script, an agent call refused. 20 s, 19.4 of it the boot.
 - `routeros-route`: two NixOS guests through the CHR.
@@ -241,7 +246,7 @@ The shell dialect (`vivarium_runner/shell.py` + `sonic.py`):
 - `pkgs/vivarium-runner/tests/test_sonic.py`: the shell frame and parser,
   and `ConsoleControl` against a fake Linux console (login, a command, a
   failing command's status).
-- `sonic` (`default.nix`): SONiC VS under QEMU, a shell command, a
+- `checks.sonic`: SONiC VS under QEMU, a shell command, a
   failing command, the `show version` CLI, an agent call refused. ~17 s.
 
 ## Rules for a phase on a console guest
@@ -259,10 +264,9 @@ The shell dialect (`vivarium_runner/shell.py` + `sonic.py`):
   on `ether1`, and a vivarium forward reaches it from the host. A
   `RestControl` then gives phases JSON (`GET /rest/ip/address`). The
   console stays the bootstrap and the fallback.
-- **A screen control** for #950: observe with a screenshot and OCR, act
+- **A screen control** for nixidae/nixidae#950: observe with a screenshot and OCR, act
   with keys and the pointer. The console transcript is the first
   recording format a replay reads.
-- **`Machine` on anyio** (#949). `ConsoleControl` is anyio already.
 
 ## Limits
 

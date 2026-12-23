@@ -11,7 +11,7 @@ from .engine import EngineThread, NixLog, Source, nixos_source
 from .model import Edit, parse_option_path
 
 
-def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="modiff",
         description="Edit a Nix module system configuration and see what the edit changes.",
@@ -34,6 +34,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="a path under the --expr result to evaluate first, such as config.system.build.toplevel.drvPath",
     )
     parser.add_argument("--set", action="append", default=[], metavar="OPTION=EXPR", help="an edit to start with")
+    return parser
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = build_parser()
     args = parser.parse_args(argv)
     # A directory is fine: the module system imports its `default.nix`.
     if args.nixos is not None and not args.nixos.exists():

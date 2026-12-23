@@ -1,9 +1,9 @@
-"""The `#!nix` renderer: an SLS file written in Nix.
+"""The ``#!nix`` renderer: an SLS file written in Nix.
 
 The file evaluates to the highstate data, or to a function that takes
-`{ grains, pillar, saltenv, sls, salt, ... }` and returns it. `salt`
-calls an execution function: `salt "mine.get" { tgt = "web*"; ... }`. A reactor SLS
-also gets the event's `tag` and `data`. A list of
+``{ grains, pillar, saltenv, sls, salt, ... }`` and returns it. ``salt``
+calls an execution function: ``salt "mine.get" { tgt = "web*"; ... }``. A reactor SLS
+also gets the event's ``tag`` and ``data``. A list of
 single-key sets keeps its order, because a Nix attribute set has none.
 """
 
@@ -32,7 +32,7 @@ def _ordered(data: Any) -> Any:
 
 
 def _pillar_client(saltenv: str, tmplpath: str | None) -> Any:
-    """A pillar file client, when `tmplpath` is in pillar_roots.
+    """A pillar file client, when *tmplpath* is in pillar_roots.
 
     Salt 3008 gives a pillar render its pillar client, and 3006 gives a
     renderer no client at all. Its cp functions there serve file_roots.

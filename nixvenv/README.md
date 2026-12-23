@@ -6,18 +6,23 @@ no PYTHONPATH is set. Every tool that asks Python where its packages are
 gets the same answer as the interpreter.
 
 ```nix
+{ pkgs ? import <nixpkgs> { } }:
 let
-  inherit ((import ./nixvenv { inherit pkgs; }).lib) nixvenv;
+  inherit ((import (builtins.fetchTarball "https://github.com/nixidae/nixvenv/archive/main.tar.gz") {
+    inherit pkgs;
+  }).lib) nixvenv;
 in
 nixvenv {
   python = pkgs.python3;
   packages = ps: [ ps.httpx ps.pytest ];
-  executables = { python = null; pytest = null; };
+  executables = [ "python" "pytest" ];
 }
 ```
 
-`nixvenv.nix` documents the arguments. `checks.nix` holds what a venv
-promises, measured from inside it.
+It also builds projects that have a `pyproject.toml`, with every dependency
+from nixpkgs, and turns one into a program to install.
+
+The documentation is at [nixidae.org/nixvenv](https://nixidae.org/nixvenv/).
 
 Developed in [nixidae](https://github.com/nixidae/nixidae); this repository
 is an export of its `nixvenv/` directory.

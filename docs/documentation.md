@@ -1,0 +1,87 @@
+# How the documentation is organised
+
+[nixidae.org](https://nixidae.org/) serves one site per project, under the
+project's name, and these pages under `repo/`. Each project keeps its pages in
+its own `docs/`. This page says what goes where, and how to build and check it.
+
+## What a README holds
+
+A README is the front page on GitHub and in the exported repository. It holds:
+
+1. what the project is, in one paragraph;
+2. one example that works;
+3. what a reader needs before the example works, when that is more than Nix;
+4. a link to the site, and the licence when it has a licence section.
+
+Everything else is a page of the site. Do not `{include}` a README in a page:
+a text that serves as both gets too long for the first and too thin for the
+second.
+
+## The sections of a site
+
+`docs/index.md` says in a few sentences what the project is and lists the
+pages. Its table of contents uses these captions, in this order. A project
+leaves out a section that it does not need.
+
+| caption | answers | example |
+| --- | --- | --- |
+| Start | How do I get it to do one useful thing? | `getting-started` |
+| Guides | How do I do this task? | "Send builds to another machine" |
+| Reference | What are all the options, commands or functions? | `options`, `cli`, `api` |
+| Explanation | How does it work, and why this way? | `architecture` |
+| Contributing | How do I change it? | the file map, test commands |
+
+- **A guide has one task**, and its title names the task. It starts with what
+  the reader needs, and ends with how to see that it worked.
+- **A reference comes from the code.** Options use `{nix-options}`, Nix
+  functions `{nix-functions}`, a command line `{argparse}`, and Python modules
+  `autosummary`. `nix/shared/nixidae_reference.py` shows how to call them. A hand-written list of flags goes stale with no error.
+- **A design document that is not built is a proposal**, and its caption says
+  so. When it is built, what a reader needs moves to Explanation.
+- **Records of an investigation** belong in the issue that they came from. A
+  fact that still holds goes to the page or the comment that depends on it.
+
+## Examples
+
+A reader copies the first code block of a page before reading the text.
+
+- An example is complete: a file that evaluates as it stands, or a command that
+  runs.
+- An example that an outside reader starts from fetches the project with
+  `builtins.fetchTarball`, as the getting-started pages do.
+- Put the example in a file and show it with `literalinclude`, so that a check
+  can run it. The example of a getting-started page is in
+  `docs/getting-started/`, and `checks.docExamples` (`nix/doc-examples.nix`)
+  runs it against this tree. An example that needs a cluster, a host or a guest
+  is evaluated only.
+
+## Prose
+
+- Short sentences, active voice, present tense. Use one word for one thing.
+- Write what the software does now. History belongs in the commit.
+- Name an issue in words, and give the number as `nixidae/nixidae#N`. A bare
+  `#N` links nowhere in an exported repository.
+- Docstrings are reStructuredText: see [](docstrings.md).
+
+## Build and check a site
+
+From the root of the repository:
+
+```console
+$ nix build --file . pynixd.docs.default      # one project
+$ nix build --file . docs.default             # nixidae.org
+$ python3 -m http.server --directory result   # read it at http://localhost:8000
+```
+
+Sphinx runs with `-W`, so a broken reference or a page in no table of contents
+fails the build. `docs.default` then reads every link inside the built site,
+from one project to another included, and fails on a page or an anchor that
+does not exist. The links out of the site need the network, so
+`.github/workflows/links.yml` reads them once a week. By hand:
+
+```console
+$ nix run --file . docs.default.links -- result --external
+```
+
+A new project joins the site when its `default.nix` has `docs.default`, made
+with `nix/shared/sphinx-site.nix`, and `nix/projects.nix` lists it.

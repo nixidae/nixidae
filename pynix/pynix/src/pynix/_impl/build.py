@@ -181,7 +181,7 @@ async def _evaluate_build_target(target: EvaluationTarget, state: AsyncEvalState
 
 
 async def _plan(build: BuildSession, drv_paths: Sequence[str]) -> BuildPlan:
-    """:func:`plan_build` on huggorm's stores."""
+    """What a build of *drv_paths* would build and download."""
     missing = await build.build_store.query_missing(
         [await build.build_store.parse_derived_path(f"{drv_path}^*") for drv_path in drv_paths]
     )

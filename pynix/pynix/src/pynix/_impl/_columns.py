@@ -35,12 +35,9 @@ ranking fixes the order, so the only freedom is where to break. A break taken
 as late as possible can never lead to more lines than a break taken earlier,
 so filling each line and moving on is the fewest lines there are.
 
-**There is no cap on how many cells a line holds, and there used to be one.**
-:data:`MAX_COLUMNS` was 6, because past that the eye had to travel further down a
-column than the paging it saved. That argument belongs to a grid, which a
-reader scans downwards. Nothing lines up in a flow, so nothing is scanned
-downwards, and a cap would only put back the empty right-hand margin that this
-module now exists to remove.
+**There is no cap on how many cells a line holds.** A cap belongs to a grid,
+which a reader scans downwards. Nothing lines up in a flow, so nothing is
+scanned downwards, and a cap would only leave an empty right-hand margin.
 
 **Every measurement is a display width and never a length in characters.**
 The tag of a row is an emoji, which is one character and two columns. A

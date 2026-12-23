@@ -7,8 +7,8 @@ parent before the fork.
 
 A fresh state costs about 0.15 ms more than a reused one, so the state
 itself is not worth keeping. Its cache of evaluated files is. Measured
-over a file that holds `import <nixpkgs> { }`, a render that reads
-`hello.drvPath` from it took 205 ms fresh and 9 ms warm.
+over a file that holds ``import <nixpkgs> { }``, a render that reads
+``hello.drvPath`` from it took 205 ms fresh and 9 ms warm.
 """
 
 import json
@@ -34,8 +34,8 @@ class Evaluator:
         self.state = EvalState(self.store)
 
     def mount(self, client: Any, saltenv: str) -> str:
-        """Show `saltenv`'s fileserver tree to the evaluator, through
-        `client`. Returns the tree's path in the evaluator."""
+        """Show *saltenv*'s fileserver tree to the evaluator, through
+        *client*. Returns the tree's path in the evaluator."""
         from havsorm.tree import SaltTree, mount_point
 
         root = self.state.mount(SaltTree(client, saltenv), path=mount_point(saltenv))
@@ -43,7 +43,7 @@ class Evaluator:
         return path
 
     def salt(self, functions: Any) -> Any:
-        """Salt's execution functions as the Nix function `salt`."""
+        """Salt's execution functions as the Nix function ``salt``."""
         return _salt_primop(self.state, lambda: functions)
 
     def before(self) -> None:
@@ -113,7 +113,7 @@ class Warm(Evaluator):
         return [p for p in self.state.cached_files() if not p.startswith(_VIRTUAL)]
 
     def _check(self, paths: Iterable[str]) -> None:
-        """Forget the whole cache if any of `paths` changed."""
+        """Forget the whole cache if any of *paths* changed."""
         if any(p not in self._stamps or self._stamp(p) != self._stamps[p] for p in paths):
             for p in self._cached():
                 self.state.forget_file(p)
@@ -135,7 +135,7 @@ _local = threading.local()
 
 
 def warm(store: str) -> Warm:
-    """This thread's warm evaluator for `store`.
+    """This thread's warm evaluator for *store*.
 
     One per thread, because a state answers to the thread that made it.
     Never one a fork inherited: the parent's collector threads do not
@@ -150,9 +150,9 @@ def warm(store: str) -> Warm:
 
 
 def _salt_primop(state: Any, functions: Callable[[], Any]) -> Any:
-    """`salt "mine.get" { tgt = "web*"; fun = "lab_ip"; }`: a Salt
+    """``salt "mine.get" { tgt = "web*"; fun = "lab_ip"; }``: a Salt
     execution function, called during evaluation, as Jinja's
-    `salt['mine.get'](...)` is. A list is positional arguments, a set is
+    ``salt['mine.get'](...)`` is. A list is positional arguments, a set is
     keyword arguments. The answer crosses as JSON."""
     from_json = state.eval_expr("builtins.fromJSON")
 
@@ -181,13 +181,13 @@ def evaluate(
     keep: bool = False,
     functions: Any = None,
 ) -> Any:
-    """The value `load` gives, applied to `args` when it is a function.
+    """The value *load* gives, applied to *args* when it is a function.
 
-    A function must name its arguments, as `{ grains, ... }:` does. A Nix
-    error, and a function that names none, raise `error` with `what` in
-    the message. With `keep`, this thread's warm evaluator does it. With
-    `functions`, Salt's execution functions, the function may also take
-    `salt`.
+    A function must name its arguments, as ``{ grains, ... }:`` does. A Nix
+    error, and a function that names none, raise *error* with *what* in
+    the message. With *keep*, this thread's warm evaluator does it. With
+    *functions*, Salt's execution functions, the function may also take
+    ``salt``.
     """
     import huggorm_bindings
     from huggorm_bindings.errors import NixError

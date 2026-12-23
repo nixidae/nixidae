@@ -1,4 +1,6 @@
 extend = "nix/shared/ruff-strict.toml"
+# Copies of nixidae's `nix/shared/`, for other projects' rules too.
+extend-exclude = ["nix/shared"]
 
 [lint]
 # Rules that pynix's strict config selects and the shared one does not.

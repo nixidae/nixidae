@@ -171,8 +171,7 @@ class KeyedBuildResult:
     def times_built(self) -> U64:
         """How many times the builder ran for this target.
 
-        More than one when the build was repeated - ``--repeat`` or a
-        check build - and 0 when nothing ran at all."""
+        0 when nothing ran."""
 
     @reads("startTime")
     def start_time(self) -> I64:

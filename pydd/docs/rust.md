@@ -37,7 +37,7 @@ granularity, and pydd batches nothing.
 | library | `serde-1.0.229` | `lib/libserde-<metadata>.rlib`, `link.json` |
 | proc-macro | `serde_derive-1.0.229` | `lib/libserde_derive-<metadata>.so` |
 | build script, compile | `serde-1.0.229-build-script` | `bin/build-script-build` |
-| build script, run | `serde-1.0.229-build-script-run` | `out/` (`OUT_DIR`), `flags.json` |
+| build script, run | `serde-1.0.229-build-script-run` | `target/release/build/serde/out/` (`OUT_DIR`), `flags.json` |
 | binary | `serde-app` | `bin/serde-app` |
 
 One more node joins the binaries of the roots, under the project's name.
@@ -103,7 +103,6 @@ embeds a web build at compile time, as rust-embed does, reads a directory
 that the repository does not hold. `files.dist = "${frontend}/dist";`
 copies it to `dist` under `root`. The lock and the manifests are still
 read from `project`, so evaluation does not wait on that build.
-kubecove-server embeds the output of `pydd.node.npm` this way.
 
 **A git dependency needs its hash**, as `importCargoLock` takes it:
 `outputHashes."itoa-1.0.15" = "sha256-...";`, or
@@ -119,7 +118,6 @@ runs fixup, without the steps that rewrite a file in place. So
 `overrideAttrs` with `wrapGAppsHook3` in `nativeBuildInputs`, and
 glib-networking and gsettings-desktop-schemas in `buildInputs`, wraps each
 binary as a nixpkgs build does. `wrapProgram` in `postFixup` works too.
-croshome's kubecove (Tauri, webkit2gtk) does both.
 
 ## Tests
 
@@ -224,7 +222,7 @@ Each project of `tests/rust` gives one binary and one root in four modes:
 | `cli` | master, `builder-rpc-v0` | `nix derivation add` |
 | `huggorm` | master, `builder-rpc-v0` | huggorm |
 | `drv` | master, `builder-rpc-v0` | `pydd-drv` |
-| `recursive` | 2.35, recursive-nix | `nix derivation add`, root to `$out` |
+| `recursive` | 2.35, recursive-nix | `nix derivation add`, root to `$out`; `lib.recursive` uses `pydd-drv` |
 
 **`out` cannot build a Cargo project.** In `out`, the host makes every
 node, and the planner writes only its root. Only cargo, in a build, knows

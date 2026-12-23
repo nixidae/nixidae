@@ -51,15 +51,10 @@ let
   krunExit = setKrunExit.codes;
   # Runs while /host/nix is still mounted: the unit starts after the mount,
   # so it stops before it.
-  krunExitOnStop = pkgs.writeShellScript "vivarium-krun-exit-stop" ''
-    code=${toString krunExit.poweroff}
-    while read -r _ unit _; do
-      if [ "$unit" = reboot.target ]; then
-        code=${toString krunExit.reboot}
-      fi
-    done < <(${config.systemd.package}/bin/systemctl list-jobs --no-legend --plain)
-    exec ${lib.getExe setKrunExit} /host/nix "$code"
-  '';
+  krunExitOnStop = pkgs.writers.writePython3Bin "vivarium-krun-exit-on-stop" {
+    libraries = [ config.system.build.vivariumAgentPackage ];
+    flakeIgnore = [ "E501" ];
+  } ./scripts/krun-exit-on-stop.py;
 in
 lib.mkMerge [
   {
@@ -155,7 +150,13 @@ lib.mkMerge [
           Type = "oneshot";
           RemainAfterExit = true;
           ExecStart = "${lib.getExe setKrunExit} /host/nix ${toString krunExit.crash}";
-          ExecStop = krunExitOnStop;
+          ExecStop = lib.escapeShellArgs [
+            (lib.getExe krunExitOnStop)
+            (lib.getExe setKrunExit)
+            "/host/nix"
+            krunExit.poweroff
+            krunExit.reboot
+          ];
         };
       };
 
@@ -460,22 +461,13 @@ lib.mkMerge [
         serviceConfig = {
           Type = "oneshot";
           RemainAfterExit = true;
+          ExecStart = lib.escapeShellArgs [
+            (lib.getExe (
+              pkgs.writers.writePython3Bin "vivarium-load-kvm" { flakeIgnore = [ "E501" ]; } ./scripts/load-kvm.py
+            ))
+            (lib.getExe' pkgs.kmod "modprobe")
+          ];
         };
-        path = [
-          pkgs.gnugrep
-          pkgs.kmod
-        ];
-        script = ''
-          if grep -qw vmx /proc/cpuinfo; then
-            modprobe kvm_intel
-          elif grep -qw svm /proc/cpuinfo; then
-            modprobe kvm_amd
-          else
-            echo "the guest CPU has neither vmx nor svm: enable nesting on the host," \
-              "/sys/module/kvm_{intel,amd}/parameters/nested" >&2
-            exit 1
-          fi
-        '';
       };
 
       # Named here rather than worked out in Python, so a path the runner

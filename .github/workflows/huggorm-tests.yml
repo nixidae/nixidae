@@ -81,7 +81,8 @@ jobs:
     - uses: cachix/cachix-action@master
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
-        name: lillecarl
+        extraPullNames: lillecarl
+        name: nixidae
         useDaemon: false
     - name: Lint, typecheck, clang -Werror
       run: nix build --file . checks.lint-types --no-link --print-build-logs
@@ -145,7 +146,8 @@ jobs:
     - uses: cachix/cachix-action@master
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
-        name: lillecarl
+        extraPullNames: lillecarl
+        name: nixidae
         useDaemon: false
     - name: Build the lane's suite
       run: nix build --file . "freeThreadedLanes.\"$LANE\".suite" --no-link --print-build-logs
@@ -196,7 +198,8 @@ jobs:
     - uses: cachix/cachix-action@master
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
-        name: lillecarl
+        extraPullNames: lillecarl
+        name: nixidae
         useDaemon: false
     - name: Build the lane's suite
       run: nix build --file . "lanes.\"$LANE\".suite" --no-link --print-build-logs

@@ -20,9 +20,9 @@ about **policy**: who pays whom, and who may send traffic through whom.
 | 64496 - 64511 | for documentation: the providers in this lab |
 | 64512 - 65534 | private, like `192.168.0.0/16` for addresses: your company here |
 
-The addresses in this lab are for documentation too: `192.0.2.0/24`,
-`198.51.100.0/24`, `203.0.113.0/24` and `198.18.0.0/15` are never
-routed on the real internet.
+The addresses in this lab are reserved too, and never routed on the real
+internet: `192.0.2.0/24`, `198.51.100.0/24` and `203.0.113.0/24` are for
+documentation, and `198.18.0.0/15` is for benchmark tests of routers.
 
 ## Sessions
 

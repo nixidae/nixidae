@@ -184,7 +184,7 @@ async def nixpkgs_path(repo_root: Path) -> str:
 
 
 @pytest.fixture(scope="module")
-async def pynix_store_scenario(  # noqa: PLR0913 -- tracked complexity/arg-count debt, see TODO.md
+async def pynix_store_scenario(  # noqa: PLR0913 -- tracked complexity/arg-count debt, nixidae/nixidae#2027
     request: pytest.FixtureRequest,
     repo_root: Path,
     nixpkgs_path: str,

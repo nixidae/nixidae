@@ -16,7 +16,7 @@ and PEP 440 to do that (`pyproject.nix/lib/pep508.nix`, `lib/pep440.nix`).
 This module calls the reference implementation instead, so a disagreement with
 uv is a defect of `packaging` and not of this lab.
 
-**uv reads the same file, and `crates/uv-resolver/src/lock/mod.rs` is the
+**uv reads the same file, and `crates/uv-lock/src/lock/mod.rs` is the
 authority for the format.** `PackageIdForDependency::unwire` of that file says
 what identifies one entry, and `Installable::to_resolution` of
 `lock/installable.rs` says how uv walks the edges. This module follows both,
@@ -713,8 +713,8 @@ def build_requirements(
     **`uv.lock` records no build system**, so nothing here can come from the
     `[build-system]` table alone. The lock file does hold the edges of any
     package that it lists, so a backend that a dependency group pins resolves
-    the same way every other package does. `projects/README.md` gives the
-    `uv add --group` command that puts one there.
+    the same way every other package does. `tests/projects/README.md` says
+    what the group `build` of a project is for.
     """
     wanted = {canonicalize_name(requirement.name) for requirement in requirements}
     if not wanted:

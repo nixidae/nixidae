@@ -9,7 +9,8 @@ host, several times, so that the balancer picks each control plane.
 from __future__ import annotations
 
 import anyio
-from vivarium_k8s import CONTROL_PLANE, bring_up, get_json, kubectl, nodes, until
+from kr8s.asyncio.objects import Pod
+from vivarium_k8s import CONTROL_PLANE, bring_up, cluster, kubectl, listed, nodes, raw, until
 from vivarium_runner import Machine, Machines
 
 MANIFEST = "/etc/kubernetes/manifests/kube-apiserver.yaml"
@@ -28,8 +29,8 @@ async def test(vms: Machines) -> None:
     control_planes = sorted(name for name, node in nodes(vms).items() if node["role"] == CONTROL_PLANE)
     others = [vms[name] for name in control_planes if name != cp.name]
 
-    members = await get_json(cp, "get pods --namespace kube-system --selector component=etcd")
-    hosts = sorted(pod["spec"]["nodeName"] for pod in members["items"])
+    members = await listed(Pod, await cluster(vms), namespace="kube-system", label_selector="component=etcd")
+    hosts = sorted(raw(pod)["spec"]["nodeName"] for pod in members)
     if hosts != control_planes:
         raise RuntimeError(f"etcd runs on {hosts}, not on each control plane")
     print(f"[k8s-ha] etcd on {hosts}", flush=True)
@@ -44,6 +45,8 @@ async def test(vms: Machines) -> None:
     await until(f"{cp.name}'s API server to stop", stopped, WAIT, cp)
     print(f"[k8s-ha] {cp.name}'s API server is stopped", flush=True)
 
+    # The guest's own kubectl: its way to the endpoint, and a connection for
+    # each request, so that the balancer picks each time.
     asker = others[0]
     for ask in range(ASKS):
         await kubectl(asker, "get nodes")

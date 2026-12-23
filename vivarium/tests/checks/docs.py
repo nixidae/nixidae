@@ -7,7 +7,7 @@ Four claims, read from the source tree:
 - Every `vivarium.lib.NAME` named anywhere is a name `lib` exports.
 - Every name `lib` exports has a `/** */` doc comment where it is
   defined, the form nixdoc reads.
-- The howto's exit status table has each status of `vivarium.exits.Exit`
+- The exit status table of `docs/run-output.md` has each status of `vivarium.exits.Exit`
   and no other, and a short listing anywhere names them all.
 - Every node of a Graphviz graph under `docs/` that names a `file` names
   one that exists, and its `symbol` (`name`, or `Class.method`) is
@@ -185,12 +185,12 @@ def main() -> None:
             problems.append(f"{source.name}:{number + 1}: lib.{name} has no /** */ doc comment")
     print(f"read {len(names)} lib names")
 
-    rows = exit_rows((root / "docs" / "howto.md").read_text())
+    rows = exit_rows((root / "docs" / "run-output.md").read_text())
     statuses = [status.value for status in Exit]
     if rows is None:
-        problems.append(f"docs/howto.md: no exit status table ({EXIT_TABLE})")
+        problems.append(f"docs/run-output.md: no exit status table ({EXIT_TABLE})")
     elif rows != statuses:
-        problems.append(f"docs/howto.md: the exit status table has {rows}, vivarium.exits.Exit has {statuses}")
+        problems.append(f"docs/run-output.md: the exit status table has {rows}, vivarium.exits.Exit has {statuses}")
     for page in pages:
         for number, line in enumerate(page.read_text().splitlines(), 1):
             if LISTING in line and describe() not in line:

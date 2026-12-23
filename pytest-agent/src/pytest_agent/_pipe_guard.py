@@ -173,8 +173,7 @@ def find_banned_pipe_reader(fd: int = 1) -> str | None:
     returns None rather than guessing.
 
     Only the *immediate* reader is inspected. `pytest | cat | grep x` is
-    therefore not caught -- see TODO.md, where that gap is recorded rather
-    than left to be discovered again.
+    therefore not caught -- see docs/pipe-guard.md.
     """
     try:
         fd_stat = os.fstat(fd)

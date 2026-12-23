@@ -856,8 +856,10 @@ let
         cd "''${1:-.}"
         ${frontDoor}
         echo "--- lint ---"
-        ruff check --no-cache packages examples
-        ruff format --no-cache --check packages examples
+        ruff check --no-cache packages docs/getting-started docs/evaluate docs/check_architecture.py
+        ruff format --no-cache --check packages docs/getting-started docs/evaluate docs/check_architecture.py
+        echo "--- docs/architecture.md names only what exists ---"
+        python3 docs/check_architecture.py
         # `mypy.ini` names every tree, so an editor and this read one
         # configuration. The two setup scripts are both module `setup`,
         # and the emitted package lives in the store, so each is its
@@ -904,6 +906,7 @@ let
         zuban mypy --python-executable "${ourPython}/lib/venv/bin/python3" packages/huggorm-generated/setup.py
         zuban mypy --python-executable "${ourPython}/lib/venv/bin/python3" \
           packages/huggorm-bindings/_backend/huggorm_bindings_backend.py
+        zuban mypy --python-executable "${ourPython}/lib/venv/bin/python3" docs/check_architecture.py
         echo "--- typecheck: the emitted package ---"
         zuban mypy --python-executable "${ourPython}/lib/venv/bin/python3" \
           "${huggorm-generated}/lib/python3.14/site-packages/huggorm_generated"

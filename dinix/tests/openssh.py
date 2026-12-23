@@ -6,7 +6,7 @@ from running dinit on a workstation.  This runs the real thing: a
 nix2container image whose entrypoint is `containerWrapper`, under podman, in a
 guest that is not this machine.
 
-Eight claims, in the order they can fail:
+Nine claims, in the order they can fail:
 
     init      dinix-init makes the directories a service needs, on mounts
               that arrive 1777

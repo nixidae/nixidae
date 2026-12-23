@@ -12,6 +12,7 @@ import time
 from pathlib import Path
 
 import anyio
+import psutil
 import pytest
 from vivarium_agent import agent
 
@@ -22,13 +23,19 @@ def host_path(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(agent, "GUEST_PATH", os.environ["PATH"])
 
 
-def running(pid: int) -> bool:
-    """Whether *pid* runs: a zombie waits only for a parent that reaps it."""
-    try:
-        stat = Path(f"/proc/{pid}/stat").read_text()
-    except FileNotFoundError:
-        return False
-    return stat.rpartition(")")[2].split()[0] not in ("Z", "X")
+def ends(pid: int, within: float = 5) -> bool:
+    """Whether *pid* stops running *within* seconds. SIGKILL is sent, not
+    done, when `killpg` returns. A zombie ran to its end: it waits only for
+    a parent that reaps it."""
+    deadline = time.monotonic() + within
+    while time.monotonic() < deadline:
+        try:
+            if psutil.Process(pid).status() in (psutil.STATUS_ZOMBIE, psutil.STATUS_DEAD):
+                return True
+        except psutil.NoSuchProcess:
+            return True
+        time.sleep(0.01)
+    return False
 
 
 def test_a_command_returns_its_status_and_output() -> None:
@@ -81,7 +88,7 @@ def test_a_timeout_kills_the_child_in_the_background() -> None:
     assert time.monotonic() - started < agent.KILL_WAIT
     message, _, pid = str(raised.value).partition("\n")
     assert message == "ran past its 0.5s timeout; its process group got SIGKILL"
-    assert not running(int(pid))
+    assert ends(int(pid))
 
 
 def test_a_process_that_left_the_group_bounds_the_read(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

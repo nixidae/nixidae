@@ -24,6 +24,7 @@
 {
   config,
   lib,
+  pkgs,
   ...
 }:
 let
@@ -92,15 +93,14 @@ in
       serviceConfig = {
         Type = "oneshot";
         RemainAfterExit = true;
+        ExecStart = "${
+          lib.getExe (
+            pkgs.writers.writePython3Bin "vivarium-host-store" {
+              flakeIgnore = [ "E501" ];
+            } ./scripts/host-store.py
+          )
+        } /host/nix/var/nix/db/db.sqlite";
       };
-      script = ''
-        if [ ! -e /host/nix/var/nix/db/db.sqlite ]; then
-          echo "no /host/nix/var/nix/db/db.sqlite, so the host's store cannot" >&2
-          echo "be the lower layer -- vivarium.hostStore needs a guest that" >&2
-          echo "runs outside a Nix build sandbox" >&2
-          exit 1
-        fi
-      '';
     };
   };
 }

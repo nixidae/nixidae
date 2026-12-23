@@ -82,8 +82,6 @@ lib.fileset.toSource {
       ../.gitignore
       ../LICENSE
       ../README.md
-      ../REASONIX.md
-      ../TODO.md
       ../default.nix
       ../flake.lock
       ../flake.nix

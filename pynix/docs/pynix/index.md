@@ -1,45 +1,14 @@
-# pynix
+# Name a target
 
-`pynix` is a command-line tool for Nix built on top of `huggorm` — store
-inspection and garbage collection, derivation/flake evaluation, and build
-orchestration, all through huggorm instead of shelling out to `nix`.
-
-```{toctree}
-:maxdepth: 2
-:caption: Contents
-
-configuration
-develop
-reference
-```
-
-## Quick start
+Most commands work on one target: an attribute of a file, or an output of a flake.
 
 ```console
-$ pynix eval --expr '1 + 1'
-2
-
-$ pynix eval --flake .#hello --attr version
-
+$ pynix build --file ./default.nix --attr hello
 $ pynix build --flake .#hello
-
-$ pynix develop --flake .#hello
-
-$ pynix develop --flake .#hello -- make -j4
-
-$ pynix flake show .
-
-$ pynix store info
-
-$ pynix store gc print-roots
+$ pynix eval --expr '1 + 1'
 ```
 
-Every command accepts `--help` for its full option list, or see the
-{doc}`generated command reference <reference>` for every subcommand, its
-arguments, and defaults. To set a default once instead of on each
-invocation, see {doc}`configuration`.
-
-## Naming a target
+## `--file`
 
 `--file` takes a path, a `<name>` lookup path, a URL, or a flake reference,
 and the reference may end with `#` and an attribute path:
@@ -65,6 +34,8 @@ the lookup path.
 list` prints every entry with the layer that holds it, and `add`, `remove` and
 `pin` write the registry of the user. The four agree with `nix registry`.
 
+## `--flake`
+
 `--flake` resolves its `#` fragment the way the `nix` CLI resolves one. The
 fragment is not one attribute path: each command holds a list of prefixes,
 and the first path that resolves is the answer. `pynix build --flake
@@ -81,6 +52,8 @@ Three rules follow:
   `devShells.<system>.default`.
 - **A leading `.` turns every prefix off.** `--flake '.#.hello'` reads the
   output named `hello` at the top level, which a prefix would otherwise hide.
+
+## `--attr`
 
 `--attr` is different, and it stays different: it is one exact attribute
 path, applied to whatever the target resolved to.

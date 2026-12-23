@@ -42,9 +42,10 @@ pydd reads the first of `package-lock.json`, `pnpm-lock.yaml`, `bun.lock` and
 | npm, version 2 or 3 | nothing; the only one that `lib.out` reads |
 | pnpm 10 and 11, bun | nothing; the install scripts that the project allows run |
 | pnpm 9, Yarn 1 | `installScripts`, with each package whose install script must run |
-| Yarn 2 and later | `yarn-integrity.json`, written by a tool of pydd |
+| Yarn 4 | `yarn-integrity.json`, written by a tool of pydd |
 
-Yarn 2 and later hash their own archive of a package, which Nix cannot check.
+Yarn 4 hashes its own archive of a package, which Nix cannot check. pydd does
+not read the locks of Yarn 2 and 3.
 Run this after each change of `yarn.lock`, and commit the file:
 
 ```console

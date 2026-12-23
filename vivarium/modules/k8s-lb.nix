@@ -25,7 +25,6 @@ let
       serviceaccount = cfg.credentials;
       inherit (cfg) pool loadBalancerClass;
       inherit (vrf) table;
-      ip = "${pkgs.iproute2}/bin/ip";
     }
   );
 in

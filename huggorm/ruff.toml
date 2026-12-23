@@ -23,14 +23,6 @@ target-version = "py314"
 # three and is silenced all three times measures nothing.
 
 [lint.per-file-ignores]
-# The demos print a narrative and are read top to bottom; an import
-# next to the section it belongs to is clearer than one at the top.
-# Position-independent globs: these run from the repo root by hand and
-# from the package root in the build, so an anchored path matches in
-# only one of the two.
-"**/*_demo.py" = ["E402"]
-"**/run_remote.py" = ["E402"]
-
 # A DECLARATION is not a program, and a linter that assumes it is
 # reports the three things that make it one. One glob rather than a
 # line per file: a rule you must remember to extend is a rule that

@@ -56,16 +56,15 @@ The approval email is on file with the organisation owner.
 The same non-affiliation applies to the NixOS side: Nixidae is not affiliated
 with, endorsed by, or sponsored by the NixOS Foundation.
 
-The disclaimer currently appears in the footer of
-[`profile/README.md`](../profile/README.md), which is the org landing page and
-the most visible place the mark is used, and in the footer of the repository
-[`README.md`](../README.md). Anywhere else the mark goes — a docs site, a
-conference slide, a favicon on a project page — needs it too.
+The disclaimer appears in the footer of
+[`profile/README.md`](../profile/README.md), of the repository
+[`README.md`](../README.md) and of [nixidae.org](https://nixidae.org/). Anywhere
+else the mark goes, such as a docs site or a conference slide, needs it too.
 
 ### Licence of this file
 
 Because the NixOS geometry is CC BY-SA, treat `nixidae.svg` as CC BY-SA 4.0
-rather than under the repository's MIT licence: reuse it, but keep the
+rather than under the repository's Apache-2.0 licence: reuse it, but keep the
 attribution and share modifications alike. Note that the CC licence covers the
 *copyright* in the artwork only — it grants nothing in respect of the PSF's
 trademarks, which is what the permission above is for.

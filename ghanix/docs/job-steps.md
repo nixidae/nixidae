@@ -1,0 +1,71 @@
+# Give a job its first steps
+
+Most jobs start with the same steps: check out, make room on the disk, install
+Nix, connect a cache. A job asks for them by name:
+
+```nix
+jobs.test = {
+  runs-on = "ubuntu-latest";
+  ghanix = {
+    checkout.enable = true;
+    nix.install = {
+      enable = true;
+      settings.trusted-users = [ "root" "runner" ];
+    };
+    nix.cachix = {
+      enable = true;
+      name = "my-cache";
+    };
+    userNamespaces.enable = true;   # the Nix sandbox, and passt
+    openKvm.enable = true;          # x64 runners only
+    limits.enable = true;           # nofile, memlock and nproc for guests
+  };
+  steps = [ { run = "nix build --file . thing"; } ];
+};
+```
+
+These steps come before the steps that the job writes for itself, in a fixed
+order: checkout, disk space, Nix, remote builder, cachix, user namespaces, KVM,
+limits. `freeDiskSpace` is on by default. Set `freeDiskSpace.enable = false` in
+a job that needs no room.
+
+[Workflow options](options.md) describes each option, under `jobs.<name>.ghanix`.
+
+## Put a step in another place
+
+The same steps are functions in `lib.steps`. Call one where the job needs it:
+
+```nix
+jobs.test.steps = [
+  (ghalib.steps.checkout { fetchDepth = 0; })
+  { run = "./prepare.sh"; }
+  (ghalib.steps.installNix { })
+];
+```
+
+[Steps](steps.md) lists the functions and their arguments. It also has the
+steps that no job option gives, such as artifacts and GitHub Pages.
+
+## Time limits
+
+Each function of `lib.steps` gives its step a `timeout-minutes`, well above the
+measured time. The limit stops a step that hangs. Each function takes another
+value as `timeoutMinutes`. `lib.withTimeout` puts a limit on a step of your own:
+
+```nix
+(ghalib.withTimeout 20 { run = "nix build --file . thing"; })
+```
+
+## What the schema checks
+
+A workflow accepts only the keys that the schema declares. Another key is an
+evaluation error. A job and a step accept every key, so a new key of GitHub's
+works at once. A typing error in one therefore passes:
+
+```nix
+jobs.a.steps = [ { run = "true"; tiemout-minutes = 5; } ];
+# renders "tiemout-minutes": 5, and GitHub ignores it
+```
+
+ghanix removes the `ghanix` attribute from each job when it renders. GitHub
+refuses a workflow that has a job key it does not know.

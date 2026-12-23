@@ -192,11 +192,13 @@ rec {
       "havsorm"
       "huggorm"
       "kappy"
+      "modiff"
       "nixkube"
       "nixvenv"
       "pydd"
       "pynix"
       "pynixd"
+      "pytest-agent"
       "vivarium"
     ];
   };
@@ -216,12 +218,14 @@ rec {
           havsorm
           huggorm
           kappy
+          modiff
           nixkube
           nixvenv
           pydd
           pynix
           pynix-review
           pynixd
+          pytest-agent
           vivarium
           ;
       };
@@ -271,6 +275,10 @@ rec {
     callFlake = pkgs.callPackage ./nix/examples/call-flake.nix {
       inherit sources pkgs callFlake;
     };
+
+    # That the example of every getting-started page evaluates, and runs where
+    # it needs no cluster and no guest.
+    docExamples = pkgs.callPackage ./nix/doc-examples.nix { inherit sources; };
 
     licenses = pkgs.callPackage ./nix/licenses.nix { inherit sources; };
 

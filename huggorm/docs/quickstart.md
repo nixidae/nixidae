@@ -1,6 +1,6 @@
-# Quickstart
+# Use a store
 
-Nix, from Python. One import.
+A store holds packages, and knows how they depend on each other.
 
     import huggorm
 
@@ -10,7 +10,7 @@ Nix, from Python. One import.
 daemon. `"dummy://?read-only=false"` is in-memory and needs nothing on
 disk; without `read-only=false` it refuses `add_to_store`.
 `"/tmp/mystore"` is a chroot store, which needs no daemon and no
-`/nix/var` - it is what this repo's own tests run against.
+`/nix/var`. Many of huggorm's own tests use one.
 
 ## A store path is a name, not a location
 
@@ -42,7 +42,7 @@ Going the other way, from a file to the object that holds it:
     info.sigs()                # [Signature, ...] - who vouched for it
 
 `None` is a real answer in two places: a path that was ADDED has no
-deriver, and one that was BUILT has no content address.
+deriver, and the output of an ordinary build has no content address.
 
 Nothing here is a string you take apart. A hash is an algorithm and a
 digest; a content address is a method and a hash; a signature is a key
@@ -52,10 +52,10 @@ separate act:
     h = info.nar_hash()
     h.algorithm()              # 'sha256'
     h.digest()                 # 32 raw bytes
-    str(h)                     # 'sha256:1abc...' - what nix prints
+    str(h)                     # 'sha256:1abc...' - as nix-store --query --hash prints it
     h.base16(), h.sri()        # the other two spellings
 
-    ca = info.ca()             # None when the path was BUILT
+    ca = info.ca()             # None for the output of an ordinary build
     ca.method()                # 'nar', 'flat', 'text' or 'git'
     ca.hash().algorithm()      # 'sha256' - a field, not a prefix
     str(ca)                    # 'fixed:r:sha256:...'
@@ -69,8 +69,11 @@ narinfo. It refuses a digest of the wrong length.
 A derivation whose output is content-addressed does not know its own
 output path until it has been built, so the store keeps a mapping.
 
-    key = DrvOutput(Hash('sha256', drv_hash_bytes), 'out')
+    key = huggorm.DrvOutput(drv_path, "out")   # drv_path is a StorePath
     store.query_realisation(key)   # a Realisation, or None
+
+Nix 2.34 names the derivation by its hash and not by its path. There,
+`DrvOutput` takes a `Hash`.
 
 None means two things and nothing here separates them: the store never
 realised that output, or `ca-derivations` is off - in which case every
@@ -92,96 +95,6 @@ them:
     closure = set(store.compute_fs_closure([a, b]))
     assert a in closure
 
-## Async
-
-The same calls, awaited, with the blocking part moved onto a thread so
-your event loop keeps running.
-
-    import anyio
-    import huggorm
-
-    async def main():
-        store = huggorm.AsyncStore("auto")
-        path = await store.add_to_store("hello", b"hello\n")
-        print(await store.print_store_path(path))
-        await store.aclose()
-
-    anyio.run(main)
-
-`aclose()` shuts the runner's thread down. Every async object has one.
-
-Four blocking calls run at once by default. If your application wants
-more, say so before the first call:
-
-    huggorm.set_pool_size(16)
-
-## Remote
-
-The same protocol, in another process on this machine. The server
-listens on a Unix socket, and only its own uid may connect.
-
-    server:  await huggorm.serve("/run/user/1000/huggorm.sock")
-
-    client:  async with huggorm.connect("/run/user/1000/huggorm.sock") as client:
-                 store = await client.acquire(huggorm.AsyncStore, "auto")
-                 path = await store.add_to_store("hello", b"hello\n")
-
-`acquire` takes the class and returns that type. `store` is an
-`AsyncStore`, the class the in-process API gives, and its calls go to
-the server. So code written against `AsyncStore` runs either way:
-
-    async def total_size(store: huggorm.AsyncStore, path) -> int:
-        info = await store.query_path_info(path)
-        return info.nar_size()
-
-Values come back as real local objects - a `PathInfo` is a copy of
-what the store said, not a handle - so reading its fields costs no
-round trip. A `Store` is a proxy: it is a connection, and identity
-matters.
-
-If the server sweeps your connection for being silent, the next call
-raises `huggorm.ConnectionExpired` rather than failing later as an
-unknown handle. Recovery is a fresh `connect()` and re-acquiring what
-you held.
-
-## Workers
-
-A worker is a server for one session. huggorm starts it, connects,
-and stops it when the block ends:
-
-    async with huggorm.worker() as session:
-        state = await session.eval(await session.store())
-
-`huggorm.ServerOptions` sets the worker up: Nix settings, nix.conf,
-an overlay store in a user namespace, the sweep TTL. `via` selects
-how the worker starts:
-
-    options = huggorm.ServerOptions(settings={"cores": "4"}, load_config=True)
-    async with huggorm.worker(options, via=huggorm.Multiprocessing()) as session:
-        ...
-
-- `Stdio()` is the default. It starts a new interpreter on a pipe
-  pair, in about 0.2 s, and needs no setup.
-- `Multiprocessing()` forks a forkserver that has the server imported
-  already, in about 26 ms. Use it when the program starts workers
-  often. It is not free: call `huggorm.start_forkserver()` early,
-  before the program starts threads. Otherwise the first worker pays
-  the full start.
-- `UnixSocket()` starts a server on a socket. A client can reconnect
-  to it.
-- `huggorm.ssh.Ssh("host")` starts the worker on another host. It
-  needs the `ssh` extra and the same huggorm build on that host.
-
-`ServerOptions(overlay=huggorm.TEMPORARY)` gives the worker overlay
-layers of its own, in the temporary directory of this host. With an
-overlay, `session.store()` opens the overlay store. The layers go when
-the worker ends, also when a process is killed. If no process removes
-them, the next temporary worker does.
-
-`huggorm.attach(path)` connects to a server that something else
-started. `huggorm.spawn` and `huggorm.ssh` hold the lower layer, for
-a caller that manages the process or the connection itself.
-
 ## Errors
 
     try:
@@ -194,9 +107,3 @@ their class across the wire. `InvalidPath` means the store does not
 have that path; `BadStorePath` means the string is not a store path at
 all. The colour libstore writes into a message is kept as a separate
 field rather than printed at you.
-
-## Where to look next
-
-`README.md` is contributor-facing: how the four layers are built, what
-the build refuses, and how to add a binding. The
-[issues](https://github.com/nixidae/huggorm/issues) hold one design decision each.

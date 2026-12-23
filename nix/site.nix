@@ -9,6 +9,9 @@
   myst-parser,
   furo,
   jinja2,
+  httpx,
+  selectolax,
+  writeShellApplication,
   nixvenv,
   librsvg,
   makeFontsConf,
@@ -26,11 +29,20 @@ let
       myst-parser
       furo
       jinja2
+      httpx
+      selectolax
     ];
     executables = [
       "sphinx-build"
       "python"
     ];
+  };
+
+  # Reads every link of a built site. `docs.default` runs it over its own
+  # output, and .github/workflows/links.yml runs `docs.links` on the links out.
+  links = writeShellApplication {
+    name = "site-links";
+    text = ''exec ${lib.getExe' pythonEnv "python"} ${./site-links.py} "$@"'';
   };
 in
 stdenvNoCC.mkDerivation {
@@ -45,6 +57,7 @@ stdenvNoCC.mkDerivation {
       ./shared/nixidae_sphinx.py
       ./shared/nixidae_options.py
       ./shared/nixidae_api.py
+      ./shared/nixidae_reference.py
       ./shared/sphinx-static
       ./shared/sphinx-templates
       ./landing
@@ -86,4 +99,13 @@ stdenvNoCC.mkDerivation {
     )}
     runHook postInstall
   '';
+
+  doInstallCheck = true;
+  installCheckPhase = ''
+    runHook preInstallCheck
+    ${lib.getExe links} "$out"
+    runHook postInstallCheck
+  '';
+
+  passthru = { inherit links; };
 }

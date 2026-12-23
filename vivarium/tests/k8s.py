@@ -21,12 +21,20 @@ claim with no class named, bound to a node's own directory.
 
 from __future__ import annotations
 
+from kr8s.asyncio import Api
+from kr8s.asyncio.objects import Node, PersistentVolumeClaim, Pod
 from vivarium_k8s import (
     READY_TIMEOUT,
+    apply_all,
     bring_up,
-    kubectl,
+    cluster,
+    listed,
+    logs,
+    pod_state,
+    raw,
+    run_in,
     until,
-    wait_for_pods,
+    wait_for_pod,
 )
 from vivarium_runner import Machine, Machines
 
@@ -141,14 +149,14 @@ spec:
 """
 
 
-async def check_storage(cp: Machine, image: str) -> None:
+async def check_storage(api: Api, cp: Machine, image: str) -> None:
     """A PersistentVolumeClaim that binds, and keeps what a pod wrote."""
     token = "kept-across-pods"
 
     async def ran(pod: str) -> None:
         async def check() -> tuple[bool, str]:
-            out = await kubectl(cp, f"get pod {pod} --output jsonpath='{{.status.phase}}'")
-            return out.strip() == "Succeeded", out.strip() or "(no phase yet)"
+            found = raw(await Pod.get(pod, api=api))
+            return found["status"].get("phase") == "Succeeded", pod_state(found)
 
         await until(f"the pod {pod}", check, READY_TIMEOUT, cp)
 
@@ -156,21 +164,17 @@ async def check_storage(cp: Machine, image: str) -> None:
         ("writer", f"echo {token} > /scratch/kept"),
         ("reader", "cat /scratch/kept"),
     ):
-        manifest = STORAGE.format(pod=pod, image=image, command=command)
-        await cp.succeed(
-            f"cat <<'EOF' | kubectl apply --filename -\n{manifest}\nEOF",
-            timeout=180,
-        )
+        await apply_all(api, STORAGE.format(pod=pod, image=image, command=command))
         await ran(pod)
 
-    bound = await kubectl(cp, "get pvc scratch --output jsonpath='{.status.phase}'")
-    assert bound.strip() == "Bound", f"the claim is {bound.strip()!r}"
-    logs = await kubectl(cp, "logs reader")
-    assert token in logs, f"the second pod read {logs!r}"
+    bound = raw(await PersistentVolumeClaim.get("scratch", api=api))["status"].get("phase")
+    assert bound == "Bound", f"the claim is {bound!r}"
+    said = await logs(await Pod.get("reader", api=api))
+    assert token in said, f"the second pod read {said!r}"
     print("[k8s] a claim bound, and a second pod read what the first wrote", flush=True)
 
 
-async def check_cluster_networking(cp: Machine, vms: Machines, image: str) -> None:
+async def check_cluster_networking(api: Api, cp: Machine, vms: Machines, image: str) -> None:
     """A pod on one worker, reached through a Service from the other.
 
     Deliberately the long way round: name resolution through CoreDNS, a
@@ -189,20 +193,14 @@ async def check_cluster_networking(cp: Machine, vms: Machines, image: str) -> No
     # nodeName rather than a nodeSelector: the point is to put the two
     # pods on different nodes, and asking the scheduler to do it leaves
     # the test dependent on how it feels about a two-worker cluster.
-    await cp.succeed(
-        f"cat <<'EOF' | kubectl apply --filename -\n{manifest}\nEOF",
-        timeout=180,
-    )
+    await apply_all(api, manifest)
 
-    for pod in ("web", "probe"):
-        await wait_for_pods(cp, f"--field-selector metadata.name={pod}", namespace="default")
+    await wait_for_pod(api, cp, "web")
+    probe = await wait_for_pod(api, cp, "probe")
 
     async def check() -> tuple[bool, str]:
-        done = await cp.execute(
-            "kubectl exec probe -- wget -T 10 -qO- http://web.default.svc.cluster.local/ 2>&1",
-            timeout=120,
-        )
-        return done.returncode == 0 and greeting in done.stdout, done.stdout
+        ok, said = await run_in(probe, "wget", "-T", "10", "-qO-", "http://web.default.svc.cluster.local/")
+        return ok and greeting in said, said
 
     body = await until("the Service to answer", check, READY_TIMEOUT, cp)
     print(
@@ -219,8 +217,11 @@ async def test(vms: Machines) -> None:
     )
 
     cp = await bring_up(vms)
+    api = await cluster(vms)
 
-    await check_cluster_networking(cp, vms, image)
-    await check_storage(cp, image)
+    await check_cluster_networking(api, cp, vms, image)
+    await check_storage(api, cp, image)
 
-    print("[k8s] " + await kubectl(cp, "get nodes --output wide"), flush=True)
+    for node in await listed(Node, api):
+        info = raw(node)["status"]["nodeInfo"]
+        print(f"[k8s] {node.name}: {info['kubeletVersion']}, {info['containerRuntimeVersion']}", flush=True)

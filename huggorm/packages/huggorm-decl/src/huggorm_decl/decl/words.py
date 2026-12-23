@@ -73,11 +73,10 @@ class ContentAddressMethod(StrEnum):
     GIT = "git"
     """Git's own tree hashing.
 
-    NOT behind an experimental feature at this entry point, which is
-    worth stating because it looks like it should be.
-    ``ContentAddressMethod::parse`` reaches ``parseFileIngestionMethod``,
-    which takes ``git`` with no check. ``parsePrefix`` is the one that
-    requires ``Xp::GitHashing``, and nothing here calls it."""
+    Parsing the word needs no experimental feature:
+    ``ContentAddressMethod::parse`` takes ``git`` with no check. Adding a
+    path with it needs ``git-hashing``, and says so when the feature is
+    off."""
 
     TEXT = "text"
     """Flat hashing, with references recorded. What ``builtins.toFile``

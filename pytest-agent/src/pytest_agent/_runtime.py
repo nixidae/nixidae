@@ -152,7 +152,7 @@ class AgentRuntime:
     mode to configure.
     """
 
-    def __init__(  # noqa: PLR0913 -- tracked complexity/arg-count debt, see TODO.md
+    def __init__(  # noqa: PLR0913 -- one argument per option
         self,
         config: pytest.Config,
         *,

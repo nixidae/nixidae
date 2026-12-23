@@ -1,1 +1,0 @@
-../../../pytest-agent/SKILL.md

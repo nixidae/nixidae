@@ -23,6 +23,10 @@ import ../.. {
           (lib.modules.importApply ../../services/redis.nix { inherit (pkgs) redis; })
         ];
         redis.port = 6379;
+        # The published port reaches the container's own address, not its
+        # loopback, and redis with no password refuses other hosts.
+        redis.bind = "0.0.0.0";
+        redis.extraConfig = "protected-mode no";
         dinit.service.dinix.critical = true;
       };
     })

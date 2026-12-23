@@ -46,6 +46,9 @@ Note the two different `README.md` files. The one you are reading documents
 *this* repository; `profile/README.md` is the public face of the organisation.
 Editing the wrong one is the usual mistake.
 
+The issue templates set an issue type, not a label: GitHub drops a label that
+nixidae/nixidae does not have, and its labels name the project.
+
 ## Editing the profile
 
 `profile/README.md` is plain GitHub-flavoured Markdown, with two constraints
@@ -64,10 +67,11 @@ there is no build step.
 
 ## Adding a project
 
-When a new project joins nixidae/nixidae (`nix/members.nix` there), add it to
-the project table in `profile/README.md` and, if it changes the picture, to the
-diagram below it.
-Keep the description to what the thing actually does — the table is the first
+The project tables in `profile/README.md` come from `nix/projects.nix` in
+nixidae/nixidae. Edit that file, then run
+`nix run --file . shared-config-update` there. When a new project changes the
+picture, edit the diagram below the tables by hand.
+Keep the description to what the thing actually does — the tables are the first
 and often only thing a visitor reads.
 
 ## Licence

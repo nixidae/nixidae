@@ -68,10 +68,8 @@ async def get_core_schema(tofu_version: str) -> Mapping[str, CoreBlockSchema] | 
 
     Cached in-memory, keyed by the exact version string -- ``tools/tofu-core-
     schema``'s ``CoreModuleSchemaForVersion`` call is cheap and deterministic
-    (no network, no project-specific state), so there's no need to round a
-    version down to some coarser bucket the way ``_closest_version`` used to;
-    every distinct version a caller ever asks for gets its own real answer,
-    computed once per server lifetime.
+    (no network, no project-specific state), so every distinct version a
+    caller asks for gets its own answer, computed once per server lifetime.
     """
     cached = _MEM_CACHE.get(tofu_version)
     if cached is not None:

@@ -1,4 +1,4 @@
-# One evaluation, as the README promises: `pkgs`, `lib`, `eval`, `options`,
+# One evaluation: `pkgs`, `lib`, `eval`, `options`,
 # `config`.
 #
 # {option}`mode` says which environment this configuration is for, and it is an

@@ -1,72 +1,47 @@
 # Getting started
 
-kappy is a Python library. `lib.overlay` adds it to a pyproject package set,
-and `lib.projectRoot` tells the set where kappy declares its dependencies.
+kappy is a Python library. It needs Python 3.13 or later and a kubeconfig.
 
-## Build an environment
+## Install it
 
-Put this in `env.nix`. pynix's set resolves kr8s to the version that
-kappy tests against:
+kappy uses kr8s methods that the release on PyPI does not have yet, so name the
+fork of kr8s in the same command:
 
-```nix
-{ pkgs ? import <nixpkgs> { } }:
-let
-  fetch = repo: builtins.fetchTarball "https://github.com/nixidae/${repo}/archive/main.tar.gz";
-  pynix = import (fetch "pynix") { inherit pkgs; };
-  kappy = (import (fetch "kappy") { inherit pkgs; }).lib;
-  pythonSet = pynix.lib.pythonSetWith {
-    projectRoots = [ kappy.projectRoot ];
-    inherit (kappy) overlay;
-  };
-in
-pythonSet.mkVirtualEnv "kappy-env" { kappy = [ ]; }
+```console
+$ pip install \
+    "kappy @ git+https://github.com/nixidae/kappy#subdirectory=kappy" \
+    "kr8s @ git+https://github.com/nixidae/kr8s@octopus-good"
 ```
 
-Add your own project to `projectRoots` and to the overlay, and kappy
-resolves in the same set as your dependencies.
+With Nix, build an environment. `lib.overlay` adds kappy to a pyproject.nix
+package set, and `lib.projectRoot` tells the set where kappy declares its
+dependencies. Put this in `env.nix`:
 
-## Apply a generation
+```{literalinclude} getting-started/env.nix
+:language: nix
+```
+
+pynix's set resolves kr8s to the fork. Add your own project to `projectRoots`
+and to the overlay, and kappy resolves in the same set as your dependencies.
+`nix build --file env.nix` puts the interpreter in `result/bin/python`.
+
+## Apply a set of objects
 
 kappy has no labels and no field manager of its own. You name them in each
 call. Put this in `apply.py`:
 
-```python
-import anyio
-import kr8s.asyncio
-from kappy.apply import apply_and_prune
-
-OBJECTS = [
-    {
-        "apiVersion": "v1",
-        "kind": "ConfigMap",
-        "metadata": {"name": "hello", "namespace": "default"},
-        "data": {"greeting": "hello"},
-    }
-]
-
-
-async def main() -> None:
-    await apply_and_prune(
-        OBJECTS,
-        api=await kr8s.asyncio.api(),
-        environment="dev",
-        environment_label="example.com/environment",
-        unit_label="example.com/unit",
-        field_manager="example",
-    )
-
-
-anyio.run(main)
+```{literalinclude} getting-started/apply.py
+:language: python
 ```
 
 ```console
-$ nix build --file env.nix
-$ ./result/bin/python apply.py
+$ python apply.py
 ```
 
 The call applies the ConfigMap to the cluster that your kubeconfig selects,
-and labels it `example.com/environment=dev`. A later call with the same
-environment deletes each labelled object that it does not apply.
+and labels it `example.com/environment=dev`.
 
-`kappy.testing.FakeApi` stands in for the cluster in a test:
-`api=FakeApi().as_api()`.
+Now rename the ConfigMap in the file and run it again. kappy applies the new
+one and deletes the old one, because the old one has the label and is not in the
+set. [](how-an-apply-works.md) says what a prune can delete and what it never
+deletes.

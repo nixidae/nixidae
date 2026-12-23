@@ -26,8 +26,7 @@ replaced ``--attr=hel`` with ``hello`` and lost the option.
 
 :data:`argparse.SUPPRESS` is what says the caller named an option. An option that
 nobody named is absent from the namespace, so :attr:`explicit_options` is a set
-membership test rather than a sentinel. clypi needed :data:`UNSET` because it has no
-equivalent, and that sentinel is gone with it.
+membership test rather than a sentinel.
 
 This module is a library, and it came out of :mod:`pynix`. Issue #222 moved it:
 :mod:`easykubenix` had copied the same 359 lines to get a second Nix CLI, and the

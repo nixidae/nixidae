@@ -6,11 +6,6 @@
 # no project plumbing. That is why it is a repository rather than a
 # directory, and it is the property to keep.
 #
-# Grown inside pynix, which is still its first consumer. The header here
-# used to say the split "would let this directory be lifted into its own
-# project unchanged". It was, and it was: these three files moved without an
-# edit to any of them.
-#
 # Usage:
 #   ghalib = (import sources.ghanix { inherit lib; }).lib;
 #   ghalib.evalWorkflow {
@@ -21,9 +16,7 @@
 #
 # `evalWorkflow` returns an attrset, not text. Writing the file is still the
 # caller's job, because the callers disagree about the gate and about the
-# formatter: pynix compares in pytest and rewrites, nixkube runs yamlfmt
-# because treefmt owns the committed file. They do not disagree about the
-# writer, so `toYamlScript` is here and the two halves around it are not.
+# formatter. They agree about the writer, so `toYamlScript` is here.
 #
 # YAML is a superset of JSON, so `builtins.toJSON` into a `.yml` file also
 # works and needs no builder at all. It is unreadable in a diff.
@@ -46,10 +39,24 @@ let
     // steps
     // import ./matrix.nix { inherit lib; }
     // {
-      # A path, and not a store path: ghanix takes `lib` and nothing else, and
-      # keeping that true is what lets a repository use it while pinning its own
-      # nixpkgs. A caller interpolates it into a builder, which is where it
-      # becomes a store path.
+      /**
+        Path of a Python script that takes a JSON file and prints YAML. It needs
+        PyYAML.
+
+        A string of more than one line becomes a literal block, the key `on` is
+        quoted, and no line is wrapped. It is a path and not a derivation,
+        because ghanix has no nixpkgs to build one with.
+
+        # Example
+
+        ```nix
+        pkgs.runCommand "ci.yml" {
+          nativeBuildInputs = [ (pkgs.python3.withPackages (ps: [ ps.pyyaml ])) ];
+          value = builtins.toJSON workflow;
+          passAsFile = [ "value" ];
+        } ''python3 ${lib.toYamlScript} "$valuePath" > $out''
+        ```
+      */
       toYamlScript = ./to_yaml.py;
     };
 in

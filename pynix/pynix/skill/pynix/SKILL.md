@@ -43,7 +43,7 @@ Differences that bite:
 - `build` writes no `result` link unless `--out-link`. Its stdout is
   `{"outputs": {"out": "/nix/store/..."}, ...}`; `--print-out-paths` prints nix's lines instead.
 - `eval` prints indented JSON; `--json` prints nix's compact line; `--raw` prints the string.
-- `build --dry-run` belongs to `--update-fod`; alone it builds nothing and prints nothing.
+- `build --dry-run` prints `willBuild`, `willSubstitute`, `downloadSize` and `narSize` as JSON.
 - Store selection is `--store URI`, plus `--eval-store` on build and develop.
 
 ## Output
@@ -76,10 +76,11 @@ EOF
 ## pynix-only
 
 - `build --nom`: nix-output-monitor style progress on stderr.
-- `build --update-fod [--dry-run]`: rewrites stale fixed-output hash literals.
-- `build --namespaced [--overlay-dir D] [--copy-back] [--sandbox-path P]`: a
-  build in a private user namespace over an overlay of the host store. The host
-  store is unchanged unless `--copy-back`. Linux only.
+- `build --update-fod [--dry-run]`: rewrites stale fixed-output hash literals
+  and `lib.fakeHash`.
+- `build --namespaced [--overlay-dir D] [--no-copy-back] [--sandbox-path P]`: a
+  build in a private user namespace over an overlay of the host store. The
+  outputs go into the host store on success, unless `--no-copy-back`. Linux only.
 - `build --copy URI`: copy the output closure to another store after the build.
 - `search` with no query and a terminal opens a TUI; pass a query or `--no-tui`.
 - `task [NAME [ARGS...]]`: runs attribute NAME of the nearest `tasks.nix`

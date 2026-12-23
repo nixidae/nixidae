@@ -73,8 +73,8 @@ class Verbosity(IntEnum):
 class ActivityType(IntEnum):
     """What an activity is, as a ``start`` record carries it.
 
-    Upstream's ``actLast`` is a second name for the last value, so it
-    is not a member here."""
+    ``actLast``, from Nix 2.36 on, is a second name for the last value,
+    so it is not a member here."""
 
     UNKNOWN = 0
     COPY_PATH = 100
@@ -123,8 +123,8 @@ class ActivityType(IntEnum):
 class ResultType(IntEnum):
     """What a ``result`` record reports inside an activity.
 
-    Upstream's ``resLast`` is a second name for the last value, so it is
-    not a member here."""
+    ``resLast``, from Nix 2.36 on, is a second name for the last value,
+    so it is not a member here."""
 
     FILE_LINKED = 100
     BUILD_LOG_LINE = 101

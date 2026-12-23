@@ -550,7 +550,7 @@ class TestAnEdgeNamesOneEntry:
     """An edge that omits a field which no entry can supply is refused.
 
     **These five documents are the unit tests of uv itself**, from
-    `crates/uv-resolver/src/lock/mod.rs`. uv writes the version and the source
+    `crates/uv-lock/src/lock/mod.rs`. uv writes the version and the source
     of an edge only when the name is ambiguous, so an edge that omits either
     one of them for an ambiguous name names no single entry.
     `PackageIdForDependency::unwire` refuses to read such a file, and this

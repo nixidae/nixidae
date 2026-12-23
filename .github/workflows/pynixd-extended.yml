@@ -17,8 +17,8 @@ jobs:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
           experimental-features = nix-command flakes read-only-local-store ca-derivations dynamic-derivations recursive-nix
-          substituters = https://cache.nixos.org?priority=1 https://nixkube.cachix.org?priority=2 https://lillecarl.cachix.org?priority=3
-          trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= nixkube.cachix.org-1:H8UE0jlI9pxHexK/NhDmEoLDarJXp1WTymQrsajlh7M= lillecarl.cachix.org-1:NN/LLMg7mbyvZCu32Qlo8LpSHqNw7Rr3VBCEYQvRpT0=
+          substituters = https://cache.nixos.org?priority=1 https://nixkube.cachix.org?priority=2 https://nixidae.cachix.org?priority=3 https://lillecarl.cachix.org?priority=4
+          trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= nixkube.cachix.org-1:H8UE0jlI9pxHexK/NhDmEoLDarJXp1WTymQrsajlh7M= nixidae.cachix.org-1:uCaVnitr9gF6HEQsBCFO7nAFaTpKMq9kiIFFvmh1tuA= lillecarl.cachix.org-1:NN/LLMg7mbyvZCu32Qlo8LpSHqNw7Rr3VBCEYQvRpT0=
           trusted-users = root runner
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
@@ -81,8 +81,8 @@ jobs:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
           experimental-features = nix-command flakes read-only-local-store ca-derivations dynamic-derivations recursive-nix
-          substituters = https://cache.nixos.org?priority=1 https://nixkube.cachix.org?priority=2 https://lillecarl.cachix.org?priority=3
-          trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= nixkube.cachix.org-1:H8UE0jlI9pxHexK/NhDmEoLDarJXp1WTymQrsajlh7M= lillecarl.cachix.org-1:NN/LLMg7mbyvZCu32Qlo8LpSHqNw7Rr3VBCEYQvRpT0=
+          substituters = https://cache.nixos.org?priority=1 https://nixkube.cachix.org?priority=2 https://nixidae.cachix.org?priority=3 https://lillecarl.cachix.org?priority=4
+          trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= nixkube.cachix.org-1:H8UE0jlI9pxHexK/NhDmEoLDarJXp1WTymQrsajlh7M= nixidae.cachix.org-1:uCaVnitr9gF6HEQsBCFO7nAFaTpKMq9kiIFFvmh1tuA= lillecarl.cachix.org-1:NN/LLMg7mbyvZCu32Qlo8LpSHqNw7Rr3VBCEYQvRpT0=
           trusted-users = root runner
         install_url: https://releases.nixos.org/nix/nix-${{ matrix.nix }}/install
     - env:
@@ -120,6 +120,8 @@ jobs:
       run: nix develop --impure --file . internal.laneShells.git --command pytest tests/client -m extended
     - name: Extended client tests on determinate
       run: nix develop --impure --file . internal.laneShells.determinate --command pytest tests/client -m extended
+    - name: Extended functional tests
+      run: nix develop --impure --file shell.nix --command pytest tests/functional -m extended
     strategy:
       matrix:
         nix: ${{ fromJson(needs.cases.outputs.cases)['nix'] }}
@@ -143,8 +145,8 @@ jobs:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
           experimental-features = nix-command flakes read-only-local-store ca-derivations dynamic-derivations recursive-nix
-          substituters = https://cache.nixos.org?priority=1 https://nixkube.cachix.org?priority=2 https://lillecarl.cachix.org?priority=3
-          trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= nixkube.cachix.org-1:H8UE0jlI9pxHexK/NhDmEoLDarJXp1WTymQrsajlh7M= lillecarl.cachix.org-1:NN/LLMg7mbyvZCu32Qlo8LpSHqNw7Rr3VBCEYQvRpT0=
+          substituters = https://cache.nixos.org?priority=1 https://nixkube.cachix.org?priority=2 https://nixidae.cachix.org?priority=3 https://lillecarl.cachix.org?priority=4
+          trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= nixkube.cachix.org-1:H8UE0jlI9pxHexK/NhDmEoLDarJXp1WTymQrsajlh7M= nixidae.cachix.org-1:uCaVnitr9gF6HEQsBCFO7nAFaTpKMq9kiIFFvmh1tuA= lillecarl.cachix.org-1:NN/LLMg7mbyvZCu32Qlo8LpSHqNw7Rr3VBCEYQvRpT0=
           trusted-users = root runner
         install_url: https://releases.nixos.org/nix/nix-${{ matrix.nix }}/install
     - env:

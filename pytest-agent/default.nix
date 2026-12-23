@@ -34,13 +34,32 @@ let
     }) { };
   };
 
-  pythonSet = ps.mkPythonSet {
-    inherit python overlay;
-    nixpkgsRoots = ps.nixpkgsRootsFor {
-      inherit python;
-      projectRoots = [ projectRoot ];
+  setWith =
+    extraRoots:
+    ps.mkPythonSet {
+      inherit python overlay;
+      nixpkgsRoots =
+        extraRoots
+        ++ ps.nixpkgsRootsFor {
+          inherit python;
+          projectRoots = [ projectRoot ];
+        };
     };
-  };
+  pythonSet = setWith [ ];
+
+  docsEnv =
+    (setWith [
+      python.pkgs.sphinx
+      python.pkgs.myst-parser
+      python.pkgs.furo
+    ]).mkVirtualEnv
+      "pytest-agent-docs-env"
+      {
+        pytest-agent = [ ];
+        sphinx = [ ];
+        myst-parser = [ ];
+        furo = [ ];
+      };
 
   # An installed `pytest-agent` and its `test` extra. The suite asks
   # `plugin_registered_via_entry_points()` whether to pass `-p
@@ -64,7 +83,7 @@ in
   nixosModules = { };
   easykubenixModules = { };
   checks = pkgs.callPackages ./nix/checks.nix { inherit testEnv; };
-  docs = { };
+  docs.default = pkgs.python3Packages.callPackage ./nix/docs.nix { inherit docsEnv; };
   shell = pkgs.mkShell {
     packages = [
       testEnv

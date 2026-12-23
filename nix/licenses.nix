@@ -1,6 +1,7 @@
-# That every source is Apache-2.0. Its LICENSE is the Apache text, and an
-# SPDX header in a file of its own names Apache-2.0. A file that keeps
-# another project's terms is in `others`, with the reason.
+# That every source is Apache-2.0. Its LICENSE is the Apache text, a licence
+# section in its README names Apache-2.0, and so does an SPDX header in a file
+# of its own. A file that keeps another project's terms is in `others`, with
+# the reason.
 {
   lib,
   runCommand,
@@ -25,6 +26,11 @@ runCommand "nixidae-licenses" { } ''
       fail=1
     fi
     cd ${sources.${name}}
+    named=$(awk '/^## Licen[cs]e/ { found = 1; next } found && NF { print; exit }' README.md)
+    case "$named" in
+      "" | *Apache-2.0*) ;;
+      *) echo "${name}/README.md names the licence: $named" >&2; fail=1 ;;
+    esac
     while IFS=: read -r file id; do
       id=$(echo "$id" | sed -E 's/.*SPDX-License-Identifier:[[:space:]]*//; s/[[:space:]]*(\*\/)?$//')
       case "${name}/''${file#./}=$id" in

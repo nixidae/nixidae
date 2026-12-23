@@ -11,7 +11,7 @@ So an object may carry a probe: a request to server-dry-run, and what the
 answer must show once the object acts. The apply holds every object ordered
 after the probed one until the answer shows it.
 
-A probe also catches a policy that never acts. Under `failurePolicy: Ignore`
+A probe also catches a policy that never acts. Under ``failurePolicy: Ignore``
 a CEL error lets every request through unchanged, and the probe names that
 instead of the pods quietly missing the policy.
 """
@@ -32,13 +32,13 @@ if TYPE_CHECKING:
 PROBE_ANNOTATION: Final = "kappy.dev/probe"
 """How to see that this object is in effect, as a JSON object.
 
-`{"object": <manifest>, "matches": <partial object>}` for a mutating
-policy, or `{"object": <manifest>, "denied": "<substring>"}` for a
-validating policy or a webhook. easykubenix renders it from `ekn.probe`.
+``{"object": <manifest>, "matches": <partial object>}`` for a mutating
+policy, or ``{"object": <manifest>, "denied": "<substring>"}`` for a
+validating policy or a webhook. easykubenix renders it from ``ekn.probe``.
 
 **The probe goes on the last object of a set.** A policy acts only once its
 binding exists, and the binding sorts after the policy
-(`ekn.resourcePriority`). A probe on the policy holds its own binding back,
+(``ekn.resourcePriority``). A probe on the policy holds its own binding back,
 so it can never pass.
 
 The probe object must be one the cluster would admit apart from the policy:
@@ -53,7 +53,7 @@ DEFAULT_READY_SECONDS = 600.0
 A policy loads in seconds. A webhook acts only once its backing Deployment
 serves, and on a fresh cluster that waits for image pulls: minutes. A bound
 that is too short turns a slow first apply into a false failure, so this is
-on the scale of `converge.DEFAULT_WAIT_SECONDS`.
+on the scale of :data:`~kappy.converge.DEFAULT_WAIT_SECONDS`.
 """
 
 INITIAL_PROBE_INTERVAL = 0.5
@@ -64,7 +64,7 @@ class DryRun(Protocol):
     """Server-dry-run a probe's request: the object the API server would store.
 
     Raises what the API server refused with, as an apply does. Raises
-    `UnusableProbeError` when no answer could show the probed object at work.
+    :exc:`UnusableProbeError` when no answer could show the probed object at work.
     """
 
     def __call__(self, request: Manifest, /) -> Awaitable[Manifest]: ...
@@ -98,10 +98,10 @@ def _compact(value: JsonValue) -> str:
 
 @dataclass(frozen=True, slots=True)
 class Matches:
-    """Admitted, and the stored object contains `partial`: a mutation acted.
+    """Admitted, and the stored object contains ``partial``: a mutation acted.
 
-    Containment is `project(response, partial) == partial`: every key
-    `partial` names, recursively; lists item by item and of equal length.
+    Containment is ``project(response, partial) == partial``: every key
+    ``partial`` names, recursively; lists item by item and of equal length.
     """
 
     partial: JsonValue
@@ -118,7 +118,7 @@ class Matches:
 
 @dataclass(frozen=True, slots=True)
 class Denied:
-    """Refused, with `substring` in the message: a validation acted.
+    """Refused, with ``substring`` in the message: a validation acted.
 
     Pick a substring only the probed object says, such as its name. A Pod
     Security or schema refusal also refuses, and a generic word matches it.
@@ -147,7 +147,7 @@ class Probe:
     expect: Expectation
 
     def describe(self) -> str:
-        """`Kind/namespace/name` of the request, for a message."""
+        """``Kind/namespace/name`` of the request, for a message."""
         metadata = self.request.get("metadata")
         meta = metadata if isinstance(metadata, dict) else {}
         parts = [str(self.request.get("kind", "?")), meta.get("namespace"), meta.get("name", "?")]
@@ -155,9 +155,9 @@ class Probe:
 
 
 def probe_of(spec: Manifest) -> Probe | None:
-    """The probe *spec* carries in `PROBE_ANNOTATION`; None when it has none.
+    """The probe *spec* carries in :data:`PROBE_ANNOTATION`; None when it has none.
 
-    Raises `ValueError` naming the problem when the annotation is malformed.
+    Raises ``ValueError`` naming the problem when the annotation is malformed.
     """
     metadata = spec.get("metadata")
     annotations = metadata.get("annotations") if isinstance(metadata, dict) else None
@@ -195,8 +195,8 @@ def probe_of(spec: Manifest) -> Probe | None:
 async def check(probe: Probe, dry_run: DryRun) -> str | None:
     """Dry-run *probe* once: None when the object acts, else why not yet.
 
-    Lets `UnusableProbeError` through. Every other failure is an answer to
-    judge: a refusal is what `Denied` waits for, and for `Matches` an API
+    Lets :exc:`UnusableProbeError` through. Every other failure is an answer to
+    judge: a refusal is what :class:`Denied` waits for, and for :class:`Matches` an API
     server that is not ready yet is "not yet". The caller's deadline bounds
     both.
     """

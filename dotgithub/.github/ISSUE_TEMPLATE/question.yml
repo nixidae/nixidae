@@ -1,6 +1,5 @@
 name: Question
 description: Ask how something works, or how to do something
-labels: ["question"]
 body:
   - type: markdown
     attributes:
@@ -11,6 +10,29 @@ body:
         Worth checking first: the project's documentation, and whether
         [SUPPORT.md](https://github.com/nixidae/.github/blob/main/SUPPORT.md)
         already points you somewhere.
+
+  - type: dropdown
+    id: project
+    attributes:
+      label: Project
+      options:
+        - dinix
+        - easykubenix
+        - ghanix
+        - havsorm
+        - huggorm
+        - kappy
+        - modiff
+        - nixkube
+        - nixvenv
+        - pydd
+        - pynix
+        - pynixd
+        - pytest-agent
+        - vivarium
+        - "Another part, or not sure"
+    validations:
+      required: true
 
   - type: textarea
     id: question

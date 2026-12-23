@@ -3,11 +3,8 @@
 #   nix build --file ./dev.nix docs.optionsCommonMark  # the option reference
 #   nix build --file ./dev.nix docs.site               # the Sphinx site
 #
-# This is the solid-kubernetes pattern: `nixosOptionsDoc` walks an `options`
-# tree and writes CommonMark, and `./site.nix` assembles the pages Sphinx
-# builds. dinix has no library of its own -- `default.nix` returns nixpkgs'
-# `lib` -- so the module options are the whole surface, and no `nixdoc` step
-# is needed.
+# dinix has no library of its own -- `default.nix` returns nixpkgs' `lib` --
+# so the module options are the whole surface.
 #
 # The evaluation has `options` and no `config`, so a default that reads
 # `config` would throw when the doc writer serialises it. Every default is
@@ -23,6 +20,8 @@ let
   inherit (pkgs) lib;
 
   dinix = import ./.. { inherit pkgs modules; };
+  inherit ((import sources.nixvenv { inherit pkgs; }).lib) nixvenv;
+  optionsJson = import ../nix/shared/options-json.nix { inherit pkgs sources; };
 
   repoRoot = toString ./..;
 
@@ -89,20 +88,40 @@ in
 {
   inherit (doc) optionsCommonMark optionsJSON;
 
-  # The Sphinx site, which the nixidae site serves under `dinix/`. See ./site.nix.
-  site = pkgs.callPackage ./site.nix {
-    # dinix takes no `sources`, so the expression imports it the way this file does.
-    optionsJson = import ../nix/shared/options-json.nix { inherit pkgs sources; } {
-      source = "dinix";
-      options = ''
-        builtins.removeAttrs (import sources.dinix {
-          pkgs = import sources.nixpkgs { inherit system; };
-          modules = [ (sources.dinix + "/demo.nix") ];
-        }).eval.options [ "_module" ]'';
+  # The Sphinx site, which the nixidae site serves under `dinix/`.
+  site = pkgs.python3Packages.callPackage ../nix/shared/sphinx-site.nix { inherit nixvenv; } {
+    name = "dinix";
+    root = ../.;
+    # Both also serve a reader of the repository, where they are now.
+    pages = {
+      "porting.md" = ../PORTING.md;
+      "examples.md" = ../examples/README.md;
     };
-    readme = ../README.md;
-    porting = ../PORTING.md;
-    examplesReadme = ../examples/README.md;
+    # dinix takes no `sources`, so the expressions import it the way this file does.
+    optionsJson = {
+      default = optionsJson {
+        source = "dinix";
+        options = ''
+          builtins.removeAttrs (import sources.dinix {
+            pkgs = import sources.nixpkgs { inherit system; };
+            modules = [ (sources.dinix + "/demo.nix") ];
+          }).eval.options [ "_module" ]'';
+      };
+      services = optionsJson {
+        source = "dinix";
+        options = ''
+          lib.foldl' (a: b: a // b) { } (
+            lib.attrValues (
+              import (sources.dinix + "/docs/service-options.nix") {
+                pkgs = import sources.nixpkgs {
+                  inherit system;
+                  config.allowUnfree = true;
+                };
+              }
+            )
+          )'';
+      };
+    };
   };
 
   # The number that says whether this approach holds for dinix: an option whose

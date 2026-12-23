@@ -7,12 +7,17 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "nix" / "shared"
 
 from sphinx_shared import (
     author as author,
+    autodoc_default_options as autodoc_default_options,
+    autodoc_member_order as autodoc_member_order,
     exclude_patterns as shared_exclude_patterns,
     extensions as shared_extensions,
     html_theme as html_theme,
     intersphinx_mapping as intersphinx_mapping,
     myst_enable_extensions as myst_enable_extensions,
     myst_heading_anchors as myst_heading_anchors,
+    napoleon_google_docstring as napoleon_google_docstring,
+    napoleon_numpy_docstring as napoleon_numpy_docstring,
+    napoleon_use_rtype as napoleon_use_rtype,
     smartquotes as smartquotes,
     templates_path as templates_path,
 )

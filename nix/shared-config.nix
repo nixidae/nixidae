@@ -9,6 +9,8 @@
 #   the same way, for a source with a docs site;
 # - `<source>/nix/sources.nix`, from `sources.nix.in` with the source's name,
 #   and the nixpkgs overlay `nix-master.nix` that every wired source applies.
+#
+# It writes the project tables of two READMEs too: nix/project-tables.nix.
 {
   lib,
   pkgs,
@@ -31,6 +33,7 @@ let
     "nixidae_sphinx.py"
     "nixidae_options.py"
     "nixidae_api.py"
+    "nixidae_reference.py"
     "sphinx-static/nixidae.css"
     "sphinx-static/nixidae.js"
     "sphinx-static/nixidae.svg"
@@ -72,7 +75,8 @@ let
   ++ map (source: {
     path = "${source}/nix/sources.nix";
     original = sourcesNix source;
-  }) wired;
+  }) wired
+  ++ import ./project-tables.nix { inherit lib pkgs; };
 in
 {
   # Writes every copy.
@@ -103,7 +107,7 @@ in
       in
       ''
         if ! ${if builtins.pathExists copy then "cmp --quiet ${original} ${copy}" else "false"}; then
-          echo "${path} differs from what nix/shared/ makes. Run: nix run --file . shared-config-update" >&2
+          echo "${path} differs from what its source under nix/ makes. Run: nix run --file . shared-config-update" >&2
           exit 1
         fi
       ''

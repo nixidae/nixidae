@@ -14,7 +14,7 @@ session: ``pynix/tests/_shared_sessions.py`` gives that rule, and the inproc
 engine allows one set of settings for each process.
 
 **A write reads its file from disk, and not from Nix's per-process cache.**
-``registry_add`` in ``nix_fetchers.cpp`` gives the whole reason: Nix keeps
+``registry_add`` in huggorm's ``decl/registry.py`` gives the whole reason: Nix keeps
 each registry layer in a function-local static, so a program that writes twice
 would build the second write on the first read. ``pynix registry list`` still
 goes through the cached layers, because that is what agrees with ``nix

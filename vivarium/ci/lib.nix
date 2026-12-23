@@ -46,7 +46,10 @@ rec {
     };
     # Verdicts too, passed or failed: a test's verdict is a function of
     # its inputs, as any build is, and a run on the same inputs reuses it.
-    nix.cachix.enable = true;
+    nix.cachix = {
+      enable = true;
+      extraPullNames = [ "lillecarl" ];
+    };
   };
 
   steps = {

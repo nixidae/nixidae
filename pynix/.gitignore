@@ -8,8 +8,6 @@
 !/.gitignore
 !/LICENSE
 !/README.md
-!/REASONIX.md
-!/TODO.md
 !/ci/
 !/completion-spike/
 !/default.nix

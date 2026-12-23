@@ -2,6 +2,8 @@
   lib,
   python3Packages,
   vivarium-runner,
+  # The fork nixidae pins (kappy/nix/kr8s.nix).
+  kr8s,
 }:
 
 python3Packages.buildPythonPackage {
@@ -23,6 +25,10 @@ python3Packages.buildPythonPackage {
   dependencies = [
     vivarium-runner
     python3Packages.anyio
+    python3Packages.cryptography
+    python3Packages.httpx
+    kr8s
+    python3Packages.pyyaml
   ];
 
   nativeCheckInputs = [ python3Packages.pytestCheckHook ];

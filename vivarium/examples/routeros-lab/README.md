@@ -263,11 +263,10 @@ $ nix eval --raw --file examples/routeros-lab/dot.nix > examples/routeros-lab/to
 ## The course
 
 [`course/`](https://github.com/nixidae/nixidae/tree/main/vivarium/examples/routeros-lab/course)
-holds four prereads (layer 2, layer 3,
-layer 4 with firewalls and NAT, tunnels and VRFs) and seven
-assignments. Each assignment builds on the one before: get in, the
-switch, the router and NAT, VLANs and DHCP, a stateful firewall,
-WireGuard, a VRF, and MTU.
+holds five prereads (layer 2, layer 3, layer 4 with firewalls and NAT,
+tunnels and VRFs, BGP) and thirteen assignments. Each assignment builds
+on the one before: get in, the switch, the router and NAT, VLANs and
+DHCP, a stateful firewall, WireGuard, a VRF, MTU, and five on BGP.
 
 ## Limits
 

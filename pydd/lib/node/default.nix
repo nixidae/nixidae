@@ -100,7 +100,7 @@ let
         "yarn.lock"
       ],
       /**
-        The npm hashes of a Yarn 2+ lock, which `pydd-yarn-integrity`
+        The npm hashes of a Yarn 4 lock, which `pydd-yarn-integrity`
         (`packages.yarn-integrity`) writes. The default is `yarn-integrity.json`
         beside the lock, when it exists.
       */
@@ -118,7 +118,7 @@ let
       /**
         The workspace members to install and build, by path, as
         `[ "apps/server" ]`: each one, every member that it links to, and the
-        project. `null` takes all.
+        project. `null` takes all. `lib.out` refuses a list.
       */
       members ? null,
       /**

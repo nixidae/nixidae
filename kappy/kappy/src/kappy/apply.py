@@ -78,7 +78,7 @@ type Manifest = dict[str, JsonValue]
 
 
 CLUSTER_SCOPED: Final = "none"
-"""The namespace an `ObjectKey` names for a cluster-scoped object."""
+"""The namespace an :class:`ObjectKey` names for a cluster-scoped object."""
 
 
 class ObjectKey(NamedTuple):
@@ -90,7 +90,7 @@ class ObjectKey(NamedTuple):
 
 
 def object_key(spec: Manifest) -> ObjectKey:
-    """The `(namespace, kind, name)` identity of a rendered manifest."""
+    """The ``(namespace, kind, name)`` identity of a rendered manifest."""
     metadata_value = spec.get("metadata") or {}
     metadata = metadata_value if isinstance(metadata_value, dict) else {}
     namespace = metadata.get("namespace")
@@ -104,20 +104,20 @@ def object_key(spec: Manifest) -> ObjectKey:
 
 
 def describe(key: ObjectKey) -> str:
-    """`Kind/namespace/name`, or `Kind/name` for a cluster-scoped object."""
+    """``Kind/namespace/name``, or ``Kind/name`` for a cluster-scoped object."""
     if key.namespace == CLUSTER_SCOPED:
         return f"{key.kind}/{key.name}"
     return f"{key.kind}/{key.namespace}/{key.name}"
 
 
 def raw_manifest(obj: APIObject) -> Manifest:
-    """`obj.raw`, typed. kr8s leaves `raw` untyped; `{}` when it holds no object."""
+    """``obj.raw``, typed. kr8s leaves ``raw`` untyped; ``{}`` when it holds no object."""
     raw = cast("JsonValue", obj.raw)
     return raw if isinstance(raw, dict) else {}
 
 
 def raw_metadata(obj: APIObject) -> Manifest:
-    """`obj.raw["metadata"]`, typed; `{}` when it holds none."""
+    """``obj.raw["metadata"]``, typed; ``{}`` when it holds none."""
     metadata = raw_manifest(obj).get("metadata")
     return metadata if isinstance(metadata, dict) else {}
 
@@ -125,7 +125,7 @@ def raw_metadata(obj: APIObject) -> Manifest:
 class ApplyCache(Protocol):
     """A caller's record of what was last applied, which lets an apply skip an object.
 
-    `ekn.fastcache` is the implementation `ekn kubeapply` passes.
+    ``ekn.fastcache`` is the implementation ``ekn kubeapply`` passes.
     """
 
     assume_unchanged: bool
@@ -143,13 +143,13 @@ def barriers(
 ) -> list[list[Manifest]]:
     """Group objects into ordered apply barriers by kind priority.
 
-    `resource_priority` is `ekn.resourcePriority` (Helm's InstallOrder by
+    *resource_priority* is ``ekn.resourcePriority`` (Helm's InstallOrder by
     default): objects whose kind has a lower number land in an earlier
     barrier -- fully applied, and for CRDs waited on to become Established,
     before the next barrier starts.
 
     Kinds with no configured priority share a barrier at
-    `DEFAULT_BARRIER_PRIORITY`, which is *not* last: kinds numbered above it
+    :data:`DEFAULT_BARRIER_PRIORITY`, which is *not* last: kinds numbered above it
     apply afterwards. See that constant for why.
     """
     grouped: dict[int, list[Manifest]] = {}
@@ -164,20 +164,20 @@ def barriers(
 class KindNotServedError(ValueError):
     """The API server serves no such kind, so nothing can be applied to it.
 
-    Raised by `discover`, which never reaches a PATCH: discovery answers
+    Raised by :func:`discover`, which never reaches a PATCH: discovery answers
     200 and simply lacks the kind. A converging apply has to tell this from
     a real failure, because it is the ordinary state of a custom kind whose
     CustomResourceDefinition is in a later part of the same run.
 
-    **A `ValueError` and not a `LookupError`.** `clusterdiff` already
-    catches `ValueError` from `build_object` for precisely this case, and
+    A ``ValueError`` and not a ``LookupError``. ``clusterdiff`` already
+    catches ``ValueError`` from :func:`build_object` for precisely this case, and
     reports it per object rather than aborting the diff. A new base class
     would silently stop that working.
     """
 
 
 class Resource(TypedDict):
-    """One entry of the API server's discovery document, as `discover` reads it."""
+    """One entry of the API server's discovery document, as :func:`discover` reads it."""
 
     version: str
     kind: str
@@ -200,21 +200,21 @@ async def discover(api: Api, kind: str, api_version: str) -> tuple[str, bool]:
     """The plural name and the namespaced-ness of one kind, from the API
     server's own discovery document.
 
-    **Not `api.async_lookup_kind`.** A manifest carries `kind` and
-    `apiVersion`, which identify a resource exactly, so this matches on those
-    two and changes neither one's case. `async_lookup_kind` takes a single
-    `"Kind.group"` string, lowercases it, and then tries each resource's
+    Not ``api.async_lookup_kind``. A manifest carries *kind* and
+    ``apiVersion``, which identify a resource exactly, so this matches on those
+    two and changes neither one's case. ``async_lookup_kind`` takes a single
+    ``"Kind.group"`` string, lowercases it, and then tries each resource's
     plural, Kind, singular and short names in turn -- a fuzzier question than
-    the caller is asking, and it answers `ValueError: Kind ... not found`
+    the caller is asking, and it answers ``ValueError: Kind ... not found``
     where a failure here can say which kind in which version and what to do
     about it.
 
     This used to exist because that lookup was also *wrong*: it compared a
-    lowercased name against the CamelCase `kind`, so a CRD whose singular is
+    lowercased name against the CamelCase *kind*, so a CRD whose singular is
     not the lowercased Kind matched none of the four.
-    `NetworkAttachmentDefinition` is none of
-    `network-attachment-definitions`, `network-attachment-definition` or
-    `networkattachmentdefinition`, so an apply died seconds after waiting for
+    ``NetworkAttachmentDefinition`` is none of
+    ``network-attachment-definitions``, ``network-attachment-definition`` or
+    ``networkattachmentdefinition``, so an apply died seconds after waiting for
     that very CRD to become Established. Fixed in the umbrella's kr8s fork,
     which folds case there; see issue #29.
 
@@ -265,21 +265,21 @@ async def ssa_apply(
 ) -> Manifest:
     """Server-side apply.
 
-    `dry_run=True` (used by `ekn clusterdiff`) asks the API server to
+    ``dry_run=True`` (used by ``ekn clusterdiff``) asks the API server to
     compute and return the would-be-merged object without persisting
-    anything -- `obj.raw` is left untouched in that case, since it isn't a
+    anything -- ``obj.raw`` is left untouched in that case, since it isn't a
     real apply.
 
-    This used to build the PATCH by hand out of `call_api`, because kr8s's
-    `.patch()` covers merge-patch and json-patch only and had no form for
-    server-side apply at all. `APIObject.async_apply` is that form, carried
+    This used to build the PATCH by hand out of ``call_api``, because kr8s's
+    ``.patch()`` covers merge-patch and json-patch only and had no form for
+    server-side apply at all. ``APIObject.async_apply`` is that form, carried
     in the umbrella's kr8s fork for upstreaming. See issue #29.
 
     That form is now kr8s-org/kr8s#721, rebased in the fork, so the arguments
-    are its names: `server_side=True` because it also does client-side
-    strategic merge and defaults to that, and `force_conflicts` rather than
-    `force`. `validate="warn"` keeps the API server's own default, which is
-    what the hand-built PATCH got; the upstream default is `"strict"` and
+    are its names: ``server_side=True`` because it also does client-side
+    strategic merge and defaults to that, and ``force_conflicts`` rather than
+    *force*. ``validate="warn"`` keeps the API server's own default, which is
+    what the hand-built PATCH got; the upstream default is ``"strict"`` and
     would start rejecting manifests that deploy today.
     """
     result = cast(
@@ -301,11 +301,11 @@ async def apply_one(spec: Manifest, api: Api, *, field_manager: str) -> APIObjec
     """Build and server-side-apply a single manifest, returning the resulting
     APIObject.
 
-    The shared "put this object on the cluster" primitive: `apply_and_prune`'s
+    The shared "put this object on the cluster" primitive: :func:`apply_and_prune`'s
     tier loop calls this per environment-labeled object it tracks for
-    pruning, and `ekn.sops.ensure_age_identities`' cluster-bootstrap step
+    pruning, and ``ekn.sops.ensure_age_identities``' cluster-bootstrap step
     calls it directly for its Namespace/Secret objects -- which deliberately
-    skip environment labeling (they aren't part of any `apply_and_prune`
+    skip environment labeling (they aren't part of any :func:`apply_and_prune`
     generation and must never be pruned), so that decision stays with each
     caller rather than being baked in here.
     """
@@ -315,9 +315,9 @@ async def apply_one(spec: Manifest, api: Api, *, field_manager: str) -> APIObjec
 
 
 def dry_runner(api: Api, *, field_manager: str) -> DryRun:
-    """`readiness.DryRun` against *api*: a server-side apply with `dryRun=All`.
+    """:class:`~kappy.readiness.DryRun` against *api*: a server-side apply with ``dryRun=All``.
 
-    Through `ssa_apply` and not through an apply step that records: a probe
+    Through :func:`ssa_apply` and not through an apply step that records: a probe
     belongs in no prune scope and no apply cache.
     """
 
@@ -346,8 +346,8 @@ async def wait_object_effective(
 ) -> None:
     """Wait until *spec* is in effect, when it carries a probe.
 
-    For a barrier: everything after it waits for this. Raises `ValueError`
-    for a malformed probe, `UnusableProbeError` and `NotEffectiveError`
+    For a barrier: everything after it waits for this. Raises ``ValueError``
+    for a malformed probe, :exc:`~kappy.readiness.UnusableProbeError` and :exc:`~kappy.readiness.NotEffectiveError`
     otherwise; each message names the object.
     """
     what = describe(object_key(spec))
@@ -373,11 +373,11 @@ def api_object_key(obj: APIObject) -> ObjectKey:
 def resource_version(obj: APIObject) -> str | None:
     """Where the API server says this object landed, after an apply.
 
-    `async_apply` replaces `obj.raw` with the merged object the server
+    ``async_apply`` replaces ``obj.raw`` with the merged object the server
     returned, so this is the live version and not the one the manifest
     carried -- a rendered manifest carries none at all.
 
-    `None` for a response that named no version. `fastcache` records it as an
+    ``None`` for a response that named no version. ``fastcache`` records it as an
     entry it will never skip on, which is the only safe reading of "this run
     does not know where the object is".
     """
@@ -394,27 +394,27 @@ def field_manager_for(
 ) -> str:
     """Which manager to apply one object as.
 
-    `unit_managers` maps unit name to its `fieldManager`. `None` means "use
-    `default` for everything", which is what a whole-instance apply did
+    *unit_managers* maps unit name to its ``fieldManager``. ``None`` means "use
+    *default* for everything", which is what a whole-instance apply did
     before this existed and what it still does unless the engine is paused.
 
     **Why per object.** A whole-instance apply is one group, so it applied
-    everything as `ekn` even though every object carries the unit that
+    everything as ``ekn`` even though every object carries the unit that
     declares a manager. That is right for an apply that runs again -- it
     keeps conflict detection -- and wrong for a full deploy standing in for
     a paused engine, which has a successor and does not run again. Server-
     side apply only drops a field when its *owning* manager stops declaring
-    it, so a field written as `ekn` and later removed from the configuration
-    is not removed by the engine re-applying as its own manager: `force`
+    it, so a field written as ``ekn`` and later removed from the configuration
+    is not removed by the engine re-applying as its own manager: ``force``
     takes contested fields, it does not drop fields another manager owns.
     Orphaned, silently, for ever.
 
     **Only safe while that engine is stopped.** Two writers sharing one
     manager name are one manager to the API server, so each apply's field
-    set replaces the other's -- `ekn` applying the working copy and the
+    set replaces the other's -- ``ekn`` applying the working copy and the
     engine applying committed git would each remove what the other declared.
     That is active flapping and waiting does not fix it. Hence the caller
-    passes `None` unless the pause is in effect.
+    passes ``None`` unless the pause is in effect.
     """
     if not unit_managers:
         return default
@@ -427,7 +427,7 @@ def field_manager_for(
 
 
 def with_environment_label(spec: Manifest, label: str, value: str) -> Manifest:
-    """Stamp `ekn.dev/environment` onto a copy of `spec`.
+    """Stamp ``ekn.dev/environment`` onto a copy of *spec*.
 
     Public because both applies need it and both must stamp identically: a
     converging run and a barrier run have to leave the same prune scope, and
@@ -447,25 +447,25 @@ def with_environment_label(spec: Manifest, label: str, value: str) -> Manifest:
 async def _wait_established(crd: APIObject, seconds: float) -> None:
     """Wait for one CRD to report Established, and name it if it never does.
 
-    **`anyio.fail_after`, and not a `timeout=` argument.** The context
-    manager keeps a float away from `kr8s`' `wait`, which annotates its own
-    `timeout` as `int | None` although the `async_wait` under it takes
-    `int | float | None`.
+    ``anyio.fail_after``, and not a ``timeout=`` argument. The context
+    manager keeps a float away from ``kr8s``' ``wait``, which annotates its own
+    ``timeout`` as ``int | None`` although the ``async_wait`` under it takes
+    ``int | float | None``.
 
     A cancel scope expires only when the cancellation it delivered comes back
-    out of the scope, where `asyncio.timeout` keys on the deadline alone. So
-    this is right exactly while `kr8s.wait` passes a cancellation on, which is
+    out of the scope, where ``asyncio.timeout`` keys on the deadline alone. So
+    this is right exactly while ``kr8s.wait`` passes a cancellation on, which is
     what the test for a CRD that never establishes states.
 
     *seconds*, and not *timeout*: the value is the argument of the context
     manager below, not a deadline this function passes on to something else.
-    `ASYNC109` reads the name, and the name it warns about means the second
+    ``ASYNC109`` reads the name, and the name it warns about means the second
     thing.
 
-    This used to retry around a `kr8s` race as well: a CRD the API server
-    had accepted but not yet given conditions made `wait` raise
-    `TypeError: 'NoneType' object is not iterable`. The fork fixes that in
-    `kr8s`, so an empty status now reads as a condition not met.
+    This used to retry around a ``kr8s`` race as well: a CRD the API server
+    had accepted but not yet given conditions made ``wait`` raise
+    ``TypeError: 'NoneType' object is not iterable``. The fork fixes that in
+    ``kr8s``, so an empty status now reads as a condition not met.
     """
     try:
         with anyio.fail_after(seconds):
@@ -475,7 +475,7 @@ async def _wait_established(crd: APIObject, seconds: float) -> None:
         raise TimeoutError(msg) from exc
 
 
-async def apply_and_prune(  # noqa: PLR0913 -- tracked complexity/arg-count debt, see TODO.md
+async def apply_and_prune(  # noqa: PLR0913 -- tracked complexity/arg-count debt, nixidae/nixidae#2027
     objects: list[Manifest],
     *,
     api: Api,
@@ -495,69 +495,69 @@ async def apply_and_prune(  # noqa: PLR0913 -- tracked complexity/arg-count debt
     protect: set[ObjectKey] | None = None,
     cache: ApplyCache | None = None,
 ) -> None:
-    """Apply `objects` in barrier order, then (if `prune`) prune anything
+    """Apply *objects* in barrier order, then (if *prune*) prune anything
     previously applied in the same scope that this run no longer generates.
 
-    `environment` is stamped onto every applied object as `environment_label`.
-    `unit` names the deployment unit this apply covers, or `None` for a
+    *environment* is stamped onto every applied object as *environment_label*.
+    *unit* names the deployment unit this apply covers, or ``None`` for a
     whole-instance apply; it is never stamped, because easykubenix renders
-    `unit_label` into the manifests themselves. Together they pick the prune
-    scope -- see `_prune`.
+    *unit_label* into the manifests themselves. Together they pick the prune
+    scope -- see ``_prune``.
 
-    `hand_applied` names the units a whole-instance prune must not touch, and
-    is ignored when `unit` is set. See `prune_selector`. `declared_units` is
-    every unit the configuration declares, read only to warn -- see `_prune`.
-    `None` means the caller has no registry to check against, so it says
+    *hand_applied* names the units a whole-instance prune must not touch, and
+    is ignored when *unit* is set. See :func:`prune_selector`. *declared_units* is
+    every unit the configuration declares, read only to warn -- see ``_prune``.
+    ``None`` means the caller has no registry to check against, so it says
     nothing rather than warning about every labelled object it prunes.
 
-    `prune_kinds` maps kind to apiVersion, and each entry is scanned for
-    pruning whether or not this apply touched that kind. `ekn kubeapply`
-    passes `kubernetes.apiMappings`. Without it, pruning only scans kinds
+    *prune_kinds* maps kind to apiVersion, and each entry is scanned for
+    pruning whether or not this apply touched that kind. ``ekn kubeapply``
+    passes ``kubernetes.apiMappings``. Without it, pruning only scans kinds
     present in *this* apply, so removing the last object of some kind from
     the configuration leaves every stale object of that kind behind -- which
-    is exactly the case a whole-instance `--prune` exists to answer.
+    is exactly the case a whole-instance ``--prune`` exists to answer.
 
     A kind the cluster does not serve is skipped, not an error: a mapping is
     what the configuration knows, not what this cluster has. It carries the
-    apiVersion rather than the bare kind because `_prune` needs a *class*,
-    and resolving a bare name goes through the `async_lookup_kind` path
-    `discover` exists to avoid.
+    apiVersion rather than the bare kind because ``_prune`` needs a *class*,
+    and resolving a bare name goes through the ``async_lookup_kind`` path
+    :func:`discover` exists to avoid.
 
-    Residual gap, and it needs API discovery to close: `apiMappings` is
+    Residual gap, and it needs API discovery to close: ``apiMappings`` is
     evaluated from the current configuration, and a removed Helm chart takes
-    the mappings its CRDs taught with it (see `lib/importYaml.nix`). Built-in
+    the mappings its CRDs taught with it (see ``lib/importYaml.nix``). Built-in
     kinds are covered; the custom kinds of a wholly removed component are
     not.
 
-    `protect` names `(namespace, kind, name)` identities that pruning must
+    *protect* names ``(namespace, kind, name)`` identities that pruning must
     never delete, even though this apply did not produce them. Absence from
     the desired set normally means "removed from the configuration"; for
     these it means "this run could not safely produce it", which is not the
     same thing and must not be answered with a delete.
 
-    The case it exists for is a seeded credential. `seeds.resolve` leaves an
+    The case it exists for is a seeded credential. ``seeds.resolve`` leaves an
     object out of the apply set when the live value cannot be read back --
     a non-UTF-8 value, or the key already gone -- because there is nothing to
     write back and applying the rendered object would overwrite the
-    credential with the literal `$ekn:env:VARNAME`. Without this, the very
-    next `--prune` deletes a credential nobody can recreate: the variable was
+    credential with the literal ``$ekn:env:VARNAME``. Without this, the very
+    next ``--prune`` deletes a credential nobody can recreate: the variable was
     exported once, at bootstrap, and is long gone from the environment.
 
-    `cache` is `ekn.fastcache`'s local record of what was last applied. It
+    *cache* is ``ekn.fastcache``'s local record of what was last applied. It
     decides two things per object: whether to send it at all, and whether to
     remember it once sent. An object it answers for is still built and still
     enters the desired set -- absence from that set is answered with a delete,
     and "already correct" is not "removed from the configuration".
 
-    `ready_seconds` makes a barrier end only when each of its objects that
-    carries `readiness.PROBE_ANNOTATION` is in effect, for up to that long
+    *ready_seconds* makes a barrier end only when each of its objects that
+    carries :data:`~kappy.readiness.PROBE_ANNOTATION` is in effect, for up to that long
     each. None ignores probes: a validation apiserver runs no webhook
     backends, so a probe there waits for something that never comes.
 
-    `prune=False` (the default for `ekn kubeapply` against a real cluster,
-    e.g. a narrow `--target` slice) avoids pruning objects that are simply
+    ``prune=False`` (the default for ``ekn kubeapply`` against a real cluster,
+    e.g. a narrow ``--target`` slice) avoids pruning objects that are simply
     outside the current apply's scope -- the same "two controllers fighting
-    over pruning" concern kluctl.nix's `excludeGitopsTargets` documents.
+    over pruning" concern kluctl.nix's ``excludeGitopsTargets`` documents.
     """
     resource_priority = resource_priority or {}
     protected = protect or set()
@@ -655,15 +655,15 @@ async def prune_generation(  # noqa: PLR0913 -- every argument names part of a d
 ) -> None:
     """Delete what this environment holds and this generation does not.
 
-    `desired` maps every object the generation produced to the class it was
+    *desired* maps every object the generation produced to the class it was
     applied through. **Built from the applied objects, never from the raw
     manifests**: a namespaced manifest that names no namespace resolves to
     the API's default namespace, so a key taken from the manifest would read
-    `none` where the scan reads `default`, and the object would be pruned on
+    ``none`` where the scan reads ``default``, and the object would be pruned on
     the next run.
 
-    Separate from `apply_and_prune` because two applies now share it -- the
-    barrier one above, and the converging one in `directapply` -- and the
+    Separate from :func:`apply_and_prune` because two applies now share it -- the
+    barrier one above, and the converging one in :mod:`~kappy.directapply` -- and the
     scope must not be able to drift between them.
     """
     classes = {key[1]: cls for key, cls in desired.items()}
@@ -690,15 +690,15 @@ async def prune_generation(  # noqa: PLR0913 -- every argument names part of a d
 def _check_unit_labels(objects: list[Manifest], unit: str, unit_label: str) -> None:
     """Refuse an apply whose objects do not all belong to the unit it claims.
 
-    A `--target <name>` apply prunes by `unit_label=<name>`, so an object in
+    A ``--target <name>`` apply prunes by ``unit_label=<name>``, so an object in
     its set that carries a different value -- or none -- is applied into a
     scope its own prune will never look at. Absent the label it is worse than
-    orphaned: a whole-instance `--prune` excludes the hand-applied units by
-    their label value, and `notin` matches an unlabelled object, so it takes
+    orphaned: a whole-instance ``--prune`` excludes the hand-applied units by
+    their label value, and ``notin`` matches an unlabelled object, so it takes
     the object as its own and deletes it.
 
     Nothing here should be reachable: easykubenix renders the label onto every
-    object in a unit, and `eval._raw_manifest_in_unit` adds it to the one kind
+    object in a unit, and ``eval._raw_manifest_in_unit`` adds it to the one kind
     of object Nix never sees. This is the check that says so, and it fails
     with the object named rather than with a deletion two applies later.
     """
@@ -734,38 +734,38 @@ def prune_selector(
 
     Two scopes, and the difference between them is the deployment-unit label:
 
-    - A `--target X` apply owns this environment's objects in that unit:
-      `ekn.dev/environment=E,ekn.dev/deployment-unit=X`.
-    - A whole-instance apply (`unit is None`) owns this environment's objects
-      except those of the units in `hand_applied`:
-      `ekn.dev/environment=E,ekn.dev/deployment-unit notin (bootstrap,cni)`.
+    - A ``--target X`` apply owns this environment's objects in that unit:
+      ``ekn.dev/environment=E,ekn.dev/deployment-unit=X``.
+    - A whole-instance apply (``unit is None``) owns this environment's objects
+      except those of the units in *hand_applied*:
+      ``ekn.dev/environment=E,ekn.dev/deployment-unit notin (bootstrap,cni)``.
 
-    `hand_applied` names the units whose objects never reach
-    `kubernetes.generated` -- each renders a whole nested instance, and only
-    `ekn kubeapply --target <name>` applies it. They carry the environment
-    label, because `ekn` applied them, so a whole-instance prune lists them,
+    *hand_applied* names the units whose objects never reach
+    ``kubernetes.generated`` -- each renders a whole nested instance, and only
+    ``ekn kubeapply --target <name>`` applies it. They carry the environment
+    label, because ``ekn`` applied them, so a whole-instance prune lists them,
     finds them absent from its own desired set, and deletes them. That is
     ArgoCD and the CNI. The caller builds the set by *inverting* the
     discriminator at easykubenix/kubernetes.nix:1249 -- every declared unit
     except the routing-only ones -- so a unit of a class nobody has written
     yet is excluded rather than pruned.
 
-    **`notin` also matches an object that carries no unit label at all**, so
-    this one clause replaces the `!ekn.dev/deployment-unit` it used to be and
+    ``notin`` also matches an object that carries no unit label at all, so
+    this one clause replaces the ``!ekn.dev/deployment-unit`` it used to be and
     loses nothing. Measured on a live cluster (2026-09-17) rather than taken
     from the documentation, with a control object carrying no unit label,
     because the natural counts on that cluster are identical under both
-    behaviours -- it has no unlabelled objects -- and a `notin` that did not
+    behaviours -- it has no unlabelled objects -- and a ``notin`` that did not
     subsume would silently narrow the scope to nothing while looking healthy.
 
-    An empty `hand_applied` emits **no unit clause at all**, rather than an
-    empty `notin ()`, which the API server rejects: `labels.NewRequirement`
-    refuses `in`/`notin` with an empty value set. That is the ordinary shape
-    for a config with no nested units, which is what `ekn validate` applies.
+    An empty *hand_applied* emits **no unit clause at all**, rather than an
+    empty ``notin ()``, which the API server rejects: ``labels.NewRequirement``
+    refuses ``in``/``notin`` with an empty value set. That is the ordinary shape
+    for a config with no nested units, which is what ``ekn validate`` applies.
 
     Returned as a string rather than a dict because neither a set-based clause
-    nor a not-exists clause has a dict form. `kr8s` passes a string selector
-    through verbatim as `labelSelector`.
+    nor a not-exists clause has a dict form. ``kr8s`` passes a string selector
+    through verbatim as ``labelSelector``.
     """
     if unit is not None:
         return f"{environment_label}={environment},{unit_label}={unit}"
@@ -781,9 +781,9 @@ async def _extra_classes(
     *,
     already: set[str],
 ) -> dict[str, type[APIObject]]:
-    """Resolve each `prune_kinds` entry this apply did not already touch.
+    """Resolve each *prune_kinds* entry this apply did not already touch.
 
-    A kind the cluster does not serve is skipped. `apiMappings` is what the
+    A kind the cluster does not serve is skipped. ``apiMappings`` is what the
     configuration knows; a cluster that never had the CRD is the ordinary
     case, not a reason to abandon a prune whose apply half already ran.
     """
@@ -822,7 +822,7 @@ PRUNE_OPT_OUT_ANNOTATION: Final = "kappy.dev/no-prune"
 
 For an object whose delete destroys data a controller holds elsewhere, such as an
 ObjectBucketClaim whose StorageClass reclaims Delete: the claim goes, the bucket and
-every object in it go too. ArgoCD's `Prune=false` sync option does the same there.
+every object in it go too. ArgoCD's ``Prune=false`` sync option does the same there.
 """
 
 
@@ -835,20 +835,20 @@ def _owner(metadata: Mapping[str, JsonValue]) -> str | None:
     """The controller that owns the object, if any -- and therefore why not to
     delete it.
 
-    An object with `ownerReferences` was created by something that is still
+    An object with ``ownerReferences`` was created by something that is still
     running, so deleting it is either churn (the owner recreates it) or a
     loss. The case that forces the rule is an External Secrets Operator
-    Secret: on nixlab2 all eight carry `ownerReferences: [ExternalSecret]`
+    Secret: on nixlab2 all eight carry ``ownerReferences: [ExternalSecret]``
     and hold the only copy of every Harbor and oauth2-proxy credential.
 
     A hard rule and not a flag. Those eight stay out of prune scope today
-    only because ESO does not copy `ekn.dev/environment` into what it
+    only because ESO does not copy ``ekn.dev/environment`` into what it
     materialises -- someone else's template, which can start copying it at
     any time. This guard does not depend on that one holding.
 
     **Kept as defence in depth, not because it was shown to be necessary.**
     Simulated against every object in scope on nixlab2 (2026-09-17), this
-    check alone left 7 of 15 candidates and `_delivered_by` alone left 1 --
+    check alone left 7 of 15 candidates and ``_delivered_by`` alone left 1 --
     every object this one catches, that one catches too. The case it would
     cover on its own is an object the engine applied, and so carries a
     delivery manager, that a controller later adopted with an
@@ -866,13 +866,13 @@ def _owner(metadata: Mapping[str, JsonValue]) -> str | None:
 _NO_LIST_VERB = frozenset({404, 405})
 """What the API server answers for a served kind that cannot be listed.
 
-Seven of them on a stock cluster, all reached through `apiMappings`:
-`Binding` and `LocalSubjectAccessReview` answer `404 NotFound`, and
-`SelfSubjectAccessReview`, `SelfSubjectReview`, `SelfSubjectRulesReview`,
-`SubjectAccessReview` and `TokenReview` answer `405 MethodNotAllowed`.
+Seven of them on a stock cluster, all reached through ``apiMappings``:
+``Binding`` and ``LocalSubjectAccessReview`` answer ``404 NotFound``, and
+``SelfSubjectAccessReview``, ``SelfSubjectReview``, ``SelfSubjectRulesReview``,
+``SubjectAccessReview`` and ``TokenReview`` answer ``405 MethodNotAllowed``.
 
-`KindNotServedError` does not cover these: discovery resolves every one of
-them, so `_extra_classes` builds a class happily and the failure only
+:exc:`KindNotServedError` does not cover these: discovery resolves every one of
+them, so ``_extra_classes`` builds a class happily and the failure only
 arrives at the LIST. Measured on nixlab2, 2026-09-17.
 """
 
@@ -880,21 +880,21 @@ _LIST_NOT_YET = frozenset({429, 503})
 """What the API server answers for a kind it serves but cannot list yet.
 
 On a fresh cluster the prune's first LIST of a kind whose
-CustomResourceDefinition appeared seconds earlier answers `429` "storage
-is (re)initializing", `retryAfterSeconds: 1`. On airlab, 2026-11-04, these
+CustomResourceDefinition appeared seconds earlier answers ``429`` "storage
+is (re)initializing", ``retryAfterSeconds: 1``. On airlab, 2026-11-04, these
 were twelve Cilium kinds, whose CRDs Cilium's operator installs while the
 apply runs; each listed on the second try. nixidae/nixidae#1176.
 """
 
 PRUNE_LIST_RETRY_SECONDS = 60.0
-"""How long one kind's prune scan keeps retrying a `_LIST_NOT_YET` answer."""
+"""How long one kind's prune scan keeps retrying a ``_LIST_NOT_YET`` answer."""
 
 PRUNE_ACCEPT: Final = "application/json;as=PartialObjectMetadataList;g=meta.k8s.io;v=v1,application/json"
 """What the prune's LIST asks for: metadata, which is all its guards read.
 
 On sg1 the 275 CRDs are 17 MB as objects and 470 KB as metadata, and kr8s
 took 2.1 s to build objects from the former (nixidae/nixidae#1755). A server
-that cannot answer the metadata form sends whole objects, whose `metadata`
+that cannot answer the metadata form sends whole objects, whose ``metadata``
 reads the same.
 """
 
@@ -916,7 +916,7 @@ async def each_bounded[K, T](
     """*fetch* of every key, at most *limit* at once, the answers in key order.
 
     The first failure cancels the rest and is raised as itself, not inside an
-    `ExceptionGroup`: callers catch `kr8s.ServerError`, and a group passes
+    ``ExceptionGroup``: callers catch ``kr8s.ServerError``, and a group passes
     through every such handler.
     """
     answers: dict[int, T] = {}
@@ -942,7 +942,7 @@ MAX_BACKOFF_SECONDS = 15.0
 RETRY_JITTER = 0.25
 """The most a jittered wait adds, as a fraction of the wait.
 
-Only ever added. A wait under the server's `retryAfterSeconds` is one it
+Only ever added. A wait under the server's ``retryAfterSeconds`` is one it
 asked us not to make.
 """
 
@@ -954,13 +954,13 @@ def backoff(attempt: int) -> float:
 def wait_before_retrying(attempt: int, asked_by_server: float | None) -> float:
     """How long to leave a refused request alone before sending it again.
 
-    **The server's own answer wins when it gives one.** `retryAfterSeconds`
-    arrives with a 429 and with a 503 from `Timeout`/`ServerTimeout`, and it
+    **The server's own answer wins when it gives one.** ``retryAfterSeconds``
+    arrives with a 429 and with a 503 from ``Timeout``/``ServerTimeout``, and it
     is the API server saying how long it needs. Coming back sooner is what it
     is asking us not to do, so this takes the longer of the two rather than
     the backoff curve's guess.
 
-    `MAX_BACKOFF_SECONDS` does not cap it. A cap on our own guess is
+    :data:`MAX_BACKOFF_SECONDS` does not cap it. A cap on our own guess is
     sensible; a cap on an instruction is just ignoring the instruction more
     politely.
     """
@@ -969,7 +969,7 @@ def wait_before_retrying(attempt: int, asked_by_server: float | None) -> float:
 
 
 def retry_after_seconds(exc: kr8s.ServerError) -> float | None:
-    """The `Status.details.retryAfterSeconds` the API server sent, if any."""
+    """The ``Status.details.retryAfterSeconds`` the API server sent, if any."""
     response = exc.response
     if response is None:
         return None
@@ -991,9 +991,9 @@ async def list_when_ready[T](  # noqa: PLR0913 -- the request, its budget, and t
     clock: Callable[[], float] = anyio.current_time,
     jitter: Callable[[], float] = random.random,
 ) -> T:
-    """*request*, sent again while the API server answers `_LIST_NOT_YET`.
+    """*request*, sent again while the API server answers ``_LIST_NOT_YET``.
 
-    Each wait is `wait_before_retrying`, plus up to `RETRY_JITTER` of it so
+    Each wait is :func:`wait_before_retrying`, plus up to :data:`RETRY_JITTER` of it so
     that kinds refused together are not all asked again in the same instant.
     *deadline* is on *clock*'s scale; a wait that would end past it raises the
     last answer instead. Every other error is raised at once. The answer
@@ -1029,11 +1029,11 @@ async def _list_for_prune(  # noqa: PLR0913 -- the listing, plus the three seams
 
     Wraps only the listing, never the deletes that follow it: a kind that
     cannot be listed is ordinary, and a delete that fails is not. A
-    `_LIST_NOT_YET` answer is retried for up to `PRUNE_LIST_RETRY_SECONDS`.
+    ``_LIST_NOT_YET`` answer is retried for up to :data:`PRUNE_LIST_RETRY_SECONDS`.
 
     Metadata and no kr8s objects: building one takes 0.55 ms, and sg1's
-    prune lists 2769 (`PRUNE_ACCEPT`). The read is a quorum read, never the
-    cache's `resourceVersion=0`: a delete is decided on it.
+    prune lists 2769 (:data:`PRUNE_ACCEPT`). The read is a quorum read, never the
+    cache's ``resourceVersion=0``: a delete is decided on it.
     """
 
     async def listed() -> list[dict[str, JsonValue]]:
@@ -1083,18 +1083,18 @@ async def _prune(  # noqa: PLR0913 -- one caller, and every argument is state th
 ) -> None:
     """Delete objects in this run's prune scope that it did not produce.
 
-    Split out of `apply_and_prune` to keep that function under the complexity
-    limit rather than growing its `noqa`. The apply half and the prune half
-    share only the values passed here. See `prune_selector` for the scope.
+    Split out of :func:`apply_and_prune` to keep that function under the complexity
+    limit rather than growing its ``noqa``. The apply half and the prune half
+    share only the values passed here. See :func:`prune_selector` for the scope.
 
-    `declared_units` is every unit the configuration declares, and is only
+    *declared_units* is every unit the configuration declares, and is only
     read to warn. Deleting an object of a unit the configuration no longer
     names is correct -- it is what removing a unit means -- but it is also
     one line of config away from deleting ArgoCD and the CNI, and before the
-    set-based selector the not-exists clause hid that case entirely. `None`
+    set-based selector the not-exists clause hid that case entirely. ``None``
     means the caller holds no such registry, and warns about nothing.
 
-    Every kind is listed, `LIST_CONCURRENCY` at once, before anything is
+    Every kind is listed, :data:`LIST_CONCURRENCY` at once, before anything is
     deleted: a LIST that fails deletes nothing.
     """
     _log.info("pruning", kinds=len(scan_kinds), selector=selector)

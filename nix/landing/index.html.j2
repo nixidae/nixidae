@@ -123,7 +123,7 @@ print(json.loads(value.to_json()))</pre></figure>
       </div>
 
       <div class="panel" id="p-test">
-        <p class="what">Guests run as User-Mode Linux, QEMU or container processes, so a NixOS test is a derivation that passes or fails.
+        <p class="what">Guests run as User-Mode Linux, QEMU, libkrun or container processes, so a NixOS test is a derivation that passes or fails.
         <a href="vivarium/getting-started.html">vivarium, getting started →</a></p>
         <div>
           <figure class="code"><figcaption>test.nix</figcaption><pre>{ pkgs, vivarium }:
@@ -172,8 +172,8 @@ vivarium.mkTest {
     <p class="eyebrow">huggorm</p>
     <h2>Nix's own C++, bound to Python</h2>
     <p class="intro">huggorm binds the Nix evaluator and store, not the CLI. So Python
-    can keep the evaluator alive, extend it and reach into it. pynix, pynixd,
-    easykubenix, pydd and vivarium all run on it.</p>
+    can keep the evaluator alive, extend it and reach into it. pynix,
+    easykubenix, nixkube, pydd and vivarium all run on it.</p>
     <div class="grid three">
       <article class="feature">
         <p class="stat">1 → 4</p>
@@ -193,9 +193,8 @@ vivarium.mkTest {
         <p class="stat">libflake</p>
         <h3>Store, evaluator and flakes</h3>
         <p>Store operations, GC roots and garbage collection, evaluation, the
-        REPL, flake locks and the registry. huggorm covers everything the
-        binding before it had, and that binding is retired.
-        <a href="huggorm/parity.html">The parity table →</a></p>
+        REPL, flake locks and the registry.
+        <a href="huggorm/api/index.html">The API →</a></p>
       </article>
       <article class="feature">
         <p class="stat">205 ms → 9 ms</p>
@@ -226,10 +225,10 @@ vivarium.mkTest {
         methods, and every other operation goes to the store below.</p>
       </article>
       <article class="feature">
-        <p class="stat">~26 ms</p>
+        <p class="stat">~20 ms</p>
         <h3>In process, async or remote</h3>
         <p>The same classes run in your process, on anyio, or in a worker over a
-        socket or SSH. A forkserver worker starts in about 26 ms, with its own
+        socket or SSH. A forkserver worker starts in about 20 ms, with its own
         overlay store in a user namespace if you want one.</p>
       </article>
       <article class="feature">
@@ -263,8 +262,8 @@ vivarium.mkTest {
         <p class="stat">PSI avg10</p>
         <h3>A build limit that follows pressure</h3>
         <p>The number of builds on a machine moves the way TCP moves a window:
-        slow start, then back off when Linux reports CPU or IO pressure. pynixd
-        reads a remote builder's pressure too.</p>
+        slow start, then back off when Linux reports CPU, memory or IO pressure.
+        pynixd reads a remote builder's pressure too.</p>
       </article>
       <article class="feature">
         <p class="stat">size × idle time</p>
@@ -292,12 +291,12 @@ vivarium.mkTest {
         <h3>Experiments, with labels</h3>
         <p>A store on an S3 bucket, builds in libkrun microVMs or Kubernetes pods,
         a store database on PostgreSQL, builders started on demand, a Remote
-        Execution API server. Each one is a switch, and <code>pynixd state</code>
-        lists the ones that are on. <a href="pynixd/architecture.html#experiments">All of them →</a></p>
+        Execution API server. Each one is off until you configure it, and
+        <code>pynixd state</code> lists the ones a store has on. <a href="pynixd/architecture.html#experiments">All of them →</a></p>
       </article>
     </div>
-    <p class="fine">By default, a pynixd store at <code>/</code> relays writes and
-    builds to nix-daemon. A relocated store, or one with <code>managed</code> set,
+    <p class="fine">By default, a pynixd store at <code>/</code> is a client
+    of nix-daemon, which answers its store operations. A relocated store, or one with <code>managed</code> set,
     runs without nix-daemon. <a href="pynixd/getting-started.html">pynixd, getting started →</a></p>
   </section>
 
@@ -341,7 +340,7 @@ vivarium.mkTest {
           {%- endif %}
           <p class="card-links">
             <a href="{{ p.name }}/">Docs</a>
-            <a href="https://github.com/nixidae/{{ p.name }}">Source</a>
+            <a href="https://github.com/nixidae/{{ p.source | default(p.name) }}">Source</a>
           </p>
         </article>
         {% endfor %}
@@ -361,6 +360,7 @@ vivarium.mkTest {
         everything they use from outside. Each project is also exported to a
         repository of its own, <code>github.com/nixidae/&lt;project&gt;</code>.</p>
         <p class="card-links"><a href="repo/">The layout</a>
+        <a href="repo/cache.html">Binary cache</a>
         <a href="https://github.com/nixidae/.github/blob/main/CONTRIBUTING.md">Contributing</a>
         <a href="https://github.com/nixidae/nixidae/issues">Issues</a></p>
       </article>
@@ -370,7 +370,7 @@ vivarium.mkTest {
         and most of the documentation. We steer them. The work goes top-down: we
         pick the shape, the agents fill it in, and we check what comes out.</p>
         <p>Nix makes the checking cheap. The tests run as Nix builds, NixOS tests
-        run in vivarium, and CI runs the checks on every commit. A commit that an
+        run in vivarium, and CI runs the tests of every project once a day. A commit that an
         agent wrote ends with an <code>Assisted-By:</code> trailer, so
         <code>git log</code> shows which ones they are.</p>
         <p>We do not know every line by heart, and some of it is not the code we
@@ -389,10 +389,11 @@ vivarium.mkTest {
       <div>
         <h2>Funded by Dynamist</h2>
         <p><a href="https://dynamist.se/">Dynamist</a> is a Swedish consultancy for
-        platform engineering and secure infrastructure. It pays for the
-        development of nixidae: we build it on paid time. The projects stay open
+        platform engineering and secure infrastructure. It pays for
+        the development of SOLID Kubernetes, and that work needs nixidae. So
+        Dynamist funds a large part of nixidae indirectly. The projects stay open
         source, and the work happens here in the open.</p>
-        <p>Dynamist also builds products on nixidae. SOLID Kubernetes is a
+        <p>SOLID Kubernetes is a
         Kubernetes platform written as Nix modules: easykubenix renders it, kappy
         applies it, vivarium tests it, and pynix writes its SBOM. If you want Nix
         under your platform without building it all yourself,

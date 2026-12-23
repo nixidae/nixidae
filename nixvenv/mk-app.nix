@@ -21,34 +21,69 @@
   pyprojectUtil,
 }:
 
+/**
+  A program to install: the commands of one package of a set, in place of a
+  whole venv.
+
+  The result holds the package's `bin/` and whatever else the package installs
+  outside `site-packages`. Each command runs in a venv of its own.
+  `passthru.venv` is that venv.
+
+  # Inputs
+
+  `name`
+  : The project's name in `pythonSet`
+
+  `pythonSet`
+  : The package set, from `ps.mkPythonSet`
+
+  `program`
+  : The command that the wrapper and the completions name (default: `name`)
+
+  `package`
+  : The package whose files the result links (default `pythonSet.${name}`)
+
+  `completions`
+  : `true` installs completions for bash, zsh and fish, for a program that
+    answers through argcomplete (default `false`)
+
+  `extraPaths`
+  : Store paths to join into the result, such as manual pages (default `[ ]`)
+
+  `skill`
+  : Directory of one agent skill, with its `SKILL.md`. It lands at
+    `share/skills/<name>/<directory name>` (default `null`).
+
+  `pathInputs`
+  : Packages for the program's `PATH`, for tools that it runs (default `[ ]`)
+
+  `caBundle`
+  : `true` gives the program a default CA bundle where `SSL_CERT_FILE` names no
+    readable file (default `false`). A program that starts OpenSSL needs this in
+    a Nix build.
+
+  # Example
+
+  ```nix
+  mkApp {
+    name = "hello";
+    inherit pythonSet;
+    pathInputs = [ pkgs.git ];
+  }
+  ```
+*/
 {
-  # Attribute name of the project in `pythonSet`.
   name,
-  # The executable the project installs, which the wrapper and the completions
-  # name. vivarium-eval installs `vivarium`.
   program ? name,
-  # The package set to resolve `name` in, and the package itself. Both, because
-  # `mkApplication` needs the venv for content and the package for shape.
+  # Both the set and the package: `mkApplication` takes the content from a
+  # venv and the shape from the package.
   pythonSet,
   package ? pythonSet.${name},
-  # True for a program that answers a shell completion through argcomplete, and
-  # false for one that gets no completion scripts. `render-completions.py`
-  # says where the script comes from.
   completions ? false,
-  # Store paths joined into the application, such as manual pages that only
-  # the project knows how to render.
   extraPaths ? [ ],
-  # A directory holding one agent skill (its SKILL.md), or null. It lands at
-  # `share/skills/<name>/<directory name>`, the nixpkgs convention, so a
-  # home configuration links the skill that matches the installed program.
   skill ? null,
-  # Put on the program's PATH via a wrapper. For tools the program shells out
-  # to at runtime rather than imports.
   pathInputs ? [ ],
-  # Give the program a default CA bundle. For a program that initialises
-  # OpenSSL at start-up and so cannot start at all where there is no trust
-  # store -- which is every Nix build sandbox. See issue #62, and the
-  # `ekn-sandbox` gate easykubenix keeps over its own CLI.
+  # `ekn-sandbox` in easykubenix is the gate over a program that needs it.
   caBundle ? false,
 }:
 
@@ -114,14 +149,8 @@ let
       (lib.makeBinPath pathInputs)
     ];
 
-  # **The wrapper shadows one file of the application, and carries the rest.**
-  # It used to be a `runCommand` that created `$out/bin/${name}` and nothing
-  # else, which was true to what the application held at the time -- an
-  # installed wheel of a program has nothing outside `bin/`. It also silently
-  # decided that it never would: a completion script under
-  # `share/bash-completion/`, a manual page, an icon, anything a shell or a
-  # desktop reads by convention when the package is in `environment.systemPackages`
-  # or `home.packages`, would have been dropped here with no error.
+  # The wrapper replaces one file of the application and keeps the rest: a
+  # completion script, a manual page, an icon.
   #
   # `symlinkJoin` over the application, with `makeWrapper` replacing the one
   # entry point, keeps every other path. `rm` first, because the join already

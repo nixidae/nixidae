@@ -1,11 +1,13 @@
 """Nix on a minion: evaluation, and the store the states change.
 
+::
+
     salt '*' havsorm.eval 'builtins.currentSystem'
     salt '*' havsorm.realise /nix/store/...-hello-2.12.1
 
-Named `havsorm`, because Salt's own `nix` module drives the `nix-env` CLI.
+Named ``havsorm``, because Salt's own ``nix`` module drives the ``nix-env`` CLI.
 
-Configuration, in the minion config:
+Configuration, in the minion config::
 
     havsorm:
       eval_store: dummy://   # what an evaluation may read and write
@@ -36,12 +38,12 @@ def _config() -> Config:
 
 
 def eval_(expr: str, store: str | None = None) -> Any:
-    """Evaluate `expr` and return its value.
+    """Evaluate *expr* and return its value.
 
-    A function that names its arguments gets `{ grains, pillar, ... }`.
+    A function that names its arguments gets ``{ grains, pillar, ... }``.
     A relative path names a file in the minion's working directory.
 
-    CLI Example:
+    CLI Example::
 
         salt '*' havsorm.eval '1 + 1'
     """
@@ -55,7 +57,7 @@ def eval_(expr: str, store: str | None = None) -> Any:
 
 
 def _store(store: str | None) -> Any:
-    """The store the states change, with `nix_settings` applied first.
+    """The store the states change, with ``nix_settings`` applied first.
 
     Nix settings are global to the process. A job runs in a process of
     its own by default, so one job's settings reach no other job.
@@ -78,9 +80,9 @@ def _call(what: str, fn: Any) -> Any:
 
 
 def is_realised(path: str, store: str | None = None) -> bool:
-    """Whether the store holds `path`.
+    """Whether the store holds *path*.
 
-    CLI Example:
+    CLI Example::
 
         salt '*' havsorm.is_realised /nix/store/...-hello-2.12.1
     """
@@ -90,10 +92,10 @@ def is_realised(path: str, store: str | None = None) -> bool:
 
 
 def realise(path: str, store: str | None = None) -> str:
-    """Make `path` valid in the store, from a substituter. It never builds:
+    """Make *path* valid in the store, from a substituter. It never builds:
     a minion takes what a builder made.
 
-    CLI Example:
+    CLI Example::
 
         salt '*' havsorm.realise /nix/store/...-hello-2.12.1
     """
@@ -103,10 +105,10 @@ def realise(path: str, store: str | None = None) -> str:
 
 
 def profile_target(profile: str) -> str | None:
-    """The store path `profile` points at through its current generation,
+    """The store path *profile* points at through its current generation,
     or None for a profile that does not exist.
 
-    CLI Example:
+    CLI Example::
 
         salt '*' havsorm.profile_target /nix/var/nix/profiles/salt
     """
@@ -117,11 +119,10 @@ def profile_target(profile: str) -> str | None:
 
 
 def profile_set(profile: str, path: str, store: str | None = None) -> str:
-    """Point `profile` at `path` through a new generation, as `nix ...
-    --profile` does, and return the generation link. The store must
-    hold `path`.
+    """Point *profile* at *path* through a new generation, as ``nix ... --profile`` does, and return the generation link. The store must
+    hold *path*.
 
-    CLI Example:
+    CLI Example::
 
         salt '*' havsorm.profile_set /nix/var/nix/profiles/salt /nix/store/...-env
     """
@@ -133,11 +134,11 @@ def profile_set(profile: str, path: str, store: str | None = None) -> str:
 
 
 def profile_rollback(profile: str, generation: int | None = None, test: bool = False) -> dict[str, Any]:
-    """Point `profile` at generation `generation`, or at the newest one
-    older than the current, as `nix-env --rollback` does. Return the
-    store paths before and after, or what they would be with `test=True`.
+    """Point *profile* at generation *generation*, or at the newest one
+    older than the current, as ``nix-env --rollback`` does. Return the
+    store paths before and after, or what they would be with ``test=True``.
 
-    CLI Example:
+    CLI Example::
 
         salt '*' havsorm.profile_rollback /nix/var/nix/profiles/system
     """
@@ -180,12 +181,12 @@ SWITCH_PREFIX = [
 
 
 def switch_to_configuration(path: str, action: str = "switch", install_bootloader: bool = False) -> str:
-    """Run `<path>/bin/switch-to-configuration <action>` on a NixOS
-    system, as `nixos-rebuild` does: under `systemd-run` when systemd
-    runs. `action` is switch, boot, test or dry-activate. Return its
+    """Run ``<path>/bin/switch-to-configuration <action>`` on a NixOS
+    system, as ``nixos-rebuild`` does: under ``systemd-run`` when systemd
+    runs. *action* is switch, boot, test or dry-activate. Return its
     output.
 
-    CLI Example:
+    CLI Example::
 
         salt '*' havsorm.switch_to_configuration /nix/store/...-nixos-system-web1 test
     """
@@ -212,9 +213,9 @@ def system_rollback(
     generation: int | None = None, action: str = "switch", profile: str = "/nix/var/nix/profiles/system"
 ) -> dict[str, Any]:
     """Point the system profile at the previous generation, or at
-    `generation`, and activate it. `nixos-rebuild switch --rollback`.
+    *generation*, and activate it. ``nixos-rebuild switch --rollback``.
 
-    CLI Example:
+    CLI Example::
 
         salt '*' havsorm.system_rollback
     """
@@ -224,9 +225,9 @@ def system_rollback(
 
 
 def profile_generations(profile: str) -> list[dict[str, Any]]:
-    """Every generation of `profile`, oldest first.
+    """Every generation of *profile*, oldest first.
 
-    CLI Example:
+    CLI Example::
 
         salt '*' havsorm.profile_generations /nix/var/nix/profiles/salt
     """
@@ -240,12 +241,11 @@ def profile_generations(profile: str) -> list[dict[str, Any]]:
 
 
 def profile_delete_generations(profile: str, older_than: str | None = None, test: bool = False) -> list[int]:
-    """Delete the generations of `profile` but the current one, or those
-    older than `older_than`, such as `30d`, as `nix-env
-    --delete-generations` does. Return the numbers deleted, or that would
-    be with `test=True`.
+    """Delete the generations of *profile* but the current one, or those
+    older than *older_than*, such as ``30d``, as ``nix-env --delete-generations`` does. Return the numbers deleted, or that would
+    be with ``test=True``.
 
-    CLI Example:
+    CLI Example::
 
         salt '*' havsorm.profile_delete_generations /nix/var/nix/profiles/salt 30d
     """
@@ -295,9 +295,9 @@ def _would_delete(profile: pathlib.Path, older_than: str | None) -> list[int]:
 
 
 def add_root(path: str, root: str, store: str | None = None) -> str:
-    """Make `root` a symlink to `path` that keeps it from the collector.
+    """Make *root* a symlink to *path* that keeps it from the collector.
 
-    CLI Example:
+    CLI Example::
 
         salt '*' havsorm.add_root /nix/store/...-hello /nix/var/nix/gcroots/salt/hello
     """
@@ -309,10 +309,10 @@ def add_root(path: str, root: str, store: str | None = None) -> str:
 
 
 def store_path_of(path: str, store: str | None = None) -> str:
-    """The store path that holds `path`, a file in a store object or the
+    """The store path that holds *path*, a file in a store object or the
     object itself.
 
-    CLI Example:
+    CLI Example::
 
         salt '*' havsorm.store_path_of /nix/store/...-nginx/bin/nginx
     """
@@ -324,7 +324,7 @@ def store_path_of(path: str, store: str | None = None) -> str:
 def free_bytes(store: str | None = None) -> int:
     """Free space on the file system that holds the store's paths.
 
-    CLI Example:
+    CLI Example::
 
         salt '*' havsorm.free_bytes
     """
@@ -336,11 +336,11 @@ def free_bytes(store: str | None = None) -> int:
 
 
 def collect_garbage(max_freed: int | None = None, test: bool = False, store: str | None = None) -> dict[str, Any]:
-    """Delete the store paths no root reaches, as `nix-store --gc` does,
-    up to `max_freed` bytes. With `test=True`, list them and delete
-    nothing, as `nix-store --gc --print-dead` does.
+    """Delete the store paths no root reaches, as ``nix-store --gc`` does,
+    up to *max_freed* bytes. With ``test=True``, list them and delete
+    nothing, as ``nix-store --gc --print-dead`` does.
 
-    CLI Example:
+    CLI Example::
 
         salt '*' havsorm.collect_garbage
         salt '*' havsorm.collect_garbage test=True
@@ -359,11 +359,11 @@ RELEASE_PATHS = "https://releases.nixos.org/nix/nix-{version}/fallback-paths.nix
 
 
 def release_path(version: str | None = None, system: str | None = None, url: str | None = None) -> str:
-    """The store path of Nix `version` for `system`, as Nix's release
-    lists it in `fallback-paths.nix`. The defaults are the Nix these
+    """The store path of Nix *version* for *system*, as Nix's release
+    lists it in ``fallback-paths.nix``. The defaults are the Nix these
     bindings link, and this machine's system.
 
-    CLI Example:
+    CLI Example::
 
         salt '*' havsorm.release_path 2.34.6
     """
@@ -391,10 +391,10 @@ def release_path(version: str | None = None, system: str | None = None, url: str
 
 
 def store_root(store: str | None = None) -> str:
-    """The directory the store's `/nix` lives under: `/` for the system's
+    """The directory the store's ``/nix`` lives under: ``/`` for the system's
     store, or a chroot store's root.
 
-    CLI Example:
+    CLI Example::
 
         salt '*' havsorm.store_root
     """

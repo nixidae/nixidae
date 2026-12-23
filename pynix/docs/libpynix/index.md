@@ -9,10 +9,6 @@ that takes it therefore takes the parser without the evaluator.
 `libpynix.nix_options` is the one module that names a Nix concept, and it
 declares `--file`, `--flake` and `--attr` without reading any of them.
 
-Issue #222 made this a library. Before it, `pynix/src/pynix/_cli.py` was 359
-lines and `easykubenix` carried a copy of the same lines; the two diverged in
-six days.
-
 ## Declare a command, and mount it
 
 ```{literalinclude} ../../libpynix/examples/minimal_example.py
@@ -32,11 +28,8 @@ Three things make that file work:
   prints, and the whole docstring is what `--help` prints for that command.
 
   **Write a one-line summary on that first line**, as PEP 257 asks. The
-  subcommand list has one short column for it, and this layer takes the line
-  and not the first paragraph on purpose: of the 22 commands of `pynix`, one
-  has a first paragraph of two sentences, and taking the paragraph would put
-  "Use --rip to actually delete them." into that column beside
-  `print-dead`.
+  subcommand list has one short column for it, so this layer takes the line
+  and not the first paragraph.
 - **`subcommands` mounts a tree.** A class with subcommands and no `run` is a
   group. `libpynix.group` declares one in a single expression, for a group
   that needs no class of its own.
@@ -112,7 +105,7 @@ name is resolved inside the completion rather than at import.
 returns at once when it is not. `main` in `minimal_example.py` above is the
 whole of it: build the parser, call `complete`, then dispatch.
 
-**It imports `argcomplete` only when a shell asks.** The library is 39
+**It imports `argcomplete` only when a shell asks.** The library loads some 50
 modules, and the generated completion script is the only thing that sets the
 `_ARGCOMPLETE` variable it reads. A command a person typed loads none of it.
 
@@ -121,7 +114,7 @@ line with a vendored `shlex` whose `commenters` is `#`, so everything from the
 first `#` was dropped and `tool build --file .#hello --at<TAB>` completed an
 empty word. A command line is not a script, and no part of one is a comment. A
 flake reference is the shape a Nix program is typed with most, so this is not
-a corner. Issue #221.
+a corner (nixidae/nixidae#260).
 
 ## Install the completion scripts
 
@@ -143,8 +136,9 @@ where the script comes from, and `easykubenix` consumes the same function.
 
 ## Keep the start cheap
 
-`pynix` loads 109 modules in a release build, down from 866. Two rules keep it
-there, and a program built on this library needs both:
+`pynix build --help` loads 200 modules, and an import of all of pynix loads over
+1000. Two rules make that difference, and a program built on this library needs
+both:
 
 - **A command module holds its options, and not its body.** The parser loads
   every subcommand module on every start, so whatever `run` needs belongs in
@@ -154,5 +148,5 @@ there, and a program built on this library needs both:
   `libpynix.nix_options` declares the three options, and `pynix.target` reads
   them; that is 101 ms a start which evaluates nothing does not pay.
 
-Issue #123 measured both. pynix installs deferimport, so its own imports are
+nixidae/nixidae#158 measured both. pynix installs deferimport, so its own imports are
 lazy as well.

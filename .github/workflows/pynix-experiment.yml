@@ -67,7 +67,8 @@ jobs:
       uses: cachix/cachix-action@master
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
-        name: lillecarl
+        extraPullNames: lillecarl
+        name: nixidae
         useDaemon: false
     - name: Enable Nix sandbox namespaces
       run: nix run --file . internal.ciSteps.enable-sandbox-namespaces

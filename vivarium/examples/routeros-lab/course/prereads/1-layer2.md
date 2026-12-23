@@ -36,8 +36,8 @@ A MAC address is 6 bytes, written in hexadecimal: `52:54:00:12:01:00`.
 - In the first byte, bit 0 set means a group (multicast) address, and
   bit 1 set means a locally administered address: software chose it,
   not a maker. The lab's `52:54:00:...` addresses have bit 1 set
-  (`0x52` is `01010010`): QEMU, the virtual machine software that runs
-  the lab, makes them up.
+  (`0x52` is `01010010`): vivarium, the software that starts the lab's
+  virtual machines, makes them up.
 - `ff:ff:ff:ff:ff:ff` is broadcast: every card on the segment takes it.
 
 Every card has its own address. Look at them with

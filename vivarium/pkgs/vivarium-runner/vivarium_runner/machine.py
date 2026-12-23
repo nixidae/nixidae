@@ -85,6 +85,10 @@ _SYSTEMD_TIMEOUT = 60
 command itself 30s, so anything past this is the guest, not systemd."""
 
 
+_FILE_TIMEOUT = 60
+"""Seconds one file call may take: a file of the guest's own disk."""
+
+
 class MachineError(Exception):
     """A guest failed to boot, or a command in it did not do as told."""
 
@@ -173,8 +177,8 @@ class Machine:
         """Each interface's segment fd, by interface name."""
         self.artifacts = artifacts
         self.kept = kept
-        """Where `vivarium.persist` lives on the host: a named environment's
-        `disks/<guest>`. None is a store in the run directory, gone with
+        """Where ``vivarium.persist`` lives on the host: a named environment's
+        ``disks/<guest>``. None is a store in the run directory, gone with
         the run."""
         # A session passes its run's, so every guest's timings are in one
         # report. Without one, the guest keeps its own.
@@ -192,11 +196,11 @@ class Machine:
         self.on_command = on_command
         self.on_say = on_say
         self.declared: list[forward.Rule] = list(spec.inbound)
-        """`vivarium.inbound` as asked, then each runtime add: what a switch
-        diffs against. `forward` holds the same entries as bound."""
+        """``vivarium.inbound`` as asked, then each runtime add: what a switch
+        diffs against. ``forward`` holds the same entries as bound."""
         self.forward: list[forward.Rule] = list(spec.inbound)
         self.on_inbound: Callable[[Machine], None] | None = None
-        """Told after a runtime add or remove: the session writes `access.json` again."""
+        """Told after a runtime add or remove: the session writes ``access.json`` again."""
         self.behind: Machine | None = None
         """The router whose egress serves this guest, if one does."""
         self.egress_relay: str | None = None
@@ -233,37 +237,39 @@ class Machine:
         """Set when the guest stopped by itself: a poweroff, a halt or a crash, never a host shutdown or a reboot."""
         self._reboot_error: str | None = None
         self._resets = 0
-        """Resets since the guest last came up: see `RESETS_BEFORE_UP`."""
+        """Resets since the guest last came up: see ``RESETS_BEFORE_UP``."""
         self._control: Control | None = None
         self._transcript: anyio.AsyncFile[bytes] | None = None
         self._store: Store | None = None
-        """What the guest sees of the host's store, when its spec names `storePaths`."""
+        """What the guest sees of the host's store, when its spec names ``storePaths``."""
 
     @property
     def name(self) -> str:
+        """The guest's name in ``nodes``."""
         return self.spec.name
 
     @property
     def systems(self) -> Systems:
-        """The system this guest booted and the ones `switch_to` takes by name."""
+        """The system this guest booted and the ones :meth:`switch_to` takes by name."""
         return self.spec.systems
 
     @property
     def control_kind(self) -> str:
-        """How the host drives this guest: `agent`, `none`, or a console
-        dialect's name. A console guest's `execute` runs its own command
+        """How the host drives this guest: ``agent``, ``none``, or a console
+        dialect's name. A console guest's :meth:`execute` runs its own command
         language."""
         return self.spec.control.kind
 
     @property
     def ip(self) -> str | None:
+        """``vec1``'s address, from ``vivarium.lan``; ``None`` without one."""
         return self.spec.ip
 
     @property
     def uplink_ip(self) -> str | None:
-        """`vec0`'s IPv4 address as vivarium gives it: the router's lease
+        """``vec0``'s IPv4 address as vivarium gives it: the router's lease
         for this guest, else the relay's fixed one; the router's own is
-        its bridge address. `None` on a segment a peer serves, which picks
+        its bridge address. ``None`` on a segment a peer serves, which picks
         its own."""
         if self.spec.uplink_address is not None:
             return self.spec.uplink_address
@@ -279,7 +285,7 @@ class Machine:
     def resolve_forward(self) -> None:
         """Bind this guest's forwards, before anything is spawned.
 
-        A forward that cannot be set up is a `MachineError` naming the
+        A forward that cannot be set up is a :exc:`MachineError` naming the
         guest: the run reports it as a failed boot, not as a traceback.
         """
         if self.forward and not self.spec.forwards_through_egress:
@@ -295,7 +301,7 @@ class Machine:
 
     def _runtime_inbound(self) -> Machine:
         """The machine whose egress serves this guest's forwards; a
-        `MachineError` for a guest no egress serves."""
+        :exc:`MachineError` for a guest no egress serves."""
         if not self.spec.forwards_through_egress:
             raise MachineError(f"[{self.name}] inbound: no egress serves this guest's uplink")
         if self.behind is None and self.spec.uplink_address is not None and not self.spec.router:
@@ -322,7 +328,7 @@ class Machine:
 
     async def _tell_egress(self, owner: Machine, messages: list[forward.Add | forward.Remove]) -> None:
         """*messages* to *owner*'s egress. None while it is down: the next
-        boot hands over `claims`, which holds the change already."""
+        boot hands over ``claims``, which holds the change already."""
         async with owner._egress_lock:  # noqa: SLF001 -- one lock per egress, held by its owner
             if owner.egress_control is None:
                 return
@@ -339,8 +345,8 @@ class Machine:
         address: str | None = None,
     ) -> list[str]:
         """Forward *guest* from the host while the guest runs, as a
-        `vivarium.inbound` entry would: *host* or any free port, on
-        *address* or `forward.LOOPBACK`. Where it answers, as `reachable`."""
+        ``vivarium.inbound`` entry would: *host* or any free port, on
+        *address* or ``forward.LOOPBACK``. Where it answers, as :meth:`reachable`."""
         owner = self._runtime_inbound()
         if any(
             port.guest == guest and set(protocols) & set(rule.protocols) for rule in self.forward for port in rule.ports
@@ -382,7 +388,7 @@ class Machine:
         await self._close(owner, gone, protocol)
 
     async def _close(self, owner: Machine, gone: list[int], protocol: str | None) -> None:
-        """Close the entries at *gone* in `forward` (*protocol* only, if given)."""
+        """Close the entries at *gone* in ``forward`` (*protocol* only, if given)."""
         ends = {
             (rule.address, port.host, port.guest)
             for index in gone
@@ -417,7 +423,7 @@ class Machine:
 
     async def switch_inbound[T](self, wanted: list[forward.Rule], switch: Callable[[], Awaitable[T]]) -> T:
         """Run *switch*, and change this guest's forwards to *wanted*, its
-        new `vivarium.inbound`: by difference, so a port that stays keeps its
+        new ``vivarium.inbound``: by difference, so a port that stays keeps its
         host port and its flows.
 
         A new guest port binds before *switch*, so a taken port stops the
@@ -610,7 +616,7 @@ class Machine:
         self._watch_from_here()
 
     def _watch_from_here(self) -> None:
-        """Hand the guest's exit to `_watch`, now that the guest is up."""
+        """Hand the guest's exit to ``_watch``, now that the guest is up."""
         self._watcher = hold(self._tasks, self._watch, name=f"watch {self.name}")
 
     async def _rebooted(self) -> bool:
@@ -632,9 +638,9 @@ class Machine:
     async def _watch(self) -> None:
         """Boot the guest again when it reboots itself; record a stop it made by itself.
 
-        A reset ends the process: QEMU runs with `-no-reboot`, and libkrun
+        A reset ends the process: QEMU runs with ``-no-reboot``, and libkrun
         has no other way to stop. Rebooting in place would load the kernel
-        and `init=` it started with, not the system the guest switched its
+        and ``init=`` it started with, not the system the guest switched its
         bootloader to. The backend says whether the exit was a reboot.
         """
         if self._process is None:
@@ -667,7 +673,7 @@ class Machine:
         """Wait until the guest stops by itself, and return its process's exit code.
 
         A poweroff exits 0. A crash, a panic or a kill is another code. A
-        reboot does not count, and a host `shutdown` never sets it: the
+        reboot does not count, and a host :meth:`shutdown` never sets it: the
         caller that shuts a guest down already knows.
         """
         await self._exited.wait()
@@ -684,7 +690,7 @@ class Machine:
         return cast(BootspecJson, json.loads(path.read_text())["org.nixos.bootspec.v1"])
 
     async def _reboot(self) -> None:
-        """The process-scoped half of `shutdown`, then `_boot` on the same disk."""
+        """The process-scoped half of :meth:`shutdown`, then ``_boot`` on the same disk."""
         if self.spec.boot is None:
             raise MachineError(f"[{self.name}] rebooted, and its spec has no boot to boot again")
         boot = self.spec.boot.rebooted(self._bootloader())
@@ -722,7 +728,7 @@ class Machine:
         """Log in on the guest's console and apply its config disk.
 
         The serial port carries the socketpair the agent would get. Every
-        byte read goes to `console.raw` among the guest's artifacts.
+        byte read goes to ``console.raw`` among the guest's artifacts.
         *started* is when the launch began, which the boot time counts from.
         """
         if self._agent_sock is None or self._guest_sock is None:
@@ -775,8 +781,8 @@ class Machine:
         *kill* SIGKILLs the guest and does not ask. For a guest whose disk
         is thrown away and whose evidence is read already: an orderly
         poweroff costs seconds, and a guest that does not finish it in
-        `POWEROFF_GRACE` costs all of them (measured, 20 s of the 81 s of
-        `checks.k8s`).
+        ``POWEROFF_GRACE`` costs all of them (measured, 20 s of the 81 s of
+        ``checks.k8s``).
         """
         self._stopping = True
         if self._watcher is not None:
@@ -881,7 +887,7 @@ class Machine:
         """Kill the guest outright, the way a power cut would.
 
         SIGKILL: no shutdown, nothing flushed, no chance to say goodbye.
-        For a test of what survives a dead node. `shutdown` afterwards is
+        For a test of what survives a dead node. :meth:`shutdown` afterwards is
         still safe and still needed.
         """
         if self._process is None:
@@ -899,7 +905,8 @@ class Machine:
         raise MachineError(f"[{self.name}] pid {pid} survived SIGKILL")
 
     async def wait(self, timeout: float | None = 90) -> int:
-        """Wait for the UML process to exit; returns its exit code."""
+        """Wait for the guest's process to exit; returns its exit code, or
+        -1 after *timeout*, when the process gets SIGTERM."""
         if self._process is None:
             raise MachineError(f"[{self.name}] not started")
         try:
@@ -913,7 +920,7 @@ class Machine:
     # ── console ────────────────────────────────────────────────────
 
     def _log(self, message: str) -> None:
-        """One console line, to `on_console`: a file per guest, a filter, an event queue."""
+        """One console line, to ``on_console``: a file per guest, a filter, an event queue."""
         if self.on_console is not None:
             self.on_console(self.name, message)
 
@@ -921,7 +928,7 @@ class Machine:
         """Progress about this guest that a reader wants at the default
         verbosity, written as a phase would print it: a recipe's steps.
 
-        `on_say` takes it; unset, it joins the console stream.
+        ``on_say`` takes it; unset, it joins the console stream.
         """
         if self.on_say is not None:
             self.on_say(self.name, text)
@@ -939,7 +946,7 @@ class Machine:
         """Wait for a regex to appear on the guest's console.
 
         The wait goes on across a reboot, and ends when the guest stops by
-        itself (`exited`).
+        itself (:meth:`exited`).
         """
         with anyio.fail_after(timeout or self.command_timeout):
             return await self._wait_for_line(re.compile(pattern), self._exited.wait)
@@ -983,11 +990,11 @@ class Machine:
         one place all of them pass through.  See report.py.
 
         *outcome* turns the reply into what the command's event carries,
-        so a reader of `events.jsonl` sees how a command ended, not only
+        so a reader of ``events.jsonl`` sees how a command ended, not only
         that it ran.
 
-        A `TimeoutError` that *call* raises is the guest's own timeout,
-        not silence: it becomes `GuestTimeout`.
+        A ``TimeoutError`` that *call* raises is the guest's own timeout,
+        not silence: it becomes :exc:`GuestTimeout`.
         """
         started = time.monotonic()
         data: dict[str, object] = {}
@@ -1049,9 +1056,9 @@ class Machine:
         something to read -- is unreadable as a report line and says
         nothing the program name does not.
 
-        *env* is added to this one command's environment, and is how a
-        declared impurity reaches the guest -- ``vms.env`` on the host,
-        chosen by the script, and never the whole host environment.
+        *env* is added to this one command's environment. It is how a
+        value from outside reaches the guest: the script reads
+        ``vms.knobs`` and passes on what it chooses.
         """
         timeout = timeout or self.command_timeout
         if self._control is None:
@@ -1098,7 +1105,8 @@ class Machine:
         return done
 
     def link(self, device: str = UPLINK) -> LinkControl:
-        """The cable of *device*, to `set` or `reset` while the run goes.
+        """The cable of *device*, to :meth:`~vivarium_runner.LinkControl.set` or
+        :meth:`~vivarium_runner.LinkControl.reset` while the run goes.
 
         Behind the router, the uplink's cable is the router's port to
         this guest, so the guest's kind does not matter.
@@ -1124,13 +1132,13 @@ class Machine:
         check: bool = True,
         timeout: float = 300,
     ) -> CommandResult:
-        """Switch to `vivarium.configurations.<name>`, to a system's store
+        """Switch to ``vivarium.configurations.<name>``, to a system's store
         path, or back to the booted system with no *name*, the way
-        `nixos-rebuild` does. A store path the host built after boot needs
-        `add_closure` first.
+        ``nixos-rebuild`` does. A store path the host built after boot needs
+        :meth:`add_closure` first.
 
-        `switch` and `boot` point the system profile at it first. Then its
-        `switch-to-configuration` runs in a transient unit, as nixos-rebuild
+        ``switch`` and ``boot`` point the system profile at it first. Then its
+        ``switch-to-configuration`` runs in a transient unit, as nixos-rebuild
         runs it: the switch may restart the unit that started it, and here
         that is the agent. Exit 4 means a unit failed; *check* raises on any
         nonzero exit."""
@@ -1175,13 +1183,13 @@ class Machine:
     async def add_closure(self, info: str) -> list[str]:
         """Make a closure the host built after boot valid in the guest.
 
-        *info* is a `closureInfo` output, such as a node's
-        `system.build.vivariumNixRegistration`. Its paths go into the
+        *info* is a ``closureInfo`` output, such as a node's
+        ``system.build.vivariumNixRegistration``. Its paths go into the
         guest's store view and its registration into the guest's Nix
         database. Returns the paths that were new to the view.
 
         A guest with no Nix database (a cloud image guest without
-        `writableStore`) sees the paths under its /nix, and that is all,
+        ``writableStore``) sees the paths under its /nix, and that is all,
         which is enough to run a tool the host built.
         """
         added = await self.add_paths([*storeview.read_paths(Path(info) / "store-paths"), info])
@@ -1205,9 +1213,7 @@ class Machine:
             # The guest's /nix is an overlay, and overlayfs keeps a negative dentry for a name looked
             # up before the path came: the lower layer has it, `/nix/store/<path>` stays missing
             # (UML, QEMU, krun, measured). Dropping dentries costs 12-21 ms. nixidae/nixidae#1585.
-            done = await self.execute("echo 2 > /proc/sys/vm/drop_caches", label="add_paths drop dentries")
-            if done.returncode != 0:
-                raise MachineError(f"[{self.name}] dropping dentries failed (exit {done.returncode}):\n{_both(done)}")
+            await self._ask("add_paths drop dentries", self._agent.drop_caches(2), _FILE_TIMEOUT)
         return added
 
     # ── init ───────────────────────────────────────────────────────
@@ -1269,8 +1275,7 @@ class Machine:
         """Where *guest_port* answers from the host over *protocol*
         (``tcp`` or ``udp``), as ``address:port``.
 
-        Empty when nothing forwards it -- which is the answer worth
-        having, since it cannot be fixed without rebooting the guest.
+        Empty when nothing forwards it; :meth:`open_inbound` then does.
         """
         return forward.reachable(self.forward, guest_port, protocol)
 
@@ -1286,9 +1291,8 @@ class Machine:
     async def count_processes(self, pattern: str) -> int:
         """How many processes have *pattern* in their name or command.
 
-        Both fields, because ``/proc/<pid>/stat`` truncates a name at 15
-        characters -- ``nix-daemon`` survives that and a longer name does
-        not.
+        Both fields: a script's name is its interpreter's, and the script
+        is in the command.
         """
         return sum(1 for p in await self.processes() if pattern in p["name"] or pattern in p["cmdline"])
 
@@ -1300,6 +1304,41 @@ class Machine:
             _SYSTEMD_TIMEOUT,
         )
 
+    # ── files ──────────────────────────────────────────────────────
+
+    async def _file[T](self, what: str, call: Awaitable[T]) -> T:
+        try:
+            return await self._ask(what, call, _FILE_TIMEOUT)
+        except OSError as error:
+            # `args`: rpyc rebuilds an OSError without its errno and text.
+            why = error.args[1] if len(error.args) > 1 else type(error).__name__
+            raise MachineError(f"[{self.name}] {what}: {why}") from None
+
+    async def exists(self, path: str) -> bool:
+        """Whether *path* is there in the guest."""
+        return await self._file(f"exists {path}", self._agent.exists(path))
+
+    async def read_bytes(self, path: str) -> bytes:
+        """All of the guest's file *path*, unchanged."""
+        return await self._file(f"read {path}", self._agent.read_file(path))
+
+    async def read_text(self, path: str) -> str:
+        """:meth:`read_bytes` as UTF-8."""
+        return (await self.read_bytes(path)).decode()
+
+    async def write_bytes(self, path: str, data: bytes, mode: int = 0o644, parents: int = 0o755) -> None:
+        """Make the guest's file *path* hold *data*, with *mode*.
+
+        Whole or not at all, so a unit that waits for the file never reads
+        half of it. Missing directories get the mode *parents*. No event
+        records *data*, so a secret may go this way.
+        """
+        await self._file(f"write {path}", self._agent.write_file(path, data, mode, parents))
+
+    async def write_text(self, path: str, text: str, mode: int = 0o644, parents: int = 0o755) -> None:
+        """:meth:`write_bytes` of *text* as UTF-8."""
+        await self.write_bytes(path, text.encode(), mode, parents)
+
     # ── memory ─────────────────────────────────────────────────────
 
     async def meminfo(self) -> dict[str, int]:
@@ -1309,9 +1348,8 @@ class Machine:
         pages as ordinary allocations, so ``MemFree`` falls by what it
         took and ``MemTotal`` does not move.
         """
-        text = (await self.succeed("cat /proc/meminfo", timeout=30)).stdout
         values: dict[str, int] = {}
-        for line in text.splitlines():
+        for line in (await self.read_text("/proc/meminfo")).splitlines():
             name, _, rest = line.partition(":")
             fields = rest.split()
             if fields and fields[0].isdigit():
@@ -1321,7 +1359,7 @@ class Machine:
     def host_memory_kib(self) -> int:
         """Kibibytes of host memory this guest's RAM costs right now.
 
-        Each backend counts its own way (`Backend.host_memory_kib`). Under
+        Each backend counts its own way (``Backend.host_memory_kib``). Under
         UML and QEMU a guest's memory is one sparse file, so the host pays
         for the blocks that file has allocated and nothing else. A krun or
         container guest costs what its processes map. A guest starts near
@@ -1352,9 +1390,9 @@ class Machine:
         copy of pages the host already holds, and a miss on it is a host
         ``read()`` that hits the host's own cache -- measured at 1.3-1.5
         GB/s against 5.1-6.5 GB/s for a hit, so dropping it costs a memcpy
-        and not a disk read.  See issue #12.
+        and not a disk read.
         """
-        await self.succeed("sync; echo 3 > /proc/sys/vm/drop_caches", timeout=60)
+        await self._ask("drop_caches", self._agent.drop_caches(3), 60)
 
     async def shrink(self, amount: str) -> None:
         """Take *amount* of memory away from this guest.
@@ -1367,15 +1405,15 @@ class Machine:
         holding a page cache gives up almost nothing until
         :meth:`drop_caches` has run.
 
-        Both backends have a limit here and they are not the same one.
-        UML's console allocates ``GFP_ATOMIC``, which cannot reclaim, and
+        UML and QEMU guests take it (:attr:`can_resize`), each with its own
+        limit. UML's console allocates ``GFP_ATOMIC``, which cannot reclaim, and
         stops at the first page it cannot get while still reporting
         success. QEMU's balloon asks the guest, which will reclaim to
         answer and takes its time about it.
 
         Not the way to make the *host* stop paying: free page reporting
-        already does that, on both backends, within seconds and without
-        being asked. This is for squeezing a guest on purpose.
+        already does that, within seconds and without being asked. This is
+        for squeezing a guest on purpose.
         """
         await self._balloon(-memory_bytes(amount))
 
@@ -1530,6 +1568,7 @@ class Machine:
         await self._on_screen(lambda device: device.input(events))
 
     async def release(self, button: display.Button | str = display.Button.LEFT) -> None:
+        """Let a pointer button go."""
         events = display.button_events(display.Button(button), False)
         await self._on_screen(lambda device: device.input(events))
 
@@ -1581,7 +1620,7 @@ class Machine:
     def waiting(self, what: str) -> contextlib.AbstractContextManager[None]:
         """Record a wait of the test's own as one step.
 
-        `wait_for_unit` and friends are timed already.  A loop a test
+        :meth:`wait_for_unit` and friends are timed already.  A loop a test
         writes itself is not, and on a long test that is most of the run:
         measured on nixkube's nine scenarios, 632 of 786 seconds were in
         settle loops the runner could not see.  Wrap one and it appears::
@@ -1592,26 +1631,36 @@ class Machine:
         return self.recorder.waiting(self.name, what)
 
     async def wait_for_unit(self, unit: str, timeout: float = 120) -> None:
-        """Wait until *unit* is active, failing fast if it dies first."""
+        """Wait until *unit* is active, failing fast if it dies first.
+
+        Returns the moment systemd says so. A service whose ``Type`` is not
+        ``notify`` is active before it listens: then :meth:`wait_for_port`.
+        """
         with self.recorder.waiting(self.name, f"unit {unit}"):
             await self._wait_for_unit(unit, timeout)
 
     async def _wait_for_unit(self, unit: str, timeout: float) -> None:
-        deadline = time.monotonic() + timeout
-        while True:
-            state = await self.unit_state(unit)
-            if state == "active":
-                return
-            if state == "failed":
-                raise MachineError(f"[{self.name}] unit {unit} failed:\n{await self.journal(unit)}")
-            if time.monotonic() > deadline:
-                # With the journal, like the `failed` branch above: an
-                # `inactive` unit says only that nothing happened, and why
-                # is in the log of whatever was to pull it in.
-                raise MachineError(
-                    f"[{self.name}] timed out waiting for unit {unit} (state: {state})\n{await self.journal(unit)}"
-                )
-            await anyio.sleep(0.5)
+        # The agent waits, on systemd's own signals.
+        state = await self._ask(f"wait_unit {unit}", self._agent.wait_unit(unit, timeout), timeout + _SYSTEMD_TIMEOUT)
+        if state == "active":
+            return
+        if state == "failed":
+            raise MachineError(f"[{self.name}] unit {unit} failed:\n{await self.journal(unit)}")
+        # With the journal, like the `failed` branch above: an `inactive`
+        # unit says only that nothing happened, and why is in the log of
+        # whatever was to pull it in.
+        raise MachineError(
+            f"[{self.name}] timed out waiting for unit {unit} (state: {state})\n{await self.journal(unit)}"
+        )
+
+    async def wait_for_port(self, port: int, timeout: float = 120) -> None:
+        """Wait until something in the guest listens on the TCP *port*."""
+
+        async def open_port() -> bool | None:
+            return True if port in await self.listening() else None
+
+        # The kernel gives no event for a socket that starts to listen.
+        await self.until(f"port {port} to listen", open_port, timeout, poll=0.1)
 
     async def wait_until_succeeds(self, command: str, timeout: float = 120, poll: float = 1.0) -> CommandResult:
         """Run *command* in the guest until it exits 0; return how it ended.
@@ -1642,7 +1691,7 @@ class Machine:
         """Run *command* in the guest until it exits non-zero; return how it ended.
 
         A withdrawal: a route that goes, a peer that stops answering. An
-        attempt that times out raises `GuestTimeout`: it did not exit.
+        attempt that times out raises :exc:`GuestTimeout`: it did not exit.
         """
 
         async def failed() -> CommandResult | None:
@@ -1661,7 +1710,7 @@ class Machine:
     ) -> T:
         """Call *check* until it returns something other than ``None``; return that.
 
-        The settle for a parsed result, where `wait_until_succeeds` reads
+        The settle for a parsed result, where :meth:`wait_until_succeeds` reads
         an exit code: *check* parses a guest's state and returns ``None``
         while it is not there yet. ``False`` and ``{}`` are results.
         After *timeout* seconds it raises, with what *evidence* returns.

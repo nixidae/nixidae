@@ -270,9 +270,6 @@ let
         ]
         // {
           dynamic = planned.out;
-          # Every test of the project, from `cargo test`: a node compiles each
-          # test binary, and one more runs it. A crate's doctests are one node.
-          # It builds when every test passes, and holds their logs.
           # A development shell for the project: cargo, rustc, clippy,
           # rustfmt and rust-analyzer, and the tools and variables of every
           # crate, through stdenv's setup hooks as a nixpkgs build gets them.
@@ -288,6 +285,9 @@ let
             buildInputs = lib.unique (lib.concatLists (builtins.attrValues tools));
             env = lib.foldl' (a: b: a // b) { } (builtins.attrValues env);
           };
+          # Every test of the project, from `cargo test`: a node compiles each
+          # test binary, and one more runs it. A crate's doctests are one node.
+          # It builds when every test passes, and holds their logs.
           tests = import ../core/root.nix {
             inherit pkgs;
             name = "${name}-tests";

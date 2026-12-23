@@ -13,7 +13,22 @@ import shutil
 from pathlib import Path
 
 import anyio
-from vivarium_k8s import CONTROL_PLANE_TAINT, bring_up, kubectl, load_images, until
+from kr8s.asyncio import Api
+from kr8s.asyncio.objects import ConfigMap, Node, Pod
+from vivarium_k8s import (
+    CONTROL_PLANE_TAINT,
+    apply_all,
+    bring_up,
+    cluster,
+    condition,
+    delete,
+    find,
+    listed,
+    load_images,
+    pod_state,
+    raw,
+    until,
+)
 from vivarium_k8s.images import held_images, image_ids
 from vivarium_runner import Machine, Machines
 
@@ -38,24 +53,20 @@ spec:
 """
 
 
-async def state(cp: Machine, name: str, what: str, wanted: str) -> None:
-    path = {
-        "phase": "{.status.phase}",
-        "waiting": "{.status.containerStatuses[0].state.waiting.reason}",
-    }[what]
-
+async def state(api: Api, cp: Machine, name: str, wanted: str) -> None:
     async def check() -> tuple[bool, str]:
-        found = (await kubectl(cp, f"get pod {name} --output jsonpath='{path}'")).strip()
-        return found == wanted, found
+        found = await find(Pod, name, api)
+        said = "no pod" if found is None else pod_state(raw(found))
+        return said == wanted, said
 
-    await until(f"pod {name} {what} {wanted}", check, WAIT, cp)
+    await until(f"pod {name} to be {wanted}", check, WAIT, cp)
 
 
-async def load(vms: Machines, cp: Machine) -> None:
+async def load(vms: Machines, api: Api, cp: Machine) -> None:
     """Never pulled before the load, running after it."""
-    await cp.succeed(f"kubectl apply --filename - <<'EOF'\n{pod('unloaded')}EOF")
-    await state(cp, "unloaded", "waiting", "ErrImageNeverPull")
-    await kubectl(cp, "delete pod unloaded --wait")
+    [unloaded] = await apply_all(api, pod("unloaded"))
+    await state(api, cp, "unloaded", "ErrImageNeverPull")
+    await delete(unloaded, cp)
     # A copy outside the store, as `docker save` writes one: the /artifacts route.
     copy = vms.artifacts / "loaded.tar.gz"
     await anyio.to_thread.run_sync(shutil.copyfile, vms.settings["loaded"], copy)
@@ -64,8 +75,8 @@ async def load(vms: Machines, cp: Machine) -> None:
         images != [IMAGE] for images in loaded.values()
     ):
         raise RuntimeError(f"load_images reported {loaded}")
-    await cp.succeed(f"kubectl apply --filename - <<'EOF'\n{pod('loaded')}EOF")
-    await state(cp, "loaded", "phase", "Running")
+    await apply_all(api, pod("loaded"))
+    await state(api, cp, "loaded", "Running")
     print(f"[k8s-kept] loaded {IMAGE} into {sorted(loaded)}; its pod runs", flush=True)
     await same_tag(vms, cp, copy)
 
@@ -90,30 +101,33 @@ async def same_tag(vms: Machines, cp: Machine, first: Path) -> None:
 
 async def test(vms: Machines) -> None:
     cp = await bring_up(vms, schedulable=True)
-    uid = (await kubectl(cp, f"get configmap {PROBE} --ignore-not-found --output jsonpath={{.metadata.uid}}")).strip()
+    api = await cluster(vms)
+    probe = await find(ConfigMap, PROBE, api)
+    uid = "" if probe is None else probe.metadata.uid
     made = vms.state.get("probe")
     if made is None:
         if uid:
             raise RuntimeError(f"a blank cluster already has {PROBE} ({uid})")
-        await kubectl(cp, f"create configmap {PROBE} --from-literal=run=1")
-        uid = (await kubectl(cp, f"get configmap {PROBE} --output jsonpath={{.metadata.uid}}")).strip()
+        probe = ConfigMap({"metadata": {"name": PROBE}, "data": {"run": "1"}}, api=api)
+        await probe.create()
+        uid = probe.metadata.uid
         vms.state["probe"] = uid
         print(f"[k8s-kept] made {PROBE} {uid}", flush=True)
-        await load(vms, cp)
-        await cp.succeed(
-            f"kubectl create --filename - <<'EOF'\n{{apiVersion: v1, kind: Node, metadata: {{name: {GONE}}}}}\nEOF"
-        )
+        await load(vms, api, cp)
+        await Node({"metadata": {"name": GONE}}, api=api).create()
     elif uid != made:
         raise RuntimeError(f"the kept cluster has {PROBE} {uid or '(none)'}, the last run made {made}")
     else:
         print(f"[k8s-kept] found {PROBE} {uid} from the last run", flush=True)
-        if (await kubectl(cp, f"get node {GONE} --ignore-not-found --output name")).strip():
+        if await find(Node, GONE, api) is not None:
             raise RuntimeError(f"the resumed cluster keeps the Node {GONE}, which no guest is")
-        await state(cp, "loaded", "phase", "Running")
+        await state(api, cp, "loaded", "Running")
         print(f"[k8s-kept] the pod of {IMAGE} runs again, from the kept containerd", flush=True)
-    taints = await kubectl(cp, f"get node {cp.name} --output jsonpath={{.spec.taints[*].key}}")
-    if CONTROL_PLANE_TAINT in taints.split():
+    taints = raw(await Node.get(cp.name, api=api))["spec"].get("taints", [])
+    if CONTROL_PLANE_TAINT in [each["key"] for each in taints]:
         raise RuntimeError(f"{cp.name} keeps {CONTROL_PLANE_TAINT}")
-    ready = await kubectl(cp, "get nodes --no-headers")
-    if sum(" Ready " in f" {line} " for line in ready.splitlines()) != len(vms.settings["kubernetes"]["nodes"]):
-        raise RuntimeError(f"not every node is Ready:\n{ready}")
+    nodes = await listed(Node, api)
+    wanted = len(vms.settings["kubernetes"]["nodes"])
+    # A first run has one Node more: the one no guest is, which never gets Ready.
+    if sum(condition(raw(node), "Ready") for node in nodes) != wanted:
+        raise RuntimeError(f"not every node is Ready: {[(n.name, raw(n)['status'].get('conditions')) for n in nodes]}")

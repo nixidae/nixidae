@@ -131,7 +131,7 @@ let
       timeoutMinutes = 20;
     };
     routeros-lab = {
-      # examples/routeros-lab: six CHRs and the gateway, in the course's
+      # examples/routeros-lab: nine CHRs and the gateway, in the course's
       # starting state. Proves the README's SSH and WinBox ports.
       description = "the RouterOS lab starts with its management VRF, its cabling and RoMON";
       timeoutMinutes = 30;
@@ -578,7 +578,6 @@ let
       "checks.ruff"
       "checks.check-scripts"
       "checks.docs"
-      "checks.docs-site"
       "checks.link-refusals"
       "checks.persist-refusals"
       "checks.check-python"
@@ -634,6 +633,7 @@ let
     ];
     eval = [
       "packages.vivarium-eval.tests"
+      "checks.docs-site"
       "internal.mcp-check"
     ];
   };
@@ -994,7 +994,8 @@ let
   };
 
   /*
-    The `vivarium` CLI and its MCP server, both built on huggorm.
+    The `vivarium` CLI and its MCP server, both built on huggorm, and
+    the docs site, which imports the CLI's parser.
 
     Its own job: they build huggorm, which no other job needs. The MCP
     check drives a run that fails a phase on purpose, so it boots a UML guest.
@@ -1007,7 +1008,7 @@ let
     ghanix = sandboxBootstrap;
     steps = [
       (steps.build {
-        name = "The vivarium CLI's tests, and the MCP server driven as Claude Code drives it";
+        name = "The vivarium CLI's tests, the docs site, and the MCP server driven as Claude Code drives it";
         attrs = built.eval;
         timeoutMinutes = 50;
       })

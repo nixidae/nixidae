@@ -673,7 +673,7 @@ let
   # **The path of a row has three components, and not two.** uv joins the root
   # of the workspace, the path of the registry and the path of the row, in
   # `to_registry_wheel` and in `to_source_dist`
-  # (`crates/uv-resolver/src/lock/mod.rs`). A row that names its file relative
+  # (`crates/uv-lock/src/lock/mod.rs`). A row that names its file relative
   # to the project would name the wrong file, or no file at all.
   #
   # Each of the last two parts may be absolute, because uv makes a row relative
@@ -772,7 +772,7 @@ let
     # subdirectory travels with the artefact, so the planner of this
     # distribution reads the declaration in the right place, and the build runs
     # there. `pypa/hatch` holds `hatchling` in `backend`, and it is the case
-    # that `tests/fixtures/locks/url-subdirectory.lock` records.
+    # that `tests/python/fixtures/locks/url-subdirectory.lock` records.
     // lib.optionalAttrs (package.source ? subdirectory) {
       inherit (package.source) subdirectory;
     };

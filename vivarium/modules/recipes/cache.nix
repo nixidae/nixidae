@@ -93,13 +93,14 @@ in
             Type = "oneshot";
             RemainAfterExit = true;
             TimeoutStartSec = 120;
+            ExecStart = "${
+              lib.getExe (
+                pkgs.writers.writePython3Bin "vivarium-cache-online" {
+                  flakeIgnore = [ "E501" ];
+                } ../scripts/cache-online.py
+              )
+            } ${url}";
           };
-          script = ''
-            until ${lib.getExe pkgs.curl} --silent --fail --max-time 2 \
-              ${url}/nix-cache-info >/dev/null; do
-              sleep 0.2
-            done
-          '';
         };
       };
   };

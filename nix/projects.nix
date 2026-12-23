@@ -1,7 +1,8 @@
 # The projects on nixidae.org, in the order the landing page shows them: lists,
 # because an attribute set would sort them by name. The root `docs.default`
 # reads `tagline`; the landing page reads all of it. `trivia`, where set, is
-# where the name comes from.
+# where the name comes from. `source`, where set, is the path under
+# github.com/nixidae/ of a project that has no repository of its own.
 {
   groups = [
     {
@@ -16,8 +17,8 @@
         }
         {
           name = "pynix";
-          tagline = "pynix, a Nix CLI in Python.";
-          blurb = "build, eval, develop, repl, store and option search, on huggorm, plus a language server that understands the NixOS module system.";
+          tagline = "A Nix CLI in Python.";
+          blurb = "Build, eval, develop, repl, store and option search, on huggorm, plus a language server that understands the NixOS module system.";
         }
         {
           name = "pynixd";
@@ -31,6 +32,7 @@
         }
         {
           name = "pynix-review";
+          source = "pynix/tree/main/pynix-review";
           tagline = "What a nixpkgs change rebuilds, layered by depth.";
           blurb = "Diffs two nixpkgs trees and shows what a change rebuilds, layer by layer, with build times.";
         }
@@ -73,7 +75,7 @@
           name = "vivarium";
           trivia = "An enclosure that holds several species. A test can hold several operating systems.";
           tagline = "NixOS integration tests that need no KVM.";
-          blurb = "Guests run as User-Mode Linux, QEMU or container processes, so a NixOS test is a derivation that passes or fails.";
+          blurb = "Guests run as User-Mode Linux, QEMU, libkrun or container processes, so a NixOS test is a derivation that passes or fails.";
         }
         {
           name = "dinix";
@@ -90,6 +92,23 @@
           name = "ghanix";
           tagline = "GitHub Actions workflows as NixOS modules.";
           blurb = "Typed GitHub Actions workflows from the module system, rendered to YAML.";
+        }
+      ];
+    }
+    {
+      title = "Developer tools";
+      intro = "Programs that show what a change did.";
+      projects = [
+        {
+          name = "modiff";
+          trivia = "A diff of modules.";
+          tagline = "Edit a module configuration live, and see what each edit changes.";
+          blurb = "Set one option of a NixOS, home-manager or other module configuration, and see each option it reaches and each derivation it rebuilds.";
+        }
+        {
+          name = "pytest-agent";
+          tagline = "A pytest plugin for test runs that a coding agent drives.";
+          blurb = "A few lines on the terminal, and the full detail of each test on disk, with commands that say what broke and why.";
         }
       ];
     }

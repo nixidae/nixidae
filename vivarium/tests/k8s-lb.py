@@ -19,7 +19,9 @@ import ipaddress
 import json
 
 import anyio
-from vivarium_k8s import bring_up, kubectl, until, wait_for_pods
+from kr8s.asyncio import Api
+from kr8s.asyncio.objects import Service
+from vivarium_k8s import apply_all, bring_up, cluster, raw, until, wait_for_condition, wait_for_pod
 from vivarium_runner import Machine, Machines
 
 WEB = """
@@ -117,16 +119,28 @@ async def curl(vms: Machines, proxy: str, url: str, *extra: str) -> tuple[bool, 
     return done.returncode == 0, (done.stdout or done.stderr).decode().strip()
 
 
+async def refused(vms: Machines, cp: Machine, proxy: str, url: str, why: str, *extra: str) -> str:
+    """What curl says when it refuses *url*'s certificate because of *why*. A timeout is no refusal."""
+
+    async def check() -> tuple[bool, str]:
+        ok, out = await curl(vms, proxy, url, *extra)
+        if ok:
+            raise RuntimeError(f"{url} verified, and must not: {out}")
+        return "(60)" in out and why in out, out
+
+    return await until(f"{url} to be refused: {why}", check, 60, cp)
+
+
 async def test(vms: Machines) -> None:
     cp = await bring_up(vms)
+    api = await cluster(vms)
     [proxy] = vms["router"].reachable(1080)
-    manifest = WEB.format(image=vms.settings["workloadImage"], greeting=GREETING)
-    await cp.succeed(f"cat <<'EOF' | kubectl apply --filename -\n{manifest}\nEOF", timeout=180)
-    await wait_for_pods(cp, "--field-selector metadata.name=web", namespace="default")
+    await apply_all(api, WEB.format(image=vms.settings["workloadImage"], greeting=GREETING))
+    await wait_for_pod(api, cp, "web")
 
     async def address() -> tuple[bool, str]:
-        out = (await kubectl(cp, "get service web --output jsonpath='{.status.loadBalancer.ingress[0].ip}'")).strip()
-        return bool(out), out
+        ingress = raw(await Service.get("web", api=api))["status"].get("loadBalancer", {}).get("ingress", [])
+        return bool(ingress), ingress[0]["ip"] if ingress else ""
 
     given = await until("the router's controller to give web an address", address, 120, cp)
     if ipaddress.IPv4Address(given) not in POOL:
@@ -151,10 +165,10 @@ async def test(vms: Machines) -> None:
     # The API by its cluster name, the name its certificate holds: no
     # forward of 6443 and no `tls-server-name`.
     config = json.loads(await anyio.Path(vms.access / "kubeconfig").read_text())
-    for cluster in config["clusters"]:
-        cluster["cluster"]["server"] = "https://kubernetes.default.svc.cluster.local"
-        cluster["cluster"].pop("tls-server-name", None)
-        cluster["cluster"]["proxy-url"] = f"socks5://{proxy}"
+    for entry in config["clusters"]:
+        entry["cluster"]["server"] = "https://kubernetes.default.svc.cluster.local"
+        entry["cluster"].pop("tls-server-name", None)
+        entry["cluster"]["proxy-url"] = f"socks5://{proxy}"
     proxied = vms.access / "kubeconfig-socks"
     await anyio.Path(proxied).write_text(json.dumps(config))
     done = await anyio.run_process(
@@ -164,16 +178,15 @@ async def test(vms: Machines) -> None:
     if done.returncode != 0:
         raise RuntimeError(f"kubectl through the proxy failed: {done.stderr.decode()}")
     print("[k8s-lb] the host's kubectl through the proxy:\n" + done.stdout.decode(), flush=True)
-    await https(vms, cp, proxy)
+    await https(vms, api, cp, proxy)
 
 
-async def https(vms: Machines, cp: Machine, proxy: str) -> None:
+async def https(vms: Machines, api: Api, cp: Machine, proxy: str) -> None:
     for name, dns in (("web-tls", LAB_NAMES), ("public-tls", "example.com")):
-        await cp.succeed(f"cat <<'EOF' | kubectl apply --filename -\n{TLS.format(name=name, dns=dns)}\nEOF")
-        await cp.succeed(f"kubectl wait --for=condition=Ready certificate/{name} --timeout=120s", timeout=130)
-    server = SERVER.format(image=vms.settings["workloadImage"], openssl=vms.settings["openssl"])
-    await cp.succeed(f"cat <<'EOF' | kubectl apply --filename -\n{server}\nEOF")
-    await wait_for_pods(cp, "--field-selector metadata.name=web-tls", namespace="default")
+        [certificate] = await apply_all(api, TLS.format(name=name, dns=dns))
+        await wait_for_condition(certificate, "Ready", cp, timeout=120)
+    await apply_all(api, SERVER.format(image=vms.settings["workloadImage"], openssl=vms.settings["openssl"]))
+    await wait_for_pod(api, cp, "web-tls")
 
     bundle = str(vms.access / "ca-bundle.pem")
     url = "https://web-tls.default.svc.cluster.local/"
@@ -203,24 +216,24 @@ async def https(vms: Machines, cp: Machine, proxy: str) -> None:
 
     # The same server against the public roots alone: refused for want of
     # an issuer (curl's 60), not for want of a trust file.
-    ok, out = await curl(vms, proxy, url, "--cacert", vms.settings["publicRoots"])
-    if ok or "(60)" not in out:
-        raise RuntimeError(f"{url} against the public roots: {out}")
+    out = await refused(
+        vms, cp, proxy, url, "unable to get local issuer certificate", "--cacert", vms.settings["publicRoots"]
+    )
     print(f"[k8s-lb] with the public roots alone: {out.splitlines()[0]}", flush=True)
 
     # A certificate for a public name from the run's CA: the name
     # constraints refuse it, though the chain is the trusted one.
-    ok, out = await curl(
+    out = await refused(
         vms,
+        cp,
         proxy,
         "https://example.com:8444/",
+        "permitted subtree violation",
         "--cacert",
         bundle,
         "--connect-to",
         "example.com:8444:web-tls.default.svc.cluster.local:8444",
     )
-    if ok:
-        raise RuntimeError(f"a certificate for example.com verified: {out}")
     print(f"[k8s-lb] example.com from the lab CA: {out}", flush=True)
 
     # The public roots survived the merge: the bundle holds more than the lab's.

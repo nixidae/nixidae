@@ -1,8 +1,11 @@
 # Router lab
 
-Explore mode, on bookmark `explore/router`: this work may not land. It
-lands only as a good implementation; otherwise the plan in
-nixidae/nixidae#1404 is reconsidered.
+The router landed: `router.enable`, `modules/router.nix` and
+`pkgs/vivarium-egress`. This page is the record of the lab that led to it
+(`lab/router`), in the order of the experiments. The passt it compares
+with is gone from vivarium: every uplink goes over vsock or through the
+router. [Networks](../guides/networks.md) is the guide, and
+nixidae/nixidae#1404 holds what is open.
 
 ## Goal
 

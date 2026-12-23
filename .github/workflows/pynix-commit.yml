@@ -133,7 +133,8 @@ jobs:
       uses: cachix/cachix-action@master
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
-        name: lillecarl
+        extraPullNames: lillecarl
+        name: nixidae
         useDaemon: false
     - name: Run the gates (completion-spike, completions, format, libpynix, lint, lint-strict, manpages, pynix-isolated, shell, test-support, types)
       run: nix build --file . --no-link --print-build-logs --keep-going checks.completion-spike checks.completions checks.format checks.libpynix checks.lint checks.lint-strict checks.manpages checks.pynix-isolated checks.shell checks.test-support checks.types
@@ -184,7 +185,8 @@ jobs:
       uses: cachix/cachix-action@master
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
-        name: lillecarl
+        extraPullNames: lillecarl
+        name: nixidae
         useDaemon: false
     - name: Build the ASAN CI step package (${{ matrix.version }})
       run: nix build --file . "$CI_STEP" --out-link result --print-build-logs --print-out-paths
@@ -253,7 +255,8 @@ jobs:
       uses: cachix/cachix-action@master
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
-        name: lillecarl
+        extraPullNames: lillecarl
+        name: nixidae
         useDaemon: false
     - name: Build the CI step package for Nix ${{ matrix.version }}
       run: nix build --file . "$CI_STEP" --out-link result --print-build-logs --print-out-paths
@@ -327,7 +330,8 @@ jobs:
       uses: cachix/cachix-action@master
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
-        name: lillecarl
+        extraPullNames: lillecarl
+        name: nixidae
         useDaemon: false
     - name: Build the no-collector CI step package (${{ matrix.version }})
       run: nix build --file . "$CI_STEP" --out-link result --print-build-logs --print-out-paths
@@ -388,7 +392,8 @@ jobs:
       uses: cachix/cachix-action@master
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
-        name: lillecarl
+        extraPullNames: lillecarl
+        name: nixidae
         useDaemon: false
     - name: Build the CI step package for Nix ${{ matrix.version }}
       run: nix build --file . "$CI_STEP" --out-link result --print-build-logs --print-out-paths
@@ -486,7 +491,8 @@ jobs:
       uses: cachix/cachix-action@master
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
-        name: lillecarl
+        extraPullNames: lillecarl
+        name: nixidae
         useDaemon: false
     - name: Build the TSAN CI step package (${{ matrix.version }})
       run: nix build --file . "$CI_STEP" --out-link result --print-build-logs --print-out-paths
@@ -554,7 +560,8 @@ jobs:
       uses: cachix/cachix-action@master
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
-        name: lillecarl
+        extraPullNames: lillecarl
+        name: nixidae
         useDaemon: false
     - name: Build the UBSAN CI step package (${{ matrix.version }})
       run: nix build --file . "$CI_STEP" --out-link result --print-build-logs --print-out-paths

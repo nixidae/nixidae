@@ -4,15 +4,43 @@ A Nix CLI in Python (`pynix`), its command-line layer (`libpynix`), and its
 language server (`pynix-lsp`), built on huggorm's bindings.
 
 ```{toctree}
-:maxdepth: 2
-:caption: Contents
+:maxdepth: 1
+:caption: Start
 
 getting-started
+guides/nix-users
+```
+
+```{toctree}
+:maxdepth: 1
+:caption: Guides
+
 pynix/index
-libpynix/index
+guides/search
+guides/hashes
+pynix/develop
+guides/tasks
+guides/namespaced
+guides/sbom
+guides/shell
+language-server
+```
+
+```{toctree}
+:maxdepth: 1
+:caption: Reference
+
+pynix/reference
+pynix/configuration
 api
+```
+
+```{toctree}
+:maxdepth: 1
+:caption: Explanation
+
+libpynix/index
 nix-misconceptions
-collector-and-threads
 ```
 
 ---

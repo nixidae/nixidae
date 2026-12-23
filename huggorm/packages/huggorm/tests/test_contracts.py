@@ -251,9 +251,8 @@ def test_every_name_the_model_DECLARES_reaches_the_front_door() -> None:
 def test_the_package_ships_no_demos() -> None:
     """A demo is reading material, not library surface.
 
-    custom.py, async_demo.py, remote_demo.py and run_remote.py shipped
-    inside the installable package. They live in examples/ now, and
-    this is what keeps them there."""
+    An example belongs in docs/, where a page shows it and nixidae's
+    `checks.docExamples` runs it."""
     import huggorm
 
     installed = pathlib.Path(huggorm.__file__).parent

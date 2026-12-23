@@ -67,6 +67,23 @@
         "type": "github"
       }
     },
+    "cel-python": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797975104,
+        "narHash": "sha256-fxEQHxsI14KIoY60fosCfCayCNE7+c+tQGSFGp32nX0=",
+        "owner": "nixidae",
+        "repo": "cel-python",
+        "rev": "1fa698c1b485f779c408e7aa011c0c858f82dcae",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nixidae",
+        "ref": "octopus-good",
+        "repo": "cel-python",
+        "type": "github"
+      }
+    },
     "containerd": {
       "flake": false,
       "locked": {
@@ -118,11 +135,11 @@
     "kr8s": {
       "flake": false,
       "locked": {
-        "lastModified": 1797856131,
-        "narHash": "sha256-hRIyEbinbgR7mnbmA8j/rIHts5KT90eAu6X4coeoixA=",
+        "lastModified": 1798013747,
+        "narHash": "sha256-G1A4MbSr1AvfO83ZyUsIYKK6EJzu0yCKdncpIctcgCM=",
         "owner": "nixidae",
         "repo": "kr8s",
-        "rev": "dd948a9eccd68a3323d6d08148750dd440aac2ac",
+        "rev": "d6232b6d7a6ac649146a8b7291e8f039e0ac2d3f",
         "type": "github"
       },
       "original": {
@@ -255,6 +272,7 @@
         "anyio": "anyio",
         "argcomplete": "argcomplete",
         "bdwgc-determinate": "bdwgc-determinate",
+        "cel-python": "cel-python",
         "containerd": "containerd",
         "deferimport": "deferimport",
         "flake-compatish": "flake-compatish",

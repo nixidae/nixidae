@@ -261,10 +261,9 @@ class Value:
     def string_value(self) -> StrView:
         """This value as a string. Raises as :meth:`integer` does.
 
-        The string CONTEXT is dropped. A Nix string can carry store
-        paths it depends on, and nothing above this layer can act on
-        them yet; a declaration that carried them would be inventing
-        a surface rather than binding one."""
+        The string CONTEXT is dropped: the store paths the string depends
+        on. :meth:`string_context` gives it, and :meth:`realise_string`
+        builds what it names."""
 
     @guard("bool")
     def boolean(self) -> Bint:
@@ -958,7 +957,7 @@ class Value:
         """Whether this lambda declares ``{ a, b }`` style formals.
 
         The one thing that separates the two calling conventions:
-        :meth:`apply_auto` needs it and ``apply`` does not care."""
+        :meth:`apply_auto` needs it and a plain call does not."""
         Cxx("""
             if (!self.get()->isLambda())
                 throw std::invalid_argument("value is not a lambda");
@@ -1983,7 +1982,8 @@ class EvalState:
         """)
 
     def eval_expr(self, expr: Str, base: Opt[Str] = None) -> Value:
-        """Parse and evaluate: slow, fully forced result.
+        """Parse and evaluate. The result is forced, and what is inside a
+        set or a list is not.
 
         *base* is the directory a relative path such as ``./foo`` names
         from. Without it, that is this process's working directory, as

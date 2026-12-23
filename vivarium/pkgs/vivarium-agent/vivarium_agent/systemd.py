@@ -1,0 +1,268 @@
+"""systemd's manager over D-Bus, on the socket ``systemctl`` uses as root.
+
+That socket is systemd's own, with no message bus between: it answers
+before the bus is up, and while a switch restarts the bus. So there is no
+``Hello`` and no match rule, and systemd sends every
+signal to it unasked.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import itertools
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
+from enum import StrEnum
+from pathlib import Path
+from typing import Any, Final
+
+import anyio
+from anyio.abc import SocketStream
+from jeepney.auth import BEGIN, make_auth_external
+from jeepney.low_level import HeaderFields, Message, MessageType, Parser
+from jeepney.wrappers import DBusAddress, new_method_call
+
+from .channel import SystemState, UnitInfo
+
+PRIVATE_SOCKET = Path("/run/systemd/private")
+
+_BUS_NAME: Final = "org.freedesktop.systemd1"
+_MANAGER: Final = "/org/freedesktop/systemd1"
+_MANAGER_INTERFACE: Final = "org.freedesktop.systemd1.Manager"
+_UNIT_INTERFACE: Final = "org.freedesktop.systemd1.Unit"
+
+_SUFFIXES: Final = frozenset(
+    {
+        ".service",
+        ".socket",
+        ".target",
+        ".device",
+        ".mount",
+        ".automount",
+        ".swap",
+        ".timer",
+        ".path",
+        ".slice",
+        ".scope",
+    }
+)
+
+
+class ActiveState(StrEnum):
+    ACTIVE = "active"
+    FAILED = "failed"
+
+
+UNKNOWN: Final = "unknown"
+"""A unit's state when systemd does not say one."""
+
+_BOOTING: Final = frozenset({"initializing", "starting"})
+"""``SystemState`` until the boot ends."""
+
+_REOPEN: Final = 0.1
+"""Seconds before a closed connection is opened again. Nothing tells when
+``daemon-reexec`` serves the socket again."""
+
+_READ: Final = 64 * 1024
+_END_OF_LINE: Final = b"\r\n"
+
+
+class ManagerError(Exception):
+    """systemd refused a call: the D-Bus error's name, and its text."""
+
+
+class ConnectionClosed(Exception):
+    """systemd closed the socket, as ``daemon-reexec`` does."""
+
+
+def _escaped(path: str) -> str:
+    """``systemd-escape --path``: *path* as the name of its unit."""
+    parts = "/".join(part for part in path.split("/") if part)
+    if not parts:
+        return "-"
+    return "".join(
+        "-"
+        if char == "/"
+        else char
+        if (char.isascii() and char.isalnum()) or char in ":_" or (char == "." and index > 0)
+        else "".join(f"\\x{byte:02x}" for byte in char.encode())
+        for index, char in enumerate(parts)
+    )
+
+
+def unit_name(name: str) -> str:
+    """The unit ``systemctl`` takes *name* for: a path is its mount or device,
+    and a name with no unit type is a service. A glob stays as it is."""
+    if name.startswith("/"):
+        return _escaped(name) + (".device" if name.startswith(("/dev/", "/sys/")) else ".mount")
+    if any(char in name for char in "*?[") or Path(name).suffix in _SUFFIXES:
+        return name
+    return f"{name}.service"
+
+
+class Manager:
+    """One connection: a call at a time, and the news of signals between them."""
+
+    def __init__(self, stream: SocketStream, received: bytes = b"") -> None:
+        self._stream = stream
+        self._parser = Parser()
+        self._parser.add_data(received)
+        self._serials = itertools.count(1)
+        self._signalled = False
+
+    async def _receive(self) -> Message:
+        message: Message | None = self._parser.get_next_message()
+        while message is None:
+            try:
+                self._parser.add_data(await self._stream.receive(_READ))
+            except (anyio.EndOfStream, anyio.BrokenResourceError) as error:
+                raise ConnectionClosed from error
+            message = self._parser.get_next_message()
+        if message.header.message_type is MessageType.signal:
+            self._signalled = True
+        return message
+
+    # The body of a D-Bus reply: its types are the method's signature, on systemd's side.
+    async def call(
+        self, path: str, interface: str, member: str, signature: str | None = None, body: tuple[Any, ...] = ()
+    ) -> tuple[Any, ...]:
+        """Call *member*; the values of its reply."""
+        serial = next(self._serials)
+        message = new_method_call(DBusAddress(path, _BUS_NAME, interface), member, signature, body)
+        try:
+            await self._stream.send(message.serialise(serial))
+        except anyio.BrokenResourceError as error:
+            raise ConnectionClosed from error
+        while True:
+            reply = await self._receive()
+            if reply.header.fields.get(HeaderFields.reply_serial) != serial:
+                continue
+            if reply.header.message_type is MessageType.error:
+                raise ManagerError(
+                    f"{reply.header.fields.get(HeaderFields.error_name)}: {' '.join(map(str, reply.body))}"
+                )
+            return tuple(reply.body)
+
+    async def changed(self) -> None:
+        """Wait until systemd signalled anything since the last call to this."""
+        while not self._signalled:
+            await self._receive()
+        self._signalled = False
+
+    async def get(self, path: str, interface: str, name: str) -> str:
+        """A property whose value is a string."""
+        [(_, value)] = await self.call(path, "org.freedesktop.DBus.Properties", "Get", "ss", (interface, name))
+        return str(value)
+
+    async def unit_state(self, unit: str) -> str:
+        """``ActiveState`` of *unit*. One that is not there is ``inactive``, as it is to ``systemctl``."""
+        # `LoadUnit`, not `GetUnit`: that one refuses a unit nothing holds in memory.
+        [path] = await self.call(_MANAGER, _MANAGER_INTERFACE, "LoadUnit", "s", (unit_name(unit),))
+        return await self.get(path, _UNIT_INTERFACE, "ActiveState")
+
+    async def units(self, pattern: str = "*", states: tuple[str, ...] = ()) -> list[UnitInfo]:
+        """The loaded units whose name matches *pattern*, in one of *states* or in any."""
+        body = (list(states), [unit_name(pattern)])
+        [rows] = await self.call(_MANAGER, _MANAGER_INTERFACE, "ListUnitsByPatterns", "asas", body)
+        return [
+            {"name": name, "load": load, "active": active, "sub": sub, "description": description}
+            for name, description, load, active, sub, *_ in sorted(rows)
+        ]
+
+    async def jobs(self) -> list[str]:
+        """The units with a job in the queue, running or waiting."""
+        [rows] = await self.call(_MANAGER, _MANAGER_INTERFACE, "ListJobs")
+        return [unit for _, unit, *_ in rows]
+
+
+@asynccontextmanager
+async def connect(socket: Path = PRIVATE_SOCKET) -> AsyncGenerator[Manager]:
+    try:
+        stream = await anyio.connect_unix(socket)
+    except OSError as error:
+        raise ConnectionClosed(f"{socket}: {error}") from error
+    async with stream:
+        yield Manager(stream, await _login(stream))
+
+
+async def _login(stream: SocketStream) -> bytes:
+    """Log in as this process's user; what systemd said after its `OK`.
+
+    `BEGIN` goes with the login, as systemd's own client sends it. After the
+    answer it can reach systemd in one read with the first call, which then
+    waits unread for the next byte: measured, a call that hangs. So a signal
+    can follow the `OK` in the same piece.
+    """
+    answer = b""
+    try:
+        await stream.send(b"\0" + make_auth_external() + BEGIN)
+        while _END_OF_LINE not in answer:
+            answer += await stream.receive()
+    except (anyio.EndOfStream, anyio.BrokenResourceError) as error:
+        raise ConnectionClosed from error
+    line, _, rest = answer.partition(_END_OF_LINE)
+    if not line.startswith(b"OK "):
+        raise ManagerError(f"systemd refused the login: {line.decode(errors='replace')}")
+    return rest
+
+
+async def unit_state(unit: str, socket: Path = PRIVATE_SOCKET) -> str:
+    """``ActiveState`` of *unit*, or `UNKNOWN` for a name systemd refuses."""
+    async with connect(socket) as manager:
+        try:
+            return await manager.unit_state(unit)
+        except ManagerError:
+            return UNKNOWN
+
+
+async def wait_unit(unit: str, timeout: float, socket: Path = PRIVATE_SOCKET) -> str:
+    """Wait up to *timeout* until *unit* is active or failed; its state then.
+
+    The state is read again at each signal, whatever it is about: a unit
+    changes its state only with one, and a read costs less than knowing
+    which signal concerns an alias, or a unit that does not exist yet.
+    """
+    state = UNKNOWN
+    with anyio.move_on_after(timeout):
+        while True:
+            with contextlib.suppress(ConnectionClosed):  # `daemon-reexec`: opened again below.
+                async with connect(socket) as manager:
+                    while True:
+                        try:
+                            state = await manager.unit_state(unit)
+                        except ManagerError:
+                            return UNKNOWN
+                        if state in (ActiveState.ACTIVE, ActiveState.FAILED):
+                            return state
+                        await manager.changed()
+            await anyio.sleep(_REOPEN)
+    return state
+
+
+async def system_state(timeout: float, socket: Path = PRIVATE_SOCKET) -> SystemState:
+    """Wait up to *timeout* for the boot to end; how it went, and what failed."""
+    state = "starting"
+    failed: tuple[str, ...] = ()
+    with anyio.move_on_after(timeout):
+        while state in _BOOTING:
+            with contextlib.suppress(ConnectionClosed):
+                async with connect(socket) as manager:
+                    while (state := await manager.get(_MANAGER, _MANAGER_INTERFACE, "SystemState")) in _BOOTING:
+                        await manager.changed()
+                    break
+            await anyio.sleep(_REOPEN)
+    if state != "running":
+        failed = tuple(unit["name"] for unit in await list_units("*", (ActiveState.FAILED,), socket))
+    return {"state": state, "failed": failed}
+
+
+async def list_units(pattern: str, states: tuple[str, ...] = (), socket: Path = PRIVATE_SOCKET) -> list[UnitInfo]:
+    async with connect(socket) as manager:
+        return await manager.units(pattern, states)
+
+
+async def poweroff(socket: Path = PRIVATE_SOCKET) -> None:
+    """Queue the power-off, as ``systemctl poweroff`` does: every unit stops
+    first. The manager's own ``PowerOff`` stops none."""
+    async with connect(socket) as manager:
+        await manager.call(_MANAGER, _MANAGER_INTERFACE, "StartUnit", "ss", ("poweroff.target", "replace-irreversibly"))

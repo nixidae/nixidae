@@ -8,10 +8,13 @@ its own `SECURITY.md`.
 
 **Do not open a public issue.**
 
-Report privately through GitHub's
-[private vulnerability reporting](https://docs.github.com/en/code-security/security-advisories/guidance-on-reporting-and-writing-information-about-vulnerabilities/privately-reporting-a-security-vulnerability)
-on the affected repository (Security → Report a vulnerability), or by email to
-**nixidae@lillecarl.com**.
+Report privately, in one of two ways:
+
+- **On GitHub:** fill in
+  [the private report form](https://github.com/nixidae/nixidae/security/advisories/new)
+  of the nixidae/nixidae repository. It takes reports for every project. The
+  other repositories have no form.
+- **By email:** write to **nixidae@lillecarl.com**.
 
 Useful things to include:
 
@@ -22,7 +25,7 @@ Useful things to include:
 
 ## What to expect
 
-These are small projects maintained in spare time, so there is no
+These are small projects with no on-call rota, so there is no
 around-the-clock response. In practice:
 
 - **Acknowledgement** within a few days.

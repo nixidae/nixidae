@@ -1,7 +1,7 @@
 """Applying a whole generated set without stopping at the first failure.
 
-`apply_and_prune` walks barriers and lets the first `apply_one` that raises
-abort the run. For a narrow `--target` slice that is right: the failure is
+:func:`~kappy.apply.apply_and_prune` walks barriers and lets the first :func:`~kappy.apply.apply_one` that raises
+abort the run. For a narrow ``--target`` slice that is right: the failure is
 almost always the whole story. For a whole-cluster apply it is the worst
 outcome available, because the run stops half applied and says nothing at
 all about the half it never reached.
@@ -71,7 +71,7 @@ DEFAULT_CONCURRENCY = 8
 
 Also the width of the ordering window. Workers pull from a queue sorted by
 Helm order, so this many adjacent objects are attempted together and the
-ordering holds only between windows, not inside one. See `converge_queue`.
+ordering holds only between windows, not inside one. See :func:`converge_queue`.
 """
 
 RECREATE_DENY_KINDS = frozenset(
@@ -82,7 +82,7 @@ RECREATE_DENY_KINDS = frozenset(
         "CustomResourceDefinition",
     },
 )
-"""Kinds that `--allow-recreate` never deletes, whatever the API server says.
+"""Kinds that ``--allow-recreate`` never deletes, whatever the API server says.
 
 Each one loses data that no re-apply brings back: a PVC's volume, a Secret
 whose value was seeded once, everything in a Namespace, and every custom
@@ -91,24 +91,24 @@ report, not a delete to perform.
 """
 
 RECREATE_OPT_OUT_ANNOTATION = "kappy.dev/no-recreate"
-"""Set on an object to keep `--allow-recreate` away from it by name."""
+"""Set on an object to keep ``--allow-recreate`` away from it by name."""
 
 RECREATE_ANNOTATION = "kappy.dev/recreate"
-"""`"true"` on an object: recreate it on an immutable-field change without
-`--allow-recreate`. For an object whose author knows a delete costs nothing,
-such as a Job whose template moves with every release. `may_recreate` still
+"""``"true"`` on an object: recreate it on an immutable-field change without
+``--allow-recreate``. For an object whose author knows a delete costs nothing,
+such as a Job whose template moves with every release. :func:`may_recreate` still
 decides, so it reaches no denied kind and loses to the opt-out."""
 
 AFTER_ANNOTATION = "kappy.dev/after"
 """Objects that must exist before this one is created, as a JSON list.
 
-Each entry is `{"apiVersion", "kind", "namespace", "name"}`, `namespace`
-null for a cluster-scoped object. easykubenix renders it from `ekn.after`.
+Each entry is ``{"apiVersion", "kind", "namespace", "name"}``, ``namespace``
+null for a cluster-scoped object. easykubenix renders it from ``ekn.after``.
 
 For what the API server accepts and a controller then abandons. Retrying
 covers what the API server refuses; it cannot see a CloudNativePG Cluster
 that was accepted before its role's password Secret existed, recorded the
-role as `cannotReconcile`, and never looked again (measured on
+role as ``cannotReconcile``, and never looked again (measured on
 solid-kubernetes' vivlab, T4086). Holding the Cluster until the Secret
 exists is the fix, and naming the dependency is the only way to know it.
 
@@ -117,7 +117,7 @@ dependency that goes away later cannot block an update.
 """
 
 DEFAULT_WAIT_SECONDS = 900.0
-"""How long objects may wait for what they are `after` before this gives up.
+"""How long objects may wait for what they are ``after`` before this gives up.
 
 Minutes, not the settle window's seconds. On a fresh vivlab cluster the
 Secret above appeared about ten minutes into the first apply, behind the
@@ -135,7 +135,7 @@ class Disposition(enum.Enum):
 
 @dataclass(frozen=True)
 class Cause:
-    """One `Status.details.causes` entry: which field, and what about it."""
+    """One ``Status.details.causes`` entry: which field, and what about it."""
 
     reason: str
     field_path: str
@@ -182,7 +182,7 @@ class Failure:
 class ConvergeReport:
     """What a run did, and what it could not do.
 
-    `failures` is the interface. A converging run reports partial success by
+    ``failures`` is the interface. A converging run reports partial success by
     design, so its caller has nothing else to decide an exit code from.
     """
 
@@ -198,10 +198,10 @@ class ConvergeReport:
 def sort_for_apply(specs: Iterable[Manifest], resource_priority: Mapping[str, int]) -> list[Manifest]:
     """Objects in the order Helm would install them.
 
-    The same numbers `barriers` groups by, flattened into one queue: a kind
+    The same numbers :func:`~kappy.apply.barriers` groups by, flattened into one queue: a kind
     with a lower number comes first, and a kind nobody numbered sorts at
-    `DEFAULT_BARRIER_PRIORITY`, which is deliberately not last. See that
-    constant in `apply.py` for the six minutes of stalled apply that bought
+    :data:`~kappy.apply.DEFAULT_BARRIER_PRIORITY`, which is deliberately not last. See that
+    constant in ``apply.py`` for the six minutes of stalled apply that bought
     the rule.
 
     Stable, so objects of one kind keep the order the render gave them.
@@ -210,21 +210,21 @@ def sort_for_apply(specs: Iterable[Manifest], resource_priority: Mapping[str, in
 
 
 def priority_of(spec: Manifest, resource_priority: Mapping[str, int]) -> int:
-    """Where *spec* sorts: its kind's number, or `DEFAULT_BARRIER_PRIORITY`."""
+    """Where *spec* sorts: its kind's number, or :data:`~kappy.apply.DEFAULT_BARRIER_PRIORITY`."""
     return resource_priority.get(object_key(spec).kind, DEFAULT_BARRIER_PRIORITY)
 
 
 class ApplyOne(Protocol):
     """The "put this object on the cluster" step, as this loop needs it.
 
-    A callable rather than an `Api`, because almost every decision here is
+    A callable rather than an ``Api``, because almost every decision here is
     made from what the call *raises*. A test scripts the exceptions directly
     and needs no API server, fake or otherwise, to reach the branch it is
     about.
 
     The object it returns matters for one case, and only one: an apply that
     succeeded against an object that is being deleted. See
-    `_applied_but_terminating`.
+    ``_applied_but_terminating``.
     """
 
     def __call__(self, spec: Manifest, /) -> Awaitable[APIObject]: ...
@@ -235,8 +235,8 @@ class SkipCheck(Protocol):
 
     Injected, because reading live state has two shapes whose costs differ by
     more than an order of magnitude -- one LIST per kind against one GET per
-    object -- and the choice belongs to whoever owns the `Api`. `fastcache`
-    builds the one `ekn kubeapply --assume-unchanged` uses; `livestate` holds
+    object -- and the choice belongs to whoever owns the ``Api``. ``fastcache``
+    builds the one ``ekn kubeapply --assume-unchanged`` uses; ``livestate`` holds
     the decision made from live state instead.
     """
 
@@ -246,26 +246,26 @@ class SkipCheck(Protocol):
 class GateCheck(Protocol):
     """Name what an object is still waiting for, or nothing.
 
-    The dependencies an object declares in `AFTER_ANNOTATION` that do not
-    exist yet, as `Kind/namespace/name` strings; empty when the object may be
-    applied, including when it exists already. Injected, like `SkipCheck`,
-    because only the caller holds an `Api` to ask.
+    The dependencies an object declares in :data:`AFTER_ANNOTATION` that do not
+    exist yet, as ``Kind/namespace/name`` strings; empty when the object may be
+    applied, including when it exists already. Injected, like :class:`SkipCheck`,
+    because only the caller holds an ``Api`` to ask.
     """
 
     def __call__(self, spec: Manifest, /) -> Awaitable[tuple[str, ...]]: ...
 
 
 class DeleteOne(Protocol):
-    """Delete an object, so that `--allow-recreate` can apply it again.
+    """Delete an object, so that ``--allow-recreate`` can apply it again.
 
     **It must not return until the object is gone.** A delete that returns
     when the API server has accepted it races the apply that follows: the
-    create can reach the API server first and come back `409 AlreadyExists`.
+    create can reach the API server first and come back ``409 AlreadyExists``.
     That classifies as RETRY and converges eventually, so the defect shows
     up as a slow barrier and a confusing log rather than as an error.
 
     Foreground propagation plus a poll until the GET is a 404 is what the
-    contract asks for. `_recreate` names the race if it happens anyway,
+    contract asks for. ``_recreate`` names the race if it happens anyway,
     because a contract nothing checks is a comment.
     """
 
@@ -285,19 +285,19 @@ _RETRY_STATUSES = frozenset(
 )
 """Statuses that mean "the cluster has not caught up yet", so try again.
 
-`404` covers the two orderings this apply cannot fix by sorting: a custom
+``404`` covers the two orderings this apply cannot fix by sorting: a custom
 kind whose CRD is in an earlier barrier and not yet served, and an object
 whose Namespace is in this apply too. Barriers order by kind, not by
 dependency, so both are ordinary rather than exceptional.
 
-`409` is here rather than behind a `force=True` retry. `ssa_apply` already
-forces every apply (`apply.py:153`, unchanged since 2026-08-10), so a
+``409`` is here rather than behind a ``force=True`` retry. :func:`~kappy.apply.ssa_apply` already
+forces every apply (``apply.py:153``, unchanged since 2026-08-10), so a
 server-side apply never conflicts on field ownership -- it takes the field.
-A `409` that reaches this point therefore means something else, most often a
+A ``409`` that reaches this point therefore means something else, most often a
 Namespace that is terminating, and re-sending is the only useful answer to
 that.
 
-`500` is where a failing admission webhook lands: the API server reports the
+``500`` is where a failing admission webhook lands: the API server reports the
 webhook's refusal as its own error, and a webhook whose backing Deployment
 is still starting is exactly the "not caught up" case.
 """
@@ -315,21 +315,20 @@ IMMUTABLE_PHRASES = (
 )
 """How the API server says "this cannot change", in the words it uses.
 
-Three wordings, all measured against a live cluster rather than guessed:
+Three wordings, all measured against a live cluster rather than guessed::
 
     Job         spec.template     ": field is immutable"
     Service     spec.clusterIPs   ": may not change once set"
 
-`may not change once set` is not `may not be changed`, and a table that
+``may not change once set`` is not ``may not be changed``, and a table that
 carries only the second misses every Service -- 57 of them in one render.
 """
 
 FORBIDDEN_UPDATE_PHRASE = "updates to"
-"""What makes a `FieldValueForbidden` an immutability error rather than a
+"""What makes a ``FieldValueForbidden`` an immutability error rather than a
 schema one.
 
-The StatefulSet case says `updates to statefulset spec for fields other than
-'replicas', ... are forbidden`, and contains neither phrase above.
+The StatefulSet case says ``updates to statefulset spec for fields other than 'replicas', ... are forbidden``, and contains neither phrase above.
 
 **Narrower than "every FieldValueForbidden".** That reason also covers a
 field that may not be set at all, which is a configuration error: the answer
@@ -340,38 +339,37 @@ data. This errs at the safe end deliberately.
 """
 
 NAMESPACE_TERMINATING_REASON = "NamespaceTerminating"
-"""The `causes[].reason` on the one `403` that is worth retrying.
+"""The ``causes[].reason`` on the one ``403`` that is worth retrying.
 
-Captured on Kubernetes 1.36: `configmaps "after-term" is forbidden: unable
-to create new content in namespace ekn-term because it is being terminated`,
-with `field: metadata.namespace`.
+Captured on Kubernetes 1.36: ``configmaps "after-term" is forbidden: unable to create new content in namespace ekn-term because it is being terminated``,
+with ``field: metadata.namespace``.
 """
 
 
 def diagnose(exc: BaseException) -> Diagnosis:
-    """Everything a failed apply can be asked, pulled out of its `Status`.
+    """Everything a failed apply can be asked, pulled out of its ``Status``.
 
-    A Kubernetes failure carries far more than the sentence `str(exc)`
+    A Kubernetes failure carries far more than the sentence ``str(exc)``
     returns, and a converging run is exactly where the rest earns its keep:
     the report is the only interface, and "Deployment/web failed" without a
     field path sends a person back to the cluster to ask again.
 
     Four things come out of the body that the message does not have:
 
-    `reason` is the machine-readable `Status.reason` -- `Invalid`,
-    `Forbidden`, `AlreadyExists`, `Timeout` -- which is stable across
+    ``reason`` is the machine-readable ``Status.reason`` -- ``Invalid``,
+    ``Forbidden``, ``AlreadyExists``, ``Timeout`` -- which is stable across
     versions in a way the prose is not.
 
-    `causes[].field` is the JSON path of the offending field. For a rejected
+    ``causes[].field`` is the JSON path of the offending field. For a rejected
     manifest it is the single most useful fact available, and nothing else
     reports it.
 
-    `causes[].reason` is `FieldValueInvalid`, `FieldValueForbidden`,
-    `FieldValueRequired` and so on, which is how an immutable StatefulSet
+    ``causes[].reason`` is ``FieldValueInvalid``, ``FieldValueForbidden``,
+    ``FieldValueRequired`` and so on, which is how an immutable StatefulSet
     update is recognised at all -- its message says nothing telling.
 
-    `retryAfterSeconds` is the server stating how long to wait. It is sent
-    with 429 and with a 503 from a `Timeout`/`ServerTimeout`, and honouring
+    ``retryAfterSeconds`` is the server stating how long to wait. It is sent
+    with 429 and with a 503 from a ``Timeout``/``ServerTimeout``, and honouring
     it beats guessing at a backoff curve.
     """
     if not isinstance(exc, kr8s.ServerError):
@@ -411,13 +409,13 @@ def _is_immutable_error(diagnosis: Diagnosis) -> bool:
     """True for the 422 that means "this field cannot be changed".
 
     The case that forces this rung to exist is a completed Job:
-    `spec.template` is immutable, so every apply after the first fails for
+    ``spec.template`` is immutable, so every apply after the first fails for
     ever and a converging run can never reach a clean queue.
 
     Three shapes, all captured from a live API server rather than guessed --
     a Job, a Service and a StatefulSet. The third carries no phrase at all
-    and is recognised by its cause reason instead. See `IMMUTABLE_PHRASES`
-    and `FORBIDDEN_UPDATE_PHRASE`, which says why that check is narrow.
+    and is recognised by its cause reason instead. See :data:`IMMUTABLE_PHRASES`
+    and :data:`FORBIDDEN_UPDATE_PHRASE`, which says why that check is narrow.
     """
     for reason, message in [("", diagnosis.message), *((c.reason, c.message) for c in diagnosis.causes)]:
         if any(phrase in message for phrase in IMMUTABLE_PHRASES):
@@ -430,9 +428,9 @@ def _is_immutable_error(diagnosis: Diagnosis) -> bool:
 def _applied_but_terminating(applied: APIObject) -> Diagnosis | None:
     """The diagnosis for an apply that **succeeded and did not converge**.
 
-    Applying an object that is being deleted returns 200 with a `Warning:`
+    Applying an object that is being deleted returns 200 with a ``Warning:``
     header, not an error. Measured on Kubernetes 1.36 against a namespace in
-    `phase=Terminating`: `serverside-applied`, exit 0, and the namespace
+    ``phase=Terminating``: ``serverside-applied``, exit 0, and the namespace
     still goes away.
 
     The ladder cannot catch this, because nothing failed. Counting it as
@@ -443,9 +441,9 @@ def _applied_but_terminating(applied: APIObject) -> Diagnosis | None:
     blaming the object, and the real cause -- a successful apply that was
     undone -- appears nowhere.
 
-    Read from `metadata.deletionTimestamp` rather than from the `Warning:`
+    Read from ``metadata.deletionTimestamp`` rather than from the ``Warning:``
     header the API server also sends: the field is the state, the header is a
-    message about it. `ssa_apply` already assigns `obj.raw = result`, so this
+    message about it. :func:`~kappy.apply.ssa_apply` already assigns ``obj.raw = result``, so this
     costs no extra request.
 
     Re-applying is inert rather than harmful -- three controlled runs on the
@@ -464,10 +462,10 @@ def _applied_but_terminating(applied: APIObject) -> Diagnosis | None:
 
 
 def _blocked_by_a_terminating_namespace(diagnosis: Diagnosis) -> bool:
-    """True for the one `403` that waiting fixes.
+    """True for the one ``403`` that waiting fixes.
 
-    Matched on `causes[].reason`, which the API server sets to
-    `NamespaceTerminating`, rather than on the message. Every other `403`
+    Matched on ``causes[].reason``, which the API server sets to
+    ``NamespaceTerminating``, rather than on the message. Every other ``403``
     stays TERMINAL: an RBAC denial retried for the whole settle window is a
     slow failure, which is what the ladder exists to avoid.
     """
@@ -477,20 +475,19 @@ def _blocked_by_a_terminating_namespace(diagnosis: Diagnosis) -> bool:
 def classify(exc: BaseException) -> Disposition:
     """What a failed apply means, and therefore what to do about it.
 
-    **`403` and a non-immutable `422` are terminal on purpose.** An RBAC
+    ``403`` and a non-immutable ``422`` are terminal on purpose. An RBAC
     refusal and a schema error do not become true by waiting, and retrying
     either for the whole settle window turns a clear failure into a slow
     one -- which is the failure mode this classification exists to prevent.
 
-    **One `403` is retryable: a namespace that is terminating.** Captured on
-    Kubernetes 1.36, applying into a namespace mid-deletion answers `403
-    Forbidden` with cause reason `NamespaceTerminating`. It is retryable
+    One ``403`` is retryable: a namespace that is terminating. Captured on
+    Kubernetes 1.36, applying into a namespace mid-deletion answers ``403 Forbidden`` with cause reason ``NamespaceTerminating``. It is retryable
     because the namespace finishes terminating and this run recreates it --
     it is in the desired set. Pruning makes the case ordinary rather than
     exceptional: prune deletes namespaces while applies are still in flight.
     The discriminator is the machine-readable cause reason, not the wording.
 
-    **`KindNotServedError` is checked first, and it is not an HTTP error at all.**
+    :exc:`~kappy.apply.KindNotServedError` is checked first, and it is not an HTTP error at all.
     Discovery answers 200 and lacks the kind, so the apply never reaches a
     PATCH and no status code exists to classify. Left to the fall-through it
     lands on TERMINAL -- which would make the single most common retryable
@@ -521,15 +518,15 @@ def classify(exc: BaseException) -> Disposition:
 def _keeps_its_volumes(spec: Manifest) -> bool:
     """True when deleting this StatefulSet is known not to delete its volumes.
 
-    A StatefulSet with `volumeClaimTemplates` owns PersistentVolumeClaims,
-    and `persistentVolumeClaimRetentionPolicy.whenDeleted` decides what
-    happens to them. The API default is `Retain`, so a recreate loses nothing
-    today -- but it is a default, and a chart bump can set `Delete` without
+    A StatefulSet with ``volumeClaimTemplates`` owns PersistentVolumeClaims,
+    and ``persistentVolumeClaimRetentionPolicy.whenDeleted`` decides what
+    happens to them. The API default is ``Retain``, so a recreate loses nothing
+    today -- but it is a default, and a chart bump can set ``Delete`` without
     anyone reading the diff. Measured on one live cluster: 3 of 5
     StatefulSets declare volume claim templates and one states a policy.
 
     So this asks for the policy to be written down rather than inferred. An
-    explicit `Retain` allows the recreate; anything else, including saying
+    explicit ``Retain`` allows the recreate; anything else, including saying
     nothing, refuses it.
     """
     spec_value = spec.get("spec") or {}
@@ -581,7 +578,7 @@ def may_recreate(spec: Manifest) -> bool:
 
 @dataclass(frozen=True)
 class AfterRef:
-    """One object another one is `after` (see `AFTER_ANNOTATION`)."""
+    """One object another one is ``after`` (see :data:`AFTER_ANNOTATION`)."""
 
     api_version: str
     kind: str
@@ -593,10 +590,10 @@ class AfterRef:
 
 
 def after_refs(spec: Manifest) -> tuple[AfterRef, ...]:
-    """What `spec` declares it is `after`; empty when it declares nothing.
+    """What *spec* declares it is ``after``; empty when it declares nothing.
 
-    Raises `ValueError` naming the problem when the annotation is not a JSON
-    list of `{"apiVersion", "kind", "namespace", "name"}` objects.
+    Raises ``ValueError`` naming the problem when the annotation is not a JSON
+    list of ``{"apiVersion", "kind", "namespace", "name"}`` objects.
     """
     metadata_value = spec.get("metadata") or {}
     metadata = metadata_value if isinstance(metadata_value, dict) else {}
@@ -643,7 +640,7 @@ def settled(last_progress: float, now: float, settle_seconds: float) -> bool:
     **"No progress for N seconds", and not "N seconds after the clean queue
     emptied."** A barrier where an operator is slowly coming up is making
     progress, and a deadline measured from the moment the queue emptied cuts
-    it off while it is still working. `last_progress` moves on every
+    it off while it is still working. *last_progress* moves on every
     successful apply.
 
     One function, because which of the two readings is right is a product
@@ -661,24 +658,24 @@ class Effect(enum.Enum):
     """On the cluster; its probe has not passed yet."""
     EFFECTIVE = "effective"
     FAILED = "failed"
-    """Will not come into effect in this run. `Probed.verdict` says why."""
+    """Will not come into effect in this run. ``Probed.verdict`` says why."""
 
 
 @dataclass
 class Probed:
     """An object that carries a probe, and what this run knows of its effect.
 
-    It holds every object of a later priority (see `holder`). Lives for the
+    It holds every object of a later priority (see :func:`holder`). Lives for the
     whole run, not one sweep: the probe passes between sweeps.
     """
 
     key: ObjectKey
     priority: int
     probe: Probe | None
-    """None when the annotation does not parse; then `effect` is FAILED."""
+    """None when the annotation does not parse; then ``effect`` is FAILED."""
     effect: Effect = Effect.UNSENT
     since: float | None = None
-    """When it reached the cluster: where `ready_seconds` counts from."""
+    """When it reached the cluster: where ``ready_seconds`` counts from."""
     verdict: str = "has not been applied yet"
     """Why it is not in effect: the last probe's answer, or the failure."""
 
@@ -688,7 +685,7 @@ class Probed:
 
 
 def probed_objects(specs: Iterable[Manifest], resource_priority: Mapping[str, int]) -> dict[ObjectKey, Probed]:
-    """Every object in *specs* that carries `PROBE_ANNOTATION`.
+    """Every object in *specs* that carries :data:`~kappy.readiness.PROBE_ANNOTATION`.
 
     One whose annotation does not parse is FAILED from the start: the render
     is wrong, and its dependents must not go out as if nothing held them.
@@ -756,10 +753,10 @@ class _Pass:
     skipped: int = 0
     retry: list[Manifest] = field(default_factory=list[Manifest])
     waiting: list[Manifest] = field(default_factory=list[Manifest])
-    """Objects held back because something they are `after` is missing.
+    """Objects held back because something they are ``after`` is missing.
 
     Never sent to the API server, and never progress: the settle timer
-    ignores them, and `wait_seconds` bounds them instead. Objects a probed
+    ignores them, and ``wait_seconds`` bounds them instead. Objects a probed
     object holds never reach a sweep, so they are not here.
     """
     landed: set[ObjectKey] = field(default_factory=set[ObjectKey])
@@ -768,7 +765,7 @@ class _Pass:
     last_error: dict[ObjectKey, str] = field(default_factory=dict[ObjectKey, str])
     diagnoses: dict[ObjectKey, Diagnosis] = field(default_factory=dict[ObjectKey, Diagnosis])
     retry_after: float | None = None
-    """The longest `retryAfterSeconds` any object of this sweep was given.
+    """The longest ``retryAfterSeconds`` any object of this sweep was given.
 
     The server's own answer to "how long should I wait", which beats the
     backoff curve when it is offered. The longest rather than the shortest:
@@ -778,14 +775,14 @@ class _Pass:
     remaining: Counter[str] = field(default_factory=Counter[str])
     """How many objects of each kind this sweep has left to reach."""
     announced: set[str] = field(default_factory=set[str])
-    """Kinds `announce` has already logged, so each is said once."""
+    """Kinds ``announce`` has already logged, so each is said once."""
 
     async def announce(self, kind: str) -> None:
         """Log the first object of *kind* this sweep reaches.
 
         The only thing a converging run says while it is running, and it
         exists to be aligned against something else. A window of about
-        `concurrency` adjacent objects is in flight, so this is the front
+        ``concurrency`` adjacent objects is in flight, so this is the front
         of that window rather than a boundary -- near enough to put a
         measurement taken beside the run on the right kind, which is what
         it is for. Reported from nixlab2, where an apiserver gained 982
@@ -817,49 +814,49 @@ async def converge_queue(  # noqa: PLR0913 -- every argument is an injected seam
     clock: Callable[[], float] = anyio.current_time,
     sleep: Callable[[float], Awaitable[None]] = anyio.sleep,
 ) -> ConvergeReport:
-    """Apply everything, in Helm order, `concurrency` objects at a time.
+    """Apply everything, in Helm order, *concurrency* objects at a time.
 
     One queue rather than a barrier per priority. Objects are sorted by
-    `resource_priority` -- Helm's InstallOrder, as `ekn.resourcePriority`
+    *resource_priority* -- Helm's InstallOrder, as ``ekn.resourcePriority``
     gives it -- and workers pull from the front, so the set in flight is a
-    window of about `concurrency` adjacent objects in that order.
+    window of about *concurrency* adjacent objects in that order.
 
-    **That is approximate ordering, not the strict barriers
-    `apply_and_prune` uses, and the retry is what pays for it.** A strict
+    That is approximate ordering, not the strict barriers
+    :func:`~kappy.apply.apply_and_prune` uses, and the retry is what pays for it. A strict
     barrier guarantees every CustomResourceDefinition is Established before
     any custom resource is attempted. A window does not: at a priority
     boundary a worker can reach a custom resource while its CRD is still
-    being served. That arrives as `KindNotServedError`, classifies RETRY, and
+    being served. That arrives as :exc:`~kappy.apply.KindNotServedError`, classifies RETRY, and
     the next sweep gets it. So the ordering is a heuristic that makes retries
     rare, and convergence is what makes them harmless -- which is only true
     because this loop converges. Do not lift this design into a run that
     aborts on first failure.
 
-    Each object is: skip if `should_skip` says so, otherwise apply. The skip
+    Each object is: skip if *should_skip* says so, otherwise apply. The skip
     check is injected because reading live state has two shapes with very
     different costs -- one LIST per kind, or one GET per object -- and that
-    choice belongs to the caller that owns the `Api`, not here.
+    choice belongs to the caller that owns the ``Api``, not here.
 
-    `gate` holds an object until what it is `after` exists (see
-    `AFTER_ANNOTATION`). While objects wait, the run carries on even when
-    nothing else progresses, up to `wait_seconds` from the first wait: a
+    *gate* holds an object until what it is ``after`` exists (see
+    :data:`AFTER_ANNOTATION`). While objects wait, the run carries on even when
+    nothing else progresses, up to *wait_seconds* from the first wait: a
     retried object may be waiting on a waiter, and the settle window alone
     would cut both off.
 
-    `dry_run` makes probes count (see `readiness.PROBE_ANNOTATION`); without
+    *dry_run* makes probes count (see :data:`~kappy.readiness.PROBE_ANNOTATION`); without
     it they are ignored. Each sweep sends only objects that no probed object
-    holds (`holder`), so a probed object is a barrier in the queue. Its probe
-    runs after each sweep until it passes, for up to `ready_seconds` from
+    holds (:func:`holder`), so a probed object is a barrier in the queue. Its probe
+    runs after each sweep until it passes, for up to *ready_seconds* from
     when the object reached the cluster. Neither the settle window nor
-    `wait_seconds` ends the run while a probe runs. A probed object that
+    *wait_seconds* ends the run while a probe runs. A probed object that
     fails fails every object it holds, in the same report: a policy that
-    does not act is not fixed by waiting, as a missing `after` dependency
+    does not act is not fixed by waiting, as a missing ``after`` dependency
     may be.
 
-    `clock` and `sleep` are arguments so a test of the settle timer costs no
-    wall time. `anyio.current_time` and not `time.monotonic`: it is the event
+    *clock* and *sleep* are arguments so a test of the settle timer costs no
+    wall time. ``anyio.current_time`` and not ``time.monotonic``: it is the event
     loop's own clock, the one anyio's timeouts measure against, so a
-    `fail_after` wrapped around this agrees with the settle timer rather than
+    ``fail_after`` wrapped around this agrees with the settle timer rather than
     drifting from it.
     """
     priorities = resource_priority or {}
@@ -1016,7 +1013,7 @@ async def _advance(  # noqa: PLR0913 -- one caller, and every argument is state 
     Returns whether any came into effect or failed, and those that failed by
     their probe: they applied, so no other failure names them.
 
-    A probed object in `retry` stays UNSENT and is not probed: it is not on
+    A probed object in ``retry`` stays UNSENT and is not probed: it is not on
     the cluster yet. One that failed to apply fails the objects it holds.
     """
     before = {key: item.effect for key, item in probed.items()}
@@ -1071,9 +1068,9 @@ async def _worker(  # noqa: PLR0913 -- the shared state of one sweep, passed rat
 
 
 async def _skips(should_skip: SkipCheck, spec: Manifest, key: ObjectKey) -> bool:
-    """`should_skip`, with an error read as "not skipped".
+    """*should_skip*, with an error read as "not skipped".
 
-    The apply that follows meets the same error, where `classify` decides
+    The apply that follows meets the same error, where :func:`classify` decides
     and the report names it. Raised here, it ended the whole run with no
     report (nixidae/nixidae#1448).
     """
@@ -1096,7 +1093,7 @@ async def _process(  # noqa: PLR0913 -- the shared state of one sweep, passed ra
     clock: Callable[[], float],
 ) -> None:
     """One object: leave it alone if it is unchanged, hold it if what it is
-    `after` is missing, otherwise apply it."""
+    ``after`` is missing, otherwise apply it."""
     key = object_key(spec)
 
     if should_skip is not None and await _skips(should_skip, spec, key):
@@ -1192,7 +1189,7 @@ async def converge_barrier(  # noqa: PLR0913 -- every argument is an injected se
     clock: Callable[[], float] = anyio.current_time,
     sleep: Callable[[float], Awaitable[None]] = anyio.sleep,
 ) -> list[Failure]:
-    """`converge_queue` over one priority group, one object at a time.
+    """:func:`converge_queue` over one priority group, one object at a time.
 
     The objects that never applied, with the last error each gave. An empty
     list means the group is clean.
@@ -1229,16 +1226,16 @@ async def converge_objects(  # noqa: PLR0913 -- every argument is an injected se
 ) -> list[Failure]:
     """Converge every barrier in order, and report what never applied.
 
-    `after_barrier` receives the objects that barrier applied, so a caller
+    *after_barrier* receives the objects that barrier applied, so a caller
     can wait for the CRDs among them to become Established. This module
     knows nothing about kr8s, and that hook is why it does not have to: the
-    wait needs an `APIObject` and the policy here needs none.
+    wait needs an ``APIObject`` and the policy here needs none.
 
-    With `dry_run`, a barrier ends only when each of its objects that
-    carries a probe is in effect (`readiness.wait_effective`); one that is
-    not by `ready_seconds` fails the barrier.
+    With *dry_run*, a barrier ends only when each of its objects that
+    carries a probe is in effect (:func:`~kappy.readiness.wait_effective`); one that is
+    not by *ready_seconds* fails the barrier.
 
-    Without `keep_going`, a barrier that stops making progress ends the run.
+    Without *keep_going*, a barrier that stops making progress ends the run.
     The barriers are an ordering, so carrying on past an unfinished one
     applies objects whose prerequisites are known to be missing -- which
     produces a second wave of failures that say nothing about the first.
@@ -1319,8 +1316,8 @@ async def _recreate(  # noqa: PLR0913 -- one caller, and every argument is state
     Refusing is the default. A recreate is a delete, and a delete of the
     wrong object is the one failure in this module that no later run can
     undo -- so it happens only when the operator or the object's author
-    asked for it (`RECREATE_ANNOTATION`), only for a kind that
-    `RECREATE_DENY_KINDS` allows, and only when the object does not carry
+    asked for it (:data:`RECREATE_ANNOTATION`), only for a kind that
+    :data:`RECREATE_DENY_KINDS` allows, and only when the object does not carry
     the opt-out annotation.
     """
     if not (allow_recreate or _opts_in(spec)) or delete is None:
@@ -1351,8 +1348,8 @@ async def _recreate(  # noqa: PLR0913 -- one caller, and every argument is state
 def _recreate_error(exc: BaseException) -> str:
     """The message for an apply that failed after its delete succeeded.
 
-    `409 AlreadyExists` here is the one failure that names its own cause: the
-    delete returned before the object was gone, which `DeleteOne` says it
+    ``409 AlreadyExists`` here is the one failure that names its own cause: the
+    delete returned before the object was gone, which :class:`DeleteOne` says it
     must not. Left unnamed it reads as an ordinary conflict, retries, and
     reports a slow barrier rather than a broken delete.
     """

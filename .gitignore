@@ -1,8 +1,9 @@
 # Default-deny. Nothing is tracked unless it is whitelisted below, so a draft,
 # a scratch file or a sibling checkout can never reach the index by accident.
 #
-# kr8s, containerd and flake-compatish are not on the list: a checkout of one
-# of them sits here, ignored, and takes the place of its pin.
+# kr8s, containerd, anyio, argcomplete, cel-python and flake-compatish are not
+# on the list: a checkout of one of them sits here, ignored, and takes the
+# place of its pin.
 /*
 !/.gitignore
 !/.envrc

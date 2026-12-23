@@ -7,23 +7,27 @@ lands in one commit, and one lock pins everything they use from outside.
 [nixidae.org](https://nixidae.org/) introduces the projects and holds the
 documentation of each one.
 
+<!-- projects:start: from nix/projects.nix, by `nix run --file . shared-config-update` -->
+
 | directory | what it is |
 | --- | --- |
-| `pynix` | A Nix CLI in Python, and the libraries it is built from |
-| `pynixd` | The Nix daemon protocol in Python |
-| `easykubenix` | Like kubenix, but easier |
-| `kappy` | The kr8s apply engine: server-side apply, prune and converge |
-| `nixkube` | A CSI driver for Nixxing Kubernetes |
-| `vivarium` | NixOS integration tests without KVM: UML, QEMU and container guests |
-| `huggorm` | Nix C++ bindings generated from a Python DSL |
-| `havsorm` | Salt states written in Nix, evaluated by huggorm |
-| `pydd` | Dynamic derivations planned in Python |
-| `ghanix` | GitHub Actions workflows as NixOS modules |
-| `dinix` | dinit services from Nix modules: containers, user sessions and VM init |
-| `nixvenv` | A real Python venv from nixpkgs packages, with no PYTHONPATH |
-| `modiff` | Edit a module configuration live, and see what each edit changes and rebuilds |
-| `pytest-agent` | A pytest plugin for runs an agent drives: little terminal noise, full detail on disk |
-| `dotgithub` | `nixidae/.github`: the organisation profile and community files |
+| [`huggorm`](https://nixidae.org/huggorm/) | Nix from Python: libstore, libexpr and libflake through nanobind. |
+| [`pynix`](https://nixidae.org/pynix/) | A Nix CLI in Python. |
+| [`pynixd`](https://nixidae.org/pynixd/) | A Nix daemon in Python. |
+| [`pydd`](https://nixidae.org/pydd/) | Dynamic derivations, planned in Python. |
+| [`nixvenv`](https://nixidae.org/nixvenv/) | A real Python venv from nixpkgs packages. |
+| [`easykubenix`](https://nixidae.org/easykubenix/) | Kubernetes objects as NixOS-style modules, and ekn, which applies them. |
+| [`kappy`](https://nixidae.org/kappy/) | The apply engine of easykubenix, as a library. |
+| [`nixkube`](https://nixidae.org/nixkube/) | A Nix store in Kubernetes pods, through CSI and NRI. |
+| [`vivarium`](https://nixidae.org/vivarium/) | NixOS integration tests that need no KVM. |
+| [`dinix`](https://nixidae.org/dinix/) | dinit services from Nix modules: containers, user sessions and VM init. |
+| [`havsorm`](https://nixidae.org/havsorm/) | Salt states, pillar and reactors written in Nix. |
+| [`ghanix`](https://nixidae.org/ghanix/) | GitHub Actions workflows as NixOS modules. |
+| [`modiff`](https://nixidae.org/modiff/) | Edit a module configuration live, and see what each edit changes. |
+| [`pytest-agent`](https://nixidae.org/pytest-agent/) | A pytest plugin for test runs that a coding agent drives. |
+| `dotgithub` | `nixidae/.github`: the organisation profile and community files. |
+
+<!-- projects:end -->
 
 ## Each project still has its own repository
 
@@ -36,23 +40,25 @@ Each one goes to `github.com/nixidae/<directory>`, and `dotgithub` goes to
 `github.com/nixidae/.github`.
 
 `nix/members.nix` is the list. `.github/workflows/josh-export.yml` runs the
-export, through `pkgs/josh-export`. Tests run only here. An exported
-repository runs one workflow, the one that deploys its docs site.
+export, through `pkgs/josh-export`. Tests run only here, and
+`.github/workflows/pages.yml` deploys the docs site of every project from
+here. An exported repository has no workflow.
 
 An exported project builds on its own. Its `nix/sources.nix` reads the
 nixidae commit from its `flake.lock`, fetches it, and puts its own tree in
-the place of its copy there. `pkgs/lock-subtrees` writes those locks: each
+the place of its copy there. ghanix and nixvenv need neither: the caller
+gives them nixpkgs. `pkgs/lock-subtrees` writes those locks: each
 one names the commit under it, because a commit cannot name itself. So the
 locks land as a commit of their own.
 
 ## Landing
 
-    jj commit -m ...
-    nix run --file . lock-subtrees      # commits the locks, if a source moved
-    jj bookmark set main -r @-
-    jj git push --bookmark main
+A contributor opens a pull request and leaves the locks alone:
+[CONTRIBUTING.md](dotgithub/CONTRIBUTING.md) has the steps.
 
-Then read the export run. `lock-subtrees --check` fails the export when a
+A maintainer lands with `pyjj wf land`, which rebases onto `main`, writes the
+locks and moves `main`. [CLAUDE.md](CLAUDE.md#landing) has the procedure, its
+setup and the way without jj. `lock-subtrees --check` fails the export when a
 lock names a commit with other changes after it.
 
 ## Building
@@ -64,7 +70,7 @@ lock names a commit with other changes after it.
     nix build --file . pydd.packages.pydd-drv
     nix-shell                       # jj and git
 
-Each project keeps its own `default.nix`, `.envrc` and dev shell. A build
+Each project keeps its own `default.nix`, and most have a dev shell. A build
 started in a project's directory gives the same derivations as one started
 here: inside this tree, the project's `nix/sources.nix` calls the root
 `nix/wire.nix`.
@@ -90,8 +96,8 @@ node. The flake and a build from the file read one lock. Move a pin with:
 **A fork for upstream is a checkout, not a project.** kr8s and containerd
 carry patches that must each stand as a pull request upstream, so they stay
 in their own repositories. A checkout of one at `./kr8s` or `./containerd`,
-which git ignores, takes the place of its pin. So does one at
-`./flake-compatish`.
+which git ignores, takes the place of its pin. So does one at `./anyio`,
+`./argcomplete` or `./flake-compatish`.
 
 ## Calling a flake, without being one
 
@@ -120,7 +126,7 @@ goes red and names which flake fell back.
 
 Each project writes its test workflows as Nix values, `ciTestWorkflows`.
 `nix/ci.nix` renders each one to `.github/workflows/<project>-<name>.yml`,
-with the project's directory as the working directory of every step.
+with the project's directory as the default working directory of a step.
 
     nix run --file . ci-workflow-update
     nix build --file . checks.ciWorkflows   # fails on drift

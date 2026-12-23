@@ -160,7 +160,7 @@ class Lan:
             )
 
     def _select(self, member: str | None) -> list[_Port]:
-        """Every port for none, a guest's ports for `a`, one port for `a/eth1`."""
+        """Every port for none, a guest's ports for ``a``, one port for ``a/eth1``."""
         if member is None:
             return list(self._ports)
         chosen = [port for port in self._ports if member in (port.member, port.member.split("/")[0])]
@@ -246,7 +246,7 @@ class Lan:
         asyncio.get_running_loop().add_reader(port.sock, self._flood, port)
 
     def add_member(self, member: str) -> int:
-        """Plug *member* (`guest/nic`) into this hub while it runs; the fd to hand that guest.
+        """Plug *member* (``guest/nic``) into this hub while it runs; the fd to hand that guest.
 
         A guest created at run time joins this way (nixidae/nixidae#1408).
         A direct pair has no port to add, so only a hub takes one.
@@ -335,7 +335,7 @@ class Lan:
         Until this runs, a guest's end is held open here too, so no peer
         would ever see the segment go quiet when that guest dies. Guests
         boot at different times, so *prefixes* names the members whose
-        ends go (`"a/"` is every link of guest `a`); none is all of them.
+        ends go (``"a/"`` is every link of guest ``a``); none is all of them.
         """
         for member in list(self._guest_ends):
             if prefixes is None or any(member.startswith(prefix) for prefix in prefixes):

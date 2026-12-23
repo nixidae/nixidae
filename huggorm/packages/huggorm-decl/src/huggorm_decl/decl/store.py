@@ -357,7 +357,7 @@ class Store:
         ``addToStore``: ``nar`` and ``sha256``, the same pair ``nix-store --add``
         uses.
 
-        A missing path fails with libstore's message. The shim
+        A missing path fails with libstore's message. This body
         canonicalises weakly, which upstream asks for and which does
         not require the path to exist - so the error comes from the
         layer that knows what it was for.
@@ -1104,17 +1104,11 @@ class Store:
         ``queryStaticPartialDerivationOutputMap`` is the one that
         answers with holes in it, and it is a different method.
 
-        A path that is NOT a derivation answers TWO ways, measured:
-        an empty dict inside a build sandbox, and libstore's "is not
-        a valid derivation path" outside one. The difference is where
-        ``readInvalidDerivation`` reaches its name check, not anything
-        this binding does - so a caller gets one or the other and
-        should not depend on which.
+        A path that is NOT a derivation has no one answer: a local store
+        gives an empty dict, and another store can raise. Do not depend
+        on either.
 
-        No ``evalStore``, the same second parameter :meth:`build_paths`
-        leaves out and for the same reason. A body rather than a
-        method pointer only because of that: upstream takes two
-        arguments and this binds one, so there is a call to write."""
+        This does not bind upstream's second parameter, ``evalStore``."""
         Cxx("return self.queryDerivationOutputMap(path);")
 
     @needs(Local("nix/store/realisation.hh"))
@@ -1147,9 +1141,8 @@ class Store:
 
         Raises rather than reporting. A failed build is a
         ``nix::Error``, so it reaches Python as a NixError with
-        libstore's message. Upstream's ``buildPathsWithResults`` is the
-        other shape - a result per target, no exception - and it needs
-        a ``BuildResult`` value declared, which is its own task.
+        libstore's message. :meth:`build_paths_with_results` is the
+        other shape: a result per target, and no exception.
 
         *mode* says what the build is FOR. ``normal`` stops as soon as
         the outputs are valid; ``repair`` replaces one whose contents
@@ -1440,12 +1433,6 @@ class Store:
         separate interface from ``nix::Store`` - a binary cache holds
         paths and has no collector - so a store that is not one raises
         "not supported by store", which is libstore's own refusal.
-
-        ``GcStore``, with that capitalisation. The source checkout this
-        repo reads for reference spells it ``GCStore``; the packaged
-        2.34.8 this BUILDS against does not, and the compiler said so:
-        "'GCStore' in namespace 'nix' does not name a type; did you
-        mean 'GcStore'?". Every other name in the header matches.
 
         Upstream fills a :class:`GCResults` through an out parameter. Python
         has no out parameters, so the result is the return value and

@@ -6,6 +6,8 @@ on:
   push:
     branches:
       - main
+  # The build alone: a page that does not build or a dead link fails here.
+  pull_request:
   workflow_dispatch:
 
 jobs:
@@ -19,12 +21,16 @@ jobs:
         with:
           extra_nix_config: |
             access-tokens = github.com=${{ github.token }}
+            experimental-features = nix-command flakes ca-derivations dynamic-derivations
             trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= lillecarl.cachix.org-1:NN/LLMg7mbyvZCu32Qlo8LpSHqNw7Rr3VBCEYQvRpT0=
             substituters = https://cache.nixos.org?priority=1 https://lillecarl.cachix.org?priority=2
         timeout-minutes: 15
 
       - name: Build the site
         run: nix build --file . docs.default --out-link result --print-build-logs
+
+      - name: Run the examples of the getting-started pages
+        run: nix build --file . checks.docExamples --no-link --print-build-logs
 
       # The site holds copies, not links: the artifact would keep a link into
       # the store as a link.
@@ -37,6 +43,7 @@ jobs:
 
   deploy:
     needs: build
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

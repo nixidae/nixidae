@@ -43,7 +43,7 @@ rec {
   egress = pkgs.callPackage egressPackage { vhostUser = pkgs.stdenv.hostPlatform.isLinux; };
 
   # The router options in pkgs/uml-kernel. Build it with the ccache flags
-  # in docs/howto.md.
+  # in docs/contributing.md.
   kernelStock = vivarium.internal.umlKernelCcache;
 
   # kernelStock plus ./vsock-linear-tx.patch, for vhost-device-vsock.

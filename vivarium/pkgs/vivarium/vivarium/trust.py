@@ -21,9 +21,10 @@ from typing import TYPE_CHECKING, Final
 
 import anyio
 import certifi
-import platformdirs
 import vivarium_ca
 from vivarium_runner import Exports, Issuer
+
+from . import places
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -40,7 +41,7 @@ EXTRA_VARIABLES: Final = ("NODE_EXTRA_CA_CERTS",)
 
 
 def directory() -> Path:
-    return platformdirs.user_state_path("vivarium") / "ca"
+    return places.state() / "ca"
 
 
 def system_candidates() -> list[Path]:

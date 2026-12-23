@@ -1,9 +1,11 @@
 """A minion's pillar from a Nix file on the master.
 
+::
+
     ext_pillar:
       - nix: /srv/nix-pillar/default.nix
 
-or, with options:
+or, with options::
 
     ext_pillar:
       - nix:
@@ -11,7 +13,7 @@ or, with options:
           store: dummy://
 
 The file evaluates to an attribute set, or to a function that takes
-`{ id, grains, pillar, ... }` and returns one. `pillar` is what the
+``{ id, grains, pillar, ... }`` and returns one. ``pillar`` is what the
 sources before this one gave. A relative path names a file beside the
 file, on the master's disk.
 """

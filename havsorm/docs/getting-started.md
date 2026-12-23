@@ -1,44 +1,34 @@
 # Getting started
 
 `packages.saltEnv` is a Python with Salt and havsorm. Its `bin/` holds
-`salt-call`, `salt-minion` and the other Salt commands.
+`salt-call`, `salt-minion` and the other Salt commands. Nix builds it. havsorm and
+huggorm are not on PyPI yet, so `salt-pip install havsorm` does not work.
 
 ## Build Salt with havsorm
 
 Put this in `env.nix`:
 
-```nix
-{ pkgs ? import <nixpkgs> { } }:
-(import (builtins.fetchTarball "https://github.com/nixidae/havsorm/archive/main.tar.gz") {
-  inherit pkgs;
-}).packages.saltEnv
+```{literalinclude} getting-started/env.nix
+:language: nix
 ```
 
-The first build compiles huggorm and the Nix it links.
+The first build compiles huggorm and the Nix it links. The
+[binary cache](https://nixidae.org/repo/cache.html) has both, for the nixpkgs
+that nixidae pins.
 
 ## Apply a state written in Nix
 
 A masterless minion needs one configuration file. Put this in
 `conf/minion`:
 
-```yaml
-file_client: local
-root_dir: .
-file_roots:
-  base:
-    - srv
+```{literalinclude} getting-started/conf/minion
+:language: yaml
 ```
 
 Put the state in `srv/hello.sls`. The function gets the minion's grains:
 
-```nix
-#!nix
-{ grains, ... }:
-{
-  greeting."test.succeed_without_changes" = [
-    { name = "hello from ${grains.kernel}"; }
-  ];
-}
+```{literalinclude} getting-started/srv/hello.sls
+:language: nix
 ```
 
 Apply it:
@@ -54,6 +44,8 @@ local:
       Result: True
 ```
 
-[How to use](usage.md) shows the rest: pillar from a Nix file, calls to
-Salt from Nix, reactors, and the states for the Nix store and NixOS
-hosts.
+## Next steps
+
+- [](sls.md) explains the function's arguments, and how to call Salt from Nix.
+- [](nixos.md) runs a minion with havsorm as a NixOS service.
+- [](packages.md) installs programs from a Nix store on any Linux.

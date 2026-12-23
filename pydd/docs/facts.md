@@ -91,7 +91,7 @@ error: link_c-1.0.0.tar.gz needs a planner, and the menu has none.
 Every path in a planner's environment is a reference of that planner. With
 109 planners that read one menu, a file for each level took the count from
 57176 references to 3011. Linux also refuses a variable over 128 KiB, so
-`mkPlanner` passes a large menu with `passAsFile`.
+`mkPlanner` passes the menu with `passAsFile`.
 
 (fact-meta)=
 ### A dynamic output is a string, with no `meta`
@@ -177,8 +177,8 @@ from the roots, and looks each one up. `pydd.python._uvlock` does the same.
   (`crates/uv-workspace/src/workspace.rs:1185`). A lock of one project lists
   no members (`crates/uv/src/commands/project/lock_target.rs:199`).
 
-`uv lock --check` is the only mode of `uv lock` that fails on a stale file and
-writes nothing, so `uvCheck` uses it. It costs 27 ms, and takes the whole
+`uv lock --check` is the only mode of `uv lock` that fails on every stale file
+and writes nothing, so `uvCheck` uses it. It costs 27 ms, and takes the whole
 project as an input.
 
 (fact-artifacts)=
@@ -249,7 +249,7 @@ still tie, and the build tag decides (PEP 427), as in uv
 
 Only an installer writes `RECORD` and the console scripts. `installer` reads
 the name of the wheel from the file name, and a store path has a hash in front
-(`installer/sources.py:195`), so a node links the wheel under its own name.
+(`installer/sources.py:169`), so a node copies the wheel to its own name.
 The shebang names the Python that ran the install, so `make-venv.py` writes
 the environment's.
 
