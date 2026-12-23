@@ -70,11 +70,11 @@
     "cel-python": {
       "flake": false,
       "locked": {
-        "lastModified": 1797975104,
-        "narHash": "sha256-fxEQHxsI14KIoY60fosCfCayCNE7+c+tQGSFGp32nX0=",
+        "lastModified": 1798305523,
+        "narHash": "sha256-qZZTEm+Oxy9De06d2LiV56rZb7u4w2vYJh9zrqTjVTs=",
         "owner": "nixidae",
         "repo": "cel-python",
-        "rev": "1fa698c1b485f779c408e7aa011c0c858f82dcae",
+        "rev": "295de10196416c8a08b0ecea1266da68c1580493",
         "type": "github"
       },
       "original": {
