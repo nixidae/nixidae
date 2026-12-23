@@ -97,7 +97,7 @@ recorded. `report.json` reads from it.
 A segment is a layer 2 link between interfaces of guests. An interface
 names its segment in `vivarium.interfaces.<name>.segment`.
 
-```{graphviz} network.dot
+```{graphviz} segment.dot
 ```
 
 - **Two members:** the two ends of one `SOCK_SEQPACKET` socketpair. The
@@ -141,6 +141,9 @@ guest itself. The value patterns are in `link_units.json`, which the Nix
 type reads too.
 
 ## The uplink
+
+```{graphviz} network.dot
+```
 
 `vec0` is the uplink: the guest's way to the host's network, and the
 way in for `vivarium.inbound`. `vivarium.uplink.proxy` chooses what

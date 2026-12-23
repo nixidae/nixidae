@@ -1,7 +1,8 @@
 // Every way to start a run ends in one program: `vivarium-runner run
 // --spec`. An edge means "starts" or "execs".
 digraph entry {
-  rankdir = LR;
+  rankdir = TB;
+  nodesep = 0.2;
   node [shape = box, style = rounded];
 
   build  [label = "nix build <test>", shape = plain];

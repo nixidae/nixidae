@@ -1,0 +1,30 @@
+// How the runner reaches a guest, and how two guests on one segment reach
+// each other. An edge is a link that carries data both ways.
+digraph segment {
+  rankdir = TB;
+  nodesep = 0.4;
+  node [shape = box, style = rounded];
+  edge [dir = both];
+
+  subgraph cluster_host {
+    label = "host: the runner's process";
+    runner [label = "Machine\nmachine.py", file = "pkgs/vivarium-runner/vivarium_runner/machine.py", symbol = "Machine"];
+    hub    [label = "hub, for a segment of three\nor more, or hub = true\nnet.py: Lan", file = "pkgs/vivarium-runner/vivarium_runner/net.py", symbol = "Lan"];
+  }
+
+  subgraph cluster_a {
+    label = "guest a";
+    agentA [label = "vivarium-agent", file = "pkgs/vivarium-agent/vivarium_agent/agent.py", symbol = "Agent"];
+    lanA   [label = "an interface\non segment s", shape = plain];
+  }
+
+  subgraph cluster_b {
+    label = "guest b";
+    lanB [label = "an interface\non segment s", shape = plain];
+  }
+
+  runner -> agentA [label = "agent socketpair: arpyc"];
+  hub -> lanA [style = dashed, label = "or"];
+  hub -> lanB [style = dashed];
+  lanA -> lanB [label = "two members:\none socketpair", constraint = false];
+}

@@ -1,9 +1,9 @@
 // The parts of vivarium and who uses whom. An edge means "calls, starts
 // or imports". Each node names the file that holds it (`file`) and the
-// definition (`symbol`); `checks.docs` fails when either is gone.
+// definition (`symbol`); `checks.docGraphs` fails when either is gone.
 digraph packages {
   rankdir = TB;
-  compound = true;
+  nodesep = 0.2;
   node [shape = box, style = rounded];
 
   subgraph cluster_nix {
