@@ -161,7 +161,7 @@ The setting table is dinit's source, not mirrored here (`nix build --file /etc/n
 
 Run from `easykubenix/`, in its dev shell: `pytest`, `zuban mypy`, `ruff check --fix`, `ruff check --config ruff-strict.toml`, `ruff format --check`, `nixfmt` over every tracked `.nix`.
 
-- `nix build --file ./checks.nix all`: the doc-example gates plus `ekn-sandbox`, `nixfmt`, `validation-e2e`, `bootstrap-validation-e2e`, `tofu-render`, `tofu-schema`, `lint`, `format`, `types` (ruff strict and zuban over every tracked `.py`), and `cel-oracle` (`ekn.k8scel` held to Kubernetes' own CEL, `tools/celoracle`; run it when touching `ekn.schemacel` or `ekn.k8scel`). What CI builds; pytest still runs in `nix-shell` (nixidae/nixidae#1776). `nix build --file`, `nix run --file` and `nix-shell --run` must always work; nothing is gated behind a flake command.
+- `nix build --file ./checks.nix all`: the doc-example gates plus `ekn-sandbox`, `ekn-completions`, `schema-check`, `nixfmt`, `validation-e2e`, `bootstrap-validation-e2e`, `tofu-render`, `tofu-schema`, `lint`, `format`, `types` (ruff strict and zuban over every tracked `.py`), and `cel-oracle` (`ekn.k8scel` held to Kubernetes' own CEL, `tools/celoracle`; run it when touching `ekn.schemacel` or `ekn.k8scel`). What CI builds; pytest still runs in `nix-shell` (nixidae/nixidae#1776). `nix build --file`, `nix run --file` and `nix-shell --run` must always work; nothing is gated behind a flake command.
 - `validation-e2e`: a real etcd and kube-apiserver on 127.0.0.1 apply the full manifest set in the sandbox (nixidae/nixidae#358), ~10 s. Debug run: `nix run --file ./nix packages.validationScript`, with `validation.debug = true` in the module to see the control plane's output.
 - `bootstrap-validation-e2e`: the same harness over `docs/examples/bootstrap`'s nested instance (ArgoCD's CRDs, then the `Application` that needs them). Separate because `kubernetes.generated` excludes a GitOps target's submodule objects by design.
 - `tofu-render`: renders a `class = "tf"` unit, diffs `config.tf.json` against a literal, runs `tofu init` and `tofu validate` in the sandbox. No network there, so `tofu.providers` must pin the provider through the store. See `nix/tofu`.
@@ -383,7 +383,7 @@ Protocol support: clients, builder stores and local stores >= 1.35 (`MINIMUM_PRO
 `docs/architecture.md` is the map; `tests/unit/test_architecture_doc.py` holds its names. In short:
 
 1. `DaemonProxy.dispatch` (`proxy.py`) looks an operation up in `HANDLER_REGISTRY` (`handlers/`: what needs the session: roots, writes, builds, admin), else in `WIRE_REGISTRY` (a request type whose `execute` holds the recipe).
-2. The local store is an `EngineStore`. Managed (`managed`, or any store not at `/`): pynixd is the whole daemon. A relay (the default at `/`): reads come from the database, writes and local builds go to the Nix daemon.
+2. The local store is one of two (`LocalSocketStoreSpec.owned`). Managed (`managed`, or any store not at `/`): an `EngineStore`, and pynixd is the whole daemon. A relay (the default at `/`): a `LocalStore`, a client that sends every store operation to the Nix daemon and reads no database.
 3. `Store.execute(request, ...)` runs the recipe; `Store.call(request, ...)` sends the request over the wire: pooling, handshake. A store with no daemon answers it with `NoDaemonError`.
 
 Builds: goals (`goals/`) → `BuildQueue` → `Scheduler` → `execution.py`. The queue holds one build whatever number of clients wait for it, and ends one no client waits for; outputs are pulled into the local store.

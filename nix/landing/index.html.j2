@@ -295,8 +295,8 @@ vivarium.mkTest {
         <code>pynixd state</code> lists the ones a store has on. <a href="pynixd/architecture.html#experiments">All of them →</a></p>
       </article>
     </div>
-    <p class="fine">By default, a pynixd store at <code>/</code> relays writes and
-    builds to nix-daemon. A relocated store, or one with <code>managed</code> set,
+    <p class="fine">By default, a pynixd store at <code>/</code> is a client
+    of nix-daemon, which answers its store operations. A relocated store, or one with <code>managed</code> set,
     runs without nix-daemon. <a href="pynixd/getting-started.html">pynixd, getting started →</a></p>
   </section>
 
