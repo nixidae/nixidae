@@ -431,7 +431,7 @@ class Param:
     """One declared parameter: its name, its type, and its default.
 
     :attr:`default` is the VALUE the imported signature holds, and
-    :data:`NO_DEFAULT` when there is none; None is a real default. A
+    :attr:`inspect.Parameter.empty` when there is none; None is a real default. A
     vocabulary member arrives as the string it is, because a word
     class's members are plain strings, so :attr:`member` keeps which one the
     declaration named: :attr:`BuildMode.NORMAL` is ``"normal"`` and :attr:`NORMAL`.
