@@ -25,6 +25,7 @@ This is the only shared instruction file. Shared rules first, then one section p
 - A sibling import passes `sources`: `import sources.<name> { inherit pkgs sources; }`. Without it the sibling reads its own `nix/sources.nix` from its store copy and fetches the nixidae commit its lock names: a second, older set of sources.
 - No source is a flake build. `<source>/nix/sources.nix` asks nixidae where every dependency lives; `nix build --file <source> <attr>` is the way in. A source's `flake.nix` is a surface that calls `default.nix`; lock-subtrees writes its `flake.lock`.
 - The pins live in the root `flake.lock`. A dependency moves when that file moves, so CI and a local run build the same derivation.
+- `<source>/docs/architecture/` says step by step what the code does. A change to a step, a default or a failure changes its page and graph in the same commit: `checks.docGraphs` holds the names to the code, not the sentences. Shape: `docs/documentation.md`.
 - jj: a new file reaches a build only after a jj command has snapshotted it (it is then intent-to-add in git's index, which `fetchGit` reads).
 - jj workspaces: add one with `jj workspace add --colocate` (jj >= 0.46), so it gets a git worktree that `fetchGit` reads. A workspace without `.git` refuses to evaluate; `jj git colocation enable` converts it.
 
@@ -66,7 +67,7 @@ Without jj: commit the work, rebase onto `origin/main`, run `nix run --file . lo
 ## Gates
 
 ```sh
-nix build --file . checks.ciWorkflows checks.callFlake checks.licenses checks.pythonpath checks.mypyIni checks.sharedConfig checks.nixfmt checks.statix
+nix build --file . checks.ciWorkflows checks.callFlake checks.docGraphs checks.licenses checks.pythonpath checks.mypyIni checks.sharedConfig checks.nixfmt checks.statix
 nix run --file . lock-subtrees -- --check
 nix build --file . docs.default       # when docs changed: every site, and every link inside them
 ```
@@ -380,11 +381,11 @@ Phases: per suite `prepare-<suite>` in that suite's guest, then the suite; the s
 
 Protocol support: clients, builder stores and local stores >= 1.35 (`MINIMUM_PROTOCOL`: Lix and nixbuild.net speak 1.35; untested, guests run Nix >= 2.34, `supportedNixFloor`). No legacy below it. pynixd advertises 1.38 and translates.
 
-`docs/architecture.md` is the map; `tests/unit/test_architecture_doc.py` holds its names. In short:
+`docs/architecture/` follows a request, for a reader new to Nix; `docs/architecture.md` is the map, and `tests/unit/test_architecture_doc.py` holds its names. In short:
 
-1. `DaemonProxy.dispatch` (`proxy.py`) looks an operation up in `HANDLER_REGISTRY` (`handlers/`: what needs the session: roots, writes, builds, admin), else in `WIRE_REGISTRY` (a request type whose `execute` holds the recipe).
+1. `DaemonProxy.dispatch` (`proxy.py`) looks an operation up in `HANDLER_REGISTRY` (`handlers/`: what needs the session: roots, writes, builds, admin), else in `WIRE_REGISTRY` (request and response types), which `DaemonProxy.execute` gives to the local store.
 2. The local store is one of two (`LocalSocketStoreSpec.owned`). Managed (`managed`, or any store not at `/`): an `EngineStore`, and pynixd is the whole daemon. A relay (the default at `/`): a `LocalStore`, a client that sends every store operation to the Nix daemon and reads no database.
-3. `Store.execute(request, ...)` runs the recipe; `Store.call(request, ...)` sends the request over the wire: pooling, handshake. A store with no daemon answers it with `NoDaemonError`.
+3. `EngineStore.execute` runs the engine's method for the operation (`OWNED`, `EXTENDED`); `DaemonStore.call` sends the request over the wire: pooling, handshake. A store with no daemon answers it with `NoDaemonError`.
 
 Builds: goals (`goals/`) → `BuildQueue` → `Scheduler` → `execution.py`. The queue holds one build whatever number of clients wait for it, and ends one no client waits for; outputs are pulled into the local store.
 
