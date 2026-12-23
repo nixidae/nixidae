@@ -15,7 +15,7 @@ from typing import Any
 
 from salt.exceptions import CommandExecutionError
 
-from havsorm.loader import Functions, Opts, StateReturn
+from havsorm.loader import Functions, Opts, StateReturn, nix_conf_value
 
 __opts__: Opts
 __salt__: Functions
@@ -364,7 +364,7 @@ def store_present(
 
     if settings is not None:
         conf = os.path.join(conf_dir, "nix.conf")
-        text = "".join(f"{key} = {value}\n" for key, value in sorted(settings.items()))
+        text = "".join(f"{key} = {nix_conf_value(value)}\n" for key, value in sorted(settings.items()))
         current = pathlib.Path(conf).read_text() if os.path.exists(conf) else None
         part: StateReturn = {"name": conf, "result": True, "changes": {}, "comment": ""}
         if current != text:

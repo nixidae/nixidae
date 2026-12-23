@@ -43,7 +43,7 @@ def _state(tmp_path: pathlib.Path, cache: str, fun: str, *args: str) -> Any:
                 "id": "minion1",
                 "havsorm": {
                     "store": str(tmp_path / "minion"),
-                    "nix_settings": {"substituters": cache, "require-sigs": "false"},
+                    "nix_settings": {"substituters": cache, "require-sigs": False},
                 },
             }
         )
@@ -241,7 +241,7 @@ def test_store_present_installs_nix_from_its_release(tmp_path: pathlib.Path) -> 
         f"release_url=file://{release}",
         f"conf_dir={conf_dir}",
         f"unit_dir={unit_dir}",
-        'settings={"build-users-group": "nixbld"}',
+        'settings={"build-users-group": "nixbld", "keep-outputs": true, "system-features": ["kvm", "big-parallel"]}',
     ]
 
     dry = _state(tmp_path, cache, "havsorm.store_present", *args, "test=True")
@@ -253,7 +253,9 @@ def test_store_present_installs_nix_from_its_release(tmp_path: pathlib.Path) -> 
     assert done["result"] is True, done
     profile = tmp_path / "minion" / "nix/var/nix/profiles/default"
     assert os.readlink(os.path.join(profile.parent, os.readlink(profile))) == nix_path
-    assert (conf_dir / "nix.conf").read_text() == "build-users-group = nixbld\n"
+    assert (conf_dir / "nix.conf").read_text() == (
+        "build-users-group = nixbld\nkeep-outputs = true\nsystem-features = kvm big-parallel\n"
+    )
     assert os.readlink(unit_dir / "nix-daemon.service") == f"{nix_path}/lib/systemd/system/nix-daemon.service"
     store = tmp_path / "minion" / nix_path.lstrip("/")
     assert (store / "bin" / "nix").read_text() == "#!/bin/sh\n"

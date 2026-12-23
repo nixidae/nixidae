@@ -35,6 +35,18 @@ DEFAULT_EVAL_STORE: Final = "dummy://"
 DEFAULT_STORE: Final = "auto"
 
 
+def nix_conf_value(value: Any) -> str:  # any YAML value a user writes
+    """*value* as nix.conf spells it: ``true`` or ``false`` for a boolean, and
+    a list with a space between its elements."""
+    if value is None:
+        return ""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, list | tuple):
+        return " ".join(nix_conf_value(element) for element in value)
+    return str(value)
+
+
 @dataclass(frozen=True, slots=True)
 class Config:
     """The ``havsorm:`` section of the minion or master config."""
@@ -56,6 +68,6 @@ class Config:
         return cls(
             eval_store=str(section.get("eval_store", DEFAULT_EVAL_STORE)),
             store=str(section.get("store", DEFAULT_STORE)),
-            nix_settings={str(name): str(value) for name, value in settings.items()},
+            nix_settings={str(name): nix_conf_value(value) for name, value in settings.items()},
             warm=None if warm is None else bool(warm),
         )

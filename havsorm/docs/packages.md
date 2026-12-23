@@ -23,9 +23,9 @@ The minion reads Nix's release `fallback-paths.nix` for its system,
 opens the store (which creates `/nix`), substitutes Nix's closure,
 points `/nix/var/nix/profiles/default` at it, writes `nix.conf`, and
 links `nix-daemon.socket` and `nix-daemon.service` from Nix's own
-units. Without `version` it installs the Nix that havsorm links. Write a
-boolean setting as a string, such as `"true"`. Build
-users are Salt's `group.present` and `user.present`.
+units. Without `version` it installs the Nix that havsorm links. A setting may
+be a YAML boolean or a list. Build users are Salt's `group.present` and
+`user.present`.
 
 ## Keep a store path
 

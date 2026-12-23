@@ -28,6 +28,5 @@ havsorm:
 : The store that the states change.
 
 `nix_settings`
-: Settings of nix.conf for the process of the job. Write each value as a string,
-  such as `"true"`: a YAML boolean fails
-  ([the defect](https://github.com/nixidae/nixidae/issues/2064)).
+: Settings of nix.conf for the process of the job. A value may be a YAML
+  boolean or a list.
