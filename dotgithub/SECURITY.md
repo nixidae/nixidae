@@ -8,7 +8,13 @@ its own `SECURITY.md`.
 
 **Do not open a public issue.**
 
-Report privately by email to **nixidae@lillecarl.com**.
+Report privately, in one of two ways:
+
+- **On GitHub:** fill in
+  [the private report form](https://github.com/nixidae/nixidae/security/advisories/new)
+  of the nixidae/nixidae repository. It takes reports for every project. The
+  other repositories have no form.
+- **By email:** write to **nixidae@lillecarl.com**.
 
 Useful things to include:
 
