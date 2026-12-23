@@ -115,7 +115,7 @@ Measured causes, from the sessions:
 
 | cause | cost | state |
 | --- | --- | --- |
-| `settings` in every guest's Nix database, so a source edit rebuilt every image | 4m48s for a no-change rebuild | fixed, nixidae/nixidae#1182 |
+| `settings` in every guest's Nix database, so a source edit rebuilt every image | 4m48s for a no-change rebuild | fixed; nixidae/nixidae#1182 is open for its other costs |
 | shutdown waits on "Save Transient machine-id to Disk" | about 96 s a run | did not come back after the fix above, nixidae/nixidae#1182 |
 | `cp -r` of a source tree into `/work` | about 28 s each | open |
 | `bring_up`'s `until` slept 10 s between 0.1 s checks | umlTest 1088 s to 701 s at 1 s | fixed |
