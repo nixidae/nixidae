@@ -107,6 +107,10 @@ let
         "cold-tier"
       ];
       bucket-store = [ "bucket-store" ];
+      bucket-gc = [
+        "bucket-store"
+        "bucket-gc"
+      ];
       monitoring = [ "monitoring" ];
       upgrades = [ "upgrades" ];
     };
