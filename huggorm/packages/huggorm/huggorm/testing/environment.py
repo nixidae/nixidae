@@ -129,6 +129,25 @@ def force_rmtree(path: Path) -> None:
             return
 
 
+def make_directories_writable(root: Path) -> None:
+    """Give the owner full access to every directory under *root*, *root* included.
+
+    Neither ``rm -rf`` nor pytest removes the entries of a store's read-only
+    directories. Links are not followed: they point into the host's store.
+    Files keep their mode: a store file can be a hard link.
+    """
+    pending = [root]
+    while pending:
+        directory = pending.pop()
+        # A directory that is gone, or that another user owns, stays as it is.
+        with contextlib.suppress(FileNotFoundError, PermissionError):
+            mode = stat.S_IMODE(directory.lstat().st_mode)
+            if mode & stat.S_IRWXU != stat.S_IRWXU:
+                directory.chmod(mode | stat.S_IRWXU)
+            with os.scandir(directory) as entries:
+                pending.extend(Path(entry) for entry in entries if entry.is_dir(follow_symlinks=False))
+
+
 def _die_with_parent() -> None:  # pyright: ignore[reportUnusedFunction] -- named below on Linux only
     """SIGKILL this process when pytest dies, teardown or not."""
     ctypes.CDLL("libc.so.6", use_errno=True).prctl(_PR_SET_PDEATHSIG, signal.SIGKILL, 0, 0, 0)
@@ -279,6 +298,17 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
             raise pytest.UsageError("nix_platform requires one platform name")
         if sys.platform != marker.args[0]:
             item.add_marker(pytest.mark.skip(reason=f"needs {marker.args[0]}, and this host is {sys.platform}"))
+
+
+def pytest_sessionfinish(session: pytest.Session) -> None:
+    """Leave a base temporary directory that a later pytest run can delete.
+
+    A suite that does not load this plugin imports this hook into its conftest.
+    """
+    # `getbasetemp()` creates the directory of a run that used none.
+    basetemp = session.config._tmp_path_factory._basetemp  # type: ignore[attr-defined]  # pytest has no public name
+    if basetemp is not None:
+        make_directories_writable(basetemp)
 
 
 @pytest.fixture(scope="session")

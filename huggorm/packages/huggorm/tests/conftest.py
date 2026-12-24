@@ -32,6 +32,7 @@ import anyio.abc
 import pytest
 from anyio.streams.text import TextReceiveStream
 
+from huggorm.testing.environment import pytest_sessionfinish as pytest_sessionfinish
 from huggorm_generated._runtime import BaseRunner
 
 if TYPE_CHECKING:
