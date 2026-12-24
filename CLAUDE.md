@@ -301,7 +301,7 @@ Choose a test's directory by what it looks at:
 
 ## nixkube
 
-nixkube injects Nix stores into pods: CSI ephemeral volumes requested through `volumeAttributes` (a store path under the system's name, `flakeRef`, `nixExpr`), and NRI hooks driven by pod annotations. A node DaemonSet runs both; a cache StatefulSet coordinates builds and substitution; builder pods are optional. CSI driver names: `nixkube`, and `nix.csi.store` behind `cfg.node.compat`.
+nixkube injects Nix stores into pods: CSI ephemeral volumes requested through `volumeAttributes` (a store path under the system's name, `flakeRef`, `nixExpr`), and NRI hooks driven by pod annotations. A node DaemonSet runs both; a cache StatefulSet coordinates builds and substitution; builder pods are optional. CSI driver name: `nixkube`.
 
 ### Gates and commands
 
@@ -322,7 +322,7 @@ Run from `nixkube/`.
 - `environments/{cache,node}`: the two environments, x86_64 and aarch64. `appstarter init` (an initContainer, `pkgs/appstarter`) puts one into the pod's store; `tini -- appstarter run` starts its program from there: `nixkube` on a node, `pynixd-nixkube-central` in the cache. No init system runs.
 - `kubenix/`: easykubenix manifests. `options.nix`; `daemonset.nix` (the node); `pynixd.nix` (the cache: StatefulSet `pynixd`, and the builder PodTemplate); `build-pods.nix` (one pod per build); `config.nix` sets the nodes' substituter `ssh-ng://nix@pynixd?priority=20`, which checks signatures; `pynixd.authorizedKeys` (untrusted) and `pynixd.adminKeys` (trusted) are the SSH keys.
 - `pkgs/pynixd-nixkube`: the cache's program. pynixd manages the store on the PVC, with no Nix daemon; `builder_manager.py` starts builder Jobs from the PodTemplate and adds each as a store.
-- `pkgs/nixkube/src/`: `cli.py` runs `csi/server.py` (grpclib, `csi-proto-python`), `nri/server.py` (ttrpc), the node's store server and the GC loop together; logging from `/etc/nix/logging.json`; `ENABLE_COMPAT_DRIVER`, `NRI_ENABLED`. Version in `pkgs/nixkube/pyproject.toml`. `niximage.nix` builds the initContainers' Nix image.
+- `pkgs/nixkube/src/`: `cli.py` runs `csi/server.py` (grpclib, `csi-proto-python`), `nri/server.py` (ttrpc), the node's store server and the GC loop together; logging from `/etc/nix/logging.json`; `NRI_ENABLED`. Version in `pkgs/nixkube/pyproject.toml`. `niximage.nix` builds the initContainers' Nix image.
 
 ### Rules
 

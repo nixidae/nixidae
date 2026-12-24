@@ -316,9 +316,9 @@ jobs:
       name: Render deployment manifest
       run: |
         nix build --show-trace --file . --argstr releaseDigest "$DIGEST" internal.kubenixRelease.manifestYAMLFile
-        cp result nix-csi-deployment.yaml
+        cp result nixkube-deployment.yaml
     - name: Assert the release manifest is deployable
-      run: nix run --file . internal.assert-cached -- nix-csi-deployment.yaml
+      run: nix run --file . internal.assert-cached -- nixkube-deployment.yaml
     - env:
         TAG: ${{ github.ref_name }}
       id: exported
@@ -330,7 +330,7 @@ jobs:
       uses: softprops/action-gh-release@de2c0eb89ae2a093876385947365aca7b0e5f844
       with:
         draft: false
-        files: nixkube/nix-csi-deployment.yaml
+        files: nixkube/nixkube-deployment.yaml
         prerelease: false
         repository: nixidae/nixkube
         tag_name: ${{ steps.exported.outputs.tag }}
