@@ -28,6 +28,7 @@ writes the nodes to the run's settings, where `bring_up` reads them.
 from __future__ import annotations
 
 import base64
+import contextlib
 import hashlib
 import json
 import os
@@ -62,7 +63,6 @@ from .api import (
     connect as connect,
     delete as delete,
     drain as drain,
-    edit_taints,
     find as find,
     listed as listed,
     logs as logs,
@@ -72,7 +72,6 @@ from .api import (
     pod_summary as pod_summary,
     raw as raw,
     retry as retry,
-    rolled_out as rolled_out,
     run_in as run_in,
     status_code as status_code,
     wait_for_condition as wait_for_condition,
@@ -500,7 +499,13 @@ async def untaint(api: kr8s.asyncio.Api, cp: Machine) -> None:
     cluster with workers and leaves a single-node cluster unable to run
     anything at all.
     """
-    await edit_taints(api, cp, cp.name, lambda taints: [each for each in taints if each["key"] != CONTROL_PLANE_TAINT])
+
+    async def removed() -> None:
+        node = await Node.get(cp.name, api=api)
+        with contextlib.suppress(kr8s.NotFoundError):  # A kept cluster is untainted already.
+            await node.taint(CONTROL_PLANE_TAINT, effect="-")
+
+    await retry(f"the taints of {cp.name}", removed, cp)
     cp.say("[k8s] control plane will schedule workloads")
 
 
@@ -508,12 +513,15 @@ async def taint(api: kr8s.asyncio.Api, cp: Machine) -> None:
     """Keep workloads off the control plane, as kubeadm does: for a kept
     cluster that an earlier run made schedulable."""
 
-    def tainted(taints: list[Manifest]) -> list[Manifest]:
-        if any(each["key"] == CONTROL_PLANE_TAINT for each in taints):
-            return taints
-        return [*taints, {"key": CONTROL_PLANE_TAINT, "effect": "NoSchedule"}]
+    async def added() -> bool:
+        node = await Node.get(cp.name, api=api)
+        try:
+            await node.taint(CONTROL_PLANE_TAINT, effect="NoSchedule")
+        except ValueError:  # It has the taint.
+            return False
+        return True
 
-    if await edit_taints(api, cp, cp.name, tainted):
+    if await retry(f"the taints of {cp.name}", added, cp):
         cp.say("[k8s] control plane is tainted again")
 
 
@@ -610,22 +618,15 @@ async def kept_cluster(
     return [vm for vm in workers if vm.name not in joined]
 
 
-KEPT_CHECKS = ("etcd", "poststarthook/rbac/bootstrap-roles")
-"""The checks under `/readyz` that a kept control plane answers last: its
-data, and the grants that let the admin in. Not `/readyz` itself: kr8s
-cannot ask for a path with no part after it (nixidae/nixidae#2050)."""
-
-
 async def wait_for_api(vms: Machines, cp: Machine, cluster_name: str) -> kr8s.asyncio.Api:
     """A kept control plane starts its static pods at boot; wait until the
     API server is ready, and return its API."""
 
     async def ready() -> tuple[bool, kr8s.asyncio.Api | str]:
         api = await cluster(vms, cluster_name)
-        for check in KEPT_CHECKS:
-            async with api.call_api("GET", version="", base="/readyz", url=check, raise_for_status=False) as response:
-                if not response.is_success:
-                    return False, f"{check}: {response.text}"
+        async with api.call_api("GET", version="", base="/readyz", raise_for_status=False) as response:
+            if not response.is_success:
+                return False, response.text
         return True, api
 
     # `until` returns the evidence of the check that passed: the API.

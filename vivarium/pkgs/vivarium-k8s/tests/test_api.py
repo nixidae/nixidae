@@ -12,8 +12,7 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from cryptography.x509.oid import NameOID
-from vivarium_k8s import bootstrap_token, ca_hash, condition, manifests, pod_ready, pod_state, rolled_out, unanswered
-from vivarium_k8s.api import MIRROR, evictable
+from vivarium_k8s import bootstrap_token, ca_hash, condition, manifests, pod_ready, pod_state, unanswered
 from vivarium_k8s.waits import by_owner, not_running, tail
 
 
@@ -35,6 +34,8 @@ def answered(status: int, said: str = "said") -> kr8s.ServerError:
         (answered(404), False),
         (kr8s.NotFoundError("gone"), False),
         (RuntimeError("the test's own"), False),
+        (ExceptionGroup("evictions", [httpx.ReadError("reset"), answered(503)]), True),
+        (ExceptionGroup("evictions", [httpx.ReadError("reset"), answered(404)]), False),
     ],
 )
 def test_only_a_missing_verdict_is_waited_out(error: Exception, expected: bool) -> None:
@@ -97,13 +98,6 @@ def pod(**metadata: Any) -> dict[str, Any]:  # noqa: ANN401 -- a Pod's metadata
     return {"metadata": {"name": "a", "namespace": "x", **metadata}, "spec": {"containers": [{}, {}]}}
 
 
-def test_a_drain_leaves_daemonset_and_static_pods() -> None:
-    assert evictable(pod())
-    assert evictable(pod(ownerReferences=[{"kind": "ReplicaSet", "controller": True}]))
-    assert not evictable(pod(ownerReferences=[{"kind": "DaemonSet", "controller": True}]))
-    assert not evictable(pod(annotations={MIRROR: "abc"}))
-
-
 def test_pod_columns() -> None:
     waiting = pod() | {
         "status": {
@@ -117,14 +111,6 @@ def test_pod_columns() -> None:
     assert (pod_state(waiting), pod_ready(waiting)) == ("ErrImageNeverPull", "1/2")
     assert pod_state(pod(deletionTimestamp="now")) == "Terminating"
     assert pod_state(pod()) == "Unknown"
-
-
-def test_a_rollout_is_done_for_the_generation_asked_for() -> None:
-    status = {"observedGeneration": 1, "desiredNumberScheduled": 2, "updatedNumberScheduled": 2, "numberAvailable": 2}
-    daemonset = {"kind": "DaemonSet", "metadata": {"generation": 1}, "status": status}
-    assert rolled_out(daemonset)
-    assert not rolled_out(daemonset | {"metadata": {"generation": 2}})
-    assert not rolled_out(daemonset | {"status": status | {"numberAvailable": 1}})
 
 
 def test_the_report_names_the_pods_that_do_not_run() -> None:

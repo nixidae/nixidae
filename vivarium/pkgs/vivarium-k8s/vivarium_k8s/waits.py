@@ -58,7 +58,10 @@ says something else, and is an answer."""
 def unanswered(error: BaseException) -> bool:
     """Whether *error* says that the API server gave no verdict: it is away, it
     timed out, it failed itself, or it has not read its roles yet. Any other
-    4xx is an answer."""
+    4xx is an answer. kr8s sends a drain's evictions from a task group, so
+    several errors come as one group."""
+    if isinstance(error, BaseExceptionGroup):
+        return all(unanswered(each) for each in error.exceptions)
     if isinstance(error, kr8s.ServerError):
         response = error.response
         if response is not None and response.status_code == _FORBIDDEN:
@@ -109,7 +112,7 @@ async def until[T](
         evidence: object
         try:
             done, found = await check()
-        except (kr8s.ServerError, kr8s.APITimeoutError, httpx.TransportError) as error:
+        except (kr8s.ServerError, kr8s.APITimeoutError, httpx.TransportError, ExceptionGroup) as error:
             if not unanswered(error):
                 raise
             evidence = f"the API server did not answer: {error!r}"
@@ -178,10 +181,10 @@ async def unscheduled(vm: Machine) -> str:
     ``pynixd-0: Pending`` for 300s each, and everything this function did not
     yet collect said nothing at all about it.
 
-    The node's own kubectl, not kr8s from the host: kr8s has no
-    ``describe`` (nixidae/nixidae#2055), and a report about a cluster in trouble must not depend
-    on the host's forward. ``execute`` and not ``succeed``, since a
-    diagnostic must never be the thing that fails.
+    The node's own kubectl, not kr8s from the host: a report about a
+    cluster in trouble must not depend on the host's forward. ``execute``
+    and not ``succeed``, since a diagnostic must never be the thing that
+    fails.
     """
     events = await vm.execute("kubectl get events --all-namespaces --sort-by=.lastTimestamp 2>&1")
     listing = await vm.execute("kubectl get pods --all-namespaces --output json")

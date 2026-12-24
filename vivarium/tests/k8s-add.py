@@ -15,6 +15,7 @@ from vivarium_k8s import (
     apply_all,
     bring_up,
     cluster,
+    find,
     listed,
     raw,
     remove_node,
@@ -102,5 +103,8 @@ async def test(vms: Machines) -> None:
     await remove_node(vms, "w1")
     if "w1" in vms or "w1" in [node.name for node in await listed(Node, api)]:
         raise RuntimeError("w1 is still there after remove_node")
+    # Its Node's deletion alone leaves the pod until the pod garbage collector's next sweep.
+    if await find(Pod, "on-w1", api) is not None:
+        raise RuntimeError("remove_node deleted w1 before its pod was evicted")
     await reaches(cp, pods[cp.name], pods["w2"])
     print("[k8s-add] w1 removed; w2 still answers", flush=True)

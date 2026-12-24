@@ -30,13 +30,8 @@ CALL_TIMEOUT = 30
 request with no bound then hangs the check that ``until`` polls, so ``until``
 never reports what it saw."""
 
-NOT_FOUND = 404
-CONFLICT = 409
-TOO_MANY_REQUESTS = 429
-"""What an eviction gets while a PodDisruptionBudget refuses it."""
-
-MIRROR = "kubernetes.io/config.mirror"
-"""The annotation of a static pod's mirror, which only its kubelet can delete."""
+DRAIN_PASS = 10
+"""Seconds of one ``Node.drain``, after which :func:`drain` says what is left and asks again."""
 
 
 async def connect(kubeconfig: Path | Manifest, namespace: str = "default") -> kr8s.asyncio.Api:
@@ -234,112 +229,29 @@ async def wait_for_pod(api: kr8s.asyncio.Api, cp: Machine, name: str, namespace:
     return pod
 
 
-def rolled_out(obj: Manifest) -> bool:
-    """``kubectl rollout status`` for a Deployment or a DaemonSet: every pod is the new one, and available."""
-    status = obj.get("status", {})
-    if status.get("observedGeneration", 0) < obj["metadata"]["generation"]:
-        return False
-    if obj["kind"] == "DaemonSet":
-        want = status.get("desiredNumberScheduled", 0)
-        return bool(status.get("updatedNumberScheduled", 0) == want and status.get("numberAvailable", 0) == want)
-    want = obj["spec"].get("replicas", 1)
-    updated = status.get("updatedReplicas", 0)
-    return bool(
-        updated == want and status.get("replicas", 0) == updated and status.get("availableReplicas", 0) == updated
-    )
-
-
 async def wait_rolled_out(obj: DaemonSet | Deployment, cp: Machine, timeout: float = READY_TIMEOUT) -> None:
     """Wait until every pod of *obj* is the new one and available, as ``kubectl rollout status`` does."""
 
     async def done() -> tuple[bool, str]:
-        await obj.refresh()
-        return rolled_out(raw(obj)), json.dumps(raw(obj).get("status", {}))
+        return await obj.rolled_out(), json.dumps(raw(obj).get("status", {}))
 
     await until(f"{obj.kind}/{obj.name} to roll out", done, timeout, cp)
-
-
-async def edit_taints(
-    api: kr8s.asyncio.Api, cp: Machine, name: str, edit: Callable[[list[Manifest]], list[Manifest]]
-) -> bool:
-    """Give the Node *name* what *edit* makes of its taints; whether that changed them.
-
-    With the resourceVersion the taints were read at, so that a taint
-    another writer adds meanwhile (the node lifecycle controller's) is not
-    lost: the list is replaced whole.
-    """
-
-    async def edited() -> tuple[bool, bool | str]:
-        node = raw(await Node.get(name, api=api))
-        present: list[Manifest] = list(node["spec"].get("taints", []))
-        wanted = edit(present)
-        if wanted == present:
-            return True, False
-        version = node["metadata"]["resourceVersion"]
-        try:
-            await Node(name, api=api).patch({"metadata": {"resourceVersion": version}, "spec": {"taints": wanted}})
-        except kr8s.ServerError as error:
-            if status_code(error) != CONFLICT:
-                raise
-            return False, "the Node changed meanwhile"
-        return True, True
-
-    return await until(f"the taints of {name}", edited, READY_TIMEOUT, cp) is True
-
-
-def evictable(pod: Manifest) -> bool:
-    """Whether a drain moves *pod*: a DaemonSet's comes straight back, and a
-    static pod's mirror is only a picture of it."""
-    metadata = pod["metadata"]
-    owners = metadata.get("ownerReferences", [])
-    return MIRROR not in metadata.get("annotations", {}) and not any(
-        owner["kind"] == "DaemonSet" and owner.get("controller") for owner in owners
-    )
-
-
-async def _evict(api: kr8s.asyncio.Api, pod: Manifest) -> str | None:
-    """Ask for *pod*'s eviction; the reason it was refused for now, if it was."""
-    name, namespace = pod["metadata"]["name"], pod["metadata"]["namespace"]
-    eviction = {
-        "apiVersion": "policy/v1",
-        "kind": "Eviction",
-        "metadata": {"name": name, "namespace": namespace},
-        # Not another pod that took the name.
-        "deleteOptions": {"preconditions": {"uid": pod["metadata"]["uid"]}},
-    }
-    try:
-        async with api.call_api(
-            "POST", version="v1", namespace=namespace, url=f"pods/{name}/eviction", content=json.dumps(eviction)
-        ):
-            return None
-    except kr8s.ServerError as error:
-        if status_code(error) == NOT_FOUND:
-            return None
-        # A conflict is another pod under the name: the next listing has its uid.
-        if status_code(error) in (CONFLICT, TOO_MANY_REQUESTS):
-            return str(error)
-        raise
 
 
 async def drain(api: kr8s.asyncio.Api, cp: Machine, name: str, timeout: float = 120) -> None:
     """Cordon the Node *name* and evict its pods, as ``kubectl drain
     --ignore-daemonsets --delete-emptydir-data --force`` does. A
     PodDisruptionBudget is obeyed until *timeout*."""
-    await Node(name, api=api).cordon()
-    asked: set[str] = set()
 
     async def empty() -> tuple[bool, str]:
-        pods = [raw(pod) for pod in await listed(Pod, api, namespace=kr8s.ALL, field_selector=f"spec.nodeName={name}")]
-        left = [pod for pod in pods if evictable(pod)]
-        refused = []
-        for pod in left:
-            if pod["metadata"]["uid"] in asked:
-                continue
-            if (reason := await _evict(api, pod)) is None:
-                asked.add(pod["metadata"]["uid"])
-            else:
-                refused.append(reason)
-        return not left, "; ".join([*(f"{pod['metadata']['name']}: {pod_state(pod)}" for pod in left), *refused])
+        node = await Node.get(name, api=api)
+        try:
+            await node.drain(timeout=DRAIN_PASS, force=True, delete_emptydir_data=True)
+        except TimeoutError:
+            # kr8s' error does not name the pods that are left.
+            left = await listed(Pod, api, namespace=kr8s.ALL, field_selector=f"spec.nodeName={name}")
+            return False, pod_summary(left)
+        return True, "drained"
 
     await until(f"{name} to drain", empty, timeout, cp)
 
