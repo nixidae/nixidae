@@ -50,7 +50,7 @@ class FakeManager:
     def __init__(self, state: str) -> None:
         self.state = state
         self.asked: list[str] = []
-        self.jobs: list[tuple[str, str, str]] = []
+        self.jobs: list[tuple[object, ...]] = []
         self.connections = 0
         self._streams: list[SocketStream] = []
         self._serial = 1000
