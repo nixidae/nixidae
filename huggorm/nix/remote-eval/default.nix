@@ -83,6 +83,14 @@ vivarium.mkTest {
       script = ./nixpkgs-test.py;
       after = [ "test" ];
     };
+    unread = {
+      script = ./unread-test.py;
+      after = [ "boot" ];
+      nodes = [
+        "server"
+        "client"
+      ];
+    };
     ship = {
       script = ./ship-test.py;
       after = [ "boot" ];
@@ -175,6 +183,7 @@ vivarium.mkTest {
       vivarium.lateClosure = [
         "${./client.py}"
         "${./warm.py}"
+        "${./unread.py}"
         "${./project}"
         "${pkgs.path}"
       ];
@@ -194,6 +203,7 @@ vivarium.mkTest {
       ;
     client = "${./client.py}";
     warm = "${./warm.py}";
+    unread = "${./unread.py}";
     project = "${./project}";
     nixpkgs = "${pkgs.path}";
     server = "192.168.98.2";
