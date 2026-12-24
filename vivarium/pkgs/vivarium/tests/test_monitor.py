@@ -11,6 +11,7 @@ from typing import Any
 
 import anyio
 import pytest
+from anyio.abc import TaskStatus
 from vivarium import places
 from vivarium.control import RUN_FILE, SOCKET, reachable
 from vivarium.events import Event, Kind, Level
@@ -203,10 +204,13 @@ async def test_quiet_leaves_out_the_builds(tmp_path: Path, capsys: pytest.Captur
     assert capsys.readouterr().out.splitlines() == [f"{tmp_path.name} exited: run exited before it started"]
 
 
-async def _serve(path: Path, events: list[dict[str, Any]]) -> None:
-    """One client, these events, then close."""
+async def _serve(
+    path: Path, events: list[dict[str, Any]], *, task_status: TaskStatus[None] = anyio.TASK_STATUS_IGNORED
+) -> None:
+    """One client, these events, then close. Started once it listens: the path is there before that."""
     with reachable(path) as name:
         listener = await anyio.create_unix_listener(name)
+    task_status.started()
     async with listener, await listener.accept() as stream:
         # A client that exits at a pause leaves before the rest.
         with contextlib.suppress(anyio.BrokenResourceError):
@@ -224,9 +228,7 @@ async def test_follow_prints_each_event_and_exits_with_the_verdict(
         {"run": "r", "event": "finished", "passed": "false", "text": "run failed: boot failed"},
     ]
     async with anyio.create_task_group() as group:
-        group.start_soon(_serve, socket, events)
-        while not socket.exists():
-            await anyio.sleep(0.01)
+        await group.start(_serve, socket, events)
         with anyio.fail_after(5):
             code = await follow(socket)
     assert code == 1
@@ -245,9 +247,7 @@ async def test_quiet_leaves_out_progress(tmp_path: Path, capsys: pytest.CaptureF
         {"run": "r", "event": "finished", "passed": "false", "text": "run failed"},
     ]
     async with anyio.create_task_group() as group:
-        group.start_soon(_serve, socket, events)
-        while not socket.exists():
-            await anyio.sleep(0.01)
+        await group.start(_serve, socket, events)
         with anyio.fail_after(5):
             code = await follow(socket, quiet=True)
     assert code == 1
@@ -261,9 +261,7 @@ async def test_quiet_leaves_out_progress(tmp_path: Path, capsys: pytest.CaptureF
 async def test_a_stream_that_ends_before_the_verdict_is_3(tmp_path: Path) -> None:
     socket = places.prepare(tmp_path) / SOCKET
     async with anyio.create_task_group() as group:
-        group.start_soon(_serve, socket, [{"run": "r", "event": "paused", "text": "paused"}])
-        while not socket.exists():
-            await anyio.sleep(0.01)
+        await group.start(_serve, socket, [{"run": "r", "event": "paused", "text": "paused"}])
         with anyio.fail_after(5):
             assert await follow(socket) == 3
 
@@ -272,9 +270,7 @@ async def _follow(tmp_path: Path, events: list[dict[str, Any]], **options: Any) 
     socket = places.prepare(tmp_path) / SOCKET
     code = 0
     async with anyio.create_task_group() as group:
-        group.start_soon(_serve, socket, events)
-        while not socket.exists():
-            await anyio.sleep(0.01)
+        await group.start(_serve, socket, events)
         with anyio.fail_after(5):
             code = await follow(socket, **options)
     return code
