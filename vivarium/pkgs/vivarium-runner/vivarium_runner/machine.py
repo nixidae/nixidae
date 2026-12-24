@@ -15,6 +15,7 @@ file does not know which kind of machine it started.
 from __future__ import annotations
 
 import contextlib
+import errno
 import functools
 import json
 import os
@@ -134,6 +135,24 @@ def _both(result: CommandResult) -> str:
 
 def _command_outcome(result: CommandResult) -> dict[str, object]:
     return {"exit": result.returncode, "output": _both(result)[-OUTPUT_LIMIT:]}
+
+
+def _write_no_symlink(data: bytes, dst: Path) -> None:
+    """Write *data* to *dst*, refusing to follow a symlink there.
+
+    A guest writes its own artifacts, so it can plant a symlink where the host
+    is about to write and redirect that write onto any host file the runner can
+    reach (nixidae/security#46). ``O_NOFOLLOW`` fails with ``ELOOP`` on a
+    symlink, so the write never leaves the intended path.
+    """
+    try:
+        fd = os.open(dst, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o644)
+    except OSError as error:
+        if error.errno == errno.ELOOP:
+            raise MachineError(f"refusing to write through a symlink at {dst}") from error
+        raise
+    with os.fdopen(fd, "wb") as out:
+        out.write(data)
 
 
 class Machine:
@@ -1525,14 +1544,20 @@ class Machine:
         none numbers them in order.
         """
         base = self.artifacts or self._rundir
-        if base is None:
+        if base is None or self._rundir is None:
             raise MachineError(f"[{self.name}] is not running")
         directory = base / "screenshots"
         directory.mkdir(parents=True, exist_ok=True)
         if name is None:
             name = f"{len(list(directory.glob('*.png'))):03d}"
         path = directory / (name if "." in name else f"{name}.png")
-        await self._on_screen(lambda device: device.screendump(path))
+        # screendump to the run's private directory, which the guest cannot
+        # reach, then place the file without following a symlink the guest may
+        # have planted in its artifacts (nixidae/security#46).
+        with tempfile.TemporaryDirectory(dir=self._rundir) as scratch:
+            staged = Path(scratch) / "shot.png"
+            await self._on_screen(lambda device: device.screendump(staged))
+            _write_no_symlink(staged.read_bytes(), path)
         return path
 
     async def read_screen(self) -> list[ocr.Screen]:
