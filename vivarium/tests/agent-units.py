@@ -22,6 +22,10 @@ async def stopped(vm: Machine, unit: str) -> bool | None:
     return True if await vm.unit_state(unit) == "inactive" else None
 
 
+async def reloaded(vm: Machine) -> bool | None:
+    return True if (await vm.execute("test -e /run/sleeper-reloaded")).returncode == 0 else None
+
+
 async def activating(vm: Machine, unit: str) -> bool | None:
     return True if await vm.unit_state(unit) == "activating" else None
 
@@ -36,8 +40,14 @@ async def test(vms: Machines) -> None:
     first = await one.main_pid("sleeper")
     print(f"[test] sleeper started, main process {first}")
 
+    await one.reload_unit("sleeper")
+    await one.until("sleeper's ExecReload to run", lambda: reloaded(one), 30)
+    if await one.main_pid("sleeper") != first:
+        raise AssertionError("a reload replaced sleeper's main process")
+    print("[test] sleeper reloaded, same main process")
+
     await one.restart_unit("sleeper")
-    second = await one.until("a new main process of sleeper", lambda: new_pid(one, "sleeper", first), 30)
+    second =await one.until("a new main process of sleeper", lambda: new_pid(one, "sleeper", first), 30)
     await one.wait_for_unit("sleeper")
     print(f"[test] sleeper restarted, main process {second}")
 

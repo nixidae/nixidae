@@ -73,7 +73,7 @@ class FakeManager:
         self.asked.append(member)
         rows = [("web.service", "The web", "loaded", "failed", "failed", "", UNIT_PATH, 0, "", "/")]
         answer: Message
-        if member in {"LoadUnit", "StartUnit", "StopUnit", "RestartUnit", "KillUnit"} and " " in call.body[0]:
+        if member in {"LoadUnit", "StartUnit", "StopUnit", "RestartUnit", "ReloadUnit", "KillUnit"} and " " in call.body[0]:
             answer = new_error(call, "org.freedesktop.systemd1.BadName", "s", ("no such name",))
         elif member == "LoadUnit":
             answer = new_method_return(call, "o", (UNIT_PATH,))
@@ -81,7 +81,7 @@ class FakeManager:
             answer = new_method_return(call, "v", (("u", MAIN_PID),))
         elif member == "Get":
             answer = new_method_return(call, "v", (("s", self.state),))
-        elif member in {"StartUnit", "StopUnit", "RestartUnit"}:
+        elif member in {"StartUnit", "StopUnit", "RestartUnit", "ReloadUnit"}:
             self.jobs.append((member, *call.body))
             answer = new_method_return(call, "o", (JOB_PATH,))
         elif member == "KillUnit":

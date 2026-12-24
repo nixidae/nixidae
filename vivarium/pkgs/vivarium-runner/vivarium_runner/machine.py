@@ -1250,6 +1250,10 @@ class Machine:
         """Queue a restart of *unit*; returns as :meth:`start_unit` does. :meth:`main_pid` tells the new process."""
         await self._queue_unit(Verb.RESTART, unit)
 
+    async def reload_unit(self, unit: str) -> None:
+        """Queue a reload of *unit*, its ``ExecReload=``; returns as :meth:`start_unit` does."""
+        await self._queue_unit(Verb.RELOAD, unit)
+
     async def _queue_unit(self, verb: Verb, unit: str) -> None:
         await self._ask(f"{verb} {unit}", self._agent.queue_unit(verb, unit), _SYSTEMD_TIMEOUT)
 

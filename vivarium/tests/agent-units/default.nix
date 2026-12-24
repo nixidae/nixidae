@@ -7,7 +7,10 @@ mkTest {
   backend = "qemu";
   nodes.one = {
     systemd.services.sleeper = {
-      serviceConfig.ExecStart = "${pkgs.coreutils}/bin/sleep infinity";
+      serviceConfig = {
+        ExecStart = "${pkgs.coreutils}/bin/sleep infinity";
+        ExecReload = "${pkgs.coreutils}/bin/touch /run/sleeper-reloaded";
+      };
     };
     # Never sends READY=1, as a pynixd standby that waits for its lease.
     systemd.services.waiter = {

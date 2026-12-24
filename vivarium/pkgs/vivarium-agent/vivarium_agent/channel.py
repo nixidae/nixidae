@@ -24,6 +24,7 @@ class Verb(StrEnum):
     START = "StartUnit"
     STOP = "StopUnit"
     RESTART = "RestartUnit"
+    RELOAD = "ReloadUnit"
 
 
 class UnitInfo(TypedDict):
