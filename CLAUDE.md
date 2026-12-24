@@ -33,7 +33,7 @@ This is the only shared instruction file. Shared rules first, then one section p
 
 ```sh
 pyjj commit -m ...                  # the work, in as many commits as it needs
-pyjj wf land                        # drops stale lock commits, rebases onto main, runs lock-subtrees, moves main
+pyjj wf land                        # fetches main, drops stale lock commits, rebases onto main, runs lock-subtrees, moves main
 pyjj git push --bookmark main
 ```
 
@@ -48,7 +48,7 @@ pyjj config set --repo revsets.log 'builtin_log() ~ locks()'
 
 The default log hides lock commits. `pyjj log -r 'locks()'` lists them; add `| locks()` to a revset to see them in place.
 
-The push starts the `josh export` run: `lock-subtrees --check` and `josh-export --verify --push`. Landing ends at the push; do not wait for that run. `pins land` pushes main from CI and `wf land` does not fetch: a refused push of main means `pyjj git fetch`, then `pyjj wf land` again. josh runs in CI only: its vendored libgit2 refuses the `relativeworktrees` extension that a colocated jj workspace sets.
+The push starts the `josh export` run: `lock-subtrees --check` and `josh-export --verify --push`. Landing ends at the push; do not wait for that run. `wf land` fetches `main` first (offline: it warns and goes on). `pins land` pushes main from CI, so a push can still be refused: run `pyjj wf land` again, then push. A landed commit is shared, pushed or not: any workspace's push publishes it. Make its content, comments and message final before landing, and change it later only with a new commit on top. josh runs in CI only: its vendored libgit2 refuses the `relativeworktrees` extension that a colocated jj workspace sets.
 
 ### Git hooks
 
