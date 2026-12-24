@@ -96,6 +96,7 @@ let
       remote-builders = [ "remote-builders" ];
       reverse-controller = [ "reverse-controller" ];
       reverse-builder = [ "reverse-builder" ];
+      cloud-builders = [ "cloud-builders" ];
       binary-cache = [ "binary-cache" ];
       no-daemon = [ "no-daemon" ];
       garbage-collection = [
