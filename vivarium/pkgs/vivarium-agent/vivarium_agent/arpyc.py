@@ -23,6 +23,7 @@ import termios
 import tty
 import zlib
 from collections.abc import Awaitable
+from enum import Enum
 from typing import TYPE_CHECKING, Any, cast
 
 import anyio
@@ -52,6 +53,12 @@ _READ_CHUNK = 65536
 MAX_FRAME = 256 * 1024 * 1024
 """The longest frame a peer may announce. A length past it is a stream out
 of step, and reading it would buffer up to 4 GiB first."""
+
+
+def _plain(obj: object) -> object:
+    """An enum member as its value: brine dumps exact builtin types only, and a ``StrEnum`` member is a ``str``
+    subclass. The peer gets the ``str`` or ``int`` the member stands for."""
+    return obj.value if isinstance(obj, Enum) else obj
 
 
 class ProtocolError(Exception):
@@ -280,12 +287,13 @@ class AsyncConnection:
 
     def _box(self, obj: object) -> Boxed:
         """Wrap *obj* in a label so brine can carry lists and dicts."""
+        obj = _plain(obj)
         if brine.dumpable(obj):
             return consts.LABEL_VALUE, obj
         if isinstance(obj, (tuple, list)):
             return consts.LABEL_TUPLE, tuple(self._box(item) for item in obj)
         if isinstance(obj, dict):
-            return LABEL_DICT, tuple((k, self._box(v)) for k, v in obj.items())
+            return LABEL_DICT, tuple((_plain(k), self._box(v)) for k, v in obj.items())
         return consts.LABEL_VALUE, obj
 
     def _unbox(self, package: Boxed) -> Any:

@@ -6,6 +6,7 @@ import contextlib
 import socket
 import struct
 from collections.abc import AsyncIterator, Awaitable, Callable
+from enum import IntEnum, StrEnum
 
 import anyio
 import pytest
@@ -69,6 +70,24 @@ def test_a_call_returns_the_peers_answer() -> None:
     async def main() -> None:
         async with pair(Echo()) as (conn, _):
             assert await conn.call("echo", ({"a": [1, 2]},), {}) == {"a": (1, 2)}
+
+    run(main)
+
+
+class Colour(StrEnum):
+    RED = "red"
+
+
+class Size(IntEnum):
+    LARGE = 3
+
+
+def test_an_enum_member_arrives_as_its_value() -> None:
+    async def main() -> None:
+        async with pair(Echo()) as (conn, _):
+            got = await conn.call("echo", ((Colour.RED, Size.LARGE, {Colour.RED: [Size.LARGE]}),), {})
+            assert got == ("red", 3, {"red": (3,)})
+            assert [type(value) for value in got[:2]] == [str, int]
 
     run(main)
 
