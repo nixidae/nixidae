@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import ipaddress
 import json
+import math
 import os
 import socket
 from dataclasses import dataclass
@@ -35,6 +36,7 @@ if TYPE_CHECKING:
 
     from .instance import Server
     from .provisioning.ticket import Lease
+    from .psi import SystemHealth
     from .store import Store
     from .store.pod_tokens import PodClaim
 
@@ -385,10 +387,13 @@ async def start_reverse_acceptor(
 
             log.info("reverse_store_added", store_id=store_id)
 
-            try:
-                await conn.wait_closed()
-            except asyncssh.Error:
-                log.debug("reverse_builder_connection_lost", store_id=store_id)
+            async with anyio.create_task_group() as serving:
+                serving.start_soon(_leave, store)
+                try:
+                    await conn.wait_closed()
+                except asyncssh.Error:
+                    log.debug("reverse_builder_connection_lost", store_id=store_id)
+                serving.cancel_scope.cancel()
 
             log.info("reverse_builder_disconnected", store_id=store_id)
 
@@ -401,6 +406,22 @@ async def start_reverse_acceptor(
                     store_id=store_id,
                     exc_info=True,
                 )
+
+        async def _leave(store: ReverseStore) -> None:
+            """Once the builder says that it leaves, give it no new build, and let it go when the last one is done."""
+            leaving = anyio.Event()
+
+            def listen(health: SystemHealth) -> None:
+                if health.leaving:
+                    leaving.set()
+
+            store.sample_listeners.add(listen)
+            await leaving.wait()
+            log.info("reverse_builder_leaves", store_id=store.store_id)
+            # The builder bounds it: its connection ends with its own grace period.
+            if server.scheduler is not None:
+                await server.scheduler.drain_store(store.store_id, drain_timeout=math.inf)
+            conn.close()
 
         async def _guarded() -> None:
             # One builder's bug must not stop the daemon that serves the rest.
