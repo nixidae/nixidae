@@ -157,7 +157,8 @@ On dinit it asks over the control socket with dinix's dinit-client: the
 every service stopped for a failure. The boot phase and teardown call
 these, so a dinix guest boots and powers off as a NixOS guest does. The
 systemd-only calls (`unit_state`, `unit_info`, `list_units`, `journal`,
-`main_pid`, and the unit jobs `start_unit`, `stop_unit`, `restart_unit`)
+`main_pid`, `kill_unit`, `daemon_reload`, and the unit jobs `start_unit`,
+`stop_unit`, `restart_unit`)
 refuse on dinit by name.
 
 ## Measured

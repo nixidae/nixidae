@@ -2,7 +2,15 @@
 
 from __future__ import annotations
 
+import signal
+
 from vivarium_runner import Machine, Machines
+
+DROPIN = "/run/systemd/system/sleeper.service.d/description.conf"
+
+
+async def failed(vm: Machine, unit: str) -> bool | None:
+    return True if await vm.unit_state(unit) == "failed" else None
 
 
 async def new_pid(vm: Machine, unit: str, before: int) -> int | None:
@@ -48,3 +56,15 @@ async def test(vms: Machines) -> None:
     await one.stop_unit("waiter")
     await one.until("waiter to stop", lambda: stopped(one, "waiter"), 30)
     print("[test] waiter restarted and stopped while it was activating")
+
+    await one.start_unit("sleeper")
+    await one.wait_for_unit("sleeper")
+    await one.kill_unit("sleeper", signal.SIGKILL)
+    await one.until("sleeper to fail", lambda: failed(one, "sleeper"), 30)
+    print("[test] a SIGKILL left sleeper failed")
+
+    await one.write_bytes(DROPIN, b"[Unit]\nDescription=reloaded\n")
+    await one.daemon_reload()
+    if (description := (await one.unit_info("sleeper"))["Description"]) != "reloaded":
+        raise AssertionError(f"sleeper's description is {description!r} after the reload")
+    print("[test] a daemon reload read the new drop-in")

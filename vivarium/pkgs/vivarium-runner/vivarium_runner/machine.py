@@ -1253,6 +1253,15 @@ class Machine:
     async def _queue_unit(self, verb: Verb, unit: str) -> None:
         await self._ask(f"{verb} {unit}", self._agent.queue_unit(verb, unit), _SYSTEMD_TIMEOUT)
 
+    async def kill_unit(self, unit: str, signum: signal.Signals) -> None:
+        """Send *signum* to every process of *unit*, as ``systemctl kill``. systemd handles the exit as it would
+        any other: a ``Restart=`` policy applies."""
+        await self._ask(f"kill_unit {unit} {signum.name}", self._agent.kill_unit(unit, signum), _SYSTEMD_TIMEOUT)
+
+    async def daemon_reload(self) -> None:
+        """Read every unit file again, as ``systemctl daemon-reload``: after a test writes a drop-in."""
+        await self._ask("daemon_reload", self._agent.daemon_reload(), _SYSTEMD_TIMEOUT)
+
     async def main_pid(self, unit: str) -> int:
         """``MainPID`` of the service *unit*: 0 while it has no main process."""
         return await self._ask(f"main_pid {unit}", self._agent.main_pid(unit), _SYSTEMD_TIMEOUT)

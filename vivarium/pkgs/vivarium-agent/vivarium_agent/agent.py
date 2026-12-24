@@ -239,6 +239,16 @@ class Agent(Service):
         _systemd("main_pid")
         return await systemd.main_pid(unit)
 
+    async def exposed_kill_unit(self, unit: str, signum: int) -> None:
+        """Send *signum* to every process of *unit*."""
+        _systemd("kill_unit")
+        await systemd.kill(unit, signum)
+
+    async def exposed_daemon_reload(self) -> None:
+        """Read every unit file again; returns when systemd has."""
+        _systemd("daemon_reload")
+        await systemd.reload()
+
     async def exposed_unit_info(self, unit: str) -> dict[str, str]:
         """Every property ``systemctl show`` reports for *unit*.
 

@@ -179,6 +179,14 @@ class Manager:
         [job] = await self.call(_MANAGER, _MANAGER_INTERFACE, verb, "ss", (unit_name(unit), "replace"))
         return str(job)
 
+    async def kill(self, unit: str, signum: int) -> None:
+        """Send *signum* to every process of *unit*, as ``systemctl kill``. systemd then handles the exit."""
+        await self.call(_MANAGER, _MANAGER_INTERFACE, "KillUnit", "ssi", (unit_name(unit), "all", int(signum)))
+
+    async def reload(self) -> None:
+        """Read every unit file again, as ``systemctl daemon-reload``; returns when systemd has."""
+        await self.call(_MANAGER, _MANAGER_INTERFACE, "Reload")
+
     async def units(self, pattern: str = "*", states: tuple[str, ...] = ()) -> list[UnitInfo]:
         """The loaded units whose name matches *pattern*, in one of *states* or in any."""
         body = (list(states), [unit_name(pattern)])
@@ -284,6 +292,16 @@ async def queue(verb: Verb, unit: str, socket: Path = PRIVATE_SOCKET) -> str:
     """Queue *verb* on *unit*; the job's path. See :meth:`Manager.queue`."""
     async with connect(socket) as manager:
         return await manager.queue(verb, unit)
+
+
+async def kill(unit: str, signum: int, socket: Path = PRIVATE_SOCKET) -> None:
+    async with connect(socket) as manager:
+        await manager.kill(unit, signum)
+
+
+async def reload(socket: Path = PRIVATE_SOCKET) -> None:
+    async with connect(socket) as manager:
+        await manager.reload()
 
 
 async def main_pid(unit: str, socket: Path = PRIVATE_SOCKET) -> int:

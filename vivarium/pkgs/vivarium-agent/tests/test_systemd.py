@@ -3,6 +3,7 @@ systemd. Every guest test runs it against the real one."""
 
 from __future__ import annotations
 
+import signal
 import tempfile
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
@@ -72,7 +73,7 @@ class FakeManager:
         self.asked.append(member)
         rows = [("web.service", "The web", "loaded", "failed", "failed", "", UNIT_PATH, 0, "", "/")]
         answer: Message
-        if member in {"LoadUnit", "StartUnit", "StopUnit", "RestartUnit"} and " " in call.body[0]:
+        if member in {"LoadUnit", "StartUnit", "StopUnit", "RestartUnit", "KillUnit"} and " " in call.body[0]:
             answer = new_error(call, "org.freedesktop.systemd1.BadName", "s", ("no such name",))
         elif member == "LoadUnit":
             answer = new_method_return(call, "o", (UNIT_PATH,))
@@ -83,6 +84,12 @@ class FakeManager:
         elif member in {"StartUnit", "StopUnit", "RestartUnit"}:
             self.jobs.append((member, *call.body))
             answer = new_method_return(call, "o", (JOB_PATH,))
+        elif member == "KillUnit":
+            self.jobs.append((member, *call.body))
+            answer = new_method_return(call)
+        elif member == "Reload":
+            self.jobs.append((member,))
+            answer = new_method_return(call)
         else:
             answer = new_method_return(call, "a(ssssssouso)", (rows,))
         return answer
@@ -197,6 +204,22 @@ def test_a_job_is_queued_with_the_unit_systemctl_names_and_replace() -> None:
         for verb in Verb:
             assert await systemd.queue(verb, "web", socket) == JOB_PATH
         assert fake.jobs == [(verb.value, "web.service", "replace") for verb in Verb]
+
+    run("active", body)
+
+
+def test_a_kill_signals_every_process_of_the_unit() -> None:
+    async def body(fake: FakeManager, socket: Path) -> None:
+        await systemd.kill("web", signal.SIGKILL, socket)
+        assert fake.jobs == [("KillUnit", "web.service", "all", 9)]
+
+    run("active", body)
+
+
+def test_a_daemon_reload_calls_reload() -> None:
+    async def body(fake: FakeManager, socket: Path) -> None:
+        await systemd.reload(socket)
+        assert fake.jobs == [("Reload",)]
 
     run("active", body)
 
