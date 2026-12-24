@@ -73,6 +73,11 @@ logger = logging.getLogger(__name__)
 # How long a new connection has to say HELLO.
 HELLO_TIMEOUT = 10.0
 
+# How long the shutdown close of a connection may take. A socket close is
+# immediate; another transport may wait for a flush. The bound keeps a
+# wedged close from holding the serving task group's shutdown.
+_CLOSE_GRACE = 5.0
+
 
 class Target(enum.Enum):
     """What a call runs on, which decides how its answer is leased."""
@@ -678,6 +683,21 @@ class Dispatcher:
                 await self._frames(peer, token, calls, back, principal)
             finally:
                 peer.close()
+                # Close the stream before this group waits for its answer
+                # tasks. The reader has stopped -- EOF, the in-flight cap,
+                # or a shutdown cancel -- so the answers queued on a peer
+                # that never reads sit in a shielded `Channel.send` that a
+                # cancel cannot reach. Closing the stream fails those sends
+                # fast (`_answer` suppresses the ClosedResourceError), so
+                # the connection ends at once instead of pinning its slot
+                # until the peer reads, hangs up, or the sweeper reaps the
+                # token (nixidae/security#69).
+                with (
+                    anyio.CancelScope(shield=True),
+                    anyio.move_on_after(_CLOSE_GRACE),
+                    contextlib.suppress(anyio.ClosedResourceError, anyio.BrokenResourceError, OSError),
+                ):
+                    await channel.aclose()
 
     async def _frames(
         self, peer: Peer, token: str, calls: TaskGroup, back: Callbacks | None = None, principal: str | None = None

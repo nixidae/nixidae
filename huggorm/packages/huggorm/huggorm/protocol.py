@@ -91,12 +91,11 @@ COMPRESS_FROM: Final = 64 << 10
 # connection ceiling, not a small one.
 #
 # Past the cap the next call is a protocol error that STOPS the reader,
-# so no further answer task starts and the memory stops growing. It does
-# not force the connection shut: the answers already queued sit in
-# `Channel.send`, whose send lock is shielded, so cancelling their tasks
-# does not free them. The connection ends once the peer reads them, or
-# when it hangs up, or when the sweeper reaps a silent token. Making a
-# flood hang up at once is the separate shutdown-hang work.
+# so no further answer task starts and the memory stops growing. The
+# answers already queued sit in `Channel.send`, whose send lock is
+# shielded, so cancelling their tasks does not free them; the server
+# closes the stream when the reader stops, which fails those sends and
+# ends the connection at once (`Dispatcher._serve`, nixidae/security#69).
 #
 # The value is far above the widest fan-out any caller in the monorepo
 # sends (about a hundred concurrent calls).
@@ -393,9 +392,11 @@ class Peer:
         protocol error, which stops the reader: a peer that pipelines
         calls and never reads the answers would otherwise grow this end
         without bound (nixidae/security#26). The reader stopping bounds
-        the memory; it does not force the connection shut (see the
-        limit's note). A cancelled answer counts until its task unwinds,
-        or a CALL+CANCEL flood would slip past while those tasks drain."""
+        the memory, and the server closes the stream when the reader stops,
+        so the connection ends rather than pin its queued answers
+        (nixidae/security#69). A cancelled answer counts until its task
+        unwinds, or a CALL+CANCEL flood would slip past while those tasks
+        drain."""
         if n in self._answering:
             raise ProtocolError(f"request {n} arrived while request {n} is still being answered")
         if len(self._answering) >= self._in_flight_limit:

@@ -8,6 +8,7 @@ blocked on a send the peer does not drain.
 
 from __future__ import annotations
 
+import contextlib
 import socket
 import sys
 from collections.abc import AsyncIterator
@@ -150,19 +151,17 @@ async def test_a_connection_caps_calls_in_flight_whole() -> None:
     reads one, so the in-flight count climbs: the dispatcher starts at
     most the limit of answer tasks, then the next call is a protocol
     error that STOPS the reader. No more tasks start, so the memory stops
-    growing. The cap does not force the connection shut on its own (the
-    queued answers sit in a shielded send); THIS client then reads, which
-    drains them and lets the connection end. Without the cap, every ping
-    gets its own task, all are answered, and the connection never ends
-    (the test times out).
+    growing, and the server closes the stream, which ends the connection.
+    Without the cap, every ping gets its own task, all are answered, and
+    the connection never ends (the test times out).
 
-    A client that never read would instead leave the reader stopped and
-    the queued answers pinned until it hangs up or the sweeper reaps it:
-    memory bounded, connection not shut. That shutdown is separate work.
+    A client that never reads is let go the same way, by the stream close
+    on the reader stopping, rather than pinned until the sweeper reaps the
+    token; `test_connection_pin.py` proves that path (nixidae/security#69).
 
     The end reads as a reset, not a clean EOF: the server stopped reading
-    at the cap, so its receive buffer still holds the pings past it, and
-    a socket closed with unread data sends RST.
+    at the cap, so its receive buffer still holds the pings past it, and a
+    socket closed with unread data sends RST.
     """
     from huggorm.server import dispatching
 
@@ -175,7 +174,7 @@ async def test_a_connection_caps_calls_in_flight_whole() -> None:
     server = await UNIXSocketStream.from_socket(b)
     extra = 64
     results = 0
-    saw_eof = False
+    saw_close = False
 
     with anyio.fail_after(120):
         async with anyio.create_task_group() as tg, dispatching() as dispatcher:
@@ -186,26 +185,29 @@ async def test_a_connection_caps_calls_in_flight_whole() -> None:
 
             # Every ping before the first read: the answers cannot drain,
             # so the in-flight count climbs to the cap. The pings fit the
-            # client->server buffer, which is not throttled.
-            for cid in range(1, IN_FLIGHT_LIMIT + extra + 1):
-                await client.send([Op.CONTROL, cid, Control.PING, []])
+            # client->server buffer, which is not throttled. The server
+            # closes the connection when the cap trips, so the flood may
+            # break mid-send; that disconnect is the point (#69), not a
+            # failure.
+            with contextlib.suppress(anyio.BrokenResourceError, anyio.ClosedResourceError):
+                for cid in range(1, IN_FLIGHT_LIMIT + extra + 1):
+                    await client.send([Op.CONTROL, cid, Control.PING, []])
 
             while True:
                 try:
                     frame = await client.receive()
-                except anyio.EndOfStream, anyio.BrokenResourceError:
-                    saw_eof = True
+                except (anyio.EndOfStream, anyio.BrokenResourceError):
+                    saw_close = True
                     break
                 if frame[0] is Op.RESULT:
                     results += 1
             tg.cancel_scope.cancel()
 
-    # The reader stopped and not every ping was answered: the cap cut the
-    # flood short instead of starting a task for all of them. It bounds
-    # calls IN FLIGHT AT ONCE, not over the connection's life, so this
-    # reading client's draining frees slots and the total answered can
-    # pass the limit a little; the per-call bound is proven
-    # deterministically in `test_serve_refuses_a_call_past_the_in_flight_limit`.
-    assert saw_eof, "the reader never stopped: the cap did not trip"
+    # The server closed the connection and not every ping was answered:
+    # the cap cut the flood short and the reader stop disconnected the
+    # peer (#69), instead of starting a task for all of them. The per-call
+    # bound is proven deterministically in
+    # `test_serve_refuses_a_call_past_the_in_flight_limit`.
+    assert saw_close, "the server did not close the connection: the cap did not trip"
     assert results < IN_FLIGHT_LIMIT + extra, "every ping was answered: the cap did not trip"
     await client.aclose()
