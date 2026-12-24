@@ -17,8 +17,9 @@ $ vivarium rm k8s-host
 An environment has a name: the test's `name`, or `--name` for a second
 one of the same test. Its directory is `envs/<name>` in the user's state
 directory (platformdirs: `~/.local/state/vivarium` on Linux,
-`~/Library/Application Support/vivarium` on macOS). `up` refuses a name
-that is up. `--out DIR` instead of a name keeps the directory where you
+`~/Library/Application Support/vivarium` on macOS). The variable
+`VIVARIUM_STATE` names another directory for the environments and the lab
+CA. `up` refuses a name that is up. `--out DIR` instead of a name keeps the directory where you
 say; `down --out DIR` stops it.
 
 `up` starts `vivarium run <attr> --hold` in the background, with its

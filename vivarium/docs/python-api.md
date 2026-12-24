@@ -7,7 +7,9 @@ and each guest in it is a `Machine`.
 | --- | --- |
 | run a command | {meth}`~vivarium_runner.Machine.succeed`, {meth}`~vivarium_runner.Machine.fail`, {meth}`~vivarium_runner.Machine.execute` |
 | wait | {meth}`~vivarium_runner.Machine.wait_for_unit`, {meth}`~vivarium_runner.Machine.wait_for_port`, {meth}`~vivarium_runner.Machine.wait_until_succeeds`, {meth}`~vivarium_runner.Machine.until`, {meth}`~vivarium_runner.Machine.never` |
-| read systemd and the journal | {meth}`~vivarium_runner.Machine.unit_state`, {meth}`~vivarium_runner.Machine.main_pid`, {meth}`~vivarium_runner.Machine.journal` |
+| read and write files | {meth}`~vivarium_runner.Machine.exists`, {meth}`~vivarium_runner.Machine.read_text`, {meth}`~vivarium_runner.Machine.write_text`, {meth}`~vivarium_runner.Machine.read_bytes`, {meth}`~vivarium_runner.Machine.write_bytes` |
+| read systemd and the journal | {meth}`~vivarium_runner.Machine.unit_state`, {meth}`~vivarium_runner.Machine.unit_info`, {meth}`~vivarium_runner.Machine.list_units`, {meth}`~vivarium_runner.Machine.main_pid`, {meth}`~vivarium_runner.Machine.journal` |
+| see processes and ports | {meth}`~vivarium_runner.Machine.processes`, {meth}`~vivarium_runner.Machine.count_processes`, {meth}`~vivarium_runner.Machine.listening` |
 | start, stop, restart, reload or signal a unit | {meth}`~vivarium_runner.Machine.start_unit`, {meth}`~vivarium_runner.Machine.stop_unit`, {meth}`~vivarium_runner.Machine.restart_unit`, {meth}`~vivarium_runner.Machine.reload_unit`, {meth}`~vivarium_runner.Machine.kill_unit`, {meth}`~vivarium_runner.Machine.daemon_reload` |
 | switch or stop the guest | {meth}`~vivarium_runner.Machine.switch_to`, {meth}`~vivarium_runner.Machine.crash`, {meth}`~vivarium_runner.Machine.exited` |
 | change the network | {meth}`~vivarium_runner.Machine.link`, {meth}`~vivarium_runner.Machines.segment`, {meth}`~vivarium_runner.Machine.open_inbound` |
@@ -81,11 +83,19 @@ and each guest in it is a `Machine`.
 
 .. autofunction:: vivarium_k8s.apply_all
 
+.. autofunction:: vivarium_k8s.apply
+
 .. autofunction:: vivarium_k8s.delete
+
+.. autofunction:: vivarium_k8s.find
 
 .. autofunction:: vivarium_k8s.listed
 
 .. autofunction:: vivarium_k8s.raw
+
+.. autofunction:: vivarium_k8s.run_in
+
+.. autofunction:: vivarium_k8s.logs
 
 .. autofunction:: vivarium_k8s.wait_for_pod
 
@@ -93,7 +103,11 @@ and each guest in it is a `Machine`.
 
 .. autofunction:: vivarium_k8s.wait_for_condition
 
+.. autofunction:: vivarium_k8s.wait_rolled_out
+
 .. autofunction:: vivarium_k8s.until
+
+.. autofunction:: vivarium_k8s.drain
 
 .. autofunction:: vivarium_k8s.load_images
 

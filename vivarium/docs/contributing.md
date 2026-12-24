@@ -14,11 +14,13 @@ each step.
 | `lib.nix` | `mkTest`, `mkNode`, `fromNixosTest`: the `lib` output |
 | `nixos-test.nix` | The nixos-test mapper |
 | `default.nix` | The outputs: `lib`, `checks`, `packages` |
-| `modules/` | The guest modules: the `vivarium` options, the backends, Kubernetes. `modules/recipes/` holds the recipes. |
+| `modules/` | The guest modules: the `vivarium` options, the backends, Kubernetes. `modules/recipes/` holds the recipes, and `modules/scripts/` Python programs that the guests run. A few more are beside their modules, such as `k8s-join.py`. |
 | `pkgs/vivarium` | The runner, `vivarium-runner`: runs, phases, pauses, cleanup. It never evaluates. |
 | `pkgs/vivarium-runner` | Guests, backends, networks, `Machine` |
 | `pkgs/vivarium-agent` | The agent in a guest |
 | `pkgs/vivarium-eval` | The `vivarium` command, on huggorm, and the MCP server |
+| `pkgs/vivarium-k8s` | `vivarium_k8s`: makes the cluster, and asks its API from the host through kr8s |
+| `pkgs/vivarium-lb` | The LoadBalancer controller on the router |
 | `pkgs/uml-kernel` | The User-Mode Linux kernel |
 | `tests/<name>/` | One check each. `tests/default.nix` holds the guests they share. |
 | `tests/checks/` | The scripts of checks that read a finished run |

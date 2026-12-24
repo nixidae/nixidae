@@ -89,6 +89,23 @@ socket that the host binds in (`Launch.agent_path`). The channel needs
 no network, so a command works before the guest's network is up and
 inside a build sandbox.
 
+What the agent does for a call:
+
+- **A command** runs in `/bin/sh`, in a process group of its own (`_sh`).
+- **A unit call** goes to systemd over D-Bus (`vivarium_agent/systemd.py`), on
+  `/run/systemd/private`, the socket that `systemctl` uses as root. It needs no
+  message bus, so it works early in the boot and while a switch restarts the
+  bus. `wait_for_unit` is one call: the agent reads the state again each time
+  systemd signals. `unit_info` runs `systemctl show`, and `journal` runs
+  `journalctl`.
+- **A file call** reads or writes the whole file. A write
+  (`vivarium_agent/files.py`) goes to a file beside the target, and a rename
+  then puts it in the target's place.
+- **Processes and listening ports** come from psutil.
+
+On a dinix guest the agent asks dinit for the end of the boot and for the
+poweroff, and refuses the unit calls.
+
 `Machine._ask` is the one place where a call to the agent is timed and
 recorded. `report.json` reads from it.
 

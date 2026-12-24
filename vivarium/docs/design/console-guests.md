@@ -21,8 +21,8 @@ A vivarium guest runs the vivarium agent. `Machine` reaches it over a
 socketpair (UML `ssl0`, QEMU a `virtserialport`), and every phase API
 (`execute`, `unit_state`, `journal`, `add_closure`, ...) is an agent call.
 The run itself also calls the agent on every guest, whatever the phases
-ask: the `boot` recipe (`systemctl is-system-running --wait`), the settle
-marker (`systemd-cat`), and `systemctl poweroff` at the end.
+ask: the `boot` recipe (`system_state`), the settle marker
+(`systemd-cat`), and `poweroff` at the end.
 
 A network operating system such as MikroTik RouterOS runs its own kernel
 and userland. The agent cannot run there. The only channel the host has

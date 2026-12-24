@@ -139,6 +139,7 @@ async def delete(obj: APIObject, cp: Machine, timeout: float = READY_TIMEOUT) ->
 
 
 async def logs(pod: Pod, container: str | None = None, **kwargs: Any) -> str:  # noqa: ANN401 -- `Pod.logs` keywords
+    """The log of *pod*, or of its *container*, as text. *kwargs* are those of kr8s' ``Pod.logs``."""
     return "\n".join([line async for line in pod.logs(container=container, **kwargs)])
 
 
@@ -249,6 +250,8 @@ def rolled_out(obj: Manifest) -> bool:
 
 
 async def wait_rolled_out(obj: DaemonSet | Deployment, cp: Machine, timeout: float = READY_TIMEOUT) -> None:
+    """Wait until every pod of *obj* is the new one and available, as ``kubectl rollout status`` does."""
+
     async def done() -> tuple[bool, str]:
         await obj.refresh()
         return rolled_out(raw(obj)), json.dumps(raw(obj).get("status", {}))

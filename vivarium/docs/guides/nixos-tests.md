@@ -69,3 +69,24 @@ Move a test when you want more than one phase, or async waits:
    before each call.
 3. Read `.stdout` from what `succeed` returns: it is a result with the exit
    status, not a string.
+4. Replace the calls that have another name:
+
+| `nixosTest` | `Machine` |
+| --- | --- |
+| `wait_for_open_port(80)` | `wait_for_port(80)`, which looks at the guest's sockets and connects to nothing |
+| `start_job("web")`, `systemctl("start web")` | `start_unit("web")`, then `wait_for_unit("web")` |
+| `stop_job("web")` | `stop_unit("web")`, which returns before the unit has stopped |
+| `get_unit_info("web")` | `unit_info("web")` |
+| `wait_for_file(path)` | `until`, with a check that returns `True` when `exists(path)` does, and else `None` |
+| `copy_from_host(source, target)` | `write_bytes(target, Path(source).read_bytes())`, for one file and not a directory |
+
+`succeed` and `fail` take one command. Their second argument is the timeout, so
+`succeed("a", "b")` becomes two calls. A nixos-test runs each command with
+`set -euo pipefail`, and `Machine` does not. Write it in a command that needs it.
+A wait ends after 120 seconds by default, not 900.
+
+`wait_for_unit` also differs. In a nixos-test, a unit that is inactive and has no
+job fails at once. `Machine.wait_for_unit` waits for it until the timeout. So
+start a `Type=oneshot` service with `succeed("systemctl start web")`, which
+returns when the service has ended.
+[](write-phases.md) shows the methods.

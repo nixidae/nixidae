@@ -48,6 +48,10 @@ Each task of the guides, by name. Find one with your browser's search.
   [Look at a guest's screen and use it](guides/write-phases.md#use-a-guests-screen)
 - (run-a-command-in-a-guest)=
   [Run a command in a guest](guides/write-phases.md#run-a-command-in-a-guest)
+- (read-and-write-a-guests-files)=
+  [Read and write a guest's files](guides/write-phases.md#read-and-write-a-guests-files)
+- (start-stop-and-restart-a-service)=
+  [Start, stop and restart a service](guides/write-phases.md#start-stop-and-restart-a-service)
 - (wait-for-a-guests-state)=
   [Wait for a guest's state](guides/write-phases.md#wait-for-a-guests-state)
 - (cut-a-link-or-capture-its-frames)=

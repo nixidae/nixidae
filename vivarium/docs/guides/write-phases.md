@@ -9,15 +9,83 @@ guests. This page shows what a phase does most often;
 ```python
 done = await vm.succeed("ip -json addr")  # raises unless it exits 0
 addresses = json.loads(done.stdout)
-done = await vm.execute("test -e /etc/x")  # an exit code never raises
-missing = done.returncode != 0
-await vm.fail("test -e /etc/x")  # raises if it exits 0
+done = await vm.execute("ping -c 1 10.0.0.9")  # an exit code never raises
+answered = done.returncode == 0
+await vm.fail("ping -c 1 10.0.0.9")  # raises if it exits 0
 ```
 
 Each returns a `CommandResult`: `returncode`, `stdout` and `stderr`. Each
 stream loses its trailing newlines. A warning on stderr does not break a
 parser of stdout. To read the two streams as one text, put `2>&1` in the
 command and read `stdout`.
+
+For files, units, processes and ports, use the methods below and not a
+command. They return data, so nothing parses text.
+
+## Read and write a guest's files
+
+```python
+if await vm.exists("/var/lib/web/ready"):
+    config = json.loads(await vm.read_text("/var/lib/web/config.json"))
+await vm.write_text("/run/web/token", token, mode=0o600)
+image = await vm.read_bytes("/var/lib/web/logo.png")
+await vm.write_bytes("/var/lib/web/copy.png", image)
+```
+
+- A write makes the directories that are missing. It replaces the file in
+  one step, so a service that waits for the file never reads half of it.
+- No event holds what a file contains, so a secret can go this way. The text
+  of a command is in `events.jsonl`.
+- The agent writes as root, with mode `0o644` unless you give `mode=`. A file
+  that was there loses its owner and mode. For another owner, run `chown`
+  after the write.
+- A file that is not there raises `MachineError` when you read it.
+- Write to `/proc` and `/sys` with a command: nothing can make the temporary
+  file there that a write starts with.
+
+Each call holds the whole file in memory. A file of 256 MiB or more breaks the
+connection to the agent, and no later call reaches the guest. For a large file,
+use `/artifacts` in the guest: it is the host directory `vm.artifacts`.
+
+## Start, stop and restart a service
+
+```python
+await vm.write_text("/run/systemd/system/web.service.d/debug.conf", "[Service]\nEnvironment=DEBUG=1\n")
+await vm.daemon_reload()  # systemd reads the unit files again
+
+before = await vm.main_pid("web")
+await vm.restart_unit("web")
+
+
+async def restarted() -> bool | None:
+    return True if await vm.main_pid("web") not in (0, before) else None
+
+
+await vm.until("a new process of web", restarted, 30)
+await vm.wait_for_unit("web")
+
+await vm.kill_unit("web", signal.SIGKILL)  # every process of the unit
+```
+
+- `start_unit`, `stop_unit`, `restart_unit` and `reload_unit` return when systemd
+  has queued the job, as `systemctl --no-block` does. The job is not done yet.
+- After a start, use `wait_for_unit`. After a restart, wait for a new
+  `main_pid` first: the old process can still be active. After a stop, wait
+  until `unit_state` is `inactive`.
+- A `Type=oneshot` service without `RemainAfterExit=` is never `active`, so
+  `wait_for_unit` waits until its timeout and raises. Run
+  `succeed("systemctl start web-setup")`, which returns when the service has
+  ended.
+- `unit_state` gives one word, such as `active` or `failed`. `unit_info` gives
+  every property that `systemctl show` prints. `list_units("web*")` gives the
+  loaded units that match, and `journal("web")` the end of a unit's log.
+- After `kill_unit`, systemd applies the unit's `Restart=`.
+- A guest that does not run systemd refuses these calls: see
+  [](other-systems.md#know-which-calls-a-guest-answers).
+
+`processes()` lists every process of the guest, and
+`count_processes("nix-daemon")` counts those with that text in the name or the
+command line. `listening()` gives the TCP ports that something listens on.
 
 ## Wait for a guest's state
 

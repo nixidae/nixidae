@@ -13,6 +13,26 @@ it is, and sets its options. Two kinds on one guest conflict on
 | `vyos` | VyOS under the UML kernel | `vivarium.vyos` |
 | `appliance` | Any disk image that QEMU boots; phases reach it over the network only | `vivarium.appliance` |
 
+## Know which calls a guest answers
+
+Most methods of a guest go to vivarium's agent, which runs in it. A call that a
+guest cannot answer raises an error that says why. Only a command on an
+`appliance` says no more than `not connected`.
+
+| Kind | Commands | Files, processes, ports | Units and the journal |
+| --- | --- | --- | --- |
+| NixOS, `image`, `vyos` | yes | yes | yes |
+| `dinix` | yes | yes | no: they ask systemd |
+| `routeros`, `sonic` | on the console: RouterOS commands, or SONiC's shell | no | no |
+| `appliance` | no | no | no |
+
+- `wait_for_unit` is a unit call. On a dinix guest, wait with
+  `wait_until_succeeds("dinitctl is-started web")`.
+- On a console guest, wait with `wait_until_succeeds` or `until`. `meminfo` and
+  `drop_caches` need the agent too.
+- The agent brings what it needs from the store. A cloud image needs no Python
+  and no D-Bus message bus.
+
 ## Boot a cloud image
 
 `vivarium.images` holds the cloud images known to boot:

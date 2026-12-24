@@ -46,6 +46,15 @@ async def test(vms: Machines) -> None:
 does not add it. `kubectl` is on each node too, for a request that must come
 from there. [](../python-api.md#kubernetes) lists the functions.
 
+- `wait_for_pods` looks in `kube-system` unless you give `namespace=`.
+  `wait_for_pod` looks in `default`.
+- `vivarium_k8s.until(what, check, timeout, cp)` is for a check that asks the
+  API. The check is an async function that returns `(done, evidence)`, and an API server that gives no answer counts as "not
+  yet". A wait that fails reports the events, the pods that do not run, and the
+  logs of the kubelet and the container runtime.
+- `cluster` needs the kubeconfig that `bring_up` writes. Call it after
+  `bring_up`, in the same phase or in a later one.
+
 ## Give the cluster storage
 
 `services.vivarium-k8s.persistentVolumes = 4;` gives a node four hostPath
