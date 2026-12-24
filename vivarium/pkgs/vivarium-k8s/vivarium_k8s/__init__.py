@@ -502,7 +502,7 @@ async def untaint(api: kr8s.asyncio.Api, cp: Machine) -> None:
 
     async def removed() -> None:
         node = await Node.get(cp.name, api=api)
-        with contextlib.suppress(kr8s.NotFoundError):  # A kept cluster is untainted already.
+        with contextlib.suppress(kr8s.TaintNotFoundError):  # A kept cluster is untainted already.
             await node.taint(CONTROL_PLANE_TAINT, effect="-")
 
     await retry(f"the taints of {cp.name}", removed, cp)

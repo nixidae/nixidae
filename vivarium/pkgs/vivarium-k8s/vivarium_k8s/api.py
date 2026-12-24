@@ -248,10 +248,8 @@ async def drain(api: kr8s.asyncio.Api, cp: Machine, name: str, timeout: float = 
         node = await Node.get(name, api=api)
         try:
             await node.drain(timeout=DRAIN_PASS, force=True, delete_emptydir_data=True)
-        except TimeoutError:
-            # kr8s' error does not name the pods that are left.
-            left = await listed(Pod, api, namespace=kr8s.ALL, field_selector=f"spec.nodeName={name}")
-            return False, pod_summary(left)
+        except TimeoutError as error:
+            return False, str(error)
         return True, "drained"
 
     await until(f"{name} to drain", empty, timeout, cp)

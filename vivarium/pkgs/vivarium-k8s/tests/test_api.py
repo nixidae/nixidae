@@ -34,8 +34,6 @@ def answered(status: int, said: str = "said") -> kr8s.ServerError:
         (answered(404), False),
         (kr8s.NotFoundError("gone"), False),
         (RuntimeError("the test's own"), False),
-        (ExceptionGroup("evictions", [httpx.ReadError("reset"), answered(503)]), True),
-        (ExceptionGroup("evictions", [httpx.ReadError("reset"), answered(404)]), False),
     ],
 )
 def test_only_a_missing_verdict_is_waited_out(error: Exception, expected: bool) -> None:

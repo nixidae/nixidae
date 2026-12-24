@@ -58,10 +58,7 @@ says something else, and is an answer."""
 def unanswered(error: BaseException) -> bool:
     """Whether *error* says that the API server gave no verdict: it is away, it
     timed out, it failed itself, or it has not read its roles yet. Any other
-    4xx is an answer. kr8s sends a drain's evictions from a task group, so
-    several errors come as one group."""
-    if isinstance(error, BaseExceptionGroup):
-        return all(unanswered(each) for each in error.exceptions)
+    4xx is an answer."""
     if isinstance(error, kr8s.ServerError):
         response = error.response
         if response is not None and response.status_code == _FORBIDDEN:
@@ -112,7 +109,7 @@ async def until[T](
         evidence: object
         try:
             done, found = await check()
-        except (kr8s.ServerError, kr8s.APITimeoutError, httpx.TransportError, ExceptionGroup) as error:
+        except (kr8s.ServerError, kr8s.APITimeoutError, httpx.TransportError) as error:
             if not unanswered(error):
                 raise
             evidence = f"the API server did not answer: {error!r}"
