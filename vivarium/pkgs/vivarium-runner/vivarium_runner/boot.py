@@ -6,10 +6,11 @@ write it, and each backend takes the parts it can boot.
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, replace
 from enum import StrEnum
 from pathlib import Path
-from typing import NotRequired, TypedDict
+from typing import Final, NotRequired, TypedDict
 
 from .spec import closed
 
@@ -72,6 +73,42 @@ class BootspecJson(TypedDict):
     initrd: str
     kernelParams: list[str]
     toplevel: str
+
+
+STORE: Final = Path("/nix/store")
+
+
+def parse_bootspec(text: bytes, store: Path = STORE) -> BootspecJson:
+    """The bootspec a guest wrote, once its kernel and initrd are files of the host's *store*.
+
+    The backend opens both on the host as the runner's user, so any other path
+    hands the guest a file it cannot read itself. The store is world-readable
+    and immutable: a path checked here stays what it was.
+
+    Raises ValueError for a document of another shape, or another path.
+    """
+    try:
+        found = json.loads(text)["org.nixos.bootspec.v1"]
+        spec = BootspecJson(
+            kernel=str(found["kernel"]),
+            initrd=str(found["initrd"]),
+            kernelParams=[str(param) for param in found["kernelParams"]],
+            toplevel=str(found["toplevel"]),
+        )
+    except (KeyError, TypeError) as error:
+        raise ValueError(f"no org.nixos.bootspec.v1 document: {error!r}") from error
+    for named in (spec["kernel"], spec["initrd"]):
+        path = Path(named)
+        # Both: a store path can be a symlink out of the store, and a path outside can be one into it.
+        if ".." in path.parts or not path.is_relative_to(store):
+            raise ValueError(f"{named} is not in {store}")
+        try:
+            real = path.resolve(strict=True)
+        except OSError as error:
+            raise ValueError(f"{named} is not on the host: {error.strerror}") from error
+        if not real.is_relative_to(store.resolve()) or not real.is_file():
+            raise ValueError(f"{named} is not a file in {store}")
+    return spec
 
 
 @dataclass(frozen=True)

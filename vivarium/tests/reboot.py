@@ -10,6 +10,8 @@ new kernel parameters and initrd, on the disk the guest wrote.
 from __future__ import annotations
 
 import json
+import tempfile
+from pathlib import Path
 
 import anyio
 from vivarium_runner import MachineError, Machines
@@ -52,5 +54,30 @@ async def test(vms: Machines) -> None:
     assert marker == "next", f"/etc/vivarium-reboot says {marker!r}"
     kept = (await vm.succeed("cat /var/lib/vivarium-reboot")).stdout.strip()
     assert kept == "kept", "the disk did not survive the reboot"
-    await vms.two.succeed("ping -c 1 -W 5 10.105.0.1")
+    # The agent answers before the network is up.
+    await vms.two.wait_until_succeeds("ping -c 1 -W 5 10.105.0.1")
     print(f"[test] the guest booted {target}, on its disk and its segment", flush=True)
+    await refuses_a_host_file(vms)
+
+
+async def refuses_a_host_file(vms: Machines) -> None:
+    """A bootspec whose initrd is a host file outside the store boots nothing: the guest would read the file."""
+    vm = vms.two
+    # Not among the artifacts: a sandboxed run keeps those in its output, in the store.
+    host_file = Path(tempfile.mkdtemp()) / "host-file"
+    host_file.write_text("the guest must not see this")
+    evil = json.loads((vms.artifacts / "one" / "bootloader.json").read_text())
+    evil["org.nixos.bootspec.v1"]["initrd"] = str(host_file)
+    await vm.succeed(f"cat > /artifacts/bootloader.json <<'EOF'\n{json.dumps(evil)}\nEOF")
+    await vm.succeed("systemd-run --on-active=1 systemctl reboot")
+    with anyio.fail_after(BACK_WITHIN):
+        while True:
+            await anyio.sleep(2)
+            try:
+                await vm.succeed("true")
+            except MachineError as error:
+                if "bootloader.json" in str(error):
+                    break
+            except OSError:
+                continue
+    print("[test] the runner refused to boot a host file the guest named", flush=True)

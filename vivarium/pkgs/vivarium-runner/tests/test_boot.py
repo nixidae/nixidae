@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import json
+import re
 from dataclasses import replace
 from pathlib import Path
 
-from vivarium_runner.boot import Boot, BootspecJson, Firmware, Kernel
+import pytest
+from vivarium_runner.boot import Boot, BootspecJson, Firmware, Kernel, parse_bootspec
 
 KERNEL = Kernel(
     image=Path("/nix/store/k/bzImage"),
@@ -53,3 +56,49 @@ def test_firmware_picks_after_the_first_boot() -> None:
     firmware = Firmware(code=Path("/c"), variables=Path("/v"), esp=Path("/e"), smm=False)
     after = replace(FIRST, firmware=firmware).rebooted(chosen())
     assert after == Boot(system=None, kernel=None, firmware=firmware)
+
+
+@pytest.fixture
+def store(tmp_path: Path) -> Path:
+    path = tmp_path / "store"
+    for name in ("k/bzImage", "i/initrd"):
+        (path / name).parent.mkdir(parents=True)
+        (path / name).touch()
+    return path
+
+
+def document(kernel: str, initrd: str) -> bytes:
+    spec = {"kernel": kernel, "initrd": initrd, "kernelParams": ["quiet"], "toplevel": "/nix/store/t"}
+    return json.dumps({"org.nixos.bootspec.v1": spec}).encode()
+
+
+def test_a_bootspec_in_the_store_is_read(store: Path) -> None:
+    spec = parse_bootspec(document(f"{store}/k/bzImage", f"{store}/i/initrd"), store)
+    assert (spec["kernel"], spec["initrd"]) == (f"{store}/k/bzImage", f"{store}/i/initrd")
+    assert spec["kernelParams"] == ["quiet"]
+
+
+@pytest.mark.parametrize("place", ["outside", "dotdot", "link-out", "link-in", "absent", "directory"])
+def test_a_bootspec_that_names_another_host_file_is_refused(store: Path, tmp_path: Path, place: str) -> None:
+    secret = tmp_path / "secret"
+    secret.touch()
+    (store / "link").symlink_to(secret)
+    (tmp_path / "link").symlink_to(store / "i/initrd")
+    named = {
+        "outside": f"{secret}",
+        "dotdot": f"{store}/../secret",
+        "link-out": f"{store}/link",
+        "link-in": f"{tmp_path}/link",
+        "absent": f"{store}/absent/initrd",
+        "directory": f"{store}/i",
+    }[place]
+    with pytest.raises(ValueError, match=re.escape(named)):
+        parse_bootspec(document(f"{store}/k/bzImage", named), store)
+    with pytest.raises(ValueError, match=re.escape(named)):
+        parse_bootspec(document(named, f"{store}/i/initrd"), store)
+
+
+@pytest.mark.parametrize("text", [b"", b"[]", b"{}", b'{"org.nixos.bootspec.v1": {}}', b"\xff"])
+def test_a_document_of_another_shape_is_refused(text: bytes) -> None:
+    with pytest.raises(ValueError):  # noqa: PT011 -- each shape has its own message
+        parse_bootspec(text)

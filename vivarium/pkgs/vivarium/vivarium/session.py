@@ -46,7 +46,17 @@ import anyio
 import pytest
 import vivarium_socks
 from anyio.from_thread import BlockingPortal
-from vivarium_runner import Machine, MachineError, Machines, MachineSpec, RunContext, Unneeded, backends, needs
+from vivarium_runner import (
+    Machine,
+    MachineError,
+    Machines,
+    MachineSpec,
+    RunContext,
+    Unneeded,
+    backends,
+    guestdir,
+    needs,
+)
 from vivarium_runner.backends import BackendError
 from vivarium_runner.instances import seed
 from vivarium_runner.machine_spec import Socks
@@ -640,7 +650,9 @@ class Session:
             raise SessionError("launch before prepare")
         one = await self._run.add(template, name)
         self._run.machines[name].on_inbound = self._refresh_access
-        (self._guest_artifacts(name) / "instance.json").write_text(json.dumps(seed(one, template, user_data)))
+        # An earlier guest of this name wrote in the same directory.
+        document = json.dumps(seed(one, template, user_data)).encode()
+        guestdir.write_file(self._guest_artifacts(name), "instance.json", document)
         self.emit(Kind.BOOT, f"launching {name} from {template}, index {one.index}", machine=name, template=template)
         await self.ensure([name])
         self._refresh_access()

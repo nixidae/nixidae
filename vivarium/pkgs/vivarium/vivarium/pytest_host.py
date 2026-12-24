@@ -75,6 +75,7 @@ import pytest
 from anyio.abc import SocketAttribute
 from anyio.from_thread import start_blocking_portal
 from vivarium_agent.arpyc import AsyncConnection, connect
+from vivarium_runner import guestdir
 
 from . import cli as runner_cli, control, monitor, places
 from .async_fixtures import bound, in_loop, is_async
@@ -467,8 +468,8 @@ class Driver:
         if (box.run.out, vm.name) in self.prepared:
             return host
         self.portal.call(vm.add_paths, self._python_closure())
-        host.mkdir(parents=True, exist_ok=True)
-        with tarfile.open(host / "project.tar", "w") as tar:
+        project = guestdir.open_file(Path(artifacts), "pytest/project.tar", os.O_WRONLY | os.O_CREAT | os.O_TRUNC)
+        with os.fdopen(project, "wb") as file, tarfile.open(fileobj=file, mode="w") as tar:
             tar.add(self.rootdir, arcname=".", filter=project_filter)
         unpack = "import sys, tarfile; tarfile.open(sys.argv[1]).extractall(sys.argv[2], filter='tar')"
         command = shlex.join([sys.executable, "-c", unpack, f"{GUEST_ARTIFACTS}/pytest/project.tar", str(self.rootdir)])

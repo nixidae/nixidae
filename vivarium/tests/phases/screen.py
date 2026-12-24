@@ -98,6 +98,22 @@ async def test(vms: Machines) -> None:
         raise AssertionError(f"{tablet} saw {seen}, not {wanted}")
     print(f"[test] a click at the bottom right corner reached {tablet} as the axis maximum and BTN_LEFT")
 
+    # The guest owns its artifacts: a directory it turns into a symlink must not take the screenshot elsewhere.
+    elsewhere = vms.artifacts / "elsewhere"
+    elsewhere.mkdir()
+    await desk.succeed(f"mv /artifacts/screenshots /artifacts/kept && ln -s {elsewhere} /artifacts/screenshots")
+    try:
+        await desk.screenshot("planted")
+    except MachineError as error:
+        if "symlink" not in str(error):
+            raise
+    else:
+        raise AssertionError("a screenshot went through the guest's symlink")
+    if list(elsewhere.iterdir()):
+        raise AssertionError(f"the guest's symlink took a screenshot to {elsewhere}")
+    await desk.succeed("rm /artifacts/screenshots && mv /artifacts/kept /artifacts/screenshots")
+    print("[test] a screenshot refuses the directory the guest made a symlink")
+
     try:
         await blind.screenshot()
     except MachineError as error:

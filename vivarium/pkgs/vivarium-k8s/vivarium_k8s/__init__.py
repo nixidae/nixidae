@@ -49,6 +49,7 @@ import yaml
 from cryptography import x509
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from kr8s.asyncio.objects import DaemonSet, Deployment, Node, Secret
+from vivarium_runner import guestdir
 from vivarium_runner.machine import Machine, MachineError
 from vivarium_runner.machines import Issuer, Machines
 
@@ -903,7 +904,7 @@ async def load_images(vms: Machines, tarballs: Sequence[str | Path], on: Sequenc
     that tarball.
 
     A tarball in the host's store reaches a node through its store view;
-    one outside it is linked into the node's ``/artifacts`` and removed after
+    one outside it is copied into the node's ``/artifacts`` and removed after
     the import. A pod that runs a loaded image asks for its tag with
     ``imagePullPolicy: IfNotPresent`` or ``Never``, as on kind. An image whose
     layers point into ``/nix/store`` (``includeStorePaths = false``) is no case
@@ -940,11 +941,11 @@ async def load_images(vms: Machines, tarballs: Sequence[str | Path], on: Sequenc
                     await vm.add_paths([str(kept)])
                     inside.append(str(source))
                     continue
-                folder = vms.artifacts / vm.name / LOADS
-                target = folder / f"{uuid.uuid4().hex[:8]}-{source.name}"
-                await anyio.to_thread.run_sync(_stage, source, target)
-                staged.append(target)
-                inside.append(f"/artifacts/{LOADS}/{target.name}")
+                artifacts = vms.artifacts / vm.name
+                name = f"{LOADS}/{uuid.uuid4().hex[:8]}-{source.name}"
+                staged.append(artifacts / name)
+                await anyio.to_thread.run_sync(_stage, source, artifacts, name)
+                inside.append(f"/artifacts/{name}")
             vm.say(f"[k8s] {vm.name}: importing {', '.join(source.name for source in todo)}")
             listed = await vm.succeed("vivarium-k8s-import " + shlex.join(inside), timeout=IMPORT_TIMEOUT)
         finally:
@@ -967,13 +968,14 @@ async def load_images(vms: Machines, tarballs: Sequence[str | Path], on: Sequenc
     return loaded
 
 
-def _stage(source: Path, target: Path) -> None:
-    """*source* at *target*: a hard link, which costs no space, else a copy."""
-    target.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        os.link(source, target)
-    except OSError:
-        shutil.copyfile(source, target)
+def _stage(source: Path, artifacts: Path, name: str) -> None:
+    """A copy of *source* as *name* below a guest's *artifacts*.
+
+    Not a hard link: the guest's root could then change *source* itself.
+    """
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+    with source.open("rb") as tarball, os.fdopen(guestdir.open_file(artifacts, name, flags), "wb") as out:
+        shutil.copyfileobj(tarball, out, 1 << 20)
 
 
 APISERVER_PORT = 6443

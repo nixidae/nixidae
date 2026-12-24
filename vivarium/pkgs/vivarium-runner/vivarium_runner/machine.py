@@ -15,9 +15,7 @@ file does not know which kind of machine it started.
 from __future__ import annotations
 
 import contextlib
-import errno
 import functools
-import json
 import os
 import re
 import shlex
@@ -28,7 +26,7 @@ import tempfile
 import time
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, replace
-from pathlib import Path
+from pathlib import Path, PurePath
 from typing import Literal, cast
 
 import anyio
@@ -36,9 +34,9 @@ from anyio.abc import TaskGroup, UNIXSocketStream
 from vivarium_agent.arpyc import AsyncConnection, ProtocolError, Service, connect
 from vivarium_agent.channel import AGENT_READY, AgentRpc, ProcessInfo, SystemState, UnitInfo, Verb
 
-from . import backends, display, forward, ocr, report, storeview
+from . import backends, display, forward, guestdir, ocr, report, storeview
 from .backends.host import EGRESS_ANSWER, egress_exchange, memory_bytes
-from .boot import Boot, BootspecJson
+from .boot import Boot, BootspecJson, parse_bootspec
 from .capability import ControlError, Controls, Framebuffer, Power, Screen
 from .consolelines import ConsoleLines, GuestExited
 from .control import (
@@ -135,24 +133,6 @@ def _both(result: CommandResult) -> str:
 
 def _command_outcome(result: CommandResult) -> dict[str, object]:
     return {"exit": result.returncode, "output": _both(result)[-OUTPUT_LIMIT:]}
-
-
-def _write_no_symlink(data: bytes, dst: Path) -> None:
-    """Write *data* to *dst*, refusing to follow a symlink there.
-
-    A guest writes its own artifacts, so it can plant a symlink where the host
-    is about to write and redirect that write onto any host file the runner can
-    reach (nixidae/security#46). ``O_NOFOLLOW`` fails with ``ELOOP`` on a
-    symlink, so the write never leaves the intended path.
-    """
-    try:
-        fd = os.open(dst, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o644)
-    except OSError as error:
-        if error.errno == errno.ELOOP:
-            raise MachineError(f"refusing to write through a symlink at {dst}") from error
-        raise
-    with os.fdopen(fd, "wb") as out:
-        out.write(data)
 
 
 class Machine:
@@ -702,21 +682,16 @@ class Machine:
 
     def _bootloader(self) -> BootspecJson | None:
         """What the guest's bootloader chose since it booted, if it wrote a choice."""
-        path = self.artifacts / BOOTLOADER if self.artifacts is not None else None
-        if path is None or not path.exists():
+        if self.artifacts is None:
             return None
-        # The bootloader writes this file, so its shape is Nix's, not the parser's.
-        return cast(BootspecJson, json.loads(path.read_text())["org.nixos.bootspec.v1"])
+        try:
+            text = guestdir.read_file(self.artifacts, BOOTLOADER)
+            return None if text is None else parse_bootspec(text)
+        except (guestdir.GuestPathError, ValueError) as error:
+            raise MachineError(f"[{self.name}] cannot boot what its {BOOTLOADER} names: {error}") from error
 
     async def _reboot(self) -> None:
         """The process-scoped half of :meth:`shutdown`, then ``_boot`` on the same disk."""
-        if self.spec.boot is None:
-            raise MachineError(f"[{self.name}] rebooted, and its spec has no boot to boot again")
-        boot = self.spec.boot.rebooted(self._bootloader())
-        if boot.system is not None:
-            self._log(f"rebooting into {boot.system}")
-        else:
-            self._log("rebooting through its firmware" if boot.firmware is not None else "rebooting")
         if self._conn is not None:
             self._conn.close()
             self._conn = None
@@ -729,6 +704,14 @@ class Machine:
         self._console.reset()
         self._process = None
         self.lan_fds = dict(self._lan_kept)
+        # After the teardown: a call must find no guest, not a dead agent, when this refuses the boot.
+        if self.spec.boot is None:
+            raise MachineError(f"[{self.name}] rebooted, and its spec has no boot to boot again")
+        boot = self.spec.boot.rebooted(self._bootloader())
+        if boot.system is not None:
+            self._log(f"rebooting into {boot.system}")
+        else:
+            self._log("rebooting through its firmware" if boot.firmware is not None else "rebooting")
         await self._boot(boot)
 
     async def _read_serial(self) -> None:
@@ -757,7 +740,12 @@ class Machine:
         self._guest_sock = None
         if self.artifacts is not None:
             await anyio.Path(self.artifacts).mkdir(parents=True, exist_ok=True)
-            self._transcript = await anyio.open_file(self.artifacts / "console.raw", "ab")
+            # The guest writes both the name's directory and, on its console, what lands in the file.
+            try:
+                transcript = guestdir.open_file(self.artifacts, "console.raw", os.O_WRONLY | os.O_CREAT | os.O_APPEND)
+            except guestdir.GuestPathError as error:
+                raise MachineError(f"[{self.name}] {error}") from error
+            self._transcript = await anyio.open_file(transcript, "ab")
         console = ConsoleControl(
             await UNIXSocketStream.from_socket(sock),
             dialect,
@@ -1546,19 +1534,17 @@ class Machine:
         base = self.artifacts or self._rundir
         if base is None or self._rundir is None:
             raise MachineError(f"[{self.name}] is not running")
-        directory = base / "screenshots"
-        directory.mkdir(parents=True, exist_ok=True)
         if name is None:
-            name = f"{len(list(directory.glob('*.png'))):03d}"
-        path = directory / (name if "." in name else f"{name}.png")
-        # screendump to the run's private directory, which the guest cannot
-        # reach, then place the file without following a symlink the guest may
-        # have planted in its artifacts (nixidae/security#46).
+            name = f"{len(list((base / 'screenshots').glob('*.png'))):03d}"
+        path = PurePath("screenshots", name if "." in name else f"{name}.png")
+        # Not QEMU's screendump into the artifacts: it follows a symlink the guest made there.
         with tempfile.TemporaryDirectory(dir=self._rundir) as scratch:
             staged = Path(scratch) / "shot.png"
             await self._on_screen(lambda device: device.screendump(staged))
-            _write_no_symlink(staged.read_bytes(), path)
-        return path
+            try:
+                return guestdir.write_file(base, path, staged.read_bytes())
+            except guestdir.GuestPathError as error:
+                raise MachineError(f"[{self.name}] {error}") from error
 
     async def read_screen(self) -> list[ocr.Screen]:
         """The screen through OCR: one reading per variant, each word boxed.
