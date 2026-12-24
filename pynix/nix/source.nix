@@ -64,6 +64,7 @@ let
     "nix"
     "pynix"
     "pynix-lsp"
+    "pynix-review"
     "scripts"
     "test-support"
     "tests"
