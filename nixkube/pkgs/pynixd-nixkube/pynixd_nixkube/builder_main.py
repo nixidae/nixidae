@@ -1,7 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import contextlib
+import os
+import signal
+from typing import Final
 
+import anyio
 import structlog
 from pynixd import startup
 from pynixd.config import PynixdSettings
@@ -12,9 +16,23 @@ from .setup import configure_logging, install_nss
 
 log = structlog.get_logger(__name__)
 
+POD_ENV: Final = "KUBE_POD_NAME"
+"""The builder DaemonSet sets it (`kubenix/node-builders.nix`)."""
+
+
+async def _until_left(server: Server) -> None:
+    """Serve until SIGTERM, then until central took the last build away. The next pod builds beside this one."""
+    with anyio.open_signal_receiver(signal.SIGTERM) as signals:
+        async for _signal in signals:
+            break
+    await server.leave()
+
 
 async def _main() -> None:
     settings = PynixdSettings()
+    if (pod := os.environ.get(POD_ENV)) and settings.reverse_initiator.store_id is None:
+        # The pod's name, not the node's: two pods of the DaemonSet serve one node while the older one leaves.
+        settings.reverse_initiator.store_id = pod
     configure_logging(settings.log_level)
     log.info("pynixd_nixkube_builder_starting")
     install_nss()
@@ -28,7 +46,10 @@ async def _main() -> None:
 
     async with server:
         log.info("pynixd_nixkube_builder_running")
-        await server.wait_finished()
+        if settings.reverse_initiators:
+            await _until_left(server)
+        else:
+            await server.wait_finished()
 
 
 def main() -> None:
