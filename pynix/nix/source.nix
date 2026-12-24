@@ -40,7 +40,6 @@ let
   # Hidden directories hold the caches: `.pytest_cache` writes a README.md.
   hiddenDirs = [
     ".assets"
-    ".claude"
     # `pynix-lsp/tests/test_lsp`: the editor configuration the suite reads.
     ".helix"
   ];
@@ -57,7 +56,6 @@ let
   );
   dirs = [
     ".assets"
-    ".claude"
     "ci"
     "completion-spike"
     "docs"
