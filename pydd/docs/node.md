@@ -60,9 +60,14 @@ which a fixed-output fetch takes as it is.
 
 **The reader places a graph as npm does.** Each version goes to the top
 `node_modules`, unless another version of that name is visible from its
-dependent. Then it goes inside the dependent. For every project of
-`tests/node`, each tool's lock gives the layout of npm's lock
-(`tests/test_readers.py`).
+dependent. Then it goes inside the dependent. Seven projects of `tests/node`
+have an npm project with the same manifest. Their locks give the layout of npm's
+lock, apart from the links that pnpm adds (`tests/test_readers.py`).
+
+**A pnpm workspace member has its own `node_modules`.** It holds a link to
+each direct dependency of the member, as pnpm makes it, so a path such as
+`./node_modules/<name>/dist/x.js` in a `tsconfig.json` works. The link names
+the place that the reader chose, so each package is there once.
 
 **A node reads what the lock omits.** When a lock does not name a
 package's programs, the node reads them from the package's own
@@ -222,8 +227,8 @@ more for npm. Only the root gets it; a package's install script runs as
 npm runs it. `scriptEnv` sets the environment of the scripts, as
 `{ VITE_API_URL = "/api"; }`.
 
-The root then removes what `omit` leaves out, and the directories that
-this leaves empty. It links each program of the project and of its
+The root then removes what `omit` leaves out, the links to it, and the
+directories that this leaves empty. It links each program of the project and of its
 workspace members into `bin`.
 
 **`members` installs part of a workspace**, as `pnpm --filter
