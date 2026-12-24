@@ -113,6 +113,13 @@ A source's tools (pytest, ruff, zuban, nixfmt) run in that source's dev shell. I
 - Docstrings are reStructuredText, not Markdown: `docs/docstrings.md`. Also string constants a generator emits as docstrings (huggorm-gen `DOC`, `AIO_DOC`, `POLICY_DOC`). Inline code is a role (`:class:`, `:func:`, `:meth:`, `:attr:`, `:mod:`, `:exc:`, `:data:`, `:obj:`) or a double-backtick literal, never single backticks. A name in another module takes an explicit target: ``:meth:`Placer.assign <pynixd.placement.Placer.assign>` ``. Traps that fail the docs build: a letter straight after a literal or role needs an escaped space, `\\ ` in the Python source (` ``emplace``\\ d `); a code block follows `::` with blank lines around it; no `#`/`##` headings (bold label instead); no markup inside bold; blank lines around a list.
 - Drive Nix through huggorm, never the `nix` CLI from Python: `Session()`, `session.store(uri=...)`, `store.is_valid_path`, `store.query_path_info`, `store.copy_closure`, `session.settings()` (ekn's `eval.py` `push_closure_to_store` and `storecheck.py` show the shape). Kubernetes through kr8s, never raw HTTP. A binding keeps distinct answers distinct (`is_valid_path` tells absent from unreachable; an exit code does not). Grep the dependency list before concluding there is no binding.
 
+### Parallel work
+
+- Independent work runs in parallel when it can be made so safely and without contorting the code (User, 2026-12-24). Serial needs a reason in a comment: shared state, an order the result depends on, or a measured cost (contention, memory, a remote's limits).
+- Safe means: no new race on shared files, locks or rows; bounded concurrency; structured (an anyio task group, a bounded worker pool); errors and cancellation behave as in the serial path.
+- Not by contortion: a change that spreads beyond the code it speeds up, or forks one code path into two, goes to an issue with its cost instead.
+- Measure before and after. A parallel version that does not win stays serial, with the numbers in its comment.
+
 ### Comments
 
 Default to none. A comment carries what the code cannot: why this way when an obvious alternative is wrong, a measured fact, a trap. Not: restating the line, narrating structure, history, or a log message repeated. Present tense.
