@@ -4,6 +4,10 @@ What changes for a person who runs nixkube.
 
 ## Not released
 
+- New: [a builder on every node](node-builders.md), with
+  `nixkube.nodeBuilders.enable`. A build starts there without a new pod.
+- New: the annotation `nixkube.nixidae.org/delegate-cgroup` gives a container without
+  privilege its own cgroup to write.
 - New: a container can [ask for store paths while it runs](guides/nri.md). It is
   off until `nixkube.nri.storeRequests.namespaces` names a namespace.
 - NRI leaves pods of confidential runtimes alone, such as Contrast and Kata with
