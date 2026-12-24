@@ -1,6 +1,5 @@
 """`huggorm.testing`: the store fixtures other suites load as a plugin."""
 
-import os
 import pathlib
 import shutil
 import sys
@@ -82,12 +81,10 @@ async def test_a_run_leaves_a_directory_that_can_be_deleted(tmp_path: pathlib.Pa
     suite = tmp_path / "test_suite.py"
     await anyio.Path(suite).write_text(_LEAVES_A_READ_ONLY_DIRECTORY)
     basetemp = tmp_path / "basetemp"
-    # The child runs elsewhere, and must import the huggorm under test.
-    path = os.pathsep.join([str(pathlib.Path(huggorm.__file__).parent.parent), *sys.path])
     await anyio.run_process(
         [sys.executable, "-m", "pytest", "-p", "huggorm.testing.environment", f"--basetemp={basetemp}", str(suite)],
-        cwd=tmp_path,
-        env={**os.environ, "PYTHONPATH": path},
+        # `-m` puts the working directory first on the import path: the child imports the huggorm under test.
+        cwd=pathlib.Path(huggorm.__file__).parent.parent,
     )
     assert list(basetemp.glob("*/package/link"))
     shutil.rmtree(basetemp)
