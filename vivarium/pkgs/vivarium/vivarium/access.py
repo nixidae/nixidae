@@ -100,4 +100,8 @@ def empty(out: Path) -> Path:
     if directory.exists():
         shutil.rmtree(directory)
     directory.mkdir(parents=True)
+    # Kubeconfigs and tokens land here; a world-readable `--out` must not
+    # expose them (nixidae/security#47). chmod, not mkdir's mode, so the
+    # bits hold whatever the umask is.
+    directory.chmod(0o700)
     return directory

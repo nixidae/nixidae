@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 from typing import TYPE_CHECKING
 
 from vivarium import access
@@ -37,6 +38,19 @@ def test_ssh_config_has_a_host_only_for_a_guest_with_ssh() -> None:
     config = access.ssh_config({"one": ONE, "dark": DARK})
     assert config.splitlines()[:3] == ["Host one", "  HostName 127.0.0.2", "  Port 4325"]
     assert "dark" not in config
+
+
+def test_the_access_directory_is_private(tmp_path: Path) -> None:
+    """`access/` holds kubeconfigs and tokens, so it is the owner's alone: a
+    world-readable `--out` must not expose them (nixidae/security#47). A
+    permissive umask is forced, so the guard holds whatever the ambient umask
+    is: a plain `mkdir` under umask 022 would leave the directory 0755."""
+    old = os.umask(0o022)
+    try:
+        directory = access.write({"one": ONE}, tmp_path)
+    finally:
+        os.umask(old)
+    assert directory.stat().st_mode & 0o777 == 0o700
 
 
 def test_a_reused_out_loses_the_last_runs_files(tmp_path: Path) -> None:
