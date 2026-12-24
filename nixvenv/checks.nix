@@ -32,6 +32,11 @@ let
   otherInterpreter = symlinkJoin {
     name = "python3-other";
     paths = [ python3 ];
+    # A file, as in a real build: CPython finds its prefix from the
+    # interpreter a symlink resolves to.
+    postBuild = ''
+      cp --remove-destination ${python3}/bin/${python3.executable} $out/bin/${python3.executable}
+    '';
     passthru = {
       inherit (python3)
         executable
