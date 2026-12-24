@@ -85,8 +85,7 @@ async def apply(api: kr8s.asyncio.Api, spec: Manifest) -> APIObject:
     Server-side so that a field the next apply leaves out goes. A merge
     patch keeps it.
     """
-    obj = await as_object(api, spec)
-    await obj.apply(server_side=True, force_conflicts=True)
+    [obj] = await apply_all(api, [spec])
     return obj
 
 
@@ -101,12 +100,14 @@ def manifests(text: str) -> list[Manifest]:
 
 
 async def apply_all(api: kr8s.asyncio.Api, specs: str | Iterable[Manifest]) -> list[APIObject]:
-    """Apply *specs*, objects or YAML text, one at a time and in their order.
+    """:func:`apply` *specs*, objects or YAML text, one at a time and in their order, as kubectl does.
 
-    As kubectl does. kr8s' own ``apply`` of a list sends them all at once, and
-    a namespaced object then races its Namespace.
+    The API server must know every kind before the first apply: apply a
+    CustomResourceDefinition in a call of its own, before its objects.
     """
-    return [await apply(api, spec) for spec in (manifests(specs) if isinstance(specs, str) else specs)]
+    objects = [await as_object(api, spec) for spec in (manifests(specs) if isinstance(specs, str) else specs)]
+    await api.apply(objects, server_side=True, force_conflicts=True, ordered=True)
+    return objects
 
 
 async def delete(obj: APIObject, cp: Machine, timeout: float = READY_TIMEOUT) -> None:
