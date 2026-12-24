@@ -166,10 +166,7 @@ def main() -> None:
 
     if problems:
         sys.exit("\n".join(problems))
-    print(
-        "ok: every driver command parses, every lib name exists and has a doc comment,"
-        " the exit statuses match"
-    )
+    print("ok: every driver command parses, every lib name exists and has a doc comment, the exit statuses match")
 
 
 if __name__ == "__main__":

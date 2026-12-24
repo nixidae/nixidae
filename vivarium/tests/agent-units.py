@@ -47,7 +47,7 @@ async def test(vms: Machines) -> None:
     print("[test] sleeper reloaded, same main process")
 
     await one.restart_unit("sleeper")
-    second =await one.until("a new main process of sleeper", lambda: new_pid(one, "sleeper", first), 30)
+    second = await one.until("a new main process of sleeper", lambda: new_pid(one, "sleeper", first), 30)
     await one.wait_for_unit("sleeper")
     print(f"[test] sleeper restarted, main process {second}")
 

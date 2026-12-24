@@ -73,7 +73,10 @@ class FakeManager:
         self.asked.append(member)
         rows = [("web.service", "The web", "loaded", "failed", "failed", "", UNIT_PATH, 0, "", "/")]
         answer: Message
-        if member in {"LoadUnit", "StartUnit", "StopUnit", "RestartUnit", "ReloadUnit", "KillUnit"} and " " in call.body[0]:
+        if (
+            member in {"LoadUnit", "StartUnit", "StopUnit", "RestartUnit", "ReloadUnit", "KillUnit"}
+            and " " in call.body[0]
+        ):
             answer = new_error(call, "org.freedesktop.systemd1.BadName", "s", ("no such name",))
         elif member == "LoadUnit":
             answer = new_method_return(call, "o", (UNIT_PATH,))
