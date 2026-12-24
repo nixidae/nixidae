@@ -66,7 +66,8 @@ The way in is in the environment's directory, written before any guest boots:
   own `vivarium.inbound` leaves it out.
   The kubeconfig checks the name `kubernetes` in the server's
   certificate, not the forward address. The run empties `access/` when
-  the guests go down.
+  the guests go down. Only the user who started the run can open the
+  directory, because a kubeconfig gives full control of the cluster.
 
 A host port reaches only what `vivarium.inbound` names, or what a phase or
 `vivarium switch` opens later. An entry with no `host`, such as
