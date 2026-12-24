@@ -5,6 +5,7 @@ An asyncssh server in this process, with a generated host key, serves
 real SSH and the test stays hermetic.
 """
 
+import contextlib
 import functools
 import json
 import os
@@ -26,6 +27,7 @@ from test_source_accessor import SOURCE, Memory
 from huggorm import ServerOptions, remote, transport, worker
 from huggorm.server import serve, serve_stream
 from huggorm.server_options import SshListen
+from huggorm.ssh_server import _ServerSession
 from huggorm.session import AsyncRemoteSession, AsyncSession
 from huggorm.ship import NotShippable, server_closure, store_path_of
 from huggorm.spawn import STOP_GRACE
@@ -564,3 +566,84 @@ async def test_a_state_detached_on_the_socket_is_claimed_over_ssh(listening: _Li
             got = json.loads(await (await claimed.eval_file(f"{root}/default.nix")).to_json())
     assert got["imported"] == 42
     assert "/sub/x.nix" not in fresh.reads
+
+
+async def _blocked_send_released(tmp_path: pathlib.Path, stream_cls: type[SshStream]) -> bool:
+    """Open one SSH session whose client never reads, block a large send on
+    the server side, close that server stream, and report whether the send
+    ended within the grace. The peer's tiny receive window and the server's
+    64 KiB send high-water make the drain block; only a close that reaches
+    the peer (or aborts the link) wakes it (nixidae/security#69)."""
+    key = asyncssh.generate_private_key("ssh-ed25519")
+    authorized = tmp_path / "authorized_keys"
+    authorized.write_bytes(key.export_public_key())
+    host_key = tmp_path / "host_key"
+    asyncssh.generate_private_key("ssh-ed25519").write_private_key(str(host_key))
+
+    captured: list[Any] = []
+    got = anyio.Event()
+    keep = anyio.Event()
+
+    async def factory(process: Any) -> None:
+        captured.append(process)
+        got.set()
+        await keep.wait()
+
+    acceptor = await asyncssh.listen(
+        "127.0.0.1",
+        0,
+        server_host_keys=[str(host_key)],
+        authorized_client_keys=str(authorized),
+        process_factory=factory,
+        encoding=None,
+    )
+    released = anyio.Event()
+    conn: Any = None
+    try:
+        conn = await asyncssh.connect(
+            "127.0.0.1", port=acceptor.get_port(), username="t", client_keys=[key], known_hosts=None
+        )
+        # The client opens the session with a tiny receive window and never
+        # reads it, so the server's answers pile up behind a full window.
+        await conn.create_process(encoding=None, window=2048)
+        with anyio.fail_after(30):
+            await got.wait()
+        server = captured[0]
+        stream = stream_cls(server.stdin, server.stdout)
+
+        async with anyio.create_task_group() as tg:
+
+            async def sender() -> None:
+                with contextlib.suppress(anyio.BrokenResourceError, anyio.ClosedResourceError):
+                    await stream.send(b"x" * 200_000)
+                released.set()
+
+            tg.start_soon(sender)
+            await anyio.wait_all_tasks_blocked()
+            await stream.aclose()
+            with anyio.move_on_after(10):
+                await released.wait()
+            result = released.is_set()
+            if not result:
+                conn.close()
+            tg.cancel_scope.cancel()
+    finally:
+        keep.set()
+        if conn is not None:
+            conn.close()
+            with anyio.move_on_after(5):
+                await conn.wait_closed()
+        acceptor.close()
+        with anyio.move_on_after(5):
+            await acceptor.wait_closed()
+    return result
+
+
+async def test_a_server_ssh_session_is_let_go_when_its_peer_stops_reading(tmp_path: pathlib.Path) -> None:
+    """Closing the server side of an SSH session frees a send blocked on a
+    peer that stopped reading (nixidae/security#69). A plain `SshStream`
+    close sends EOF, which never wakes the drain; `_ServerSession` closes
+    the channel so the peer answers and the send ends."""
+    assert await _blocked_send_released(tmp_path, _ServerSession), (
+        "the server SSH session pinned a send after its peer stopped reading"
+    )

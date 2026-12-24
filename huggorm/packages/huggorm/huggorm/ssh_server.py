@@ -14,6 +14,7 @@ not read. Needs the ``ssh`` extra.
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import pathlib
 from collections.abc import Awaitable, Callable
@@ -33,6 +34,41 @@ logger = logging.getLogger(__name__)
 #: its leases wait for a claim instead of a dead peer.
 KEEPALIVE_INTERVAL = 10
 KEEPALIVE_COUNT_MAX = 3
+
+#: How long a session's graceful close waits for the peer to answer before
+#: the whole connection is aborted (nixidae/security#69).
+_SSH_CLOSE_GRACE = 2.0
+
+
+class _ServerSession(SshStream):
+    """The server side of an SSH session, whose close releases the
+    session's queued answers so a peer that stops reading does not pin the
+    server (nixidae/security#69).
+
+    A plain close only sends EOF, which never wakes a send blocked on a
+    drain the peer does not read. So this asks for a graceful channel
+    close -- a reading peer flushes its last frame and ends -- and, if the
+    peer does not answer the close in time, aborts the whole connection,
+    which needs no cooperation from the peer. One SSH connection carries
+    one principal's sessions, so aborting it ends only that principal's
+    link. The client's own session streams keep the plain close."""
+
+    async def aclose(self) -> None:
+        chan = self._writer.channel
+        with contextlib.suppress(asyncssh.Error, OSError):
+            await super().aclose()
+        timed_out = False
+        with contextlib.suppress(asyncssh.Error, OSError):
+            chan.close()
+            with anyio.move_on_after(_SSH_CLOSE_GRACE) as scope:
+                await chan.wait_closed()
+            timed_out = scope.cancel_called
+        if timed_out:
+            # The peer never answered the close, so its CLOSE never came and
+            # the drain stays blocked. Abort the connection: the transport
+            # teardown wakes every channel with no peer cooperation.
+            with contextlib.suppress(asyncssh.Error, OSError):
+                chan.get_connection().abort()
 
 Serve = Callable[..., Awaitable[None]]
 
@@ -120,13 +156,15 @@ async def serve_ssh(
                     if principal is None:
                         logger.warning("refused an SSH session that logged in with no key")
                         return
-                    await connection(SshStream(process.stdin, process.stdout), trusted=True, principal=principal)
+                    await connection(_ServerSession(process.stdin, process.stdout), trusted=True, principal=principal)
                 finally:
                     done.set()
 
             tg.start_soon(run)
             await done.wait()
-            process.exit(0)
+            # The session's channel may be closed or aborted by now.
+            with contextlib.suppress(asyncssh.Error, OSError):
+                process.exit(0)
 
         acceptor = await asyncssh.listen(
             listen.host,
