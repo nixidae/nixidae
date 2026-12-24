@@ -22,7 +22,7 @@ from jeepney.auth import BEGIN, make_auth_external
 from jeepney.low_level import HeaderFields, Message, MessageType, Parser
 from jeepney.wrappers import DBusAddress, new_method_call
 
-from .channel import SystemState, UnitInfo
+from .channel import SystemState, UnitInfo, Verb
 
 PRIVATE_SOCKET = Path("/run/systemd/private")
 
@@ -30,6 +30,8 @@ _BUS_NAME: Final = "org.freedesktop.systemd1"
 _MANAGER: Final = "/org/freedesktop/systemd1"
 _MANAGER_INTERFACE: Final = "org.freedesktop.systemd1.Manager"
 _UNIT_INTERFACE: Final = "org.freedesktop.systemd1.Unit"
+_SERVICE_INTERFACE: Final = "org.freedesktop.systemd1.Service"
+_PROPERTIES: Final = "org.freedesktop.DBus.Properties"
 
 _SUFFIXES: Final = frozenset(
     {
@@ -151,14 +153,31 @@ class Manager:
 
     async def get(self, path: str, interface: str, name: str) -> str:
         """A property whose value is a string."""
-        [(_, value)] = await self.call(path, "org.freedesktop.DBus.Properties", "Get", "ss", (interface, name))
+        [(_, value)] = await self.call(path, _PROPERTIES, "Get", "ss", (interface, name))
         return str(value)
+
+    async def unit_path(self, unit: str) -> str:
+        # `LoadUnit`, not `GetUnit`: that one refuses a unit nothing holds in memory.
+        [path] = await self.call(_MANAGER, _MANAGER_INTERFACE, "LoadUnit", "s", (unit_name(unit),))
+        return str(path)
 
     async def unit_state(self, unit: str) -> str:
         """``ActiveState`` of *unit*. One that is not there is ``inactive``, as it is to ``systemctl``."""
-        # `LoadUnit`, not `GetUnit`: that one refuses a unit nothing holds in memory.
-        [path] = await self.call(_MANAGER, _MANAGER_INTERFACE, "LoadUnit", "s", (unit_name(unit),))
-        return await self.get(path, _UNIT_INTERFACE, "ActiveState")
+        return await self.get(await self.unit_path(unit), _UNIT_INTERFACE, "ActiveState")
+
+    async def main_pid(self, unit: str) -> int:
+        """``MainPID`` of the service *unit*; 0 while it has no main process."""
+        path = await self.unit_path(unit)
+        [(_, value)] = await self.call(path, _PROPERTIES, "Get", "ss", (_SERVICE_INTERFACE, "MainPID"))
+        return int(value)
+
+    async def queue(self, verb: Verb, unit: str) -> str:
+        """Queue *verb* on *unit* and return the job's path, before the job runs, as ``systemctl --no-block``.
+
+        Mode ``replace``, as ``systemctl``: the job replaces a conflicting one in the queue.
+        """
+        [job] = await self.call(_MANAGER, _MANAGER_INTERFACE, verb, "ss", (unit_name(unit), "replace"))
+        return str(job)
 
     async def units(self, pattern: str = "*", states: tuple[str, ...] = ()) -> list[UnitInfo]:
         """The loaded units whose name matches *pattern*, in one of *states* or in any."""
@@ -259,6 +278,17 @@ async def system_state(timeout: float, socket: Path = PRIVATE_SOCKET) -> SystemS
 async def list_units(pattern: str, states: tuple[str, ...] = (), socket: Path = PRIVATE_SOCKET) -> list[UnitInfo]:
     async with connect(socket) as manager:
         return await manager.units(pattern, states)
+
+
+async def queue(verb: Verb, unit: str, socket: Path = PRIVATE_SOCKET) -> str:
+    """Queue *verb* on *unit*; the job's path. See :meth:`Manager.queue`."""
+    async with connect(socket) as manager:
+        return await manager.queue(verb, unit)
+
+
+async def main_pid(unit: str, socket: Path = PRIVATE_SOCKET) -> int:
+    async with connect(socket) as manager:
+        return await manager.main_pid(unit)
 
 
 async def poweroff(socket: Path = PRIVATE_SOCKET) -> None:

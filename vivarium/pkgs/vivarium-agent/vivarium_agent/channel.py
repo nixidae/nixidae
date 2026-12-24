@@ -8,6 +8,7 @@ a Python set of its own, as pynixd does, has no dinit-client.
 
 from __future__ import annotations
 
+from enum import StrEnum
 from typing import Protocol, TypedDict
 
 AGENT_READY = "vivarium-agent: ready"
@@ -15,6 +16,14 @@ AGENT_READY = "vivarium-agent: ready"
 host waits for this line to know a guest has finished booting, and
 connects the moment it sees it.  Nothing may be printed before the line
 is set up, or the first request races the setup and is lost."""
+
+
+class Verb(StrEnum):
+    """A systemd manager method that queues a job on one unit."""
+
+    START = "StartUnit"
+    STOP = "StopUnit"
+    RESTART = "RestartUnit"
 
 
 class UnitInfo(TypedDict):
@@ -56,6 +65,8 @@ class AgentRpc(Protocol):
     async def unit_state(self, unit: str) -> str: ...
     async def wait_unit(self, unit: str, timeout: float) -> str: ...
     async def unit_info(self, unit: str) -> dict[str, str]: ...
+    async def queue_unit(self, verb: Verb, unit: str) -> str: ...
+    async def main_pid(self, unit: str) -> int: ...
     async def list_units(self, pattern: str) -> list[UnitInfo]: ...
     async def listening(self) -> list[int]: ...
     async def processes(self) -> list[ProcessInfo]: ...

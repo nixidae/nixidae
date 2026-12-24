@@ -31,7 +31,7 @@ from dinit_client.protocol import ServiceState, ServiceStatus, ShutdownType, Sto
 
 from . import cloud, files, systemd
 from .arpyc import AsyncConnection, Service, connect, listen
-from .channel import AGENT_READY, ProcessInfo, SystemState, UnitInfo
+from .channel import AGENT_READY, ProcessInfo, SystemState, UnitInfo, Verb
 
 
 class Init(StrEnum):
@@ -228,6 +228,16 @@ class Agent(Service):
         """Wait up to *timeout* until *unit* is active or failed; its ActiveState then."""
         _systemd("wait_unit")
         return await systemd.wait_unit(unit, timeout)
+
+    async def exposed_queue_unit(self, verb: str, unit: str) -> str:
+        """Queue a start, stop or restart (:class:`~vivarium_agent.channel.Verb`) of *unit*; the job's path."""
+        _systemd("queue_unit")
+        return await systemd.queue(Verb(verb), unit)
+
+    async def exposed_main_pid(self, unit: str) -> int:
+        """``MainPID`` of the service *unit*; 0 while it has no main process."""
+        _systemd("main_pid")
+        return await systemd.main_pid(unit)
 
     async def exposed_unit_info(self, unit: str) -> dict[str, str]:
         """Every property ``systemctl show`` reports for *unit*.

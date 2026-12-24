@@ -14,6 +14,7 @@ from anyio.abc import SocketStream
 from jeepney.low_level import HeaderFields, Message, Parser
 from jeepney.wrappers import DBusAddress, new_error, new_method_return, new_signal
 from vivarium_agent import systemd
+from vivarium_agent.channel import Verb
 
 UNIT_PATH = "/org/freedesktop/systemd1/unit/web_2eservice"
 
@@ -38,12 +39,17 @@ def test_a_name_is_the_unit_systemctl_takes_it_for(given: str, unit: str) -> Non
     assert systemd.unit_name(given) == unit
 
 
+MAIN_PID = 428
+JOB_PATH = "/org/freedesktop/systemd1/job/7"
+
+
 class FakeManager:
-    """Answers `LoadUnit`, `Get` and `ListUnitsByPatterns`; `say` changes the state with a signal."""
+    """Answers `LoadUnit`, `Get`, `ListUnitsByPatterns` and the job methods; `say` changes the state with a signal."""
 
     def __init__(self, state: str) -> None:
         self.state = state
         self.asked: list[str] = []
+        self.jobs: list[tuple[str, str, str]] = []
         self.connections = 0
         self._streams: list[SocketStream] = []
         self._serial = 1000
@@ -66,12 +72,17 @@ class FakeManager:
         self.asked.append(member)
         rows = [("web.service", "The web", "loaded", "failed", "failed", "", UNIT_PATH, 0, "", "/")]
         answer: Message
-        if member == "LoadUnit" and " " in call.body[0]:
+        if member in {"LoadUnit", "StartUnit", "StopUnit", "RestartUnit"} and " " in call.body[0]:
             answer = new_error(call, "org.freedesktop.systemd1.BadName", "s", ("no such name",))
         elif member == "LoadUnit":
             answer = new_method_return(call, "o", (UNIT_PATH,))
+        elif member == "Get" and call.body == ("org.freedesktop.systemd1.Service", "MainPID"):
+            answer = new_method_return(call, "v", (("u", MAIN_PID),))
         elif member == "Get":
             answer = new_method_return(call, "v", (("s", self.state),))
+        elif member in {"StartUnit", "StopUnit", "RestartUnit"}:
+            self.jobs.append((member, *call.body))
+            answer = new_method_return(call, "o", (JOB_PATH,))
         else:
             answer = new_method_return(call, "a(ssssssouso)", (rows,))
         return answer
@@ -177,6 +188,31 @@ def test_a_name_systemd_refuses_is_unknown() -> None:
     async def body(_: FakeManager, socket: Path) -> None:
         assert await systemd.unit_state("bad name", socket) == "unknown"
         assert await systemd.wait_unit("bad name", 5, socket) == "unknown"
+
+    run("active", body)
+
+
+def test_a_job_is_queued_with_the_unit_systemctl_names_and_replace() -> None:
+    async def body(fake: FakeManager, socket: Path) -> None:
+        for verb in Verb:
+            assert await systemd.queue(verb, "web", socket) == JOB_PATH
+        assert fake.jobs == [(verb.value, "web.service", "replace") for verb in Verb]
+
+    run("active", body)
+
+
+def test_main_pid_reads_the_service_property() -> None:
+    async def body(fake: FakeManager, socket: Path) -> None:
+        assert await systemd.main_pid("web", socket) == MAIN_PID
+        assert fake.asked == ["LoadUnit", "Get"]
+
+    run("active", body)
+
+
+def test_a_job_on_a_name_systemd_refuses_raises() -> None:
+    async def body(_: FakeManager, socket: Path) -> None:
+        with pytest.raises(systemd.ManagerError, match="no such name"):
+            await systemd.queue(Verb.RESTART, "bad name", socket)
 
     run("active", body)
 

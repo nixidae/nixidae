@@ -33,7 +33,7 @@ from typing import Literal, cast
 import anyio
 from anyio.abc import TaskGroup, UNIXSocketStream
 from vivarium_agent.arpyc import AsyncConnection, ProtocolError, Service, connect
-from vivarium_agent.channel import AGENT_READY, AgentRpc, ProcessInfo, SystemState, UnitInfo
+from vivarium_agent.channel import AGENT_READY, AgentRpc, ProcessInfo, SystemState, UnitInfo, Verb
 
 from . import backends, display, forward, ocr, report, storeview
 from .backends.host import EGRESS_ANSWER, egress_exchange, memory_bytes
@@ -1233,6 +1233,29 @@ class Machine:
     async def unit_info(self, unit: str) -> dict[str, str]:
         """Every property ``systemctl show`` reports for *unit*."""
         return await self._ask(f"unit_info {unit}", self._agent.unit_info(unit), _SYSTEMD_TIMEOUT)
+
+    async def start_unit(self, unit: str) -> None:
+        """Queue a start of *unit*, over D-Bus.
+
+        Returns once systemd queued the job, as ``systemctl --no-block``: a unit whose start never ends, such as
+        a ``Type=notify`` service that waits for a lease, does not hold the caller. Then :meth:`wait_for_unit`.
+        """
+        await self._queue_unit(Verb.START, unit)
+
+    async def stop_unit(self, unit: str) -> None:
+        """Queue a stop of *unit*; returns as :meth:`start_unit` does."""
+        await self._queue_unit(Verb.STOP, unit)
+
+    async def restart_unit(self, unit: str) -> None:
+        """Queue a restart of *unit*; returns as :meth:`start_unit` does. :meth:`main_pid` tells the new process."""
+        await self._queue_unit(Verb.RESTART, unit)
+
+    async def _queue_unit(self, verb: Verb, unit: str) -> None:
+        await self._ask(f"{verb} {unit}", self._agent.queue_unit(verb, unit), _SYSTEMD_TIMEOUT)
+
+    async def main_pid(self, unit: str) -> int:
+        """``MainPID`` of the service *unit*: 0 while it has no main process."""
+        return await self._ask(f"main_pid {unit}", self._agent.main_pid(unit), _SYSTEMD_TIMEOUT)
 
     async def list_units(self, pattern: str = "*") -> list[UnitInfo]:
         """Units matching *pattern*, as dicts of the systemctl columns."""
