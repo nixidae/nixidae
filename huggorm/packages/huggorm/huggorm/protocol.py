@@ -83,6 +83,30 @@ _ZSTD: Final = 1 << 31
 # (nixidae/nixidae#1710), and a small frame gains nothing.
 COMPRESS_FROM: Final = 64 << 10
 
+# The most calls a connection answers at once (nixidae/security#26). Each
+# call in flight is one answer task, held until its answer is sent; a
+# peer that pipelines calls and never reads the answers would otherwise
+# grow the answering end without bound. This caps the COUNT, not the
+# bytes: one call may carry up to MAX_FRAME, so the bound is a per-
+# connection ceiling, not a small one.
+#
+# Past the cap the next call is a protocol error that STOPS the reader,
+# so no further answer task starts and the memory stops growing. It does
+# not force the connection shut: the answers already queued sit in
+# `Channel.send`, whose send lock is shielded, so cancelling their tasks
+# does not free them. The connection ends once the peer reads them, or
+# when it hangs up, or when the sweeper reaps a silent token. Making a
+# flood hang up at once is the separate shutdown-hang work.
+#
+# The value is far above the widest fan-out any caller in the monorepo
+# sends (about a hundred concurrent calls).
+IN_FLIGHT_LIMIT: Final = 4096
+# The most calls the asking end keeps unanswered at once. Below the
+# limit, so a caller queues its own excess rather than lose the
+# connection. The gap is headroom for a cancelled ask: the asker frees
+# its slot at once, the answerer's entry lives until the task unwinds.
+ASK_WINDOW: Final = 1024
+
 
 def _log_calls() -> tuple[Wire, Call]:
     reader = FREE["subscribe_process_logs"].returns
@@ -279,23 +303,47 @@ class Peer:
     The ids of each direction are the asker's own. Whoever reads the
     channel hands this object the answers and the CANCELs."""
 
-    def __init__(self, channel: Channel, faults: Faults) -> None:
+    def __init__(
+        self,
+        channel: Channel,
+        faults: Faults,
+        *,
+        in_flight_limit: int = IN_FLIGHT_LIMIT,
+        ask_window: int | None = None,
+    ) -> None:
+        """*ask_window* bounds how many counted asks wait for an answer
+        at once; None leaves the asking side unbounded. Only an end that
+        never answers a call takes a window: an end that answers can be
+        asked from inside an answer, and a window on it would deadlock
+        when every slot holds an answer waiting on such a nested ask."""
         self.channel = channel
         self.faults = faults
         self._ids = itertools.count(1)
         self._waiting: dict[int, _Waiting] = {}
         self._answering: dict[int, anyio.CancelScope] = {}
+        self._in_flight_limit = in_flight_limit
+        self._window = anyio.Semaphore(ask_window) if ask_window is not None else None
         self.closed = anyio.Event()
 
-    async def ask(self, op: Op, *body: Any) -> Any:
+    async def ask(self, op: Op, *body: Any, counted: bool = True) -> Any:
         """Send one request and answer the value of its RESULT, or
         raise the fault of its FAULT.
 
         An asker that stops waiting for any reason sends CANCEL, so
         the other end stops work nobody will read. The answer may still
-        arrive, and :meth:`deliver` drops it."""
+        arrive, and :meth:`deliver` drops it.
+
+        A counted ask waits for a window slot before it sends, so a
+        caller queues its own excess rather than overrun the other end's
+        in-flight limit. *counted* is False for an ask that must go
+        through a full window: the keepalive PING, and a long poll such
+        as the server holds for the next log batch, which would
+        otherwise hold a slot while it waits."""
         if self.closed.is_set():
             raise ConnectionLost("the connection is closed")
+        if counted and self._window is not None:
+            async with self._window:
+                return await self.ask(op, *body, counted=False)
         n = next(self._ids)
         waiting = self._waiting[n] = _Waiting()
         try:
@@ -339,9 +387,19 @@ class Peer:
         read at once finds it. Nothing has to checkpoint in between.
 
         A second request with an *n* still being answered is refused: it would take the first one's scope, and a
-        CANCEL for *n* would then reach only one of the two (nixidae/nixidae#1452)."""
+        CANCEL for *n* would then reach only one of the two (nixidae/nixidae#1452).
+
+        Past :data:`IN_FLIGHT_LIMIT` answers at once, the request is a
+        protocol error, which stops the reader: a peer that pipelines
+        calls and never reads the answers would otherwise grow this end
+        without bound (nixidae/security#26). The reader stopping bounds
+        the memory; it does not force the connection shut (see the
+        limit's note). A cancelled answer counts until its task unwinds,
+        or a CALL+CANCEL flood would slip past while those tasks drain."""
         if n in self._answering:
             raise ProtocolError(f"request {n} arrived while request {n} is still being answered")
+        if len(self._answering) >= self._in_flight_limit:
+            raise ProtocolError(f"more than {self._in_flight_limit} calls in flight on one connection")
         scope = self._answering[n] = anyio.CancelScope()
         tasks.start_soon(self._answer, n, scope, answer)
 

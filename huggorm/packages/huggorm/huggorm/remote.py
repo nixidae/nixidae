@@ -43,6 +43,7 @@ from .codec import Codec, encode_data
 from .lifecycle import ShareMode
 from .logbus import LOG_CAPACITY, LOG_LEVEL
 from .protocol import (
+    ASK_WINDOW,
     LOG_DRAIN,
     LOG_READER,
     Channel,
@@ -275,11 +276,15 @@ class NixClient:
             raise ConnectionLost(f"no connection to {self.address}")
         return link
 
-    async def _ask(self, op: Op, *body: Any) -> Any:
-        """Send one CALL or CONTROL and wait for its answer."""
+    async def _ask(self, op: Op, *body: Any, counted: bool = True) -> Any:
+        """Send one CALL or CONTROL and wait for its answer.
+
+        *counted* is False for a request that must go through a full
+        window: the keepalive PING, and the long-polling LOGS_NEXT the
+        server holds until the next log batch."""
         link = self._live()
         try:
-            return await link.peer.ask(op, *body)
+            return await link.peer.ask(op, *body, counted=counted)
         except Refused as e:
             if e.reason is not Refusal.SWEPT:
                 raise
@@ -416,7 +421,12 @@ class NixClient:
             with anyio.CancelScope(shield=True):
                 await channel.aclose()
             raise
-        self._link = _Link(Peer(channel, self.faults), token)
+        # A window only on a client that never answers a callback. With
+        # callbacks on, `_read` serves the server's calls, so an answer
+        # could ask again and a window would deadlock; such a client
+        # relies on the server's in-flight limit alone (protocol.py).
+        window = None if self.experimental_callbacks else ASK_WINDOW
+        self._link = _Link(Peer(channel, self.faults, ask_window=window), token)
         interval = max(0.5, min(ttl / 4, 15)) if ttl > 0 else 10.0
         await self._tasks.start(self._run, self._link, interval)
         return token
@@ -428,7 +438,7 @@ class NixClient:
             await anyio.sleep(interval)
             try:
                 with anyio.fail_after(5):
-                    ok = await self._ask(Op.CONTROL, Control.PING, [])
+                    ok = await self._ask(Op.CONTROL, Control.PING, [], counted=False)
                 if not ok:
                     # Swept. Say so once, loudly, and stop - the next
                     # call raises ConnectionExpired rather than
@@ -479,7 +489,7 @@ class NixClient:
         """
         try:
             with anyio.fail_after(5):
-                return bool(await self._ask(Op.CONTROL, Control.PING, []))
+                return bool(await self._ask(Op.CONTROL, Control.PING, [], counted=False))
         except (ConnectionExpired, TimeoutError, OSError):
             return False
 
@@ -685,7 +695,7 @@ class NixClient:
         try:
             yield [], 0
             while True:
-                raw, dropped = await self._ask(Op.CONTROL, Control.LOGS_NEXT, [handle_of(reader)])
+                raw, dropped = await self._ask(Op.CONTROL, Control.LOGS_NEXT, [handle_of(reader)], counted=False)
                 yield (self.codec.decode(LOG_DRAIN.returns, raw, _no_handle), dropped)
         finally:
             with anyio.CancelScope(shield=True), contextlib.suppress(ConnectionExpired, ConnectionLost):
