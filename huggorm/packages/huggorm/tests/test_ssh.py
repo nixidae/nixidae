@@ -27,7 +27,6 @@ from test_source_accessor import SOURCE, Memory
 from huggorm import ServerOptions, remote, transport, worker
 from huggorm.server import serve, serve_stream
 from huggorm.server_options import SshListen
-from huggorm.ssh_server import _ServerSession
 from huggorm.session import AsyncRemoteSession, AsyncSession
 from huggorm.ship import NotShippable, server_closure, store_path_of
 from huggorm.spawn import STOP_GRACE
@@ -45,7 +44,7 @@ from huggorm.ssh import (
     socket_dialer,
     spawned,
 )
-from huggorm.ssh_server import _Admits
+from huggorm.ssh_server import _Admits, _ServerSession
 from huggorm.supply import Supplies, key_principal, own_principal
 from huggorm_generated import AsyncEvalState, AsyncStore
 

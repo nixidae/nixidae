@@ -70,6 +70,7 @@ class _ServerSession(SshStream):
             with contextlib.suppress(asyncssh.Error, OSError):
                 chan.get_connection().abort()
 
+
 Serve = Callable[..., Awaitable[None]]
 
 

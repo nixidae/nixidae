@@ -196,7 +196,7 @@ async def test_a_connection_caps_calls_in_flight_whole() -> None:
             while True:
                 try:
                     frame = await client.receive()
-                except (anyio.EndOfStream, anyio.BrokenResourceError):
+                except anyio.EndOfStream, anyio.BrokenResourceError:
                     saw_close = True
                     break
                 if frame[0] is Op.RESULT:
