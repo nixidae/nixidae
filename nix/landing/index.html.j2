@@ -153,17 +153,26 @@ vivarium.mkTest {
       </div>
 
       <div class="panel" id="p-k8s">
-        <p class="what">Kubernetes objects as Nix modules. <code>ekn validate</code> applies them to a temporary API server.
+        <p class="what">Kubernetes objects as Nix modules. <code>ekn schema-check</code> finds a wrong field with no cluster, and <code>ekn validate</code> applies the objects to a temporary API server.
         <a href="easykubenix/getting-started.html">easykubenix, getting started →</a></p>
-        <figure class="code"><figcaption>deployment.nix</figcaption><pre>{
-  kubernetes.objects.default.ConfigMap.my-config = {
-    stringData.<span class="s">"config.json"</span> = builtins.toJSON { key = <span class="s">"value"</span>; };
+        <figure class="code"><figcaption>my-app.nix, a module of deployment.nix</figcaption><pre>{
+  ekn.environment = <span class="s">"dev"</span>;
+  kubernetes.objects.default.ConfigMap.my-app = {
+    data.<span class="s">"config.json"</span> = builtins.toJSON { key = <span class="s">"value"</span>; };
   };
-  kubernetes.objects.default.Deployment.my-app = {
-    spec.replicas = 3;
+  kubernetes.objects.default.Deployment.my-app.spec = {
+    replicas = 3;
+    selector.matchLabels.app = <span class="s">"my-app"</span>;
+    template = {
+      metadata.labels.app = <span class="s">"my-app"</span>;
+      spec.containers = [
+        { name = <span class="s">"my-app"</span>; image = <span class="s">"nginx:1.29"</span>; }
+      ];
+    };
   };
 }</pre></figure>
-        <figure class="code out"><figcaption>terminal</figcaption><pre><span class="p">$</span> ekn --file deployment.nix validate</pre></figure>
+        <figure class="code out"><figcaption>terminal</figcaption><pre><span class="p">$</span> ekn --file deployment.nix schema-check --offline
+<span class="p">$</span> ekn --file deployment.nix validate</pre></figure>
       </div>
     </div>
   </section>
@@ -185,7 +194,7 @@ vivarium.mkTest {
       <article class="feature">
         <p class="stat">2.34 → git</p>
         <h3>The Nix you already have</h3>
-        <p>huggorm builds against Nix 2.34, 2.35 and 2.36, Nix from git, and
+        <p>huggorm builds against Nix 2.34 and 2.35, Nix from git, and
         Determinate Nix. A declaration branches on the version where the C++
         API changed.</p>
       </article>

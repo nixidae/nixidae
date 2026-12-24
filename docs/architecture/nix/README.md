@@ -34,8 +34,8 @@ input is `flake = false`, so no pin brings a lock of its own, and
 `flake.lock` stays flat. `nix/compat.nix` reads that lock for `default.nix`.
 The flake and a build from the file therefore read one lock.
 
-kr8s, containerd, anyio, argcomplete and flake-compatish are pins, not
-sources. An ignored checkout of one, such as `./kr8s`, replaces its pin.
+kr8s, containerd, anyio, argcomplete, cel-python and flake-compatish are pins,
+not sources. An ignored checkout of one, such as `./kr8s`, replaces its pin.
 `nix/wire.nix` reads what git tracks in that checkout.
 
 ## `sources`: one directory per source and per pin

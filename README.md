@@ -93,11 +93,11 @@ node. The flake and a build from the file read one lock. Move a pin with:
 
     nix flake update nixpkgs
 
-**A fork for upstream is a checkout, not a project.** kr8s and containerd
-carry patches that must each stand as a pull request upstream, so they stay
-in their own repositories. A checkout of one at `./kr8s` or `./containerd`,
-which git ignores, takes the place of its pin. So does one at `./anyio`,
-`./argcomplete` or `./flake-compatish`.
+**A fork for upstream is a checkout, not a project.** kr8s, containerd and
+cel-python carry patches that must each stand as a pull request upstream, so
+they stay in their own repositories. A checkout of one at `./kr8s`,
+`./containerd` or `./cel-python`, which git ignores, takes the place of its
+pin. So does one at `./anyio`, `./argcomplete` or `./flake-compatish`.
 
 ## Calling a flake, without being one
 

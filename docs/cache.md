@@ -1,6 +1,6 @@
 # Use the binary cache
 
-CI pushes what it builds to `https://nixidae.cachix.org`. With that cache, Nix
+CI pushes builds to `https://nixidae.cachix.org`. With that cache, Nix
 downloads the large builds, such as huggorm and the User-Mode Linux kernel of
 vivarium. Without it, your machine compiles them.
 
@@ -41,9 +41,13 @@ import (builtins.fetchTarball "https://github.com/nixidae/vivarium/archive/main.
 With `inherit pkgs;` the project uses your package set. Your system then has one
 nixpkgs, and your machine builds the project itself.
 
+The jobs of huggorm, pynix, easykubenix, modiff and vivarium push what they
+build, mostly for `x86_64-linux`. No other job does, so your machine builds
+pynixd and pydd, for example. nixkube has a cache of its own,
+`https://nixkube.cachix.org`, and its manifests name it.
+
 CI runs once a day. A package that changed since the last run is not in the
-cache yet. The cache also does not have every package: your machine builds the
-ones that no CI job pushes.
+cache yet.
 
 ## See that it works
 

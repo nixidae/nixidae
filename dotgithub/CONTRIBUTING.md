@@ -51,8 +51,12 @@ A pull request runs the gates of the repository's root. Run them from there,
 with a new file added to git first, because Nix reads only what git tracks:
 
 ```bash
-nix build --file . checks.nixfmt checks.statix checks.licenses checks.sharedConfig checks.ciWorkflows
+nix build --file . checks.nixfmt checks.statix checks.licenses checks.sharedConfig checks.ciWorkflows checks.docGraphs \
+  checks.callFlake checks.pythonpath checks.mypyIni
 ```
+
+It also builds the documentation, and fails on a dead link inside it. After a
+change to a page, run `nix build --file . docs.default`.
 
 Some files are written by a command. Edit their source, then run it:
 
