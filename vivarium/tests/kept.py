@@ -20,6 +20,7 @@ async def test(vms: Machines) -> None:
         raise AssertionError(f"the disk counts {on_disk} runs, vms.state {kept}")
     if kept and vms.previous.get("count") != "passed":
         raise AssertionError(f"run {kept + 1} reads the last run's count as {vms.previous.get('count')!r}")
-    await one.succeed(f"echo {kept + 1} > {PROBE}/runs && sync")
+    # No `sync`: the end of the run must write what the guest still holds in memory.
+    await one.succeed(f"echo {kept + 1} > {PROBE}/runs")
     vms.state["runs"] = kept + 1
     one.say(f"run {kept + 1} of this store")

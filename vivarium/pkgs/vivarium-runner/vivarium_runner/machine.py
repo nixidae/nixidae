@@ -783,7 +783,12 @@ class Machine:
         poweroff costs seconds, and a guest that does not finish it in
         ``POWEROFF_GRACE`` costs all of them (measured, 20 s of the 81 s of
         ``checks.k8s``).
+
+        A guest whose store the next run gets is asked all the same. A kill
+        is a power cut to that store: ``checks.k8s-kept`` found a binary of
+        an image loaded just before it damaged (``exec format error``).
         """
+        kill = kill and not self.outlived
         self._stopping = True
         if self._watcher is not None:
             await self._watcher.stop()
@@ -826,6 +831,11 @@ class Machine:
                 if not os.environ.get(KEEP):
                     shutil.rmtree(self._rundir, ignore_errors=True)
                 self._rundir = None
+
+    @property
+    def outlived(self) -> bool:
+        """Whether this guest's ``vivarium.persist`` store lasts longer than the run."""
+        return self.spec.keep is not None and self.kept is not None
 
     def _close_kept(self) -> None:
         """The disk and segment fds and the claimed ports kept for a reboot."""

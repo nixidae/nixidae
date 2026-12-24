@@ -71,7 +71,9 @@ instances. Behind the router, `Run.add` hands the instance to the router
 whose boot began. The agent is asked to power the guest off, and the
 guest gets `POWEROFF_GRACE` seconds to exit. Then
 `GuestProcess.reap` signals its process group: SIGTERM, 30 seconds,
-then SIGKILL. A run with no control socket sends SIGKILL at once.
+then SIGKILL. A run with no control socket sends SIGKILL at once, except
+to a guest whose `vivarium.persist` store the next run gets
+(`Machine.outlived`).
 
 ## The agent
 
