@@ -55,6 +55,10 @@ refuses a builder at another address, and logs `reverse_builder_unpinned_remote`
 
 The builder dials again when the connection ends, with a longer wait each time.
 
+A program that runs pynixd as a library can stop a builder without a lost build.
+`Server.leave` tells each controller that the builder leaves. The controller then sends
+no new build, collects the outputs of the builds that run, and closes the connection.
+
 ## Check it
 
 The controller shows the builder as a store:
