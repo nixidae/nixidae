@@ -9,8 +9,8 @@ jobs:
       cases: ${{ steps.cases.outputs.cases }}
     runs-on: ubuntu-24.04
     steps:
-    - uses: actions/checkout@v4
-    - uses: cachix/install-nix-action@master
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+    - uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -52,8 +52,8 @@ jobs:
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
-    - uses: actions/checkout@v4
-    - uses: cachix/install-nix-action@master
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+    - uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -78,7 +78,7 @@ jobs:
         # As root, the user the daemon dials the remote as: the key is root's alone.
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
-    - uses: cachix/cachix-action@master
+    - uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -117,8 +117,8 @@ jobs:
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
-    - uses: actions/checkout@v4
-    - uses: cachix/install-nix-action@master
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+    - uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -143,7 +143,7 @@ jobs:
         # As root, the user the daemon dials the remote as: the key is root's alone.
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
-    - uses: cachix/cachix-action@master
+    - uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -169,8 +169,8 @@ jobs:
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
-    - uses: actions/checkout@v4
-    - uses: cachix/install-nix-action@master
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+    - uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -195,7 +195,7 @@ jobs:
         # As root, the user the daemon dials the remote as: the key is root's alone.
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
-    - uses: cachix/cachix-action@master
+    - uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl

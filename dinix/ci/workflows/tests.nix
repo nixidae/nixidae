@@ -22,7 +22,7 @@
     timeout-minutes = 350;
     steps = [
       {
-        uses = "actions/checkout@v4";
+        uses = "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"; # v4
         timeout-minutes = 10;
       }
       # The images and closures under test do not fit beside the runner's
@@ -33,7 +33,7 @@
         run = "sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox && docker system prune --all --force && df -h /";
       }
       {
-        uses = "cachix/install-nix-action@master";
+        uses = "cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989"; # master
         timeout-minutes = 15;
         # A runner has four cores and a guest is a process, so running several
         # builds at once only makes each one slower.

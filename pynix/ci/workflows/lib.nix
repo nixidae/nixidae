@@ -323,7 +323,7 @@ let
           (withCond "\${{ !cancelled() }}" (
             withTimeout caps.codecov {
               name = "Upload coverage reports to Codecov";
-              uses = "codecov/codecov-action@main";
+              uses = "codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32"; # main
               "with" = {
                 token = "\${{ secrets.CODECOV_TOKEN }}";
                 files = "\${{ github.workspace }}/coverage.xml";
@@ -334,7 +334,7 @@ let
           (withCond "\${{ !cancelled() }}" (
             withTimeout caps.codecov {
               name = "Upload test results to Codecov";
-              uses = "codecov/codecov-action@main";
+              uses = "codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32"; # main
               "with" = {
                 token = "\${{ secrets.CODECOV_TOKEN }}";
                 files = "\${{ github.workspace }}/junit.xml";

@@ -17,11 +17,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: cachix/install-nix-action@master
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989 # master
         with:
           extra_nix_config: |
             access-tokens = github.com=${{ github.token }}
         timeout-minutes: 15
       - name: Root checks
-        run: nix build --file . checks.ciWorkflows checks.callFlake checks.docGraphs checks.licenses checks.pythonpath checks.mypyIni checks.sharedConfig checks.nixfmt checks.statix --no-link --print-build-logs
+        run: nix build --file . checks.ciWorkflows checks.ciPins checks.callFlake checks.docGraphs checks.licenses checks.pythonpath checks.mypyIni checks.sharedConfig checks.nixfmt checks.statix --no-link --print-build-logs

@@ -10,9 +10,9 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -75,11 +75,11 @@ jobs:
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
       with:
         ref: ${{ github.ref_name }}
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -105,7 +105,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -129,11 +129,11 @@ jobs:
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
       with:
         ref: ${{ github.ref_name }}
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -159,7 +159,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -177,7 +177,7 @@ jobs:
     - if: ${{ !cancelled() }}
       name: Upload ASAN output (${{ matrix.version }})
       timeout-minutes: 15
-      uses: actions/upload-artifact@main
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
       with:
         name: asan-report-${{ matrix.version }}
         path: ${{ github.workspace }}/asan-output-${{ matrix.version }}.log
@@ -200,11 +200,11 @@ jobs:
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
       with:
         ref: ${{ github.ref_name }}
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -230,7 +230,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -264,11 +264,11 @@ jobs:
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
       with:
         ref: ${{ github.ref_name }}
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -294,7 +294,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -315,21 +315,21 @@ jobs:
     - if: ${{ !cancelled() }}
       name: Upload test output
       timeout-minutes: 15
-      uses: actions/upload-artifact@main
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
       with:
         name: test-output-${{ matrix.version }}
         path: ${{ github.workspace }}/test-gdb-output.log
     - if: ${{ !cancelled() }}
       name: Upload hang reports
       timeout-minutes: 15
-      uses: actions/upload-artifact@main
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
       with:
         name: hang-report-${{ matrix.version }}
         path: ${{ github.workspace }}/hang-report.log
     - if: ${{ !cancelled() }}
       name: Upload coverage reports to Codecov
       timeout-minutes: 10
-      uses: codecov/codecov-action@main
+      uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32
       with:
         files: ${{ github.workspace }}/coverage.xml
         flags: ${{ matrix.version }}
@@ -337,7 +337,7 @@ jobs:
     - if: ${{ !cancelled() }}
       name: Upload test results to Codecov
       timeout-minutes: 10
-      uses: codecov/codecov-action@main
+      uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32
       with:
         files: ${{ github.workspace }}/junit.xml
         flags: ${{ matrix.version }}
@@ -365,11 +365,11 @@ jobs:
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
       with:
         ref: ${{ github.ref_name }}
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -395,7 +395,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -413,7 +413,7 @@ jobs:
     - if: ${{ !cancelled() }}
       name: Upload TSAN output (${{ matrix.version }})
       timeout-minutes: 15
-      uses: actions/upload-artifact@main
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
       with:
         name: tsan-race-report-${{ matrix.version }}
         path: ${{ github.workspace }}/tsan-output-${{ matrix.version }}.log
@@ -436,11 +436,11 @@ jobs:
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
       with:
         ref: ${{ github.ref_name }}
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -466,7 +466,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -484,7 +484,7 @@ jobs:
     - if: ${{ !cancelled() }}
       name: Upload UBSAN output (${{ matrix.version }})
       timeout-minutes: 15
-      uses: actions/upload-artifact@main
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
       with:
         name: ubsan-report-${{ matrix.version }}
         path: ${{ github.workspace }}/ubsan-output-${{ matrix.version }}.log

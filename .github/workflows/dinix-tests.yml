@@ -8,12 +8,12 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@v4
+      uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
     - name: Make room on the runner
       run: sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox && docker system prune --all --force && df -h /
       timeout-minutes: 10
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}

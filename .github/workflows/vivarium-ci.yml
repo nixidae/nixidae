@@ -11,14 +11,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -49,7 +49,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -70,14 +70,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -105,7 +105,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -234,14 +234,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -269,7 +269,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -286,14 +286,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -321,7 +321,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -341,14 +341,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -376,7 +376,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -394,14 +394,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -429,7 +429,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -446,14 +446,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -481,7 +481,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -499,14 +499,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -537,7 +537,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -557,7 +557,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.agent-output.qemu.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-agent-output
@@ -569,14 +569,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -607,7 +607,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -627,7 +627,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.artifacts.qemu.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-artifacts
@@ -639,14 +639,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -677,7 +677,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -694,7 +694,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.artifacts.container.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-artifacts-container
@@ -706,14 +706,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -744,7 +744,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -764,7 +764,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.artifacts.krun.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-artifacts-krun
@@ -776,14 +776,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -814,7 +814,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -834,7 +834,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.artifacts-owner.qemu.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-artifacts-owner
@@ -846,14 +846,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -884,7 +884,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -901,7 +901,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.artifacts-owner.container.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-artifacts-owner-container
@@ -913,14 +913,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -951,7 +951,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -971,7 +971,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.artifacts-owner.krun.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-artifacts-owner-krun
@@ -985,14 +985,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -1020,7 +1020,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -1037,7 +1037,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.artifacts.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-artifacts-uml
@@ -1049,14 +1049,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -1087,7 +1087,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -1107,7 +1107,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.boot-counting.qemu.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-boot-counting
@@ -1119,14 +1119,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -1157,7 +1157,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -1177,7 +1177,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.browser.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-browser
@@ -1191,14 +1191,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -1229,7 +1229,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -1250,14 +1250,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -1288,7 +1288,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -1308,7 +1308,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.containerd.qemu.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-containerd
@@ -1320,14 +1320,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -1358,7 +1358,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -1378,7 +1378,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.containerd.krun.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-containerd-krun
@@ -1392,14 +1392,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -1427,7 +1427,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -1444,7 +1444,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.containerd-zero-layers.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-containerd-zero-layers
@@ -1458,14 +1458,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -1493,7 +1493,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -1510,7 +1510,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.crio.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-crio
@@ -1524,14 +1524,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -1562,7 +1562,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -1582,7 +1582,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.dinix.krun.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-dinix
@@ -1594,14 +1594,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -1632,7 +1632,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -1649,7 +1649,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.dinix.container.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-dinix-container
@@ -1661,14 +1661,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -1699,7 +1699,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -1719,7 +1719,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.forward.qemu.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-forward
@@ -1731,14 +1731,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -1769,7 +1769,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -1786,7 +1786,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.forward.container.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-forward-container
@@ -1798,14 +1798,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -1836,7 +1836,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -1856,7 +1856,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.forward.krun.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-forward-krun
@@ -1870,14 +1870,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -1905,7 +1905,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -1922,7 +1922,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.forward-router.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-forward-router
@@ -1936,14 +1936,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -1971,7 +1971,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -1988,7 +1988,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.forward.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-forward-uml
@@ -2000,14 +2000,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -2038,7 +2038,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -2058,7 +2058,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.forward-vsock.qemu.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-forward-vsock
@@ -2072,14 +2072,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -2107,7 +2107,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -2124,7 +2124,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.frr-clos.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-frr-clos
@@ -2136,14 +2136,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -2174,7 +2174,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -2194,7 +2194,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.fuse.qemu.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-fuse
@@ -2206,14 +2206,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -2244,7 +2244,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -2264,7 +2264,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.fuse.krun.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-fuse-krun
@@ -2278,14 +2278,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -2313,7 +2313,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -2330,7 +2330,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.fuse.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-fuse-uml
@@ -2344,14 +2344,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -2379,7 +2379,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -2397,14 +2397,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -2435,7 +2435,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -2455,7 +2455,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.iperf.qemu.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-iperf
@@ -2469,14 +2469,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -2504,7 +2504,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -2521,7 +2521,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.ipsec.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-ipsec
@@ -2535,14 +2535,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -2573,7 +2573,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -2593,7 +2593,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.k8s.qemu.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-k8s
@@ -2607,14 +2607,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -2645,7 +2645,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -2665,7 +2665,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.k8s-add.qemu.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-k8s-add
@@ -2679,14 +2679,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -2717,7 +2717,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -2737,7 +2737,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.k8s-add-routed.qemu.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-k8s-add-routed
@@ -2751,14 +2751,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -2789,7 +2789,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -2809,7 +2809,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.k8s-devenv.qemu.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-k8s-devenv
@@ -2824,14 +2824,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -2859,7 +2859,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -2876,7 +2876,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.k8s-devenv-kept.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-k8s-devenv-kept
@@ -2890,14 +2890,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -2928,7 +2928,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -2948,7 +2948,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.k8s-ha.qemu.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-k8s-ha
@@ -2962,14 +2962,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -3000,7 +3000,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -3020,7 +3020,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.k8s-host.qemu.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-k8s-host
@@ -3035,14 +3035,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -3070,7 +3070,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -3087,7 +3087,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.k8s-kept.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-k8s-kept
@@ -3101,14 +3101,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -3139,7 +3139,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -3159,7 +3159,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.k8s.krun.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-k8s-krun
@@ -3173,14 +3173,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -3211,7 +3211,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -3231,7 +3231,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.k8s-lb.qemu.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-k8s-lb
@@ -3243,14 +3243,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -3281,7 +3281,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -3305,14 +3305,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -3340,7 +3340,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -3357,7 +3357,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.k8s-smp.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-k8s-smp
@@ -3369,14 +3369,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -3407,7 +3407,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -3427,7 +3427,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.kept.container.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-kept-container
@@ -3441,14 +3441,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -3479,7 +3479,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -3499,7 +3499,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.kept.krun.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-kept-krun
@@ -3511,14 +3511,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -3549,7 +3549,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -3569,7 +3569,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.kept.qemu.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-kept-qemu
@@ -3581,14 +3581,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -3619,7 +3619,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -3639,7 +3639,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.lab.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-lab
@@ -3653,14 +3653,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -3688,7 +3688,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -3705,7 +3705,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.lan.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-lan
@@ -3719,14 +3719,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -3754,7 +3754,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -3771,7 +3771,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.lan-vsock.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-lan-vsock
@@ -3783,14 +3783,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -3821,7 +3821,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -3838,7 +3838,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.lan-vsock.container.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-lan-vsock-container
@@ -3850,14 +3850,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -3888,7 +3888,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -3908,7 +3908,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.lan-vsock.krun.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-lan-vsock-krun
@@ -3920,14 +3920,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -3958,7 +3958,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -3978,7 +3978,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.link.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-link
@@ -3992,14 +3992,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -4027,7 +4027,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -4044,7 +4044,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.memory.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-memory
@@ -4056,14 +4056,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -4094,7 +4094,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -4114,7 +4114,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.nix-db.qemu.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-nix-db
@@ -4126,14 +4126,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -4164,7 +4164,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -4184,7 +4184,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.oob.qemu.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-oob
@@ -4196,14 +4196,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -4234,7 +4234,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -4254,7 +4254,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.oob-gateway.qemu.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-oob-gateway
@@ -4266,14 +4266,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -4304,7 +4304,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -4324,7 +4324,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.oob-routeros.qemu.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-oob-routeros
@@ -4336,14 +4336,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -4374,7 +4374,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -4394,7 +4394,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.oob-sonic.qemu.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-oob-sonic
@@ -4408,14 +4408,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -4443,7 +4443,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -4460,7 +4460,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.oob-uml.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-oob-uml
@@ -4472,14 +4472,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -4510,7 +4510,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -4530,7 +4530,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.pytest-coverage.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-pytest-coverage
@@ -4542,14 +4542,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -4580,7 +4580,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -4600,7 +4600,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.pytest-host.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-pytest-host
@@ -4612,14 +4612,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -4650,7 +4650,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -4670,7 +4670,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.pytest-pool.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-pytest-pool
@@ -4682,14 +4682,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -4720,7 +4720,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -4740,7 +4740,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.pytest-pool-xdist.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-pytest-pool-xdist
@@ -4752,14 +4752,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -4790,7 +4790,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -4810,7 +4810,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.pytest-worker.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-pytest-worker
@@ -4822,14 +4822,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -4860,7 +4860,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -4880,7 +4880,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.pytest-worker-dinix.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-pytest-worker-dinix
@@ -4894,14 +4894,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -4932,7 +4932,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -4952,7 +4952,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.pytest-worker-dinix-krun.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-pytest-worker-dinix-krun
@@ -4964,14 +4964,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -5002,7 +5002,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -5022,7 +5022,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.reboot.qemu.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-reboot
@@ -5034,14 +5034,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -5072,7 +5072,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -5092,7 +5092,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.reboot.krun.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-reboot-krun
@@ -5104,14 +5104,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -5142,7 +5142,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -5162,7 +5162,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.reclaim.krun.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-reclaim-krun
@@ -5176,14 +5176,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -5211,7 +5211,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -5228,7 +5228,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.router.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-router
@@ -5240,14 +5240,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -5278,7 +5278,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -5298,7 +5298,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.router.krun.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-router-krun
@@ -5312,14 +5312,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -5347,7 +5347,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -5364,7 +5364,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.router-network.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-router-network
@@ -5376,14 +5376,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -5414,7 +5414,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -5434,7 +5434,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.router.qemu.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-router-qemu
@@ -5446,14 +5446,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -5484,7 +5484,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -5504,7 +5504,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.routeros.qemu.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-routeros
@@ -5516,14 +5516,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -5554,7 +5554,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -5574,7 +5574,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.routeros-bgp.qemu.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-routeros-bgp
@@ -5586,14 +5586,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -5624,7 +5624,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -5644,7 +5644,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.routeros-lab.qemu.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-routeros-lab
@@ -5656,14 +5656,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -5694,7 +5694,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -5714,7 +5714,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.routeros-router.qemu.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-routeros-router
@@ -5726,14 +5726,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -5764,7 +5764,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -5784,7 +5784,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.screen.qemu.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-screen
@@ -5798,14 +5798,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -5833,7 +5833,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -5850,7 +5850,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.segment-cut.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-segment-cut
@@ -5864,14 +5864,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -5899,7 +5899,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -5916,7 +5916,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.segment-mtu.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-segment-mtu
@@ -5928,14 +5928,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -5966,7 +5966,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -5986,7 +5986,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.sonic.qemu.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-sonic
@@ -5998,14 +5998,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -6036,7 +6036,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -6056,7 +6056,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.sonic-router.qemu.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-sonic-router
@@ -6070,14 +6070,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -6105,7 +6105,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -6122,7 +6122,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.suse-ansible.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-suse-ansible
@@ -6136,14 +6136,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -6171,7 +6171,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -6188,7 +6188,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.suse-nix.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-suse-nix
@@ -6200,14 +6200,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -6238,7 +6238,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -6258,7 +6258,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.tpm-unlock.qemu.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-tpm-unlock
@@ -6270,14 +6270,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -6308,7 +6308,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -6328,7 +6328,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.uplink-iperf.krun.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-uplink-iperf
@@ -6340,14 +6340,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -6378,7 +6378,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -6398,7 +6398,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.uplink-iperf-router.krun.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-uplink-iperf-router
@@ -6412,14 +6412,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -6447,7 +6447,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -6467,14 +6467,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -6502,7 +6502,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -6519,7 +6519,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.vyos-bgp.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-vyos-bgp
@@ -6533,14 +6533,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -6568,7 +6568,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -6585,7 +6585,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.vyos-oob.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-vyos-oob
@@ -6599,14 +6599,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -6634,7 +6634,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -6651,7 +6651,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.vyos-oob-vrf.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-vyos-oob-vrf
@@ -6665,14 +6665,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -6700,7 +6700,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -6717,7 +6717,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.vyos-router.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-vyos-router
@@ -6731,14 +6731,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -6766,7 +6766,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -6783,7 +6783,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.vyos-uml.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-vyos-uml
@@ -6795,14 +6795,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -6833,7 +6833,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -6853,7 +6853,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.web-devenv.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-web-devenv
@@ -6865,14 +6865,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -6903,7 +6903,7 @@ jobs:
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -6923,7 +6923,7 @@ jobs:
       run: cp -r --dereference "$(nix eval --raw --file . checks.web-devenv-own.attempt.outPath)" attempt && chmod -R u+w attempt
     - if: failure()
       name: Keep the evidence of a red run
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         if-no-files-found: warn
         name: attempt-web-devenv-own

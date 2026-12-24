@@ -27,9 +27,9 @@ jobs:
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -60,11 +60,11 @@ jobs:
       run: nix run --file . internal.ciSteps.check-dispatch-ref
       timeout-minutes: 10
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
       with:
         ref: ${{ inputs.ref }}
     - timeout-minutes: 15
-      uses: cachix/cachix-action@master
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
       with:
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
         extraPullNames: lillecarl
@@ -82,7 +82,7 @@ jobs:
     - if: ${{ failure() }}
       name: Keep the evidence of a failed cell
       timeout-minutes: 15
-      uses: actions/upload-artifact@main
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
       with:
         name: experiment-${{ inputs.experiment }}-${{ strategy.job-index }}
         path: |

@@ -10,9 +10,9 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -69,14 +69,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
@@ -133,14 +133,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - timeout-minutes: 10
-      uses: actions/checkout@main
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
     - if: runner.os == 'Linux'
       name: Make room on the runner
       run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
       timeout-minutes: 10
       working-directory: /
     - timeout-minutes: 15
-      uses: cachix/install-nix-action@master
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
       with:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}

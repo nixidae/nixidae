@@ -267,6 +267,9 @@ rec {
     # That every committed `<source>-*.yml` is what its source renders.
     ciWorkflows = ci.check;
 
+    # That every CI action reference is pinned to a commit SHA.
+    ciPins = pkgs.callPackage ./nix/ci-pins.nix { inherit sources; };
+
     # That every source's copy of nix/shared/ is the same bytes.
     sharedConfig = sharedConfig.check;
 

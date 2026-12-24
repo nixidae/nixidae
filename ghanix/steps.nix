@@ -150,7 +150,7 @@ rec {
         timeoutMinutes ? 10,
       }:
       {
-        uses = "actions/checkout@main";
+        uses = "actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a"; # main
         timeout-minutes = timeoutMinutes;
       }
       // lib.optionalAttrs (ref != null || fetchDepth != null) {
@@ -217,7 +217,7 @@ rec {
         devNet ? false,
       }:
       {
-        uses = "cachix/install-nix-action@master";
+        uses = "cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989"; # master
         timeout-minutes = timeoutMinutes;
         "with" = {
           extra_nix_config = installedConf {
@@ -348,7 +348,7 @@ rec {
     */
     ghaCacheCredentials = {
       name = "Hand the GitHub Actions cache token to pynixd";
-      uses = "actions/github-script@main";
+      uses = "actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3"; # main
       "with".script = lib.concatStringsSep "\n" [
         "const names = ['ACTIONS_RESULTS_URL', 'ACTIONS_RUNTIME_TOKEN', 'ACTIONS_CACHE_SERVICE_V2', 'ACTIONS_CACHE_MODE'];"
         "const env = Object.fromEntries(names.map((name) => [name, process.env[name] ?? '']));"
@@ -411,7 +411,7 @@ rec {
         skipPush ? null,
       }:
       {
-        uses = "cachix/cachix-action@master";
+        uses = "cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a"; # master
         timeout-minutes = timeoutMinutes;
         "with" = {
           inherit name useDaemon;
@@ -722,7 +722,7 @@ rec {
       withCond cond (
         lib.optionalAttrs (name != null) { inherit name; }
         // {
-          uses = "actions/upload-artifact@main";
+          uses = "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9"; # main
           timeout-minutes = timeoutMinutes;
           "with" = {
             name = artifactName;
@@ -788,7 +788,7 @@ rec {
         timeoutMinutes ? 10,
       }:
       {
-        uses = "actions/upload-pages-artifact@main";
+        uses = "actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf"; # main
         timeout-minutes = timeoutMinutes;
         "with".path = "public";
       };
@@ -816,7 +816,7 @@ rec {
       {
         inherit id;
         name = "Deploy to GitHub Pages";
-        uses = "actions/deploy-pages@main";
+        uses = "actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346"; # main
         timeout-minutes = timeoutMinutes;
       };
 
@@ -841,7 +841,7 @@ rec {
         timeoutMinutes ? 10,
       }:
       {
-        uses = "actions/download-artifact@main";
+        uses = "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333"; # main
         timeout-minutes = timeoutMinutes;
         "with" = {
           name = artifactName;

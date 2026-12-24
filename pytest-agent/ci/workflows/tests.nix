@@ -13,9 +13,9 @@
   jobs.checks = {
     runs-on = "ubuntu-24.04";
     steps = [
-      { uses = "actions/checkout@v4"; }
+      { uses = "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"; } # v4
       {
-        uses = "cachix/install-nix-action@master";
+        uses = "cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989"; # master
         "with".extra_nix_config = ''
           access-tokens = github.com=''${{ github.token }}
           experimental-features = nix-command flakes
