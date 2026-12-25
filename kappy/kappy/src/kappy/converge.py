@@ -541,8 +541,8 @@ def _keeps_its_volumes(spec: Manifest) -> bool:
     return policy.get("whenDeleted") == "Retain"
 
 
-def _why_not_recreated(spec: Manifest) -> str:
-    """The refusal, in terms of what the operator can do about it."""
+def _why_not_recreated(spec: Manifest) -> str | None:
+    """Why a recreate may not delete this object, as what the operator can do about it; ``None`` when it may."""
     _, kind, _ = object_key(spec)
     if kind in RECREATE_DENY_KINDS:
         return f"immutable, and a {kind} is never recreated because the delete loses data"
@@ -552,7 +552,9 @@ def _why_not_recreated(spec: Manifest) -> str:
             "spec.persistentVolumeClaimRetentionPolicy.whenDeleted = Retain, so a recreate "
             "may delete its PersistentVolumeClaims"
         )
-    return "immutable, and this object carries " + RECREATE_OPT_OUT_ANNOTATION
+    if RECREATE_OPT_OUT_ANNOTATION in _annotations(spec):
+        return "immutable, and this object carries " + RECREATE_OPT_OUT_ANNOTATION
+    return None
 
 
 def _annotations(spec: Manifest) -> Mapping[str, object]:
@@ -568,12 +570,7 @@ def _opts_in(spec: Manifest) -> bool:
 
 def may_recreate(spec: Manifest) -> bool:
     """True when a recreate is allowed to delete this object first."""
-    _, kind, _ = object_key(spec)
-    if kind in RECREATE_DENY_KINDS:
-        return False
-    if kind == "StatefulSet" and not _keeps_its_volumes(spec):
-        return False
-    return RECREATE_OPT_OUT_ANNOTATION not in _annotations(spec)
+    return _why_not_recreated(spec) is None
 
 
 @dataclass(frozen=True)
@@ -595,11 +592,7 @@ def after_refs(spec: Manifest) -> tuple[AfterRef, ...]:
     Raises ``ValueError`` naming the problem when the annotation is not a JSON
     list of ``{"apiVersion", "kind", "namespace", "name"}`` objects.
     """
-    metadata_value = spec.get("metadata") or {}
-    metadata = metadata_value if isinstance(metadata_value, dict) else {}
-    annotations_value = metadata.get("annotations") or {}
-    annotations = annotations_value if isinstance(annotations_value, dict) else {}
-    raw = annotations.get(AFTER_ANNOTATION)
+    raw = _annotations(spec).get(AFTER_ANNOTATION)
     if raw is None:
         return ()
     if not isinstance(raw, str):
@@ -1326,8 +1319,8 @@ async def _recreate(  # noqa: PLR0913 -- one caller, and every argument is state
             '"true" on the object, to delete and re-apply)'
         )
         return Disposition.TERMINAL
-    if not may_recreate(spec):
-        last_error[key] = f"{last_error[key]} ({_why_not_recreated(spec)})"
+    if (refusal := _why_not_recreated(spec)) is not None:
+        last_error[key] = f"{last_error[key]} ({refusal})"
         return Disposition.TERMINAL
     try:
         await delete(spec)
