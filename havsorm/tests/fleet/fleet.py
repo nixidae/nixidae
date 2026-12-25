@@ -86,7 +86,7 @@ async def bootstrap(vms: Machines) -> None:
     then a #!nix state renders on every minion."""
     master, suse1 = vms.master, vms.suse1
     settings = vms.settings["salt"]
-    await master.wait_for_unit("salt-master.service")
+    await master.units.wait("salt-master.service")
     await suse1.fail("test -e /etc/salt/minion")
     await master.succeed(f"install -D -m 0600 {shlex.quote(settings['key'])} /etc/salt/ssh/id_ed25519")
     pillar = json.dumps({"bootstrap": {"salt": settings["env"], "master": "10.9.0.1", "config": settings["config"]}})
@@ -112,7 +112,7 @@ async def bootstrap(vms: Machines) -> None:
     failed = {name: r for name, r in ret.items() if r["result"] is not True}
     assert not failed, failed
     assert len(ret) == 3, ret
-    assert await suse1.unit_state("salt-minion.service") == "active"
+    assert await suse1.units.state("salt-minion.service") == "active"
     print("[test] salt-ssh bootstrapped a minion on suse1 with a #!nix state")
 
     with anyio.fail_after(300):
@@ -262,7 +262,7 @@ async def service(vms: Machines) -> None:
     for name in WEBS:
         applied(web, name)
         machine = getattr(vms, name)
-        assert await machine.unit_state("havsorm-web.service") == "active", name
+        assert await machine.units.state("havsorm-web.service") == "active", name
         said = (await master.succeed(f"curl -sf --max-time 5 http://{WEBS[name]}:8080/")).stdout
         assert said.strip() == name, (name, said)
     print("[test] havsorm.unit runs the same Nix-built web server on NixOS and openSUSE")
@@ -301,24 +301,24 @@ async def heal(vms: Machines) -> None:
     master, suse1 = vms.master, vms.suse1
     await salt(master, "suse1", "service.stop", "havsorm-web")
     await anyio.sleep(10)
-    assert await suse1.unit_state("havsorm-web.service") == "inactive", "the web server came back with no beacon"
+    assert await suse1.units.state("havsorm-web.service") == "inactive", "the web server came back with no beacon"
     print("[test] with no beacon, a stopped web server stays stopped")
 
     beacon = json.dumps([{"services": {"havsorm-web": {"is_running_state": False}}}, {"interval": 2}])
     added = await salt(master, "suse1", "beacons.add", "service", beacon)
     assert added["suse1"]["result"] is True, added
     with anyio.fail_after(120):
-        while await suse1.unit_state("havsorm-web.service") != "active":
+        while await suse1.units.state("havsorm-web.service") != "active":
             await anyio.sleep(1)
     print("[test] the service beacon fired, and a #!nix reaction started the web server")
 
     await salt(master, "suse1", "service.stop", "havsorm-web")
     with anyio.fail_after(120):
-        while await suse1.unit_state("havsorm-web.service") != "active":
+        while await suse1.units.state("havsorm-web.service") != "active":
             await anyio.sleep(1)
     print("[test] it heals again: the master's reactor rendered the reaction again")
 
-    journal = await master.journal("salt-master.service", lines=100000)
+    journal = await master.units.journal("salt-master.service", lines=100000)
     assert "Traceback" not in journal, journal[-3000:]
     print("[test] salt-master logged no traceback")
 
