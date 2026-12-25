@@ -66,8 +66,7 @@ async def test(vms: Machines) -> None:
     status, third = await call(controller, "POST", "/v1/instances", {"template": "worker"})
     assert status == 202, third
     worker = await cloud.wait_running(third["id"])
-    # Not `poweroff` itself: the agent goes down before it can answer.
-    await worker.succeed("systemd-run --on-active=1 systemctl poweroff")
+    await worker.power_off()
     await cloud.wait_ended(third["id"], timeout=120)
     _, off = await call(controller, "GET", f"/v1/instances/{third['id']}")
     assert (off["state"], off["error"]) == ("terminated", None), off

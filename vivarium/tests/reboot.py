@@ -13,37 +13,26 @@ import json
 import tempfile
 from pathlib import Path
 
-import anyio
 from vivarium_runner import MachineError, Machines
 
 PARAM = "vivarium.reboot=next"
-BACK_WITHIN = 300
+BOOT_ID = "/proc/sys/kernel/random/boot_id"
 
 
 async def test(vms: Machines) -> None:
     vm = vms.one
     target = vms.settings["next"]
-    boot_id = "cat /proc/sys/kernel/random/boot_id"
-    first = (await vm.succeed(boot_id)).stdout.strip()
+    first = await vm.files.read_text(BOOT_ID)
 
-    await vm.succeed("echo kept > /var/lib/vivarium-reboot")
+    await vm.files.write_text("/var/lib/vivarium-reboot", "kept\n")
     await vm.succeed(f"nix-env --profile /nix/var/nix/profiles/system --set {target}")
     await vm.succeed(f"{target}/bin/switch-to-configuration boot")
     spec = json.loads((vms.artifacts / "one" / "bootloader.json").read_text())
     chosen = spec["org.nixos.bootspec.v1"]["toplevel"]
     assert chosen == target, f"the bootloader names {chosen}, not {target}"
 
-    # Detached, so the command returns before the agent goes down.
-    await vm.succeed("systemd-run --on-active=1 systemctl reboot")
-    with anyio.fail_after(BACK_WITHIN):
-        while True:
-            await anyio.sleep(2)
-            try:
-                now = (await vm.succeed(boot_id)).stdout.strip()
-            except (MachineError, OSError):
-                continue
-            if now != first:
-                break
+    await vm.reboot()
+    assert await vm.files.read_text(BOOT_ID) != first, "the guest did not boot again"
     print("[test] the guest came back with a new boot id", flush=True)
 
     booted = await vm.files.read_link("/run/booted-system")
@@ -68,16 +57,11 @@ async def refuses_a_host_file(vms: Machines) -> None:
     host_file.write_text("the guest must not see this")
     evil = json.loads((vms.artifacts / "one" / "bootloader.json").read_text())
     evil["org.nixos.bootspec.v1"]["initrd"] = str(host_file)
-    await vm.succeed(f"cat > /artifacts/bootloader.json <<'EOF'\n{json.dumps(evil)}\nEOF")
-    await vm.succeed("systemd-run --on-active=1 systemctl reboot")
-    with anyio.fail_after(BACK_WITHIN):
-        while True:
-            await anyio.sleep(2)
-            try:
-                await vm.succeed("true")
-            except MachineError as error:
-                if "bootloader.json" in str(error):
-                    break
-            except OSError:
-                continue
+    await vm.files.write_text("/artifacts/bootloader.json", json.dumps(evil))
+    try:
+        await vm.reboot()
+    except MachineError as error:
+        assert "bootloader.json" in str(error), error
+    else:
+        raise AssertionError("the guest booted a host file")
     print("[test] the runner refused to boot a host file the guest named", flush=True)

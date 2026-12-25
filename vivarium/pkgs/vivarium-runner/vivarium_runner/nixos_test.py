@@ -290,6 +290,9 @@ class Machine:
     def shutdown(self) -> None:
         self._call(self._guest.shutdown)
 
+    def reboot(self) -> None:
+        self._call(self._guest.reboot)
+
     def crash(self) -> None:
         self._call(self._guest.crash)
 

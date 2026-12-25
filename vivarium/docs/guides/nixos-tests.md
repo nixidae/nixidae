@@ -52,7 +52,7 @@ attribute of one. `testScript` runs as one phase, named `test`, after
 A call with no equivalent raises an error that names it. These have none:
 
 - `create_machine` and `polling_condition`;
-- `reboot`, `switch_root`, `forward_port` and `block`/`unblock`;
+- `switch_root`, `forward_port` and `block`/`unblock`;
 - `copy_from_host`, `copy_from_vm` and `copy_from_machine`: write to
   `/artifacts` in the guest, which is a directory of the host;
 - `get_tty_text` and `wait_until_tty_matches`;

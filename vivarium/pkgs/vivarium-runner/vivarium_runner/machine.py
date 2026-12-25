@@ -71,6 +71,10 @@ KEEP = "VIVARIUM_KEEP"
 """Set, nothing is removed: not a guest's run directory, not the run root
 (`vivarium.runroot`), not by the cleaner."""
 
+GOES_DOWN_WITHIN = 90
+"""Seconds a guest's own poweroff or reboot may take to stop its units: systemd's
+``DefaultTimeoutStopSec``."""
+
 RESETS_BEFORE_UP = 3
 """Resets a guest may make before it comes up, before the runner gives up.
 OVMFFull resets once on its first boot through the firmware (measured on
@@ -229,6 +233,8 @@ class Machine(FlatNames):
         self._exited = anyio.Event()
         """Set when the guest stopped by itself: a poweroff, a halt or a crash, never a host shutdown or a reboot."""
         self._reboot_error: str | None = None
+        self._settled = anyio.Event()
+        """Set when a reboot ended, up or not, and when the guest stopped by itself. :meth:`reboot` makes a new one."""
         self._resets = 0
         """Resets since the guest last came up: see ``RESETS_BEFORE_UP``."""
         self._control: Control | None = None
@@ -663,6 +669,7 @@ class Machine(FlatNames):
             except MachineError as error:
                 self._reboot_error = str(error)
                 self._log(f"did not come back from its reboot: {error}")
+            self._settled.set()
             return
         self._gone(self._process.returncode or 0)
 
@@ -676,6 +683,7 @@ class Machine(FlatNames):
         self._control = None
         self._exit_code = code
         self._exited.set()
+        self._settled.set()
 
     async def exited(self) -> int:
         """Wait until the guest stops by itself, and return its process's exit code.
@@ -908,6 +916,49 @@ class Machine(FlatNames):
         """Is the guest's process still running? Asks the host, not the
         agent: a dead guest's agent does not answer, it hangs."""
         return self._process is not None and self._process.alive()
+
+    async def reboot(self, timeout: float | None = None) -> None:
+        """Reboot the guest as ``systemctl reboot`` does, and wait until its agent answers again.
+
+        It boots the system its bootloader names. *timeout* covers the way
+        down and up; by default ``GOES_DOWN_WITHIN`` plus the boot timeout of
+        each boot the runner would try (``RESETS_BEFORE_UP``). A guest that
+        does not come back is a :exc:`MachineError`.
+        """
+        if not self.backend.reboots:
+            raise MachineError(f"[{self.name}] a {self.spec.backend} guest stops when it reboots")
+        self._settled = anyio.Event()
+        await self._go_down("reboot", self._agent.reboot())
+        with self.waiting("the reboot"):
+            try:
+                with anyio.fail_after(timeout or GOES_DOWN_WITHIN + (1 + RESETS_BEFORE_UP) * self.boot_timeout):
+                    await self._settled.wait()
+            except TimeoutError:
+                raise MachineError(f"[{self.name}] did not reboot in time\n{self._console_tail()}") from None
+        if self._reboot_error is not None:
+            raise self._unreachable("reboot")
+        if self._exited.is_set():
+            raise MachineError(f"[{self.name}] stopped instead of rebooting, exit {self._exit_code}")
+
+    async def power_off(self, timeout: float = GOES_DOWN_WITHIN) -> int:
+        """Power the guest off as ``systemctl poweroff`` does, and return its process's exit code.
+
+        The guest's own stop, as :meth:`exited` sees it. :meth:`shutdown` is the run's.
+        """
+        await self._go_down("poweroff", self._agent.poweroff())
+        with self.waiting("the poweroff"):
+            try:
+                with anyio.fail_after(timeout):
+                    return await self.exited()
+            except TimeoutError:
+                raise MachineError(f"[{self.name}] did not power off in time\n{self._console_tail()}") from None
+
+    async def _go_down(self, what: str, call: Awaitable[None]) -> None:
+        """Ask for a stop. The guest can take its agent down before the reply, so a lost reply is no failure."""
+        try:
+            await self._ask(what, call, 15)
+        except (MachineError, OSError, EOFError) as error:
+            self._log(f"no reply to the {what}: {error}")
 
     async def crash(self) -> None:
         """Kill the guest outright, the way a power cut would.

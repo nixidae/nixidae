@@ -10,13 +10,9 @@ at the passphrase prompt.
 
 from __future__ import annotations
 
-import anyio
-from vivarium_runner import Machine, MachineError, Machines
+from vivarium_runner import MachineError, Machines
 
 BACK_WITHIN = 300
-# The first call after a reboot goes to the agent of the guest that went
-# down; see boot-counting.py.
-POLL_TIMEOUT = 5
 DISK = "/dev/disk/by-id/virtio-secret"
 PASSPHRASE = "vivarium"
 PCR7 = "/sys/class/tpm/tpm0/pcr-sha256/7"
@@ -27,24 +23,6 @@ UNLOCKED = "Finished Cryptography Setup for secret"
 # Long enough for the firmware and the initrd, short enough that the step
 # that waits for it to run out does not take minutes.
 ASKING_BOOT_TIMEOUT = 60
-
-
-async def boot_id(vm: Machine, timeout: float | None = None) -> str:
-    return (await vm.succeed("cat /proc/sys/kernel/random/boot_id", timeout=timeout)).stdout.strip()
-
-
-async def reboot(vm: Machine) -> None:
-    first = await boot_id(vm)
-    # Detached, so the command returns before the agent goes down.
-    await vm.succeed("systemd-run --on-active=1 systemctl reboot")
-    with anyio.fail_after(BACK_WITHIN):
-        while True:
-            await anyio.sleep(2)
-            try:
-                if await boot_id(vm, POLL_TIMEOUT) != first:
-                    return
-            except (MachineError, OSError):
-                continue
 
 
 async def test(vms: Machines) -> None:
@@ -62,7 +40,7 @@ async def test(vms: Machines) -> None:
     await vm.succeed(f"PASSWORD={PASSPHRASE} systemd-cryptenroll --tpm2-device=auto --tpm2-pcrs=7 {DISK}")
     await vm.succeed(f"nix-env --profile /nix/var/nix/profiles/system --set {unlock}")
     await vm.succeed(f"{unlock}/bin/switch-to-configuration boot")
-    await reboot(vm)
+    await vm.reboot()
 
     booted = await vm.files.read_link("/run/booted-system")
     assert booted == unlock, f"booted {booted}, not unlock"
@@ -73,17 +51,14 @@ async def test(vms: Machines) -> None:
 
     await vm.succeed(f"PASSWORD={PASSPHRASE} systemd-cryptenroll --wipe-slot=tpm2 {DISK}")
     vm.boot_timeout = ASKING_BOOT_TIMEOUT
-    await vm.succeed("systemd-run --on-active=1 systemctl reboot")
+    try:
+        await vm.reboot()
+    except MachineError as error:
+        assert "did not come back from its reboot" in str(error), error
+        print(f"[test] the run says so: {error}", flush=True)
+    else:
+        raise AssertionError("the guest came up with no TPM key slot and no passphrase")
     await vm.wait_for_console_text(UNLOCKING, timeout=BACK_WITHIN)
-    with anyio.fail_after(BACK_WITHIN):
-        while True:
-            await anyio.sleep(2)
-            try:
-                await vm.succeed("true", timeout=POLL_TIMEOUT)
-            except MachineError as error:
-                if "did not come back from its reboot" in str(error):
-                    print(f"[test] the run says so: {error}", flush=True)
-                    break
     try:
         await vm.wait_for_console_text(UNLOCKED, timeout=1)
     except TimeoutError:

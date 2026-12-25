@@ -380,5 +380,14 @@ async def main_pid(unit: str, socket: Path = PRIVATE_SOCKET) -> int:
 async def poweroff(socket: Path = PRIVATE_SOCKET) -> None:
     """Queue the power-off, as ``systemctl poweroff`` does: every unit stops
     first. The manager's own ``PowerOff`` stops none."""
+    await _isolate("poweroff.target", socket)
+
+
+async def reboot(socket: Path = PRIVATE_SOCKET) -> None:
+    """Queue the reboot, as ``systemctl reboot`` does."""
+    await _isolate("reboot.target", socket)
+
+
+async def _isolate(target: str, socket: Path) -> None:
     async with connect(socket) as manager:
-        await manager.call(_MANAGER, _MANAGER_INTERFACE, "StartUnit", "ss", ("poweroff.target", "replace-irreversibly"))
+        await manager.call(_MANAGER, _MANAGER_INTERFACE, "StartUnit", "ss", (target, "replace-irreversibly"))

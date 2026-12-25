@@ -319,10 +319,12 @@ await vms.one.switch_to()  # back to the booted system
 done = await vms.one.switch_to("two", check=False)  # done.returncode 4: a unit failed
 ```
 
-Host Nix evaluates each configuration. The guest has no nixpkgs. A QEMU
-or krun guest that reboots comes back on the system of its last `switch`
-or `boot` (`checks.reboot`). A UML or container guest does not reboot: it
-stops.
+Host Nix evaluates each configuration. The guest has no nixpkgs.
+
+`await vms.one.reboot()` reboots a QEMU or krun guest and returns when it
+is up again. It comes back on the system of its last `switch` or `boot`
+(`checks.reboot`). A UML or container guest cannot reboot: the call
+fails. `await vms.one.power_off()` powers a guest off for good.
 
 ## Use a guest's screen
 

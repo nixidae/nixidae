@@ -10,34 +10,10 @@ from __future__ import annotations
 
 import re
 
-import anyio
-from vivarium_runner import FileKind, Machine, MachineError, Machines
+from vivarium_runner import FileKind, Machine, Machines
 
-BACK_WITHIN = 300
-# The first call after a reboot goes to the agent of the guest that went down,
-# and waits the whole command timeout: 4 reboots at 130 s each took 520 s of a
-# 10-minute CI step. A poll of boot_id answers in milliseconds.
-POLL_TIMEOUT = 5
 COUNTED = "/sys/firmware/efi/efivars/LoaderBootCountPath-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f"
 COUNTERS = re.compile(r"\+(\d+)(?:-(\d+))?\.conf$")
-
-
-async def boot_id(vm: Machine, timeout: float | None = None) -> str:
-    return (await vm.succeed("cat /proc/sys/kernel/random/boot_id", timeout=timeout)).stdout.strip()
-
-
-async def reboot(vm: Machine) -> None:
-    first = await boot_id(vm)
-    # Detached, so the command returns before the agent goes down.
-    await vm.succeed("systemd-run --on-active=1 systemctl reboot")
-    with anyio.fail_after(BACK_WITHIN):
-        while True:
-            await anyio.sleep(2)
-            try:
-                if await boot_id(vm, POLL_TIMEOUT) != first:
-                    return
-            except (MachineError, OSError):
-                continue
 
 
 async def booted(vm: Machine) -> str:
@@ -59,7 +35,7 @@ async def boot_into(vm: Machine, target: str) -> None:
     await vm.succeed(f"nix-env --profile /nix/var/nix/profiles/system --set {target}")
     await vm.succeed(f"{target}/bin/switch-to-configuration boot")
     assert await counters(vm, target) == (2, 0), "a new entry does not start at 2 tries"
-    await reboot(vm)
+    await vm.reboot()
 
 
 async def test(vms: Machines) -> None:
@@ -79,10 +55,10 @@ async def test(vms: Machines) -> None:
     await boot_into(vm, bad)
     assert await booted(vm) == bad, "the first try did not boot bad"
     assert await counters(vm, bad) == (1, 1), await counters(vm, bad)
-    await reboot(vm)
+    await vm.reboot()
     assert await booted(vm) == bad, "the second try did not boot bad"
     assert await counters(vm, bad) == (0, 2), await counters(vm, bad)
-    await reboot(vm)
+    await vm.reboot()
     now = await booted(vm)
     assert now == good, f"with no tries left systemd-boot booted {now}, not good"
     assert await counters(vm, good) is None

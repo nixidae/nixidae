@@ -221,6 +221,11 @@ class Agent(Service):
             return
         await systemd.poweroff()
 
+    async def exposed_reboot(self) -> None:
+        """Begin an orderly reboot. It returns before the guest is down."""
+        _systemd("reboot")
+        await systemd.reboot()
+
     async def exposed_unit_state(self, unit: str) -> str:
         """ActiveState of *unit*, or ``unknown`` if systemd won't say."""
         _systemd("unit_state")
