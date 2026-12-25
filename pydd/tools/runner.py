@@ -133,10 +133,13 @@ def lanes(pynixd: bool = False) -> dict[str, Lane]:
 
 
 def nix_config() -> str:
-    """What the client reads, and what each pynixd's store reads from its own configuration."""
+    """What the client reads, and what each pynixd's store reads from its own configuration.
+
+    A private store signs nothing: the key that the host's nix.conf names is one that only root reads.
+    """
     return (
         "extra-experimental-features = nix-command ca-derivations dynamic-derivations"
-        " recursive-nix parse-toml-timestamps\nuse-cgroups = false"
+        " recursive-nix parse-toml-timestamps\nuse-cgroups = false\nsecret-key-files ="
     )
 
 
