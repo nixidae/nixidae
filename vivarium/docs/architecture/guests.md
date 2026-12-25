@@ -97,16 +97,24 @@ What the agent does for a call:
 - **A unit call** goes to systemd over D-Bus (`vivarium_agent/systemd.py`), on
   `/run/systemd/private`, the socket that `systemctl` uses as root. It needs no
   message bus, so it works early in the boot and while a switch restarts the
-  bus. `wait_for_unit` is one call: the agent reads the state again each time
-  systemd signals. `unit_info` runs `systemctl show`, and `journal` runs
-  `journalctl`.
+  bus. `units.wait` is one call: the agent reads the state again each time
+  systemd signals. A job that is waited for ends with systemd's `JobRemoved`
+  signal, which the agent reads on the connection that queued it. `units.info`
+  runs `systemctl show`, and `units.journal` runs `journalctl`.
 - **A file call** reads or writes the whole file. A write
   (`vivarium_agent/files.py`) goes to a file beside the target, and a rename
   then puts it in the target's place.
-- **Processes and listening ports** come from psutil.
+- **Devices, addresses, mounts, processes and listening ports** come from
+  psutil and `/proc` (`vivarium_agent/network.py`, `files.py`).
+- **Routes and pings** are commands, `ip -json` and `ping`, which the host
+  parses (`vivarium_runner/guest/net.py`): a netlink library costs each guest
+  more to import than the programs cost to run.
 
 On a dinix guest the agent asks dinit for the end of the boot and for the
 poweroff, and refuses the unit calls.
+
+The functions are in groups, one module each in `vivarium_runner/guest/`:
+`vm.units`, `vm.files` and `vm.net`. Each function calls `Machine.ask`.
 
 `Machine._ask` is the one place where a call to the agent is timed and
 recorded. `report.json` reads from it.

@@ -27,9 +27,9 @@ command. They return data, so nothing parses text.
 ```python
 if await vm.exists("/var/lib/web/ready"):
     config = json.loads(await vm.read_text("/var/lib/web/config.json"))
-await vm.write_text("/run/web/token", token, mode=0o600)
-image = await vm.read_bytes("/var/lib/web/logo.png")
-await vm.write_bytes("/var/lib/web/copy.png", image)
+await vm.files.write_text("/run/web/token", token, mode=0o600)
+image = await vm.files.read_bytes("/var/lib/web/logo.png")
+await vm.files.write_bytes("/var/lib/web/copy.png", image)
 ```
 
 - A write makes the directories that are missing. It replaces the file in
@@ -40,8 +40,12 @@ await vm.write_bytes("/var/lib/web/copy.png", image)
   that was there loses its owner and mode. For another owner, run `chown`
   after the write.
 - A file that is not there raises `MachineError` when you read it.
-- Write to `/proc` and `/sys` with a command: nothing can make the temporary
-  file there that a write starts with.
+- Write to `/proc` and `/sys` with `write_kernel`: nothing can make the
+  temporary file there that a write starts with.
+- `stat`, `names`, `read_link`, `resolve`, `make_directory`, `append_text`,
+  `rename`, `remove` and `mounts` do what `stat`, `ls`, `readlink`, `mkdir -p`,
+  `>>`, `mv`, `rm` and `findmnt` do, and return typed results.
+- `await vm.files.wait("/run/web.sock", FileKind.SOCKET)` waits for a path.
 
 Each call holds the whole file in memory. A file of 256 MiB or more breaks the
 connection to the agent, and no later call reaches the guest. For a large file,
@@ -50,52 +54,81 @@ use `/artifacts` in the guest: it is the host directory `vm.artifacts`.
 ## Start, stop and restart a service
 
 ```python
-await vm.write_text("/run/systemd/system/web.service.d/debug.conf", "[Service]\nEnvironment=DEBUG=1\n")
-await vm.daemon_reload()  # systemd reads the unit files again
+await vm.files.write_text("/run/systemd/system/web.service.d/debug.conf", "[Service]\nEnvironment=DEBUG=1\n")
+await vm.units.daemon_reload()  # systemd reads the unit files again
 
-before = await vm.main_pid("web")
-await vm.restart_unit("web")
+before = await vm.units.main_pid("web")
+await vm.units.restart("web")
 
 
 async def restarted() -> bool | None:
-    return True if await vm.main_pid("web") not in (0, before) else None
+    return True if await vm.units.main_pid("web") not in (0, before) else None
 
 
 await vm.until("a new process of web", restarted, 30)
-await vm.wait_for_unit("web")
+await vm.units.wait("web")
 
-await vm.kill_unit("web", signal.SIGKILL)  # every process of the unit
+await vm.units.kill("web", signal.SIGKILL)  # every process of the unit
+
+await vm.units.stop("web", wait=60)  # until the stop is done, at most 60 s
+await vm.units.run("sink", ["socat", "-u", "TCP-LISTEN:7777,fork", "OPEN:/dev/null"])
 ```
 
-- `start_unit`, `stop_unit`, `restart_unit` and `reload_unit` return when systemd
-  has queued the job, as `systemctl --no-block` does. The job is not done yet.
-- After a start, use `wait_for_unit`. After a restart, wait for a new
-  `main_pid` first: the old process can still be active. After a stop, wait
-  until `unit_state` is `inactive`.
+- `start`, `stop`, `restart` and `reload` return when systemd has queued the job,
+  as `systemctl --no-block` does. The job is not done yet.
+- With `wait=60` they return when the job is done, as `systemctl` does, and
+  raise if it failed or takes longer than 60 seconds.
+- Without `wait=`: after a start, use `units.wait`. After a restart, wait for a
+  new `main_pid` first: the old process can still be active.
 - A `Type=oneshot` service without `RemainAfterExit=` is never `active`, so
-  `wait_for_unit` waits until its timeout and raises. Run
-  `succeed("systemctl start web-setup")`, which returns when the service has
-  ended.
-- `unit_state` gives one word, such as `active` or `failed`. `unit_info` gives
-  every property that `systemctl show` prints. `list_units("web*")` gives the
-  loaded units that match, and `journal("web")` the end of a unit's log.
-- After `kill_unit`, systemd applies the unit's `Restart=`.
+  `units.wait` waits until its timeout and raises. Use
+  `units.start("web-setup", wait=60)`, which returns when the service has ended.
+- `run` starts a program as a service that needs no unit file, as `systemd-run`
+  does. No shell reads its arguments. `stop` ends it.
+- `state` gives one word, such as `active` or `failed`. `info` gives every
+  property that `systemctl show` prints. `find("web*")` gives the loaded units
+  that match, and `journal("web")` the end of a unit's log.
+- After `kill`, systemd applies the unit's `Restart=`.
 - A guest that does not run systemd refuses these calls: see
   [](other-systems.md#know-which-calls-a-guest-answers).
 
 `processes()` lists every process of the guest, and
 `count_processes("nix-daemon")` counts those with that text in the name or the
-command line. `listening()` gives the TCP ports that something listens on.
+command line.
+
+## Look at a guest's network
+
+```python
+await vm.net.wait_address("10.0.0.2", "vec1")  # until the guest can use it
+[route] = await vm.net.routes("10.9.0.0/24")
+print([hop["gateway"] for hop in route["nexthops"]])
+
+await vm.net.ping("10.0.0.1")  # raises when nothing answers
+if await vm.net.answers("10.0.0.9"):  # True or False
+    raise AssertionError("a removed peer answers")
+await vm.net.wait_silent("10.0.0.1", 30)  # until it stops
+```
+
+- `devices`, `device` and `addresses` give the name, MAC, MTU, state and
+  addresses of a network device. An IPv6 address is `tentative` until the kernel
+  has checked that no other host has it, and `wait_address` waits for that.
+- `routes` takes a prefix, `table=` or `vrf=`. `route_to` gives the route the
+  guest uses for one address. `set_route` and `remove_route` change one.
+- `answers` is `False` for silence and for a peer with no route to it. A wrong
+  option raises.
+- `lookup` asks the guest's own resolver. `listening` gives the TCP ports that
+  something listens on, and `wait_listening` waits for one.
 
 ## Wait for a guest's state
 
 Do not write a retry loop in a phase. Each `Machine` has these:
 
 ```python
-await vm.wait_for_unit("nginx")  # until systemd says it is active
-await vm.wait_for_port(443)  # until something listens there
-await vm.wait_until_succeeds("ping -c 1 10.0.0.1", 90)  # until it exits 0
-await vm.wait_until_fails("ping -c 1 10.0.0.1", 90)  # until it exits non-zero
+await vm.units.wait("nginx")  # until systemd says it is active
+await vm.net.wait_listening(443)  # until something listens there
+await vm.net.wait_answers("10.0.0.1", 90)  # until it answers a ping
+await vm.wait_until_succeeds("nft list table inet web", 90)  # until it exits 0
+await vm.wait_until_fails("nft list table inet web", 90)  # until it exits non-zero
 
 
 async def up() -> dict[str, Any] | None:  # None: not yet
@@ -108,7 +141,7 @@ await vm.never("a route back", route_back, 10)  # fails if it is not None within
 await vms.until("BGP up", lambda vm: up_on(vm), 90)  # every guest at once
 ```
 
-- `wait_for_unit` returns the moment the unit is active. Most services are
+- `units.wait` returns the moment the unit is active. Most services are
   active before they listen: only `Type=notify` says when it is ready. Wait
   for the port before you connect.
 - `until` returns the first answer that is not `None`. `False` and `{}`

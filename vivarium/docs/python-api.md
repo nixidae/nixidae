@@ -6,11 +6,11 @@ and each guest in it is a `Machine`.
 | To | Use |
 | --- | --- |
 | run a command | {meth}`~vivarium_runner.Machine.succeed`, {meth}`~vivarium_runner.Machine.fail`, {meth}`~vivarium_runner.Machine.execute` |
-| wait | {meth}`~vivarium_runner.Machine.wait_for_unit`, {meth}`~vivarium_runner.Machine.wait_for_port`, {meth}`~vivarium_runner.Machine.wait_until_succeeds`, {meth}`~vivarium_runner.Machine.until`, {meth}`~vivarium_runner.Machine.never` |
-| read and write files | {meth}`~vivarium_runner.Machine.exists`, {meth}`~vivarium_runner.Machine.read_text`, {meth}`~vivarium_runner.Machine.write_text`, {meth}`~vivarium_runner.Machine.read_bytes`, {meth}`~vivarium_runner.Machine.write_bytes` |
-| read systemd and the journal | {meth}`~vivarium_runner.Machine.unit_state`, {meth}`~vivarium_runner.Machine.unit_info`, {meth}`~vivarium_runner.Machine.list_units`, {meth}`~vivarium_runner.Machine.main_pid`, {meth}`~vivarium_runner.Machine.journal` |
-| see processes and ports | {meth}`~vivarium_runner.Machine.processes`, {meth}`~vivarium_runner.Machine.count_processes`, {meth}`~vivarium_runner.Machine.listening` |
-| start, stop, restart, reload or signal a unit | {meth}`~vivarium_runner.Machine.start_unit`, {meth}`~vivarium_runner.Machine.stop_unit`, {meth}`~vivarium_runner.Machine.restart_unit`, {meth}`~vivarium_runner.Machine.reload_unit`, {meth}`~vivarium_runner.Machine.kill_unit`, {meth}`~vivarium_runner.Machine.daemon_reload` |
+| wait | {meth}`~vivarium_runner.Units.wait`, {meth}`~vivarium_runner.Net.wait_listening`, {meth}`~vivarium_runner.Files.wait`, {meth}`~vivarium_runner.Machine.wait_until_succeeds`, {meth}`~vivarium_runner.Machine.until`, {meth}`~vivarium_runner.Machine.never` |
+| work with services and the journal | `vm.units`: {class}`~vivarium_runner.Units` |
+| work with files, directories and mounts | `vm.files`: {class}`~vivarium_runner.Files` |
+| look at addresses, routes, ports and names, and ping | `vm.net`: {class}`~vivarium_runner.Net` |
+| see processes | {meth}`~vivarium_runner.Machine.processes`, {meth}`~vivarium_runner.Machine.count_processes` |
 | switch or stop the guest | {meth}`~vivarium_runner.Machine.switch_to`, {meth}`~vivarium_runner.Machine.crash`, {meth}`~vivarium_runner.Machine.exited` |
 | change the network | {meth}`~vivarium_runner.Machine.link`, {meth}`~vivarium_runner.Machines.segment`, {meth}`~vivarium_runner.Machine.open_inbound` |
 | use the screen | {meth}`~vivarium_runner.Machine.wait_for_text`, {meth}`~vivarium_runner.Machine.click_text`, {meth}`~vivarium_runner.Machine.screenshot` |
@@ -29,12 +29,55 @@ and each guest in it is a `Machine`.
 ```{eval-rst}
 .. autoclass:: vivarium_runner.Machine()
    :members:
-   :exclude-members: start, shutdown, resolve_forward, route_through, leave_router, switch_inbound, close_claims, relay, kept, claims, service, routed, behind, declared, egress_control, egress_relay, forward, on_inbound, lan_fds
+   :exclude-members: start, shutdown, resolve_forward, route_through, leave_router, switch_inbound, close_claims, relay, kept, claims, service, routed, behind, declared, egress_control, egress_relay, forward, on_inbound, lan_fds, ask, require_agent
+```
+
+## Guest functions
+
+They are in groups, by what they are about. The guest's agent answers, so a
+phase parses no command output.
+
+```{eval-rst}
+.. autoclass:: vivarium_runner.Units()
+   :members:
+   :exclude-members: vm
+
+.. autoclass:: vivarium_runner.Files()
+   :members:
+   :exclude-members: vm
+
+.. autoclass:: vivarium_runner.Net()
+   :members:
+   :exclude-members: vm
 ```
 
 ## What the methods return and take
 
 ```{eval-rst}
+.. autoclass:: vivarium_runner.FileInfo
+   :members:
+
+.. autoclass:: vivarium_runner.FileKind
+   :members:
+
+.. autoclass:: vivarium_runner.MountInfo
+   :members:
+
+.. autoclass:: vivarium_runner.DeviceInfo
+   :members:
+
+.. autoclass:: vivarium_runner.AddressInfo
+   :members:
+
+.. autoclass:: vivarium_runner.RouteInfo
+   :members:
+
+.. autoclass:: vivarium_runner.Nexthop
+   :members:
+
+.. autoclass:: vivarium_runner.PingInfo
+   :members:
+
 .. autoclass:: vivarium_runner.control.CommandResult
    :members:
 

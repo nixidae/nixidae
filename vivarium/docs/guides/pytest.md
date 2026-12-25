@@ -31,12 +31,9 @@ async def test_fresh(vm):                  # the run's only guest
   test of a scope, and `vivarium down` after its last.
 - Each guest is a `vivarium.remote.RemoteMachine`. Each of its methods is a
   coroutine, and one round trip to the run's `machines.sock`, beside its control socket. It has
-  the `Machine` methods for commands (`succeed`, `execute`), files
-  (`read_text`, `write_text`), waits (`wait_for_unit`, `wait_for_port`,
-  `wait_until_succeeds`), `unit_state`, `journal` and the screen input. The
-  methods that change a unit are not there, and neither are `main_pid`,
-  `list_units`, `processes` and `system_state`: use a command, such as
-  `succeed("systemctl restart web")`. A method that is not there raises
+  the `Machine` methods for commands (`succeed`, `execute`), waits
+  (`wait_until_succeeds`) and the screen input, and all of `units`, `files` and
+  `net`. `processes` and `system_state` are not there. A method that is not there raises
   `AttributeError` and says so. A list arrives as a tuple. `await
   vm.get("uplink_ip")` reads an attribute or property, and `vm.uplink_ip`
   raises an error that says so. `until` and `never` run their check in the
