@@ -15,6 +15,7 @@ from __future__ import annotations
 import os
 from typing import Any
 
+from ...core._paths import store_base_name
 from ...core._planner import Planner
 from ...core._writer import huggorm_store_writer
 
@@ -30,7 +31,7 @@ def to_value(state: Any, data: Any, store_dir: str = "/nix/store") -> Any:
     # A context element names a store path by its base name.
     match data:
         case {"drv": str(drv), "outputs": dict(outputs)} if len(data) == 2:
-            base = _base_name(drv)
+            base = store_base_name(drv)
             value = state.make_attrs()
             state.attrs_set(value, "drv", state.make_string(drv, [base]))
             paths = state.make_attrs()
@@ -49,7 +50,7 @@ def to_value(state: Any, data: Any, store_dir: str = "/nix/store") -> Any:
                 state.list_append(value, to_value(state, item, store_dir))
             return value
         case str() if data.startswith(store_dir + "/"):
-            return state.make_string(data, [_base_name(data)])
+            return state.make_string(data, [store_base_name(data)])
         case str():
             return state.make_string(data)
         case bool():
@@ -61,11 +62,6 @@ def to_value(state: Any, data: Any, store_dir: str = "/nix/store") -> Any:
         case None:
             return state.make_null()
     raise TypeError(f"no Nix value for {type(data).__name__}")
-
-
-def _base_name(path: str) -> str:
-    """``/nix/store/<hash>-<name>/sub`` is ``<hash>-<name>``."""
-    return path.split("/")[3]
 
 
 def main() -> None:

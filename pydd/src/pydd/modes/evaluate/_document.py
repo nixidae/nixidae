@@ -5,6 +5,7 @@ from __future__ import annotations
 import sys
 from typing import Any
 
+from ...core._paths import store_base_name
 from ...core._writer import HuggormWriter
 from ...python._plan import BUILT_PAIRS, output_name
 
@@ -24,15 +25,15 @@ def document_value(state: Any, data: Any, store_dir: str) -> Any:
             elements = []
             for path, kind in data["__context"].items():
                 if kind.get("path"):
-                    elements.append(path.split("/")[3])
-                elements += [f"!{output}!{path.split('/')[3]}" for output in kind.get("outputs", [])]
+                    elements.append(store_base_name(path))
+                elements += [f"!{output}!{store_base_name(path)}" for output in kind.get("outputs", [])]
             return state.make_string(data["text"], elements)
         case dict():
             value = state.make_attrs()
             for name, item in data.items():
                 drv = data.get(BUILT_PAIRS.get(name, ""))
                 if isinstance(drv, str) and isinstance(item, str):
-                    element = f"!{output_name(data, name)}!{drv.split('/')[3]}"
+                    element = f"!{output_name(data, name)}!{store_base_name(drv)}"
                     state.attrs_set(value, name, state.make_string(item, [element]))
                 elif name in BUILT_PAIRS.values():
                     state.attrs_set(value, name, state.make_string(item))
@@ -45,7 +46,7 @@ def document_value(state: Any, data: Any, store_dir: str) -> Any:
                 state.list_append(value, document_value(state, item, store_dir))
             return value
         case str() if data.startswith(store_dir + "/"):
-            return state.make_string(data, [data.split("/")[3]])
+            return state.make_string(data, [store_base_name(data)])
         case str():
             return state.make_string(data)
         case bool():

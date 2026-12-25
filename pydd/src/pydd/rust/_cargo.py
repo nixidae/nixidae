@@ -20,14 +20,9 @@ import tempfile
 from dataclasses import dataclass
 from typing import Any
 
-from pydd.core import Derivation, Native, Node, Planner, tool_env
+from pydd.core import Derivation, Native, Node, Planner, store_root, tool_env
 
 RUN = "run-custom-build"
-
-
-def store_root(path: str) -> str:
-    """The store path that holds `path`."""
-    return "/".join(path.split("/")[:4])
 
 
 @dataclass(frozen=True)

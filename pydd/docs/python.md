@@ -82,8 +82,8 @@ time on another machine. Each one has an issue.
 
 `[tool.pydd.overrides.<package>]`, read by `lib/python/overrides.nix`, gives a
 node `env`, `config-settings`, `patches`, `pre-build`, `post-install`,
-`fixup` and `build-tools`. `[tool.pydd.from-nixpkgs]` replaces a node with a
-package of nixpkgs. Two more keys change the resolution, nixidae/nixidae#850:
+`fixup` and `build-tools`. `[tool.pydd.from-nixpkgs]`, which only the reader of `uv.lock` takes,
+replaces a node with a package of nixpkgs. Two more keys change the resolution, nixidae/nixidae#850:
 
 - `dependencies = { add, drop }` adds and drops edges of the package in the
   walk of a `uv.lock` or a script lock. An added name must be in the lock, and

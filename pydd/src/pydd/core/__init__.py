@@ -16,6 +16,7 @@ from ._hash import (
     output_path_name,
     placeholder,
 )
+from ._paths import store_base_name, store_root
 from ._planner import Node, Planner
 from ._tools import Native, tool_env
 from ._writer import (
@@ -52,6 +53,8 @@ __all__ = [
     "nix32",
     "output_path_name",
     "placeholder",
+    "store_base_name",
+    "store_root",
     "tool_env",
     "writer_from_environ",
 ]

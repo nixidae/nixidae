@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, Any
 
 from ...core._derivation import Derivation, Floating
 from ...core._hash import downstream_placeholder, dynamic_placeholder
+from ...core._paths import store_root
 from ...python._plan import BUILT_PAIRS, WHEEL_OVERRIDE_KEYS, output_name
 
 if TYPE_CHECKING:
@@ -88,7 +89,7 @@ def lift(data: Any, store_dir: str) -> Any:
         case list():
             return [lift(item, store_dir) for item in data]
         case str() if data.startswith(store_dir + "/"):
-            return Text(data, frozenset({("src", "/".join(data.split("/")[:4]))}))
+            return Text(data, frozenset({("src", store_root(data))}))
         case str():
             return Text(data)
     return data
