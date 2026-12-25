@@ -37,7 +37,7 @@ async def evaluate(client: Machine, settings: dict[str, Any], user: str) -> Comm
 
 
 async def absent(bare: Machine, path: str) -> None:
-    await bare.fail(f"test -e {path}")
+    assert not await bare.files.exists(path), f"{path} is there"
     await bare.fail(f"nix-store --check-validity {path}")
 
 
@@ -47,7 +47,7 @@ async def test(vms: Machines) -> None:
     venv = settings["venv"]
 
     await client.succeed(f"mkdir -p /root/.ssh && ssh-keygen -q -t ed25519 -N '' -f {KEY}")
-    public = (await client.succeed(f"cat {KEY}.pub")).stdout.strip()
+    public = (await client.files.read_text(f"{KEY}.pub")).strip()
     for home in ("/root", f"/home/{UNTRUSTED}"):
         await bare.succeed(f"mkdir -p {home}/.ssh && echo '{public}' >> {home}/.ssh/authorized_keys")
     await bare.succeed(f"chown -R {UNTRUSTED} /home/{UNTRUSTED}/.ssh")

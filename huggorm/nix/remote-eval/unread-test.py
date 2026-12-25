@@ -45,7 +45,7 @@ async def test(vms: Machines) -> None:
     port = settings["listenPort"]
 
     await client.succeed(f"mkdir -p /root/.ssh && ssh-keygen -q -t ed25519 -N '' -f {KEY}")
-    public = (await client.succeed(f"cat {KEY}.pub")).stdout.strip()
+    public = (await client.files.read_text(f"{KEY}.pub")).strip()
     await server.succeed(f"mkdir -p /root/.ssh && echo '{public}' >> /root/.ssh/authorized_keys")
     await server.net.wait_listening(port)
     before = await server.units.main_pid("huggorm-server.service")

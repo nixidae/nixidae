@@ -73,13 +73,13 @@ async def test(vms: Machines) -> None:
     await client.succeed(
         f"rm -f {MARKER} {DROP}; ({command(settings, 'drop', *claim, f'--marker {MARKER}')} > {DROP} 2> {DROP}.err &)"
     )
-    await client.wait_until_succeeds(f"test -e {MARKER}", timeout=60)
+    await client.files.wait(MARKER, timeout=60)
     segment = vms.segment(LAN)
     await segment.cut("client")
     print("[test] the link drops while the server waits on the client's read")
     await client.wait_until_succeeds(f"test -s {DROP}", timeout=DROP_BOUND_SECONDS + 30)
     await segment.restore("client")
-    dropped: dict[str, Any] = json.loads((await client.succeed(f"cat {DROP}")).stdout)
+    dropped: dict[str, Any] = json.loads(await client.files.read_text(DROP))
     print(f"[test] drop: {json.dumps(dropped)}")
     if not dropped["error_type"] or dropped["seconds"] > DROP_BOUND_SECONDS:
         raise AssertionError(f"the client did not fail within {DROP_BOUND_SECONDS} s: {dropped}")

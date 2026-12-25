@@ -14,7 +14,7 @@ import json
 import secrets
 from typing import Any
 
-from vivarium_runner import Machine, Machines
+from vivarium_runner import FileKind, Machine, Machines
 
 ROOT = "/root/project"
 KEY = "/root/.ssh/id_ed25519"
@@ -45,7 +45,7 @@ async def test(vms: Machines) -> None:
     settings = vms.settings
 
     await client.succeed(f"mkdir -p /root/.ssh && ssh-keygen -q -t ed25519 -N '' -f {KEY}")
-    public = (await client.succeed(f"cat {KEY}.pub")).stdout.strip()
+    public = (await client.files.read_text(f"{KEY}.pub")).strip()
     await server.succeed(f"mkdir -p /root/.ssh && echo '{public}' >> /root/.ssh/authorized_keys")
     await server.units.wait("sshd.service")
 
@@ -56,7 +56,7 @@ async def test(vms: Machines) -> None:
     await client.succeed(
         f"mkdir {ROOT}/scratch && for i in $(seq {SCRATCH_FILES}); do echo $i > {ROOT}/scratch/$i; done"
     )
-    await server.fail(f"test -e {ROOT}")
+    assert not await server.files.exists(ROOT), f"{ROOT} is there"
 
     report = await evaluate(client, settings, f"--escape 'builtins.readFile {ROOT}/hello.txt'", "--repeat 2")
     print(f"[test] report: {json.dumps(report, indent=2)}")
@@ -66,8 +66,8 @@ async def test(vms: Machines) -> None:
         raise AssertionError(f"wrong values: {value}")
     if value["listed"] != {"x.nix": "regular"}:
         raise AssertionError(f"wrong readDir: {value['listed']}")
-    await server.succeed(f"test -f {value['copied']}/a.txt")
-    await server.fail(f"test -e {report['mounted_at']}/scratch")
+    assert (await server.files.stat(f"{value['copied']}/a.txt"))["kind"] == FileKind.FILE
+    assert not await server.files.exists(f"{report['mounted_at']}/scratch"), f"{report['mounted_at']}/scratch is there"
     if report["calls_mount"]:
         raise AssertionError(f"a mount at a known path read the client: {report['calls_mount']}")
     if report["hidden_asked"]:
