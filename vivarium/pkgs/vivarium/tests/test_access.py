@@ -2,13 +2,10 @@ from __future__ import annotations
 
 import json
 import os
-from typing import TYPE_CHECKING
+from pathlib import Path
 
 from vivarium import access
 from vivarium_runner.forward import PortMap, Rule
-
-if TYPE_CHECKING:
-    from pathlib import Path
 
 ONE = access.guest(["127.0.0.2:4325"], [Rule(address="127.0.0.2", ports=(PortMap(4325, 4325), PortMap(16443, 6443)))])
 DARK = access.guest([], [Rule(address="127.0.0.3", ports=(PortMap(8080, 8080),))])
@@ -35,9 +32,22 @@ def test_the_document_names_each_guest_and_where_the_rest_is(tmp_path: Path) -> 
 
 
 def test_ssh_config_has_a_host_only_for_a_guest_with_ssh() -> None:
-    config = access.ssh_config({"one": ONE, "dark": DARK})
+    config = access.ssh_config({"one": ONE, "dark": DARK}, Path("/run/one/access/ssh_key"))
     assert config.splitlines()[:3] == ["Host one", "  HostName 127.0.0.2", "  Port 4325"]
     assert "dark" not in config
+    assert '  IdentityFile "/run/one/access/ssh_key"' in config.splitlines()
+
+
+def test_each_run_gets_its_own_private_key(tmp_path: Path) -> None:
+    keys = []
+    for name in ("one", "two"):
+        where = tmp_path / name
+        where.mkdir()
+        keys.append(access.make_key(where))
+        assert (where / access.KEY).stat().st_mode & 0o777 == 0o600
+        assert (where / access.KEY).read_bytes().startswith(b"-----BEGIN OPENSSH PRIVATE KEY-----")
+    assert all(key.startswith(b"ssh-ed25519 ") for key in keys)
+    assert keys[0] != keys[1]
 
 
 def test_the_access_directory_is_private(tmp_path: Path) -> None:

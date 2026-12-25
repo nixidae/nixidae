@@ -57,8 +57,11 @@ The way in is in the environment's directory, written before any guest boots:
   each forward's host port when the guest boots, so read it from here.
 - `ssh_config`: `ssh -F <out>/ssh_config <guest>`, for a guest whose
   `vivarium.inbound` lists `{ guest = config.vivarium.sshPort; }`; no
-  guest forwards ssh unless it asks. The root password is
-  `vivarium.rootPassword` (`uml` by default).
+  guest forwards ssh unless it asks. It logs in as root with the run's own
+  key, `access/ssh_key`. sshd takes no password; the console takes
+  `vivarium.rootPassword` (`uml` by default). For a client that cannot use
+  this file, `vivarium.sshPasswordLogin = true` lets ssh take that password,
+  from every user of the host.
 - `access/`: what a phase writes for the host, through `vms.access`.
   `vivarium_k8s.bring_up` writes `access/kubeconfig` there, aimed at the
   host's forward of 6443. `modules/k8s.nix` forwards that port on a

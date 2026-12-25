@@ -647,9 +647,18 @@ in
       type = lib.types.str;
       default = "uml";
       description = ''
-        Root's password.  The guest is only reachable through the
-        forwards the egress binds on the host, so this is a convenience rather
-        than a secret -- do not put anything real in a guest.
+        Root's password on the console. ssh takes the run's own key instead,
+        unless `vivarium.sshPasswordLogin` is on. A convenience, not a secret.
+      '';
+    };
+
+    sshPasswordLogin = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        Let ssh take `vivarium.rootPassword`, for a client that cannot use
+        `<out>/ssh_config`. Every user of the host reaches a forwarded ssh
+        port, so each of them can then log in as root of the guest.
       '';
     };
 

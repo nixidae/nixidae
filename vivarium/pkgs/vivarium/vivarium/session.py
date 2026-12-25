@@ -319,6 +319,7 @@ class Session:
         self.roots = Roots()
         self._tasks: TaskGroup | None = None
         self._journals: dict[str, journal.Tail] = {}
+        self._ssh_key = b""
         # `follow` and a phase boundary both drain, and a Tail read twice
         # at once hands the same lines to both.
         self._draining = anyio.Lock()
@@ -577,6 +578,9 @@ class Session:
         vms = run.up
         self.kept = await kept.load(self.out)
         where = access.write(self._access_guests(), self.out)
+        self._ssh_key = access.make_key(where)
+        for name in run.machines:
+            guestdir.write_file(self._guest_artifacts(name), access.PUBLIC_KEY, self._ssh_key)
         exported = exports.Exports()
         roots = trust.Trust(self.spec.name, where, trust.directory(), exported, self.spec.trustRoots)
         await roots.start()
@@ -653,6 +657,7 @@ class Session:
         # An earlier guest of this name wrote in the same directory.
         document = json.dumps(seed(one, template, user_data)).encode()
         guestdir.write_file(self._guest_artifacts(name), "instance.json", document)
+        guestdir.write_file(self._guest_artifacts(name), access.PUBLIC_KEY, self._ssh_key)
         self.emit(Kind.BOOT, f"launching {name} from {template}, index {one.index}", machine=name, template=template)
         await self.ensure([name])
         self._refresh_access()

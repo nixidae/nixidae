@@ -326,8 +326,28 @@ in
     ports = [ cfg.sshPort ];
     startWhenNeeded = false;
     settings = {
-      PermitRootLogin = "yes";
-      PasswordAuthentication = true;
+      PermitRootLogin = if cfg.sshPasswordLogin then "yes" else "prohibit-password";
+      PasswordAuthentication = cfg.sshPasswordLogin;
+      # PAM asks for the same password through it.
+      KbdInteractiveAuthentication = cfg.sshPasswordLogin;
+    };
+    authorizedKeysFiles = [ "/run/vivarium/ssh/%u" ];
+  };
+
+  # A copy: sshd refuses a key file that root of the guest does not own, and
+  # /artifacts shows the host's owner.
+  systemd.services.vivarium-ssh-key = lib.mkIf config.services.openssh.enable {
+    description = "Let the run's ssh key in";
+    wantedBy = [ "sshd.service" ];
+    before = [ "sshd.service" ];
+    unitConfig = {
+      RequiresMountsFor = "/artifacts";
+      ConditionPathExists = "/artifacts/ssh_key.pub";
+    };
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+      ExecStart = "${lib.getExe' pkgs.coreutils "install"} -D --mode=0644 /artifacts/ssh_key.pub /run/vivarium/ssh/root";
     };
   };
 

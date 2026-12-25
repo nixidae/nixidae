@@ -64,6 +64,20 @@ async def fetch(where: str, timeout: float = 30) -> str:
             await anyio.sleep(0.5)
 
 
+async def ssh(vms: Machines) -> None:
+    """The run's key opens root's ssh, and sshd offers no other way in."""
+    command = [vms.settings["ssh"], "-F", str(vms.access.parent / "ssh_config"), "-o", "BatchMode=yes"]
+    # sshd names the methods it would take in its refusal.
+    done = await anyio.run_process([*command, "-o", "PreferredAuthentications=none", "node", "true"], check=False)
+    said = done.stderr.decode()
+    assert done.returncode != 0 and "(publickey)" in said, f"sshd takes more than a key: {said}"
+    print("[test] sshd takes no password")
+
+    done = await anyio.run_process([*command, "node", "id -un"], check=False)
+    assert done.stdout.decode().strip() == "root", f"the run's key was refused: {done.stderr.decode()}"
+    print("[test] the run's ssh key logs in as root")
+
+
 async def test(vms: Machines) -> None:
     vm = vms.node
 
@@ -75,6 +89,7 @@ async def test(vms: Machines) -> None:
 
     await vm.wait_for_unit("sshd.service")
     assert vm.reachable(vm.spec.ssh_port), "sshd's port is not forwarded"
+    await ssh(vms)
 
     # Nothing has bound these yet, and the egress has been running since
     # before the guest booted.

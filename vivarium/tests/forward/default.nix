@@ -12,6 +12,7 @@ mkTest {
     script = ../forward.py;
     after = [ "boot" ];
   };
+  settings.ssh = pkgs.lib.getExe' pkgs.openssh "ssh";
   nodes.node =
     { config, ... }:
     {
