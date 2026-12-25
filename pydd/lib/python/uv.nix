@@ -429,21 +429,11 @@ let
   # that a single member never builds.
   declared = pyproject.tool.pydd or { };
 
-  # One attribute of `pkgs`, named by a dotted string, or a message that says
-  # which table and which package asked for it.
   attributeOf =
-    table: package: name:
-    let
-      parts = lib.splitString "." name;
-    in
-    if lib.hasAttrByPath parts pkgs then
-      lib.getAttrFromPath parts pkgs
-    else
-      throw (
-        "uv.nix: [tool.pydd.${table}] of ${projectName} gives '${package}' the name "
-        + "'${name}', and nixpkgs holds no attribute of that name. Each value names an "
-        + "attribute of the nixpkgs that this call takes, and a dot walks into it."
-      );
+    table: package:
+    import ../core/attribute.nix {
+      inherit lib pkgs;
+    } "uv.nix: [tool.pydd.${table}] of ${projectName} gives '${package}'";
 
   declaredBuildTools = lib.mapAttrs (package: names: map (attributeOf "build-tools" package) names) (
     declared."build-tools" or { }

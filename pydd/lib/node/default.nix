@@ -161,17 +161,10 @@ let
       # A value names an attribute of `pkgs`, and a dot walks into it.
       declared = manifest.pydd or { };
       attributeOf =
-        package: attribute:
-        let
-          parts = lib.splitString "." attribute;
-        in
-        if lib.hasAttrByPath parts pkgs then
-          lib.getAttrFromPath parts pkgs
-        else
-          throw (
-            "pydd.node.npm: \"pydd\".buildTools of ${name} gives '${package}' "
-            + "the name '${attribute}', and nixpkgs holds no attribute of that name."
-          );
+        package:
+        import ../core/attribute.nix {
+          inherit lib pkgs;
+        } "pydd.node.npm: \"pydd\".buildTools of ${name} gives '${package}'";
       tools =
         lib.mapAttrs (package: map (attributeOf package)) (declared.buildTools or { }) // buildTools;
       env = lib.zipAttrsWith (_: lib.foldl' (a: b: a // b) { }) [

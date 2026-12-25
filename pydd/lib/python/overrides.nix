@@ -97,17 +97,10 @@ let
       );
 
   attributeOf =
-    package: name:
-    let
-      parts = lib.splitString "." name;
-    in
-    if lib.hasAttrByPath parts pkgs then
-      lib.getAttrFromPath parts pkgs
-    else
-      throw (
-        "[tool.pydd.overrides.${package}] of ${projectName} names the build tool "
-        + "'${name}', and nixpkgs holds no attribute of that name."
-      );
+    package:
+    import ../core/attribute.nix {
+      inherit lib pkgs;
+    } "[tool.pydd.overrides.${package}] of ${projectName} gives a build tool";
 
   fromToml =
     package: table:

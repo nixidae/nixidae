@@ -141,17 +141,11 @@ let
       manifest = lib.importTOML (project + "/Cargo.toml");
       declared = (manifest.workspace.metadata.pydd or { }) // (manifest.package.metadata.pydd or { });
       attributeOf =
-        crate: attribute:
-        let
-          parts = lib.splitString "." attribute;
-        in
-        if lib.hasAttrByPath parts targetPkgs then
-          lib.getAttrFromPath parts targetPkgs
-        else
-          throw (
-            "pydd.rust.cargo: [package.metadata.pydd.build-tools] of ${name} gives '${crate}' "
-            + "the name '${attribute}', and nixpkgs holds no attribute of that name."
-          );
+        crate:
+        import ../core/attribute.nix {
+          inherit lib;
+          pkgs = targetPkgs;
+        } "pydd.rust.cargo: [package.metadata.pydd.build-tools] of ${name} gives '${crate}'";
       lock = lib.importTOML (project + "/Cargo.lock");
       hinted = lib.optionalAttrs nixpkgsHints (
         import ./hints.nix {
