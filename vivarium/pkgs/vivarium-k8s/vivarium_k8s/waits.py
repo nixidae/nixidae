@@ -231,9 +231,8 @@ async def diagnose(vm: Machine) -> str:
     answered.
     """
     # containerd or crio: the unit `services.vivarium-k8s.cri` put behind the target.
-    runtime = (
-        await vm.execute("systemctl show --property Requires --value vivarium-k8s-cri.target")
-    ).stdout.split() or ["containerd.service"]
+    target = await vm.units.info("vivarium-k8s-cri.target")
+    runtime = target.get("Requires", "").split() or ["containerd.service"]
     return (
         f"--- [{vm.name}] addresses and routes ---\n"
         f"{(await vm.execute('{ ip -brief addr; ip route; ip -6 route; } 2>&1')).stdout}\n"

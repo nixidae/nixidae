@@ -35,7 +35,7 @@ async def test(vms: Machines) -> None:
     # that leads nowhere yet is refused (measured: curl's 7, in 3 ms).
     addresses: dict[str, str] = vms.settings["lab"]["addresses"]
     for guest, address in addresses.items():
-        await vms[guest].wait_until_succeeds(f"ip -4 -o address show | grep -qF ' {address}/'", timeout=60)
+        await vms[guest].net.wait_address(address, timeout=60)
     wanted: dict[str, dict[str, object]] = vms.settings["lab"]["tls"]  # JSON from the recipe
     if not wanted:
         return

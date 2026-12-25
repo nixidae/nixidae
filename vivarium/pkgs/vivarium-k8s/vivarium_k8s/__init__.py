@@ -445,7 +445,7 @@ async def _wire(vm: Machine, peers: Sequence[Machine], cidrs: Mapping[str, str |
     """*vm*'s CNI configuration, and its route to each of *peers*' pods."""
     await vm.succeed(f"vivarium-k8s-cni {cidrs[vm.name]}")
     for peer in peers:
-        await vm.succeed(f"ip route replace {cidrs[peer.name]} via {peer.ip} dev vec1")
+        await _route(vm, peer, cidrs[peer.name])
 
 
 async def wait_for_ready_nodes(api: kr8s.asyncio.Api, cp: Machine, expected: int) -> None:
@@ -484,11 +484,10 @@ async def wait_for_dns(vm: Machine, host: str = "registry.k8s.io", timeout: floa
     """
 
     async def check() -> tuple[bool, str]:
-        found = await vm.execute(f"getent hosts {host}")
-        if found.returncode == 0:
-            return True, found.stdout.strip()
-        uplink = (await vm.succeed("ip -4 -brief addr show vec0 2>/dev/null | tr -s ' ' || true")).stdout
-        return False, f"not yet, and vec0 has {uplink.strip() or '(no IPv4 address)'}"
+        if found := await vm.net.lookup(host):
+            return True, " ".join(found)
+        uplink = ", ".join(one["address"] for one in await vm.net.addresses("vec0", family=4))
+        return False, f"not yet, and vec0 has {uplink or '(no IPv4 address)'}"
 
     await until(f"{vm.name} to resolve {host}", check, timeout, vm)
 
@@ -868,7 +867,9 @@ async def add_node(vms: Machines, template: str, name: str) -> Machine:
 
 async def _route(vm: Machine, peer: Machine, cidr: str | None) -> None:
     """*vm*'s route to *peer*'s pods."""
-    await vm.succeed(f"ip route replace {cidr} via {peer.ip} dev vec1")
+    if cidr is None or peer.ip is None:
+        raise MachineError(f"[{vm.name}] no route to {peer.name}'s pods: its podCIDR is {cidr}, its address {peer.ip}")
+    await vm.net.set_route(cidr, peer.ip, "vec1")
 
 
 async def remove_node(vms: Machines, name: str, cluster_name: str | None = None) -> None:
@@ -884,7 +885,7 @@ async def remove_node(vms: Machines, name: str, cluster_name: str | None = None)
         await delete(Node(name, api=api), cp)
         if cidr:
             for peer in (await _members(api, vms)).values():
-                await peer.succeed(f"ip route del {cidr} || true")
+                await peer.net.remove_route(cidr)
         await vms.terminate(name)
     cp.say(f"[k8s] {name}: removed")
 
