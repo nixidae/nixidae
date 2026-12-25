@@ -26,7 +26,7 @@ from test_source_accessor import SOURCE, Memory
 
 from huggorm import ServerOptions, remote, transport, worker
 from huggorm.server import serve, serve_stream
-from huggorm.server_options import SshListen
+from huggorm.server_options import DEFAULT_CONNECTION_LIMIT, SshListen
 from huggorm.session import AsyncRemoteSession, AsyncSession
 from huggorm.ship import NotShippable, server_closure, store_path_of
 from huggorm.spawn import STOP_GRACE
@@ -425,7 +425,12 @@ def _free_port() -> int:
 
 
 @pytest.fixture
-async def listening(tmp_path: pathlib.Path) -> AsyncIterator[_Listening]:
+def connection_limit() -> int:
+    return DEFAULT_CONNECTION_LIMIT
+
+
+@pytest.fixture
+async def listening(tmp_path: pathlib.Path, connection_limit: int) -> AsyncIterator[_Listening]:
     """`serve` on a Unix socket and on SSH, one dispatcher, in this
     process. The client key is the one `authorized_keys` lists."""
     key = asyncssh.generate_private_key("ssh-ed25519")
@@ -433,7 +438,7 @@ async def listening(tmp_path: pathlib.Path) -> AsyncIterator[_Listening]:
     authorized.write_bytes(key.export_public_key())
     path = tmp_path / "server.sock"
     port = _free_port()
-    listen = SshListen("127.0.0.1", port, tmp_path / "host_key", authorized)
+    listen = SshListen("127.0.0.1", port, tmp_path / "host_key", authorized, connection_limit)
     supplies = Supplies(tmp_path / "contents")
     async with anyio.create_task_group() as tg:
         await tg.start(functools.partial(serve, str(path), callbacks=True, ssh=listen, supplies=supplies))
@@ -518,6 +523,43 @@ async def test_the_principal_is_the_key_that_signed_not_one_only_queried(tmp_pat
     admits.auth_completed()
     assert not admits.validate_public_key("t", queried)
     assert admits.principal == key_principal(signed.public_data)
+
+
+def _link(at: _Listening, key: asyncssh.SSHKey | None = None) -> Any:
+    # Any: asyncssh types connect's result as an untyped context manager.
+    return asyncssh.connect("127.0.0.1", at.port, username="t", client_keys=[key or at.key], known_hosts=None)
+
+
+@pytest.mark.parametrize("connection_limit", [2])
+async def test_a_key_opens_no_session_past_its_limit(listening: _Listening) -> None:
+    """nixidae/security#70. A session that asks for no command counts too, another key has a limit of its own,
+    and a session that ends makes room."""
+    other = asyncssh.generate_private_key("ssh-ed25519")
+    authorized = anyio.Path(listening.authorized)
+    await authorized.write_bytes(await authorized.read_bytes() + other.export_public_key())
+    with anyio.fail_after(60):
+        async with _link(listening) as one, _link(listening) as two, _link(listening, other) as stranger:
+            first = await one.create_process(encoding=None)
+            await two.create_process(encoding=None)
+            for link in (one, two):
+                with pytest.raises(asyncssh.ChannelOpenError, match="its limit"):
+                    await link.create_process(encoding=None)
+            await stranger.create_process(encoding=None)
+            first.close()
+            await first.wait_closed()
+            await one.create_process(encoding=None)
+
+
+@pytest.mark.parametrize("connection_limit", [2])
+async def test_a_key_opens_no_ssh_connection_past_its_limit(listening: _Listening) -> None:
+    with anyio.fail_after(60):
+        async with _link(listening), _link(listening) as two:
+            async with _link(listening) as three:
+                await three.wait_closed()
+            two.close()
+            await two.wait_closed()
+            async with _link(listening) as four:
+                await four.create_process(encoding=None)
 
 
 async def test_the_ssh_listener_admits_nobody_without_authorized_keys(listening: _Listening) -> None:

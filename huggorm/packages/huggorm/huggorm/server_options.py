@@ -22,18 +22,30 @@ from .supply import DEFAULT_BUDGET, Root, Supplies, default_root
 #: How long a silent connection lives before the server sweeps it.
 DEFAULT_TTL = 120.0
 
+#: How many connections one SSH principal holds open at once.
+DEFAULT_CONNECTION_LIMIT = 128
+
 
 @dataclass(frozen=True, slots=True)
 class SshListen:
     """Where a server listens on SSH itself (:mod:`huggorm.ssh_server`), and
     whom it admits: the keys in *authorized_keys*, read at each
     connection. A host key that does not exist yet is made at
-    *host_key*."""
+    *host_key*.
+
+    *connection_limit* bounds the sessions that one key holds open at
+    once, and its SSH connections likewise: each costs the server memory
+    and a descriptor, and all principals share both."""
 
     host: str
     port: int
     host_key: pathlib.Path
     authorized_keys: pathlib.Path
+    connection_limit: int = DEFAULT_CONNECTION_LIMIT
+
+    def __post_init__(self) -> None:
+        if self.connection_limit < 1:
+            raise ValueError(f"a connection limit is at least 1, not {self.connection_limit}")
 
 
 @dataclass(frozen=True, slots=True)

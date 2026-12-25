@@ -91,6 +91,15 @@ vivarium.mkTest {
         "client"
       ];
     };
+    crowd = {
+      script = ./crowd-test.py;
+      # Not beside `unread`: both fill the server that they share.
+      after = [ "unread" ];
+      nodes = [
+        "server"
+        "client"
+      ];
+    };
     ship = {
       script = ./ship-test.py;
       after = [ "boot" ];
@@ -184,6 +193,7 @@ vivarium.mkTest {
         "${./client.py}"
         "${./warm.py}"
         "${./unread.py}"
+        "${./crowd.py}"
         "${./project}"
         "${pkgs.path}"
       ];
@@ -204,6 +214,9 @@ vivarium.mkTest {
     client = "${./client.py}";
     warm = "${./warm.py}";
     unread = "${./unread.py}";
+    crowd = "${./crowd.py}";
+    # `server_options.DEFAULT_CONNECTION_LIMIT`.
+    connectionLimit = 128;
     project = "${./project}";
     nixpkgs = "${pkgs.path}";
     server = "192.168.98.2";

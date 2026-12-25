@@ -64,7 +64,7 @@ from .protocol import (
     build_identity,
     peer_uid,
 )
-from .server_options import DEFAULT_TTL, ServerOptions, SshListen
+from .server_options import DEFAULT_CONNECTION_LIMIT, DEFAULT_TTL, ServerOptions, SshListen
 from .supply import Supplies, own_principal
 from .walk import Build, TreeWalk
 
@@ -950,7 +950,15 @@ def _ssh_listen(parser: argparse.ArgumentParser, args: argparse.Namespace) -> Ss
         parser.error(f"--ssh-listen takes HOST:PORT, not {args.ssh_listen!r}")
     if args.ssh_host_key is None or args.ssh_authorized_keys is None:
         parser.error("--ssh-listen needs --ssh-host-key and --ssh-authorized-keys")
-    return SshListen(host, int(port), pathlib.Path(args.ssh_host_key), pathlib.Path(args.ssh_authorized_keys))
+    if args.ssh_connection_limit < 1:
+        parser.error("--ssh-connection-limit is at least 1")
+    return SshListen(
+        host,
+        int(port),
+        pathlib.Path(args.ssh_host_key),
+        pathlib.Path(args.ssh_authorized_keys),
+        args.ssh_connection_limit,
+    )
 
 
 def serve_on_socket(sock: socket.socket, options: ServerOptions) -> None:
@@ -1003,6 +1011,13 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--ssh-listen", metavar="HOST:PORT", help="listen on SSH itself (needs the ssh extra)")
     parser.add_argument("--ssh-host-key", metavar="PATH", help="the SSH host key, made there if it does not exist")
     parser.add_argument("--ssh-authorized-keys", metavar="PATH", help="the keys an SSH session may log in with")
+    parser.add_argument(
+        "--ssh-connection-limit",
+        type=int,
+        default=DEFAULT_CONNECTION_LIMIT,
+        metavar="N",
+        help="the connections one SSH key holds open at once (default: %(default)s)",
+    )
     parser.add_argument(
         "--overlay",
         metavar="ROOT",

@@ -17,14 +17,16 @@ from __future__ import annotations
 import contextlib
 import logging
 import pathlib
+from collections import Counter
 from collections.abc import Awaitable, Callable
 from typing import Any
 
 import anyio
 import anyio.abc
 import asyncssh
+from asyncssh.constants import DISC_TOO_MANY_CONNECTIONS, OPEN_RESOURCE_SHORTAGE
 
-from .server_options import SshListen
+from .server_options import DEFAULT_CONNECTION_LIMIT, SshListen
 from .ssh import SshStream
 from .supply import key_principal
 
@@ -74,6 +76,31 @@ class _ServerSession(SshStream):
 Serve = Callable[..., Awaitable[None]]
 
 
+class _Held:
+    """What each principal holds open: its SSH connections, and the
+    sessions over all of them. Neither passes *limit*
+    (nixidae/security#70)."""
+
+    def __init__(self, limit: int) -> None:
+        self.limit = limit
+        self.links: Counter[str] = Counter()
+        self.sessions: Counter[str] = Counter()
+
+
+class _Process(asyncssh.SSHServerProcess[bytes]):
+    """A session that says when its channel is gone, also one that never
+    asked for a command."""
+
+    def __init__(self, serve: Callable[[Any], Awaitable[None]], gone: Callable[[], None]) -> None:
+        # No SFTP factory, and so no version of it and no SCP.
+        super().__init__(serve, None, 3, False)
+        self._gone = gone
+
+    def connection_lost(self, exc: Exception | None) -> None:
+        self._gone()
+        super().connection_lost(exc)
+
+
 class _Admits(asyncssh.SSHServer):
     """Reads ``authorized_keys`` at each connection, as sshd does: a key
     added to the file is admitted with no restart. A file that is absent
@@ -88,7 +115,15 @@ class _Admits(asyncssh.SSHServer):
     after it, with no await between (``auth.py``, :class:`_ServerPublicKeyAuth`),
     so the key last validated then is the key that logged in."""
 
-    def __init__(self, authorized_keys: pathlib.Path) -> None:
+    def __init__(
+        self,
+        authorized_keys: pathlib.Path,
+        held: _Held | None = None,
+        serve: Callable[[Any], Awaitable[None]] | None = None,
+    ) -> None:
+        self._held = held or _Held(DEFAULT_CONNECTION_LIMIT)
+        self._serve = serve
+        self._sessions = 0
         self._authorized_keys = anyio.Path(authorized_keys)
         self._connection: asyncssh.SSHServerConnection | None = None
         self._keys: asyncssh.SSHAuthorizedKeys | None = None
@@ -116,8 +151,42 @@ class _Admits(asyncssh.SSHServer):
         return True
 
     def auth_completed(self) -> None:
-        if self._validated is not None:
-            self.principal = key_principal(self._validated.public_data)
+        if self._validated is None:
+            return
+        principal = key_principal(self._validated.public_data)
+        if self._held.links[principal] >= self._held.limit:
+            logger.warning("refused an SSH connection of %s, which holds %d", principal, self._held.limit)
+            if self._connection is not None:
+                self._connection.disconnect(DISC_TOO_MANY_CONNECTIONS, f"this key holds {self._held.limit} connections")
+            return
+        self._held.links[principal] += 1
+        self.principal = principal
+
+    def session_requested(self) -> _Process | bool:
+        if self.principal is None or self._serve is None:
+            logger.warning("refused an SSH session that logged in with no key")
+            return False
+        if self._held.sessions[self.principal] >= self._held.limit:
+            logger.warning("refused an SSH session of %s, which holds %d", self.principal, self._held.limit)
+            # Before the channel exists, so a refused session costs nothing.
+            raise asyncssh.ChannelOpenError(
+                OPEN_RESOURCE_SHORTAGE, f"this key holds {self._held.limit} huggorm connections, its limit"
+            )
+        self._held.sessions[self.principal] += 1
+        self._sessions += 1
+        return _Process(self._serve, self._session_gone)
+
+    def _session_gone(self) -> None:
+        if self.principal is not None and self._sessions:
+            self._sessions -= 1
+            self._held.sessions[self.principal] -= 1
+
+    def connection_lost(self, exc: Exception | None) -> None:
+        if self.principal is None:
+            return
+        self._held.links[self.principal] -= 1
+        while self._sessions:
+            self._session_gone()
 
 
 def load_host_key(path: pathlib.Path) -> asyncssh.SSHKey:
@@ -154,9 +223,6 @@ async def serve_ssh(
             async def run() -> None:
                 try:
                     principal = process.channel.get_connection().get_owner().principal
-                    if principal is None:
-                        logger.warning("refused an SSH session that logged in with no key")
-                        return
                     await connection(_ServerSession(process.stdin, process.stdout), trusted=True, principal=principal)
                 finally:
                     done.set()
@@ -167,12 +233,12 @@ async def serve_ssh(
             with contextlib.suppress(asyncssh.Error, OSError):
                 process.exit(0)
 
+        held = _Held(listen.connection_limit)
         acceptor = await asyncssh.listen(
             listen.host,
             listen.port,
             server_host_keys=[host_key],
-            server_factory=lambda: _Admits(listen.authorized_keys),
-            process_factory=session,
+            server_factory=lambda: _Admits(listen.authorized_keys, held, session),
             encoding=None,
             keepalive_interval=KEEPALIVE_INTERVAL,
             keepalive_count_max=KEEPALIVE_COUNT_MAX,
