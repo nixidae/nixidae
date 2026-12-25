@@ -13,7 +13,8 @@ run.log         `vivarium run --until-pause` and `vivarium up` only: the
 access.json     each guest's ssh address and forwards, as the runner
                 settled them (written before the first guest boots)
 ssh_config      `ssh -F <out>/ssh_config <guest>`
-access/         what phases wrote for the host (`vms.access`), such as a
+access/         the run's ssh key (`ssh_key`), and what phases wrote for the
+                host (`vms.access`), such as a
                 kubeconfig; mode 0700, and emptied when the guests go down
 build.jsonl     `vivarium run` only: each Nix log record of the evaluation
                 and the build, build log lines included; `failed` last
