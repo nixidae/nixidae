@@ -148,7 +148,7 @@ jq -c 'select(.kind=="case" and .data.outcome=="failed") | .text' "$OUT/events.j
 
 - "this host cannot run the guests; nothing booted" lists each missing host need with its fix (`vivarium.needs`, plus the container probe). Fix the host; the test is not at fault.
 - `vivarium.memory` below ~192M runs the guest out of memory. The agent protects itself from the OOM killer, so a command or a service dies instead.
-- A guest agent failure surfaces as an exception from `vm.execute`; the traceback is in `await vm.journal("vivarium-agent")`.
+- A guest agent failure surfaces as an exception from `vm.execute`; the traceback is in `await vm.units.journal("vivarium-agent")`.
 - Writes to `/nix/store` in a guest vanish at poweroff, by design.
 - A run cleans up however it ends, SIGKILL included. A guest process (QEMU, libkrun, UML) left after the run ended is a vivarium bug worth an issue.
 - The working copy reaches a run only through Nix: in a jj repository a new file needs a jj command first.

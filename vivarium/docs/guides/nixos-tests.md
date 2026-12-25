@@ -73,10 +73,10 @@ Move a test when you want more than one phase, or async waits:
 
 | `nixosTest` | `Machine` |
 | --- | --- |
-| `wait_for_open_port(80)` | `wait_for_port(80)`, which looks at the guest's sockets and connects to nothing |
+| `wait_for_open_port(80)` | `net.wait_listening(80)`, which looks at the guest's sockets and connects to nothing |
 | `start_job("web")`, `systemctl("start web")` | `units.start("web", wait=60)` |
-| `stop_job("web")` | `stop_unit("web")`, which returns before the unit has stopped |
-| `get_unit_info("web")` | `unit_info("web")` |
+| `stop_job("web")` | `units.stop("web", wait=60)` |
+| `get_unit_info("web")` | `units.info("web")` |
 | `wait_for_file(path)` | `files.wait(path)` |
 | `copy_from_host(source, target)` | `files.write_bytes(target, Path(source).read_bytes())`, for one file and not a directory |
 

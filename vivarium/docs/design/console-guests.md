@@ -19,7 +19,7 @@ are the OS's own.
 
 A vivarium guest runs the vivarium agent. `Machine` reaches it over a
 socketpair (UML `ssl0`, QEMU a `virtserialport`), and every phase API
-(`execute`, `unit_state`, `journal`, `add_closure`, ...) is an agent call.
+(`execute`, `units`, `files`, `net`, `add_closure`, ...) is an agent call.
 The run itself also calls the agent on every guest, whatever the phases
 ask: the `boot` recipe (`system_state`), the settle marker
 (`systemd-cat`), and `poweroff` at the end.
@@ -163,7 +163,7 @@ class Control(Protocol):
   takes no `env`.
   Every byte read goes to `console.raw` among the guest's artifacts.
 
-The agent-only calls (`unit_state`, `journal`, `listening`, ...) stay
+The agent-only calls (`units`, `files`, `net`, ...) stay
 agent RPC, outside `Control`. On a console guest they raise
 `MachineError` naming the console; `add_closure` and `switch_to` refuse.
 

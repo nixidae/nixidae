@@ -26,7 +26,7 @@ guest cannot answer raises an error that says why. Only a command on an
 | `routeros`, `sonic` | on the console: RouterOS commands, or SONiC's shell | no | no |
 | `appliance` | no | no | no |
 
-- `wait_for_unit` is a unit call. On a dinix guest, wait with
+- `units.wait` asks systemd. On a dinix guest, wait with
   `wait_until_succeeds("dinitctl is-started web")`.
 - On a console guest, wait with `wait_until_succeeds` or `until`. `meminfo` and
   `drop_caches` need the agent too.

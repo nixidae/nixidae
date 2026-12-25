@@ -156,10 +156,8 @@ On dinit it asks over the control socket with dinix's dinit-client: the
 `boot` service started or gave up, waited on through its events, then
 every service stopped for a failure. The boot phase and teardown call
 these, so a dinix guest boots and powers off as a NixOS guest does. The
-systemd-only calls (`unit_state`, `unit_info`, `list_units`, `journal`,
-`main_pid`, `kill_unit`, `daemon_reload`, and the unit jobs `start_unit`,
-`stop_unit`, `restart_unit`, `reload_unit`)
-refuse on dinit by name.
+systemd-only calls, which are all of `vm.units` and `vm.reboot`, refuse on
+dinit by name.
 
 ## Measured
 
@@ -172,8 +170,7 @@ and `memory` before quoting a box's cost.
 
 ## What is easy to miss
 
-- **Unit queries.** `unit_state`, `unit_info`, `list_units`, `journal`
-  and so `wait_for_unit` still ask systemd only. dinit's answers (a
+- **Unit queries.** `vm.units` asks systemd only. dinit's answers (a
   service's state and stop reason, `catlog`) go behind the same calls.
 - **No journal.** The journal events vivarium streams come from
   journald. dinit keeps a log buffer a service can read

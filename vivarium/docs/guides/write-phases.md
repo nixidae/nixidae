@@ -25,8 +25,8 @@ command. They return data, so nothing parses text.
 ## Read and write a guest's files
 
 ```python
-if await vm.exists("/var/lib/web/ready"):
-    config = json.loads(await vm.read_text("/var/lib/web/config.json"))
+if await vm.files.exists("/var/lib/web/ready"):
+    config = json.loads(await vm.files.read_text("/var/lib/web/config.json"))
 await vm.files.write_text("/run/web/token", token, mode=0o600)
 image = await vm.files.read_bytes("/var/lib/web/logo.png")
 await vm.files.write_bytes("/var/lib/web/copy.png", image)
