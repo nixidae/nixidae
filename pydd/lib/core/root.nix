@@ -27,8 +27,8 @@
 # usually installs a console script of its own name, and a member that does not
 # is why `program` is an argument at all.
 #
-# Each ecosystem calls this for its result: `python/uv.nix`, `python/poetry.nix`
-# and `rust/default.nix`.
+# Each ecosystem calls this for its result: `python/environment.nix`,
+# `node/default.nix` and `rust/default.nix`.
 {
   pkgs,
   # The dynamic output, as `builtins.outputOf <planner>.outPath "out"`.

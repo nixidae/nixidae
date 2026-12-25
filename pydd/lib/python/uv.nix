@@ -345,31 +345,47 @@ let
   # itself is one store path that both graphs reach.
   environment = if environmentTarget == null then root else environmentTarget;
 
-  root = import ../core/root.nix {
-    inherit pkgs;
-    application = planned.out;
-    program = if application == null then null else chosenProgram;
+  root = import ./environment.nix {
+    inherit
+      pkgs
+      pydd
+      installer
+      markers
+      noBinary
+      python
+      buildTools
+      nixpkgsHints
+      overrides
+      builders
+      allowImportFromDerivation
+      buildSystems
+      project
+      projectName
+      declaredBuildTools
+      ;
     name = environmentName;
-    passthru =
-      builtins.removeAttrs planned [
-        "out"
-        # The root's own `overrideAttrs` is mkDerivation's, not the planner's.
-        "overrideAttrs"
-      ]
-      // {
-        dynamic = planned.out;
-        inherit lockCheck environment;
-        app =
-          if application == null then
-            throw (
-              "uv.nix: `app` is the application, and this call names no application. "
-              + "Pass `application`, or use this result itself for the environment."
-            )
-          else
-            root;
-        env = environment;
-        shell = developmentShell;
-      };
+    fromNixpkgs = declaredFromNixpkgs // fromNixpkgs;
+    artifacts = lib.concatMap artifactsOf document.package;
+    # A package with an sdist, and a tree.
+    sourceBuilt = map (package: package.name) (
+      lib.filter (package: package ? sdist || localKind package != null) document.package
+    );
+    declared = declared.overrides or { };
+    root.program = if application == null then null else chosenProgram;
+    passthru = {
+      inherit lockCheck environment;
+      app =
+        if application == null then
+          throw (
+            "uv.nix: `app` is the application, and this call names no application. "
+            + "Pass `application`, or use this result itself for the environment."
+          )
+        else
+          root;
+      env = environment;
+      shell = developmentShell;
+    };
+    inherit plan;
   };
 
   # **A development shell over that same environment.**
@@ -439,29 +455,6 @@ let
     declared."build-tools" or { }
   );
 
-  # **The argument wins for the package that it names, and for no other one.**
-  # A caller who overrides `cffi` on the command line keeps the declaration of
-  # every other package, which is what a per-package override means.
-  # A package that the lock file can build from source: it has an sdist, or it
-  # is a tree. nixpkgs hints only these, and the declarations override them.
-  sourceBuilt = map (package: package.name) (
-    lib.filter (package: package ? sdist || localKind package != null) document.package
-  );
-  hintedBuildTools = lib.optionalAttrs nixpkgsHints (
-    import ./hints.nix { inherit lib pkgs python; } sourceBuilt
-  );
-  overridden = import ./overrides.nix {
-    inherit
-      lib
-      pkgs
-      project
-      projectName
-      ;
-    declared = declared.overrides or { };
-    inherit overrides;
-  };
-  chosenBuildTools = hintedBuildTools // declaredBuildTools // overridden.buildTools // buildTools;
-
   # **Which package comes from nixpkgs rather than the index, in that same
   # table.** The reason is the one that `./planner.nix` gives at its
   # `fromNixpkgs` argument: a manylinux wheel carries a copy of every library
@@ -472,8 +465,6 @@ let
   declaredFromNixpkgs = lib.mapAttrs (package: name: attributeOf "from-nixpkgs" package name) (
     declared."from-nixpkgs" or { }
   );
-
-  chosenFromNixpkgs = declaredFromNixpkgs // fromNixpkgs;
 
   # **Which member ships an archive rather than a redirect.** `null` reads the
   # project, and a list replaces what the project says. This is the shape that
@@ -780,33 +771,9 @@ let
   # earlier of the two, and it names the file.
   lockVersion = document.version or null;
 
-  ownArtifacts = lib.concatMap artifactsOf document.package;
-  fallback = import ./build-systems {
-    inherit pkgs;
-    own = ownArtifacts;
-  };
-
-  planned = import ./planner.nix {
-    inherit
-      pkgs
-      pydd
-      installer
-      markers
-      noBinary
-      application
-      python
-      uvEditables
-      ;
-
-    buildTools = chosenBuildTools;
-    overrides = overridden.nodes;
-    inherit (overridden) dependencies;
-    artifactOverrides = overridden.artifacts;
-    inherit builders allowImportFromDerivation;
-    fromNixpkgs = chosenFromNixpkgs;
-
-    artifacts = ownArtifacts ++ lib.optionals buildSystems fallback.rows;
-    buildSystems = if buildSystems then fallback.lock else null;
+  # What `uv.lock` adds to the arguments of the planner.
+  plan = {
+    inherit application uvEditables;
 
     # `uv.lock` travels into the sandbox as a store path, and the planner
     # reads it there. The Nix half never resolves it.
@@ -834,13 +801,6 @@ let
     # The backstop, which is off by default. `null` puts no store path in the
     # planner, so the project tree stays out of the store.
     uvCheck = if uvCheck then lockCheck else null;
-
-    # **The roots of the environment come out of the resolution**, so this list
-    # adds nothing to them. A caller that wants one more package than the lock
-    # file resolves puts a PEP 508 requirement here.
-    roots = [ ];
-
-    venvName = environmentName;
 
     # **A local project of a uv workspace comes through `uvEditables`, and not
     # through here.** The resolution decides which of them this target

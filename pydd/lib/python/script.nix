@@ -94,76 +94,49 @@ let
 
   document = builtins.fromTOML (builtins.readFile lockFile);
   foreign = builtins.filter (package: !(package.source ? registry)) (document.package or [ ]);
-
-  ownArtifacts = import ./registry-rows.nix { inherit pkgs document; };
-  fallback = import ./build-systems {
-    inherit pkgs;
-    own = ownArtifacts;
-  };
-
-  sourceBuilt = map (package: package.name) (
-    builtins.filter (package: package ? sdist) (document.package or [ ])
-  );
-  hintedBuildTools = lib.optionalAttrs nixpkgsHints (
-    import ./hints.nix { inherit lib pkgs python; } sourceBuilt
-  );
-  overridden = import ./overrides.nix {
-    inherit lib pkgs overrides;
-    project = dirOf script;
-    projectName = name;
-    declared = { };
-  };
-
-  planned = import ./planner.nix {
-    inherit
-      pkgs
-      pydd
-      installer
-      markers
-      noBinary
-      python
-      fromNixpkgs
-      builders
-      allowImportFromDerivation
-      ;
-    buildTools = hintedBuildTools // overridden.buildTools // buildTools;
-    overrides = overridden.nodes;
-    inherit (overridden) dependencies;
-    artifactOverrides = overridden.artifacts;
-    artifacts = ownArtifacts ++ lib.optionals buildSystems fallback.rows;
-    buildSystems = if buildSystems then fallback.lock else null;
-    roots = [ ];
-    venvName = name;
-    script = {
-      lock = "${lockFile}";
-      source = "${script}";
-    };
-  };
-
-  root = import ../core/root.nix {
-    inherit pkgs name;
-    application = planned.out;
-    program = name;
-    # The environment's own interpreter, which finds `pyvenv.cfg` beside it.
-    # The script's own shebang is replaced, not kept below this one.
-    postInstall = ''
-      {
-        echo "#!$application/bin/python"
-        if [ "$(head -c 2 ${script})" = "#!" ]; then tail -n +2 ${script}; else cat ${script}; fi
-      } > "$out/bin/${name}"
-      chmod +x "$out/bin/${name}"
-    '';
-    passthru =
-      builtins.removeAttrs planned [
-        "out"
-        "overrideAttrs"
-      ]
-      // {
-        dynamic = planned.out;
-        env = root;
-      };
-  };
 in
-lib.throwIf (foreign != [ ]) "script.nix: ${toString lockFile} resolves ${
-  lib.concatMapStringsSep ", " (package: "'${package.name}'") foreign
-} from a source that is not a registry, and this reader takes registry packages only" root
+lib.throwIf (foreign != [ ])
+  "script.nix: ${toString lockFile} resolves ${
+    lib.concatMapStringsSep ", " (package: "'${package.name}'") foreign
+  } from a source that is not a registry, and this reader takes registry packages only"
+  (
+    import ./environment.nix {
+      inherit
+        pkgs
+        pydd
+        installer
+        markers
+        noBinary
+        python
+        buildTools
+        nixpkgsHints
+        fromNixpkgs
+        overrides
+        builders
+        allowImportFromDerivation
+        buildSystems
+        name
+        ;
+      artifacts = import ./registry-rows.nix { inherit pkgs document; };
+      sourceBuilt = map (package: package.name) (
+        builtins.filter (package: package ? sdist) (document.package or [ ])
+      );
+      project = dirOf script;
+      plan.script = {
+        lock = "${lockFile}";
+        source = "${script}";
+      };
+      root = {
+        program = name;
+        # The environment's own interpreter, which finds `pyvenv.cfg` beside it.
+        # The script's own shebang is replaced, not kept below this one.
+        postInstall = ''
+          {
+            echo "#!$application/bin/python"
+            if [ "$(head -c 2 ${script})" = "#!" ]; then tail -n +2 ${script}; else cat ${script}; fi
+          } > "$out/bin/${name}"
+          chmod +x "$out/bin/${name}"
+        '';
+      };
+    }
+  )

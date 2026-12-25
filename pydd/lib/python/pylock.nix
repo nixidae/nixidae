@@ -242,70 +242,36 @@ let
           };
     }) (lib.filter isTree packages)
   );
-
-  sourceBuilt = map (package: package.name) (
-    lib.filter (package: package ? sdist || package ? archive || isTree package) packages
-  );
-  hintedBuildTools = lib.optionalAttrs nixpkgsHints (
-    import ./hints.nix { inherit lib pkgs python; } sourceBuilt
-  );
-
-  overridden = import ./overrides.nix {
-    inherit lib pkgs project;
-    projectName = environmentName;
-    declared = pyproject.tool.pydd.overrides or { };
-    inherit overrides;
-  };
-
-  ownArtifacts = lib.concatMap artifactsOf packages;
-  fallback = import ./build-systems {
-    inherit pkgs;
-    own = ownArtifacts;
-  };
-
-  planned = import ./planner.nix {
-    inherit
-      pkgs
-      pydd
-      installer
-      markers
-      noBinary
-      python
-      fromNixpkgs
-      builders
-      allowImportFromDerivation
-      editables
-      ;
-    buildTools = hintedBuildTools // overridden.buildTools // buildTools;
-    overrides = overridden.nodes;
-    inherit (overridden) dependencies;
-    artifactOverrides = overridden.artifacts;
-    artifacts = ownArtifacts ++ lib.optionals buildSystems fallback.rows;
-    buildSystems = if buildSystems then fallback.lock else null;
-    roots = [ ];
-    venvName = environmentName;
-    pylock = {
-      lock = "${lockFile}";
-    };
-  };
-
-  # An ordinary derivation, as `./uv.nix` gives it (nixidae/nixidae#788).
-  root = import ../core/root.nix {
-    inherit pkgs;
-    name = environmentName;
-    application = planned.out;
-    passthru =
-      builtins.removeAttrs planned [
-        "out"
-        # The root's own `overrideAttrs` is mkDerivation's, not the planner's.
-        "overrideAttrs"
-      ]
-      // {
-        dynamic = planned.out;
-        env = root;
-      };
-  };
 in
 lib.throwIfNot (lockVersion == "1.0")
   "pylock.nix: ${toString lockFile} says lock-version ${builtins.toJSON lockVersion}, and this reader accepts \"1.0\""
-  root
+  (
+    import ./environment.nix {
+      inherit
+        pkgs
+        pydd
+        installer
+        markers
+        noBinary
+        python
+        buildTools
+        nixpkgsHints
+        fromNixpkgs
+        overrides
+        builders
+        allowImportFromDerivation
+        buildSystems
+        project
+        ;
+      name = environmentName;
+      artifacts = lib.concatMap artifactsOf packages;
+      sourceBuilt = map (package: package.name) (
+        lib.filter (package: package ? sdist || package ? archive || isTree package) packages
+      );
+      declared = pyproject.tool.pydd.overrides or { };
+      plan = {
+        inherit editables;
+        pylock.lock = "${lockFile}";
+      };
+    }
+  )

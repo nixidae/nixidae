@@ -151,55 +151,35 @@ let
         name = entry.file;
       };
     }) (package.files or [ ]);
-
-  # A package that the lock file can build from source: it has an sdist, or it
-  # is the project itself.
+in
+import ./environment.nix {
+  inherit
+    pkgs
+    pydd
+    installer
+    markers
+    noBinary
+    python
+    buildTools
+    nixpkgsHints
+    fromNixpkgs
+    overrides
+    builders
+    allowImportFromDerivation
+    buildSystems
+    project
+    projectName
+    ;
+  name = environmentName;
+  artifacts = lib.concatMap artifactsOf document.package;
+  # A package with an sdist, and the project itself.
   sourceBuilt =
     map (package: package.name) (
       lib.filter (package: lib.any (entry: !(isWheel entry.file)) (package.files or [ ])) document.package
     )
     ++ lib.optional packageMode projectName;
-  hintedBuildTools = lib.optionalAttrs nixpkgsHints (
-    import ./hints.nix { inherit lib pkgs python; } sourceBuilt
-  );
-
-  overridden = import ./overrides.nix {
-    inherit
-      lib
-      pkgs
-      project
-      projectName
-      ;
-    declared = pyproject.tool.pydd.overrides or { };
-    inherit overrides;
-  };
-
-  ownArtifacts = lib.concatMap artifactsOf document.package;
-  fallback = import ./build-systems {
-    inherit pkgs;
-    own = ownArtifacts;
-  };
-
-  planned = import ./planner.nix {
-    inherit
-      pkgs
-      pydd
-      installer
-      markers
-      noBinary
-      python
-      fromNixpkgs
-      builders
-      allowImportFromDerivation
-      ;
-    buildTools = hintedBuildTools // overridden.buildTools // buildTools;
-    overrides = overridden.nodes;
-    inherit (overridden) dependencies;
-    artifactOverrides = overridden.artifacts;
-    artifacts = ownArtifacts ++ lib.optionals buildSystems fallback.rows;
-    buildSystems = if buildSystems then fallback.lock else null;
-    roots = [ ];
-    venvName = environmentName;
+  declared = pyproject.tool.pydd.overrides or { };
+  plan = {
     editables = lib.optionalAttrs packageMode {
       ${projectName} = {
         src = project;
@@ -212,22 +192,4 @@ let
       inherit groups extras;
     };
   };
-
-  # An ordinary derivation, as `./uv.nix` gives it (nixidae/nixidae#788).
-  root = import ../core/root.nix {
-    inherit pkgs;
-    name = environmentName;
-    application = planned.out;
-    passthru =
-      builtins.removeAttrs planned [
-        "out"
-        # The root's own `overrideAttrs` is mkDerivation's, not the planner's.
-        "overrideAttrs"
-      ]
-      // {
-        dynamic = planned.out;
-        env = root;
-      };
-  };
-in
-root
+}
