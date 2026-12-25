@@ -2,15 +2,20 @@
 # them, and land them on main when all of those pass. pkgs/pins/pins.py says
 # how; `nix run --file . pins -- bump --no-push` runs the bump in a git clone.
 #
-# - 01:17 `pins bump`: update the two pins on main, lock the sources,
+# - 01:17 `pins bump`: update the two pins on main, move each CI action to its
+#   newest release that is 14 days old (pkgs/pins/actions.py), lock the sources,
 #   force-push `pins/daily`, dispatch each daily workflow there. A publish step
 #   in those runs is gated on main or a tag, so it skips on the branch.
 # - every three hours `pins land`: when every daily workflow passed on the
-#   head of `pins/daily`, set main's two pins to it, lock the sources and push
-#   main. A push with the run's own token starts no workflow, so it dispatches
+#   head of `pins/daily`, set main's two pins and its actions to it, lock the
+#   sources and push main. A push with the run's own token starts no workflow, so it dispatches
 #   `josh export` and `checks` itself.
 # - after either: `ci sweep` deletes each `ci/` branch whose runs ended over a
 #   day ago (pkgs/ci).
+#
+# PINS_TOKEN is a fine-grained token, resource owner nixidae, on this repository
+# alone: Contents and Workflows read/write. GitHub refuses a workflow file from
+# the run's own token. `nix run --file . pins -- actions` moves them by hand.
 name: pins
 
 on:
@@ -55,6 +60,8 @@ jobs:
       - name: pins ${{ env.COMMAND }}
         env:
           GH_TOKEN: ${{ github.token }}
+          # Empty until the owner makes it. Without it the CI actions stay.
+          PINS_TOKEN: ${{ secrets.PINS_TOKEN }}
           COMMAND: ${{ inputs.command || (github.event.schedule == '17 1 * * *' && 'bump' || 'land') }}
         run: nix run --file . pins -- "$COMMAND"
         timeout-minutes: 40

@@ -2,14 +2,21 @@
 Move nixidae's moving pins, test them, and land them on main when no test regresses.
 
     pins bump [--branch B] [--no-push]
-        `nix flake update` the moving pins on the commit checked out, commit
-        the root lock, lock the sources, force-push the result to B and
-        dispatch every daily workflow on B.
+        `nix flake update` the moving pins on the commit checked out, move
+        the CI actions, commit both, lock the sources, force-push the result
+        to B and dispatch every daily workflow on B.
     pins land [--branch B] [--dry-run]
         When every daily workflow that passes on main also passed on B's
-        head, set main's moving pins to B's, lock the sources, push main,
-        and dispatch the workflows a push of main starts: a push with the
-        run's own token starts none.
+        head, set main's moving pins and CI actions to B's, lock the sources,
+        push main, and dispatch the workflows a push of main starts: a push
+        with the run's own token starts none.
+    pins actions [--dry-run]
+        Move the CI actions in this checkout, and commit nothing. actions.py
+        says which release each one takes.
+
+GitHub refuses a workflow file from the run's own token, so `bump` moves the
+actions only when PINS_TOKEN holds one with Contents and Workflows for this
+repository. Without it, `bump` names the actions that wait.
 
 A git checkout, as CI's: lock-subtrees commits with git there. `gh` reads
 GH_TOKEN. stdout is one JSON document; stderr carries what failed.
@@ -18,20 +25,29 @@ GH_TOKEN. stdout is one JSON document; stderr carries what failed.
 from __future__ import annotations
 
 import argparse
+import base64
 import json
 import os
 import subprocess
 import sys
 from dataclasses import asdict, dataclass
+from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
 from typing import Any, Final
+
+from actions import Commit, Move, Pin, Release, message, moves, pins, read_message, rewrite
 
 MOVING: Final = ("nixpkgs", "nix-master")
 BRANCH: Final = "pins/daily"
 LOCK: Final = "flake.lock"
 # What a push of main starts, dispatched by hand after the bot's push.
 ON_PUSH: Final = ("josh-export.yml", "checks.yml")
+WORKFLOWS: Final = ".github/workflows"
+GENERATED: Final = "# GENERATED FILE"
+TOKEN: Final = "PINS_TOKEN"
+# In a daily workflow, in a job that runs for a release tag only: no daily run tests it.
+SKIPPED: Final = frozenset({"softprops/action-gh-release"})
 # The `run-name` mark of a run narrowed by `select` (ghanix/matrix.nix).
 NARROWED: Final = "[select: "
 
@@ -53,8 +69,37 @@ class Run:
     url: str | None
 
 
-def run(*args: str, cwd: Path | None = None) -> str:
-    done = subprocess.run(args, cwd=cwd, capture_output=True, text=True)
+class GitHub:
+    """The forge of `actions.py`, through `gh`."""
+
+    def __init__(self) -> None:
+        self._releases: dict[str, list[Release]] = {}
+
+    def releases(self, repo: str) -> list[Release]:
+        if repo not in self._releases:
+            said = json.loads(run("gh", "api", f"repos/{repo}/releases?per_page=100"))
+            self._releases[repo] = [
+                Release(
+                    tag=r["tag_name"],
+                    published=datetime.fromisoformat(r["published_at"]) if r["published_at"] else None,
+                    prerelease=r["prerelease"],
+                    draft=r["draft"],
+                )
+                for r in said
+            ]
+        return self._releases[repo]
+
+    def tagged(self, repo: str, tag: str) -> Commit:
+        said = json.loads(run("gh", "api", f"repos/{repo}/commits/refs/tags/{tag}"))
+        return Commit(said["sha"], datetime.fromisoformat(said["commit"]["committer"]["date"]))
+
+    def holds(self, repo: str, sha: str, older: str) -> bool:
+        said = json.loads(run("gh", "api", f"repos/{repo}/compare/{sha}...{older}?per_page=1"))
+        return said["status"] in ("behind", "identical")
+
+
+def run(*args: str, cwd: Path | None = None, env: dict[str, str] | None = None) -> str:
+    done = subprocess.run(args, cwd=cwd, capture_output=True, text=True, env=env and {**os.environ, **env})
     if done.returncode != 0:
         raise SystemExit(f"pins: {' '.join(args)} failed with exit {done.returncode}:\n{done.stderr.strip()}")
     return done.stdout.strip()
@@ -90,28 +135,109 @@ def dispatch(workflows: list[str] | tuple[str, ...], ref: str) -> None:
         run("gh", "workflow", "run", workflow, "--repo", repo(), "--ref", ref)
 
 
+def push(root: Path, *args: str, token: str | None) -> None:
+    """`git push`, as the owner of *token* when there is one.
+
+    `actions/checkout` keeps the run's own token as a header in the git
+    configuration, and a header wins over a URL. The empty value clears it.
+    """
+    env = None
+    if token is not None:
+        header = "http.https://github.com/.extraheader"
+        basic = base64.b64encode(f"x-access-token:{token}".encode()).decode()
+        env = {
+            "GIT_CONFIG_COUNT": "2",
+            "GIT_CONFIG_KEY_0": header,
+            "GIT_CONFIG_VALUE_0": "",
+            "GIT_CONFIG_KEY_1": header,
+            "GIT_CONFIG_VALUE_1": f"AUTHORIZATION: basic {basic}",
+        }
+    run("git", "-C", str(root), "push", "--quiet", *args, env=env)
+
+
+def sources(root: Path) -> list[Path]:
+    """The files that name an action by hand; the other workflows render from them."""
+    listed = git(root, "ls-files", "--", "*.nix", f"{WORKFLOWS}/*.yml").splitlines()
+    return [p for p in map(root.joinpath, listed) if p.is_file() and not p.read_text().startswith(GENERATED)]
+
+
+def due(root: Path, workflows: list[str]) -> list[Move]:
+    """Where the actions of this checkout go. *workflows* are the daily ones, which test them."""
+    found: set[Pin] = set().union(*(pins(p.read_text()) for p in sources(root)))
+    ran = set().union(*(pins((root / WORKFLOWS / w).read_text()) for w in workflows))
+    return moves(found, {(p.action, p.sha) for p in ran if p.action not in SKIPPED}, GitHub(), datetime.now(UTC))
+
+
+def apply(root: Path, made: list[Move]) -> bool:
+    """Do *made* in the files, and render the workflows. False when no file names an old commit."""
+    changed = False
+    for path in sources(root):
+        text = path.read_text()
+        new = rewrite(text, made)
+        if new != text:
+            path.write_text(new)
+            changed = True
+    if changed:
+        run("nix", "run", "--file", str(root), "ci-workflow-update", cwd=root)
+    return changed
+
+
+def commit_actions(root: Path, made: list[Move]) -> bool:
+    if not made or not apply(root, made):
+        return False
+    git(root, "commit", "--quiet", "--all", "-m", message(made))
+    return True
+
+
+def actions(root: Path, *, dry_run: bool) -> int:
+    made = due(root, daily(root))
+    if made and not dry_run:
+        apply(root, made)
+    print(json.dumps({"moves": [asdict(m) for m in made], "applied": bool(made) and not dry_run}))
+    return 0
+
+
 def commit(root: Path, before: dict[str, str], after: dict[str, str]) -> None:
     moved = "\n".join(f"- {name}: {before[name][:12]} to {after[name][:12]}" for name in MOVING if before[name] != after[name])
-    message = f"Move the nixpkgs and Nix master pins\n\n{moved}\n\nWritten by pins."
-    git(root, "commit", "--quiet", "-m", message, "--", LOCK)
+    text = f"Move the nixpkgs and Nix master pins\n\n{moved}\n\nWritten by pins."
+    git(root, "commit", "--quiet", "-m", text, "--", LOCK)
+
+
+def lock_sources(root: Path) -> None:
     run("lock-subtrees", "--root", str(root))
 
 
-def bump(root: Path, branch: str, *, push: bool) -> int:
+def bump(root: Path, branch: str, *, publish: bool, token: str | None) -> int:
     if git(root, "status", "--porcelain"):
         raise SystemExit("pins: the checkout has uncommitted changes")
     # Read on the pins main holds: the moved ones may not evaluate, and then
     # no test runs and `land` would wait for runs that never start.
     workflows = daily(root)
+    made = due(root, workflows)
+    # A local run has no use for the token.
+    may = token is not None or not publish
+    # Before the pins move: rendering needs a nixpkgs that evaluates.
+    acted = may and commit_actions(root, made)
+    if made and not may:
+        print(f"::warning::{len(made)} CI actions wait for {TOKEN}, or for `pins actions` by hand", file=sys.stderr)
     before = revs(json.loads((root / LOCK).read_text()))
     run("nix", "flake", "update", *MOVING, "--flake", str(root))
     after = revs(json.loads((root / LOCK).read_text()))
-    result: dict[str, Any] = {"bumped": before != after, "before": before, "after": after, "workflows": workflows}
+    result: dict[str, Any] = {
+        "bumped": before != after or acted,
+        "before": before,
+        "after": after,
+        "actions": [asdict(m) for m in made],
+        "actions_moved": acted,
+        "workflows": workflows,
+    }
     if before != after:
         commit(root, before, after)
+    if before != after or acted:
+        lock_sources(root)
         result["commit"] = git(root, "rev-parse", "HEAD")
-        if push:
-            git(root, "push", "--quiet", "--force", "origin", f"HEAD:refs/heads/{branch}")
+        if publish:
+            push(root, "--force", "origin", f"HEAD:refs/heads/{branch}", token=token if acted else None)
             dispatch(workflows, branch)
             result["dispatched"] = True
     print(json.dumps(result))
@@ -154,7 +280,22 @@ def verdict(runs: list[Run], baselines: list[Run]) -> Verdict:
     return Verdict.PASSED
 
 
-def land(root: Path, branch: str, *, dry_run: bool) -> int:
+def moved_on(root: Path, head: str) -> list[Move]:
+    """The actions that the bump at *head* moved."""
+    return read_message(git(root, "log", "--format=%B", f"origin/main..{head}"))
+
+
+def names(root: Path, rev: str, move: Move) -> bool:
+    """Does *rev* still have the old commit? A person may have moved it on main."""
+    found = subprocess.run(
+        ["git", "-C", str(root), "grep", "--quiet", "--fixed-strings", f"{move.action}@{move.old}", rev, "--", "*.nix", WORKFLOWS],
+    )
+    if found.returncode > 1:
+        raise SystemExit(f"pins: git grep failed with exit {found.returncode}")
+    return found.returncode == 0
+
+
+def land(root: Path, branch: str, *, dry_run: bool, token: str | None) -> int:
     if not git(root, "ls-remote", "--heads", "origin", branch):
         print(json.dumps({"landed": False, "reason": f"no branch {branch}: no bump has run"}))
         return 0
@@ -162,8 +303,14 @@ def land(root: Path, branch: str, *, dry_run: bool) -> int:
     head = git(root, "rev-parse", f"origin/{branch}")
     tested = lock_at(root, head)
     main = lock_at(root, "origin/main")
-    result: dict[str, Any] = {"head": head, "tested": revs(tested), "main": revs(main)}
-    if revs(main) == revs(tested):
+    made = [m for m in moved_on(root, head) if names(root, "origin/main", m)]
+    result: dict[str, Any] = {
+        "head": head,
+        "tested": revs(tested),
+        "main": revs(main),
+        "actions": [asdict(m) for m in made],
+    }
+    if revs(main) == revs(tested) and not made:
         result["landed"] = False
         result["reason"] = "main holds these pins"
         print(json.dumps(result))
@@ -183,12 +330,17 @@ def land(root: Path, branch: str, *, dry_run: bool) -> int:
         return 0
     before = revs(main)
     git(root, "checkout", "--quiet", "--detach", "origin/main")
-    for name in MOVING:
-        main["nodes"][name] = tested["nodes"][name]
-    (root / LOCK).write_text(render(main))
-    commit(root, before, revs(tested))
-    git(root, "push", "--quiet", "origin", "HEAD:refs/heads/main")
-    dispatch(ON_PUSH, "main")
+    acted = commit_actions(root, made)
+    if before != revs(tested):
+        for name in MOVING:
+            main["nodes"][name] = tested["nodes"][name]
+        (root / LOCK).write_text(render(main))
+        commit(root, before, revs(tested))
+    lock_sources(root)
+    owner = token if acted else None
+    push(root, "origin", "HEAD:refs/heads/main", token=owner)
+    if owner is None:
+        dispatch(ON_PUSH, "main")
     result["landed"] = True
     result["commit"] = git(root, "rev-parse", "HEAD")
     print(json.dumps(result))
@@ -205,11 +357,17 @@ def main() -> int:
     land_parser = commands.add_parser("land")
     land_parser.add_argument("--branch", default=BRANCH)
     land_parser.add_argument("--dry-run", action="store_true")
+    actions_parser = commands.add_parser("actions")
+    actions_parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
     root = Path(git(args.root, "rev-parse", "--show-toplevel"))
+    if args.command == "actions":
+        return actions(root, dry_run=args.dry_run)
+    # An unset secret reads as an empty string.
+    token = os.environ.get(TOKEN) or None
     if args.command == "bump":
-        return bump(root, args.branch, push=not args.no_push)
-    return land(root, args.branch, dry_run=args.dry_run)
+        return bump(root, args.branch, publish=not args.no_push, token=token)
+    return land(root, args.branch, dry_run=args.dry_run, token=token)
 
 
 if __name__ == "__main__":

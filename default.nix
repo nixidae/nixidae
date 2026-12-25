@@ -269,6 +269,8 @@ rec {
 
     # That every CI action reference is pinned to a commit SHA.
     ciPins = pkgs.callPackage ./nix/ci-pins.nix { inherit sources; };
+    # pkgs/pins/test_actions.py: which release a CI action moves to.
+    pins = pins.test;
 
     # That every source's copy of nix/shared/ is the same bytes.
     sharedConfig = sharedConfig.check;

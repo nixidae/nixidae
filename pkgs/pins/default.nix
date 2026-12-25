@@ -1,15 +1,35 @@
-# Moves the nixpkgs and Nix master pins every day, and lands them when every
-# daily workflow passes on them. `pins.py` says how; .github/workflows/pins.yml
-# runs it. It runs the caller's nix, as lock-subtrees does.
+# Moves the nixpkgs and Nix master pins and the CI actions every day, and lands
+# them when every daily workflow passes on them. `pins.py` says how, and
+# `actions.py` which release an action takes; .github/workflows/pins.yml runs
+# it. It runs the caller's nix, as lock-subtrees does.
 {
   lib,
+  runCommand,
+  python3,
   writers,
   git,
   gh,
   lock-subtrees,
 }:
-writers.writePython3Bin "pins" {
+let
+  # A script of `writePython3Bin` is one file, so the module comes by path.
+  modules = lib.fileset.toSource {
+    root = ./.;
+    fileset = ./actions.py;
+  };
+  test =
+    runCommand "pins-tests" { nativeBuildInputs = [ (python3.withPackages (ps: [ ps.pytest ])) ]; }
+      ''
+        export PYTHONPATH=${modules}
+        pytest -p no:cacheprovider ${./test_actions.py}
+        touch $out
+      '';
+in
+(writers.writePython3Bin "pins" {
   makeWrapperArgs = [
+    "--set"
+    "PYTHONPATH"
+    "${modules}"
     "--prefix"
     "PATH"
     ":"
@@ -21,4 +41,9 @@ writers.writePython3Bin "pins" {
   ];
   # Lines run to 120 characters.
   flakeIgnore = [ "E501" ];
-} ./pins.py
+} ./pins.py).overrideAttrs
+  (old: {
+    passthru = (old.passthru or { }) // {
+      inherit test;
+    };
+  })
