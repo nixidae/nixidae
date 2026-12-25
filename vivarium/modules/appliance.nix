@@ -58,6 +58,7 @@ in
               "qcow2"
             ];
             default = "raw";
+            description = "The format of `disk`.";
           };
           kernel = mkOption {
             type = types.nullOr types.path;
@@ -71,10 +72,12 @@ in
           initrd = mkOption {
             type = types.nullOr types.path;
             default = null;
+            description = "The initrd for `kernel`. A guest that sets `kernel` needs it.";
           };
           cmdline = mkOption {
             type = types.str;
             default = "";
+            description = "The kernel command line for `kernel`. It has no effect when the disk boots itself.";
           };
           ready = mkOption {
             type = types.str;

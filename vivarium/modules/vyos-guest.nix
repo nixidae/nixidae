@@ -219,6 +219,7 @@ in
             type = types.listOf types.str;
             default = [ ];
             example = [ "no-vyos-firewall" ];
+            description = "More kernel parameters. VyOS reads some of its own there.";
           };
           uplinkVrf = mkOption {
             type = types.nullOr types.str;

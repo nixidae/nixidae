@@ -208,10 +208,12 @@ in
           init = mkOption {
             type = types.str;
             default = "/usr/lib/systemd/systemd";
+            description = "The program in the image that the kernel starts as PID 1.";
           };
           kernelParams = mkOption {
             type = types.listOf types.str;
             default = [ ];
+            description = "More kernel parameters, such as a `systemd.mask=` for a unit that fails under UML.";
           };
           writableStore = mkOption {
             type = types.bool;

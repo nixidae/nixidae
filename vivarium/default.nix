@@ -120,8 +120,20 @@ let
       }).options;
     # The subtree only: some NixOS defaults throw when read.
     guest = (mkNode { }).options.vivarium;
+    # Every kind in one guest, which no test can have: only the declarations are read.
+    kinds = {
+      inherit ((mkNode { imports = lib.attrValues exported.kinds; }).options.vivarium)
+        appliance
+        dinix
+        image
+        routeros
+        sonic
+        vyos
+        ;
+    };
+    kubernetes = (mkNode { imports = [ ./modules/k8s.nix ]; }).options.services.vivarium-k8s;
   };
-  optionsJson = lib.genAttrs [ "test" "guest" ] (
+  optionsJson = lib.genAttrs (lib.attrNames docsOptions) (
     name:
     import ./nix/shared/options-json.nix { inherit pkgs sources; } {
       source = "vivarium";

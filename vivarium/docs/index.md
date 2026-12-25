@@ -43,6 +43,8 @@ python-api
 library
 test-options
 guest-options
+kind-options
+kubernetes-options
 run-output
 backends
 ```

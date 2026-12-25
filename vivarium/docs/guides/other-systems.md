@@ -1,8 +1,8 @@
 # Run a guest that is not NixOS
 
 Each guest kind is a module in `vivarium.kinds`. A guest imports the one
-it is, and sets its options. Two kinds on one guest conflict on
-`vivarium.kind`.
+it is, and sets its options, which [](../kind-options.md) lists. Two kinds on
+one guest conflict on `vivarium.kind`.
 
 | Kind | The guest | Option |
 | --- | --- | --- |

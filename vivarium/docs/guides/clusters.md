@@ -22,7 +22,7 @@ The recipe imports `modules/k8s.nix` into every guest. Each guest with
 `services.vivarium-k8s.enable` is a node. A guest without it, such as a
 client, stays out of the cluster. `bring_up` runs `kubeadm init` and
 `join`, waits until every node is Ready, and writes a kubeconfig for the
-host.
+host. [](../kubernetes-options.md) lists what a node can set.
 
 ## Ask the cluster's API from a phase
 
