@@ -502,32 +502,31 @@ let
               }
               + "/ruff.toml";
           };
+          # What the suite imports, in the venv of `suite` and in `ourPython`.
+          suitePackages =
+            ps:
+            [
+              self.huggorm
+              self.huggorm-bindings
+              self.huggorm-generated
+              # Several tests hold an artifact against the model the generator
+              # builds (`declared_model()`), so the suite imports it.
+              self.huggorm-gen
+              self.huggorm-decl
+              self.huggorm-dsl
+              ps.pytest
+              ps.anyio
+              # A hung test is the failure this suite is most exposed to - a
+              # server that never came up, or a native crash that took a
+              # thread with it.
+              ps.pytest-timeout
+            ]
+            ++ self.huggorm.optional-dependencies.fod
+            ++ self.huggorm.optional-dependencies.ssh;
           ourPython = nixvenv {
             python = self.python3;
-            packages =
-              ps:
-              [
-                self.huggorm-bindings
-                self.huggorm-generated
-                self.huggorm
-                # The generator imports them, so the interpreter every check
-                # runs against has to have them.
-                self.huggorm-gen
-                self.huggorm-decl
-                self.huggorm-dsl
-                # pytest-timeout because a hung test is the failure this
-                # suite is most exposed to - a server that never came up, or
-                # a native crash that took a thread with it.
-                ps.pytest
-                ps.anyio
-                ps.pytest-timeout
-              ]
-              ++ self.huggorm.optional-dependencies.fod
-              ++ self.huggorm.optional-dependencies.ssh
-              ++ [
-                # For `check`, which types the two `setup.py` files too.
-                ps.types-setuptools
-              ];
+            # `check` types the two `setup.py` files too.
+            packages = ps: self.suitePackages ps ++ [ ps.types-setuptools ];
             executables = [
               "python3"
               "pytest"
