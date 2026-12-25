@@ -24,6 +24,7 @@ from __future__ import annotations
 import dataclasses
 import functools
 import inspect
+import operator
 import os
 import time
 from collections.abc import Awaitable, Callable, Coroutine
@@ -32,6 +33,7 @@ from typing import TYPE_CHECKING, Any, Concatenate, Final, Literal, get_args
 import anyio
 from anyio.abc import SocketAttribute
 from vivarium_agent.arpyc import AsyncConnection, Service, listen
+from vivarium_runner import Files, Net, Units
 from vivarium_runner.control import CommandResult
 from vivarium_runner.machine import Machine, MachineError
 
@@ -55,14 +57,14 @@ READABLE: Final = frozenset(get_args(Readable.__value__))
 _calls: set[str] = set()
 
 
-def _remote[**P, R](
-    method: Callable[Concatenate[Machine, P], Awaitable[R]],
-) -> Callable[Concatenate[RemoteMachine, P], Coroutine[Any, Any, R]]:
-    """`method` of the guest's `Machine`, as one round trip."""
-    name = _listed(method)
+def _remote[G, **P, R](
+    method: Callable[Concatenate[G, P], Awaitable[R]], group: str = ""
+) -> Callable[Concatenate[_Remote, P], Coroutine[Any, Any, R]]:
+    """`method` of the guest's `Machine`, or of its *group*, as one round trip."""
+    name = _listed(method, group)
 
     @functools.wraps(method)
-    async def call(self: RemoteMachine, *args: P.args, **kwargs: P.kwargs) -> R:
+    async def call(self: _Remote, *args: P.args, **kwargs: P.kwargs) -> R:
         result: R = await self.conn.call("call", (self.name, name, args, kwargs), {})
         return result
 
@@ -97,17 +99,97 @@ def _remote_result[**P](
     return call
 
 
-def _listed(method: Callable[..., object]) -> str:
-    _calls.add(method.__name__)
-    return method.__name__
+def _listed(method: Callable[..., object], group: str = "") -> str:
+    name = f"{group}.{method.__name__}" if group else method.__name__
+    _calls.add(name)
+    return name
 
 
-class RemoteMachine:
-    """A guest of another process's run. The test side of `machines.sock`."""
+class _Remote:
+    """What a call needs: the connection, and which guest it is for."""
 
     def __init__(self, conn: AsyncConnection, name: str) -> None:
         self.conn = conn
         self.name = name
+
+
+class RemoteUnits(_Remote):
+    """`vm.units` of a guest of another process's run."""
+
+    state = _remote(Units.state, "units")
+    info = _remote(Units.info, "units")
+    find = _remote(Units.find, "units")
+    main_pid = _remote(Units.main_pid, "units")
+    start = _remote(Units.start, "units")
+    stop = _remote(Units.stop, "units")
+    restart = _remote(Units.restart, "units")
+    reload = _remote(Units.reload, "units")
+    run = _remote(Units.run, "units")
+    kill = _remote(Units.kill, "units")
+    daemon_reload = _remote(Units.daemon_reload, "units")
+    wait = _remote(Units.wait, "units")
+    journal = _remote(Units.journal, "units")
+
+
+class RemoteFiles(_Remote):
+    """`vm.files` of a guest of another process's run."""
+
+    exists = _remote(Files.exists, "files")
+    stat = _remote(Files.stat, "files")
+    wait = _remote(Files.wait, "files")
+    read_bytes = _remote(Files.read_bytes, "files")
+    read_text = _remote(Files.read_text, "files")
+    write_bytes = _remote(Files.write_bytes, "files")
+    write_text = _remote(Files.write_text, "files")
+    write_kernel = _remote(Files.write_kernel, "files")
+    append_text = _remote(Files.append_text, "files")
+    read_link = _remote(Files.read_link, "files")
+    resolve = _remote(Files.resolve, "files")
+    names = _remote(Files.names, "files")
+    make_directory = _remote(Files.make_directory, "files")
+    remove = _remote(Files.remove, "files")
+    rename = _remote(Files.rename, "files")
+    mounts = _remote(Files.mounts, "files")
+    mount = _remote(Files.mount, "files")
+
+
+class RemoteNet(_Remote):
+    """`vm.net` of a guest of another process's run."""
+
+    devices = _remote(Net.devices, "net")
+    device = _remote(Net.device, "net")
+    addresses = _remote(Net.addresses, "net")
+    wait_address = _remote(Net.wait_address, "net")
+    routes = _remote(Net.routes, "net")
+    route_to = _remote(Net.route_to, "net")
+    set_route = _remote(Net.set_route, "net")
+    remove_route = _remote(Net.remove_route, "net")
+    listening = _remote(Net.listening, "net")
+    wait_listening = _remote(Net.wait_listening, "net")
+    lookup = _remote(Net.lookup, "net")
+    ping = _remote(Net.ping, "net")
+    answers = _remote(Net.answers, "net")
+    wait_answers = _remote(Net.wait_answers, "net")
+    wait_silent = _remote(Net.wait_silent, "net")
+
+
+class RemoteMachine(_Remote):
+    """A guest of another process's run. The test side of `machines.sock`."""
+
+    @property
+    def units(self) -> RemoteUnits:
+        """The guest's systemd units and their journal."""
+        return RemoteUnits(self.conn, self.name)
+
+    @property
+    def files(self) -> RemoteFiles:
+        """The guest's files, directories and mounts."""
+        return RemoteFiles(self.conn, self.name)
+
+    @property
+    def net(self) -> RemoteNet:
+        """The guest's own view of its network."""
+        return RemoteNet(self.conn, self.name)
 
     execute = _remote_result(Machine.execute)
     succeed = _remote_result(Machine.succeed)
@@ -207,7 +289,7 @@ class RemoteMachine:
 
 
 CALLS: Final = frozenset(_calls)
-"""The `Machine` methods `machines.sock` calls: those `RemoteMachine` declares."""
+"""The `Machine` methods `machines.sock` calls, a group's as ``units.state``: those `RemoteMachine` and its groups declare."""
 
 
 class MachinesService(Service):
@@ -255,7 +337,7 @@ class MachinesService(Service):
     ) -> Any:  # noqa: ANN401 -- what the method returns
         if method not in CALLS:
             raise AttributeError(f"Machine.{method} is not served by machines.sock")
-        result = getattr(self.session.vms_up[machine], method)(*args, **kwargs)
+        result = operator.attrgetter(method)(self.session.vms_up[machine])(*args, **kwargs)
         if inspect.isawaitable(result):
             result = await result
         if isinstance(result, CommandResult):

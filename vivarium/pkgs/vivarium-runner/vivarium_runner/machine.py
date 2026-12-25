@@ -32,7 +32,7 @@ from typing import Literal, cast
 import anyio
 from anyio.abc import TaskGroup, UNIXSocketStream
 from vivarium_agent.arpyc import AsyncConnection, ProtocolError, Service, connect
-from vivarium_agent.channel import AGENT_READY, AgentRpc, ProcessInfo, SystemState, UnitInfo, Verb
+from vivarium_agent.channel import AGENT_READY, AgentRpc, ProcessInfo, SystemState
 
 from . import backends, display, forward, guestdir, ocr, report, storeview
 from .backends.host import EGRESS_ANSWER, egress_exchange, memory_bytes
@@ -52,6 +52,9 @@ from .control import (
     dialect as find_dialect,
     validate as validate_control,
 )
+from .errors import GuestTimeout as GuestTimeout, MachineError as MachineError
+from .flat import FlatNames
+from .guest import Files, Net, Units
 from .guestprocess import GuestProcess
 from .held import Held, hold
 from .link import UPLINK, LinkControl, LinkRouteError, route as link_route
@@ -88,17 +91,8 @@ _FILE_TIMEOUT = 60
 """Seconds one file call may take: a file of the guest's own disk."""
 
 
-class MachineError(Exception):
-    """A guest failed to boot, or a command in it did not do as told."""
-
-
 type SwitchAction = Literal["switch", "boot", "test", "dry-activate"]
 """What `switch-to-configuration` does with the new system."""
-
-
-class GuestTimeout(MachineError):
-    """A command or agent call ran past its own timeout in the guest. The
-    guest killed it, and still answers."""
 
 
 OUTPUT_LIMIT = 2000
@@ -135,7 +129,7 @@ def _command_outcome(result: CommandResult) -> dict[str, object]:
     return {"exit": result.returncode, "output": _both(result)[-OUTPUT_LIMIT:]}
 
 
-class Machine:
+class Machine(FlatNames):
     """Boots a guest and drives it, in the style of a NixOS test node."""
 
     artifacts: Path | None
@@ -275,6 +269,21 @@ class Machine:
         if self.spec.uplink is None:
             return self.spec.uplink_network.address
         return None
+
+    @property
+    def units(self) -> Units:
+        """The guest's systemd units and their journal."""
+        return Units(self)
+
+    @property
+    def files(self) -> Files:
+        """The guest's files, directories and mounts."""
+        return Files(self)
+
+    @property
+    def net(self) -> Net:
+        """The guest's own view of its network: addresses, routes, ports, names and peers."""
+        return Net(self)
 
     def __repr__(self) -> str:
         return f"<Machine {self.name}>"
@@ -982,6 +991,18 @@ class Machine:
             raise self._unreachable("agent is not connected")
         return _agent_rpc(self._conn)
 
+    def require_agent(self, what: str) -> None:
+        """Raise unless the guest's agent can do *what*: a console guest's command language is its own."""
+        if self.control_kind != AGENT:
+            raise MachineError(f"[{self.name}] {what} needs the guest's agent, and this guest runs {self.control_kind}")
+
+    async def ask[T](self, what: str, call: Callable[[AgentRpc], Awaitable[T]], timeout: float) -> T:
+        """Make one *call* on the guest's agent: what the groups are made of.
+
+        *what* names it in the events and in an error. *timeout* is for the round trip.
+        """
+        return await self._ask(what, call(self._agent), timeout)
+
     def _unreachable(self, why: str) -> MachineError:
         """The error for a call that cannot reach the guest: why the guest is
         gone, when a reboot it did not come back from says so."""
@@ -1241,64 +1262,6 @@ class Machine:
         and dinit both answer."""
         return await self._ask("system_state", self._agent.system_state(timeout), timeout + _SYSTEMD_TIMEOUT)
 
-    # ── systemd ────────────────────────────────────────────────────
-
-    async def unit_state(self, unit: str) -> str:
-        """ActiveState of *unit* (``active``, ``failed``, ...)."""
-        return await self._ask(f"unit_state {unit}", self._agent.unit_state(unit), _SYSTEMD_TIMEOUT)
-
-    async def unit_info(self, unit: str) -> dict[str, str]:
-        """Every property ``systemctl show`` reports for *unit*."""
-        return await self._ask(f"unit_info {unit}", self._agent.unit_info(unit), _SYSTEMD_TIMEOUT)
-
-    async def start_unit(self, unit: str) -> None:
-        """Queue a start of *unit*, over D-Bus.
-
-        Returns once systemd queued the job, as ``systemctl --no-block``: a unit whose start never ends, such as
-        a ``Type=notify`` service that waits for a lease, does not hold the caller. Then :meth:`wait_for_unit`.
-        """
-        await self._queue_unit(Verb.START, unit)
-
-    async def stop_unit(self, unit: str) -> None:
-        """Queue a stop of *unit*; returns as :meth:`start_unit` does."""
-        await self._queue_unit(Verb.STOP, unit)
-
-    async def restart_unit(self, unit: str) -> None:
-        """Queue a restart of *unit*; returns as :meth:`start_unit` does. :meth:`main_pid` tells the new process."""
-        await self._queue_unit(Verb.RESTART, unit)
-
-    async def reload_unit(self, unit: str) -> None:
-        """Queue a reload of *unit*, its ``ExecReload=``; returns as :meth:`start_unit` does."""
-        await self._queue_unit(Verb.RELOAD, unit)
-
-    async def _queue_unit(self, verb: Verb, unit: str) -> None:
-        await self._ask(f"{verb} {unit}", self._agent.queue_unit(verb, unit), _SYSTEMD_TIMEOUT)
-
-    async def kill_unit(self, unit: str, signum: signal.Signals) -> None:
-        """Send *signum* to every process of *unit*, as ``systemctl kill``. systemd handles the exit as it would
-        any other: a ``Restart=`` policy applies."""
-        await self._ask(f"kill_unit {unit} {signum.name}", self._agent.kill_unit(unit, signum), _SYSTEMD_TIMEOUT)
-
-    async def daemon_reload(self) -> None:
-        """Read every unit file again, as ``systemctl daemon-reload``: after a test writes a drop-in."""
-        await self._ask("daemon_reload", self._agent.daemon_reload(), _SYSTEMD_TIMEOUT)
-
-    async def main_pid(self, unit: str) -> int:
-        """``MainPID`` of the service *unit*: 0 while it has no main process."""
-        return await self._ask(f"main_pid {unit}", self._agent.main_pid(unit), _SYSTEMD_TIMEOUT)
-
-    async def list_units(self, pattern: str = "*") -> list[UnitInfo]:
-        """Units matching *pattern*, as dicts of the systemctl columns."""
-        return await self._ask(
-            f"list_units {pattern}",
-            self._agent.list_units(pattern),
-            _SYSTEMD_TIMEOUT,
-        )
-
-    async def listening(self) -> list[int]:
-        """Guest ports with something listening on them."""
-        return await self._ask("listening", self._agent.listening(), _SYSTEMD_TIMEOUT)
-
     async def relay(
         self,
         path: str,
@@ -1349,49 +1312,6 @@ class Machine:
         """
         return sum(1 for p in await self.processes() if pattern in p["name"] or pattern in p["cmdline"])
 
-    async def journal(self, unit: str | None = None, lines: int = 50) -> str:
-        """Tail of the guest journal, optionally for one unit."""
-        return await self._ask(
-            f"journal {unit or 'all'}",
-            self._agent.journal(unit, lines),
-            _SYSTEMD_TIMEOUT,
-        )
-
-    # ── files ──────────────────────────────────────────────────────
-
-    async def _file[T](self, what: str, call: Awaitable[T]) -> T:
-        try:
-            return await self._ask(what, call, _FILE_TIMEOUT)
-        except OSError as error:
-            # `args`: rpyc rebuilds an OSError without its errno and text.
-            why = error.args[1] if len(error.args) > 1 else type(error).__name__
-            raise MachineError(f"[{self.name}] {what}: {why}") from None
-
-    async def exists(self, path: str) -> bool:
-        """Whether *path* is there in the guest."""
-        return await self._file(f"exists {path}", self._agent.exists(path))
-
-    async def read_bytes(self, path: str) -> bytes:
-        """All of the guest's file *path*, unchanged."""
-        return await self._file(f"read {path}", self._agent.read_file(path))
-
-    async def read_text(self, path: str) -> str:
-        """:meth:`read_bytes` as UTF-8."""
-        return (await self.read_bytes(path)).decode()
-
-    async def write_bytes(self, path: str, data: bytes, mode: int = 0o644, parents: int = 0o755) -> None:
-        """Make the guest's file *path* hold *data*, with *mode*.
-
-        Whole or not at all, so a unit that waits for the file never reads
-        half of it. Missing directories get the mode *parents*. No event
-        records *data*, so a secret may go this way.
-        """
-        await self._file(f"write {path}", self._agent.write_file(path, data, mode, parents))
-
-    async def write_text(self, path: str, text: str, mode: int = 0o644, parents: int = 0o755) -> None:
-        """:meth:`write_bytes` of *text* as UTF-8."""
-        await self.write_bytes(path, text.encode(), mode, parents)
-
     # ── memory ─────────────────────────────────────────────────────
 
     async def meminfo(self) -> dict[str, int]:
@@ -1402,7 +1322,7 @@ class Machine:
         took and ``MemTotal`` does not move.
         """
         values: dict[str, int] = {}
-        for line in (await self.read_text("/proc/meminfo")).splitlines():
+        for line in (await self.files.read_text("/proc/meminfo")).splitlines():
             name, _, rest = line.partition(":")
             fields = rest.split()
             if fields and fields[0].isdigit():
@@ -1686,38 +1606,6 @@ class Machine:
                 await settle(cp)
         """
         return self.recorder.waiting(self.name, what)
-
-    async def wait_for_unit(self, unit: str, timeout: float = 120) -> None:
-        """Wait until *unit* is active, failing fast if it dies first.
-
-        Returns the moment systemd says so. A service whose ``Type`` is not
-        ``notify`` is active before it listens: then :meth:`wait_for_port`.
-        """
-        with self.recorder.waiting(self.name, f"unit {unit}"):
-            await self._wait_for_unit(unit, timeout)
-
-    async def _wait_for_unit(self, unit: str, timeout: float) -> None:
-        # The agent waits, on systemd's own signals.
-        state = await self._ask(f"wait_unit {unit}", self._agent.wait_unit(unit, timeout), timeout + _SYSTEMD_TIMEOUT)
-        if state == "active":
-            return
-        if state == "failed":
-            raise MachineError(f"[{self.name}] unit {unit} failed:\n{await self.journal(unit)}")
-        # With the journal, like the `failed` branch above: an `inactive`
-        # unit says only that nothing happened, and why is in the log of
-        # whatever was to pull it in.
-        raise MachineError(
-            f"[{self.name}] timed out waiting for unit {unit} (state: {state})\n{await self.journal(unit)}"
-        )
-
-    async def wait_for_port(self, port: int, timeout: float = 120) -> None:
-        """Wait until something in the guest listens on the TCP *port*."""
-
-        async def open_port() -> bool | None:
-            return True if port in await self.listening() else None
-
-        # The kernel gives no event for a socket that starts to listen.
-        await self.until(f"port {port} to listen", open_port, timeout, poll=0.1)
 
     async def wait_until_succeeds(self, command: str, timeout: float = 120, poll: float = 1.0) -> CommandResult:
         """Run *command* in the guest until it exits 0; return how it ended.

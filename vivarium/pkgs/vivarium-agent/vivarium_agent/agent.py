@@ -14,7 +14,9 @@ while it runs.
 from __future__ import annotations
 
 import contextlib
+import errno
 import os
+import shutil
 import signal
 import socket
 import subprocess
@@ -29,9 +31,9 @@ from anyio.abc import SocketAttribute
 from dinit_client import DinitClient
 from dinit_client.protocol import ServiceState, ServiceStatus, ShutdownType, StoppedReason
 
-from . import cloud, files, systemd
+from . import cloud, files, network, systemd
 from .arpyc import AsyncConnection, Service, connect, listen
-from .channel import AGENT_READY, ProcessInfo, SystemState, UnitInfo, Verb
+from .channel import AGENT_READY, DeviceInfo, FileInfo, MountInfo, ProcessInfo, SystemState, UnitInfo, Verb
 
 
 class Init(StrEnum):
@@ -234,6 +236,29 @@ class Agent(Service):
         _systemd("queue_unit")
         return await systemd.queue(Verb(verb), unit)
 
+    async def exposed_finish_unit(self, verb: str, unit: str, timeout: float) -> str:
+        """`exposed_queue_unit`, then wait up to *timeout* for the job to end; systemd's word for how it went."""
+        _systemd("finish_unit")
+        return await systemd.finish(Verb(verb), unit, timeout)
+
+    async def exposed_run_unit(
+        self,
+        unit: str,
+        argv: tuple[str, ...],
+        env: dict[str, str],
+        cwd: str | None,
+        user: str | None,
+        output: str | None,
+        timeout: float,
+    ) -> str:
+        """Start *argv* as the transient service *unit*; how its start job went. See `systemd.transient`."""
+        _systemd("run_unit")
+        program = shutil.which(argv[0], path=GUEST_PATH)
+        if program is None:
+            raise FileNotFoundError(errno.ENOENT, f"no program {argv[0]!r} on the guest's PATH ({GUEST_PATH})")
+        properties = systemd.transient(program, argv, {"PATH": GUEST_PATH, **env}, cwd, user, output)
+        return await systemd.run(unit, properties, timeout)
+
     async def exposed_main_pid(self, unit: str) -> int:
         """``MainPID`` of the service *unit*; 0 while it has no main process."""
         _systemd("main_pid")
@@ -289,6 +314,50 @@ class Agent(Service):
     async def exposed_write_file(self, path: str, data: bytes, mode: int, parents: int) -> None:
         """Make *path* hold *data*; see `files.write`."""
         await anyio.to_thread.run_sync(files.write, Path(path), data, mode, parents)
+
+    async def exposed_append_file(self, path: str, data: bytes) -> None:
+        """Add *data* at the end of *path*."""
+        await anyio.to_thread.run_sync(files.append, Path(path), data)
+
+    async def exposed_file_info(self, path: str, follow: bool) -> FileInfo:  # noqa: FBT001 -- arpyc passes it positionally
+        """What `stat` says of *path*."""
+        return await anyio.to_thread.run_sync(lambda: files.info(Path(path), follow=follow))
+
+    async def exposed_read_link(self, path: str) -> str:
+        """What the symlink *path* names, as written."""
+        return str(await anyio.Path(path).readlink())
+
+    async def exposed_resolve_path(self, path: str) -> str:
+        """*path* with every symlink followed, to something that is there."""
+        return str(await anyio.Path(path).resolve(strict=True))
+
+    async def exposed_list_directory(self, path: str) -> tuple[str, ...]:
+        """The names in the directory *path*, sorted."""
+        return tuple(sorted(await anyio.to_thread.run_sync(os.listdir, path)))
+
+    async def exposed_make_directory(self, path: str, mode: int) -> None:
+        """Make *path* a directory; see `files.make_directory`."""
+        await anyio.to_thread.run_sync(files.make_directory, Path(path), mode)
+
+    async def exposed_remove_path(self, path: str, recursive: bool) -> None:  # noqa: FBT001 -- arpyc passes it positionally
+        """Remove *path*; see `files.remove`."""
+        await anyio.to_thread.run_sync(lambda: files.remove(Path(path), recursive=recursive))
+
+    async def exposed_rename_path(self, path: str, target: str) -> None:
+        """Give *path* the name *target*, in place of what has it."""
+        await anyio.Path(path).replace(target)
+
+    async def exposed_mounts(self) -> tuple[MountInfo, ...]:
+        """Every mount in this guest."""
+        return await anyio.to_thread.run_sync(files.mounts)
+
+    async def exposed_devices(self) -> tuple[DeviceInfo, ...]:
+        """Every network device, with its addresses."""
+        return await anyio.to_thread.run_sync(network.devices, network.IF_INET6)
+
+    async def exposed_lookup(self, name: str) -> tuple[str, ...]:
+        """The addresses this guest's resolver gives *name*."""
+        return await network.lookup(name)
 
     async def exposed_drop_caches(self, what: int) -> None:
         """Free clean cache as ``/proc/sys/vm/drop_caches`` takes *what*:

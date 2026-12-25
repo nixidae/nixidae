@@ -5,13 +5,27 @@ from typing import Any
 
 import anyio
 import pytest
-from vivarium.remote import CALLS, READABLE, MachinesService, RemoteMachine
+from vivarium.remote import CALLS, READABLE, MachinesService, RemoteFiles, RemoteMachine, RemoteNet, RemoteUnits
+from vivarium_runner import Files, Net, Units
 from vivarium_runner.control import CommandResult
 from vivarium_runner.machine import Machine, MachineError
+
+GROUPS: dict[str, tuple[type, type]] = {
+    "": (Machine, RemoteMachine),
+    "units": (Units, RemoteUnits),
+    "files": (Files, RemoteFiles),
+    "net": (Net, RemoteNet),
+}
+
+
+class FakeUnits:
+    async def state(self, unit: str) -> str:
+        return f"state of {unit}"
 
 
 class FakeMachine:
     uplink_ip = "10.0.2.15"
+    units = FakeUnits()
 
     async def succeed(
         self, command: str, timeout: float | None = None, env: dict[str, str] | None = None
@@ -50,8 +64,22 @@ def anyio_backend() -> str:
 @pytest.mark.parametrize("name", sorted(CALLS))
 def test_each_call_is_a_method_of_machine(name: str) -> None:
     """The type checker holds the signatures; this holds the names."""
-    assert inspect.isfunction(getattr(Machine, name))
-    assert inspect.signature(getattr(RemoteMachine, name)) == inspect.signature(getattr(Machine, name))
+    group, _, method = name.rpartition(".")
+    local, remote = GROUPS[group]
+    assert inspect.isfunction(getattr(local, method))
+    assert inspect.signature(getattr(remote, method)) == inspect.signature(getattr(local, method))
+
+
+@pytest.mark.parametrize("group", ["units", "files", "net"])
+def test_a_group_serves_every_method_of_the_machines(group: str) -> None:
+    local, _ = GROUPS[group]
+    public = {name for name, member in vars(local).items() if inspect.isfunction(member) and not name.startswith("_")}
+    assert {f"{group}.{name}" for name in public} == {name for name in CALLS if name.startswith(f"{group}.")}
+
+
+@pytest.mark.anyio
+async def test_a_groups_call_crosses() -> None:
+    assert await proxy().units.state("web") == "state of web"
 
 
 def test_every_readable_name_is_the_machines() -> None:

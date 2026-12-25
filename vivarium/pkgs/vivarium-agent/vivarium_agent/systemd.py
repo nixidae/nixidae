@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import contextlib
 import itertools
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Mapping, Sequence
 from contextlib import asynccontextmanager
 from enum import StrEnum
 from pathlib import Path
@@ -69,6 +69,10 @@ _READ: Final = 64 * 1024
 _END_OF_LINE: Final = b"\r\n"
 
 
+DONE: Final = "done"
+"""The result of a job that did what it was to do."""
+
+
 class ManagerError(Exception):
     """systemd refused a call: the D-Bus error's name, and its text."""
 
@@ -111,6 +115,8 @@ class Manager:
         self._parser.add_data(received)
         self._serials = itertools.count(1)
         self._signalled = False
+        self._results: dict[str, str] = {}
+        """How each job that ended since the connection opened went, by the job's path."""
 
     async def _receive(self) -> Message:
         message: Message | None = self._parser.get_next_message()
@@ -122,6 +128,9 @@ class Manager:
             message = self._parser.get_next_message()
         if message.header.message_type is MessageType.signal:
             self._signalled = True
+            if message.header.fields.get(HeaderFields.member) == "JobRemoved":
+                _, job, _, result = message.body
+                self._results[job] = result
         return message
 
     # The body of a D-Bus reply: its types are the method's signature, on systemd's side.
@@ -177,6 +186,19 @@ class Manager:
         Mode ``replace``, as ``systemctl``: the job replaces a conflicting one in the queue.
         """
         [job] = await self.call(_MANAGER, _MANAGER_INTERFACE, verb, "ss", (unit_name(unit), "replace"))
+        return str(job)
+
+    async def result(self, job: str) -> str:
+        """Wait until *job*, queued on this connection, ends; systemd's word for how: `DONE`, ``failed``, ..."""
+        while job not in self._results:
+            await self._receive()
+        return self._results.pop(job)
+
+    async def run(self, unit: str, properties: Sequence[tuple[str, tuple[str, Any]]]) -> str:
+        """Start the transient *unit* that *properties* describe; the job's path."""
+        auxiliary: list[tuple[str, list[tuple[str, tuple[str, Any]]]]] = []
+        body = (unit_name(unit), "fail", list(properties), auxiliary)
+        [job] = await self.call(_MANAGER, _MANAGER_INTERFACE, "StartTransientUnit", "ssa(sv)a(sa(sv))", body)
         return str(job)
 
     async def kill(self, unit: str, signum: int) -> None:
@@ -292,6 +314,52 @@ async def queue(verb: Verb, unit: str, socket: Path = PRIVATE_SOCKET) -> str:
     """Queue *verb* on *unit*; the job's path. See :meth:`Manager.queue`."""
     async with connect(socket) as manager:
         return await manager.queue(verb, unit)
+
+
+async def finish(verb: Verb, unit: str, timeout: float, socket: Path = PRIVATE_SOCKET) -> str:
+    """Queue *verb* on *unit* and wait for the job to end, as ``systemctl`` does; how it went.
+
+    One connection for both: systemd says a job's end once, to who is connected then.
+    """
+    with anyio.fail_after(timeout):
+        async with connect(socket) as manager:
+            return await manager.result(await manager.queue(verb, unit))
+
+
+def transient(
+    program: str,
+    argv: Sequence[str],
+    env: Mapping[str, str],
+    cwd: str | None = None,
+    user: str | None = None,
+    output: str | None = None,
+) -> list[tuple[str, tuple[str, Any]]]:
+    """The properties of a transient service that runs *program* with *argv*."""
+    properties: list[tuple[str, tuple[str, Any]]] = [
+        ("Description", ("s", " ".join(argv))),
+        # `exec`: the start job fails when the program cannot be started.
+        ("Type", ("s", "exec")),
+        ("ExecStart", ("a(sasb)", [(program, list(argv), False)])),
+        ("Environment", ("as", [f"{name}={value}" for name, value in env.items()])),
+        # A name can be used again once its process is gone, whatever it exited with.
+        ("CollectMode", ("s", "inactive-or-failed")),
+    ]
+    if cwd is not None:
+        properties.append(("WorkingDirectory", ("s", cwd)))
+    if user is not None:
+        properties.append(("User", ("s", user)))
+    if output is not None:
+        properties += [(f"Standard{stream}FileToAppend", ("s", output)) for stream in ("Output", "Error")]
+    return properties
+
+
+async def run(
+    unit: str, properties: Sequence[tuple[str, tuple[str, Any]]], timeout: float, socket: Path = PRIVATE_SOCKET
+) -> str:
+    """Start a transient unit and wait for its start job to end; how it went."""
+    with anyio.fail_after(timeout):
+        async with connect(socket) as manager:
+            return await manager.result(await manager.run(unit, properties))
 
 
 async def kill(unit: str, signum: int, socket: Path = PRIVATE_SOCKET) -> None:

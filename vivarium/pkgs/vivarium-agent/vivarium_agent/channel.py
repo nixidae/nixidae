@@ -56,6 +56,64 @@ class ProcessInfo(TypedDict):
     cmdline: str
 
 
+class FileKind(StrEnum):
+    """What a path is."""
+
+    FILE = "file"
+    DIRECTORY = "directory"
+    SYMLINK = "symlink"
+    SOCKET = "socket"
+    FIFO = "fifo"
+    BLOCK = "block"
+    CHARACTER = "character"
+
+
+class FileInfo(TypedDict):
+    """What ``stat`` says of a path in the guest."""
+
+    kind: str
+    """A :class:`FileKind`: arpyc carries a member as its value."""
+    size: int
+    mode: int
+    """The permission bits alone, such as ``0o644``."""
+    uid: int
+    gid: int
+    inode: int
+    mtime: float
+
+
+class MountInfo(TypedDict):
+    """One mount in the guest."""
+
+    path: str
+    device: str
+    filesystem: str
+    options: tuple[str, ...]
+
+
+class AddressInfo(TypedDict):
+    """One address of a device in the guest."""
+
+    address: str
+    prefix: int
+    family: int
+    """4 or 6."""
+    tentative: bool
+    """An IPv6 address that duplicate address detection still holds back: nothing can use it yet."""
+
+
+class DeviceInfo(TypedDict):
+    """One network device in the guest."""
+
+    name: str
+    mac: str
+    mtu: int
+    up: bool
+    """Set up by the guest; :attr:`carrier` says whether the cable is live."""
+    carrier: bool
+    addresses: tuple[AddressInfo, ...]
+
+
 class AgentRpc(Protocol):
     """The agent's methods as the host calls them: `agent.Agent`'s
     ``exposed_*``, by name. `tests/test_channel.py` holds the two together."""
@@ -67,6 +125,17 @@ class AgentRpc(Protocol):
     async def wait_unit(self, unit: str, timeout: float) -> str: ...
     async def unit_info(self, unit: str) -> dict[str, str]: ...
     async def queue_unit(self, verb: Verb, unit: str) -> str: ...
+    async def finish_unit(self, verb: Verb, unit: str, timeout: float) -> str: ...
+    async def run_unit(
+        self,
+        unit: str,
+        argv: tuple[str, ...],
+        env: dict[str, str],
+        cwd: str | None,
+        user: str | None,
+        output: str | None,
+        timeout: float,
+    ) -> str: ...
     async def main_pid(self, unit: str) -> int: ...
     async def kill_unit(self, unit: str, signum: int) -> None: ...
     async def daemon_reload(self) -> None: ...
@@ -76,6 +145,17 @@ class AgentRpc(Protocol):
     async def exists(self, path: str) -> bool: ...
     async def read_file(self, path: str) -> bytes: ...
     async def write_file(self, path: str, data: bytes, mode: int, parents: int) -> None: ...
+    async def append_file(self, path: str, data: bytes) -> None: ...
+    async def file_info(self, path: str, follow: bool) -> FileInfo: ...  # noqa: FBT001 -- arpyc passes it positionally
+    async def read_link(self, path: str) -> str: ...
+    async def resolve_path(self, path: str) -> str: ...
+    async def list_directory(self, path: str) -> tuple[str, ...]: ...
+    async def make_directory(self, path: str, mode: int) -> None: ...
+    async def remove_path(self, path: str, recursive: bool) -> None: ...  # noqa: FBT001 -- arpyc passes it positionally
+    async def rename_path(self, path: str, target: str) -> None: ...
+    async def mounts(self) -> tuple[MountInfo, ...]: ...
+    async def devices(self) -> tuple[DeviceInfo, ...]: ...
+    async def lookup(self, name: str) -> tuple[str, ...]: ...
     async def drop_caches(self, what: int) -> None: ...
     async def journal(self, unit: str | None, lines: int) -> str: ...
     async def relay(self, path: str, method: str, args: tuple[object, ...], kwargs: dict[str, object]) -> object: ...

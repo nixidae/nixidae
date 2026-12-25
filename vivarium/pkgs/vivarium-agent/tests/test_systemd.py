@@ -42,6 +42,8 @@ def test_a_name_is_the_unit_systemctl_takes_it_for(given: str, unit: str) -> Non
 
 MAIN_PID = 428
 JOB_PATH = "/org/freedesktop/systemd1/job/7"
+JOBS = {*(verb.value for verb in Verb), "StartTransientUnit"}
+MANAGER = DBusAddress("/org/freedesktop/systemd1", interface="org.freedesktop.systemd1.Manager")
 
 
 class FakeManager:
@@ -52,6 +54,8 @@ class FakeManager:
         self.asked: list[str] = []
         self.jobs: list[tuple[object, ...]] = []
         self.connections = 0
+        self.result = "done"
+        """How each job ends, which systemd says before it answers the call that queued it."""
         self._streams: list[SocketStream] = []
         self._serial = 1000
 
@@ -84,7 +88,7 @@ class FakeManager:
             answer = new_method_return(call, "v", (("u", MAIN_PID),))
         elif member == "Get":
             answer = new_method_return(call, "v", (("s", self.state),))
-        elif member in {"StartUnit", "StopUnit", "RestartUnit", "ReloadUnit"}:
+        elif member in {"StartUnit", "StopUnit", "RestartUnit", "ReloadUnit"} or member == "StartTransientUnit":
             self.jobs.append((member, *call.body))
             answer = new_method_return(call, "o", (JOB_PATH,))
         elif member == "KillUnit":
@@ -112,8 +116,13 @@ class FakeManager:
         try:
             while True:
                 for call in parser.feed(await stream.receive()):
+                    answer = self._answer(call)
+                    if call.header.fields[HeaderFields.member] in JOBS:
+                        self._serial += 1
+                        ended = new_signal(MANAGER, "JobRemoved", "uoss", (7, JOB_PATH, "web.service", self.result))
+                        await stream.send(ended.serialise(self._serial))
                     self._serial += 1
-                    await stream.send(self._answer(call).serialise(self._serial))
+                    await stream.send(answer.serialise(self._serial))
         except (anyio.EndOfStream, anyio.ClosedResourceError, anyio.BrokenResourceError):
             if stream in self._streams:
                 self._streams.remove(stream)
@@ -207,6 +216,37 @@ def test_a_job_is_queued_with_the_unit_systemctl_names_and_replace() -> None:
         for verb in Verb:
             assert await systemd.queue(verb, "web", socket) == JOB_PATH
         assert fake.jobs == [(verb.value, "web.service", "replace") for verb in Verb]
+
+    run("active", body)
+
+
+def test_a_job_that_ends_before_its_answer_is_not_missed() -> None:
+    async def body(fake: FakeManager, socket: Path) -> None:
+        assert await systemd.finish(Verb.STOP, "web", 5, socket) == "done"
+        fake.result = "failed"
+        assert await systemd.finish(Verb.START, "web", 5, socket) == "failed"
+
+    run("active", body)
+
+
+def test_a_transient_unit_carries_its_program_and_settings() -> None:
+    async def body(fake: FakeManager, socket: Path) -> None:
+        properties = systemd.transient("/bin/x", ["x", "a b"], {"PATH": "/bin"}, "/srv", "tester", "/tmp/out")
+        assert await systemd.run("probe", properties, 5, socket) == "done"
+        [(member, name, mode, sent, aux)] = fake.jobs
+        assert (member, name, mode, aux) == ("StartTransientUnit", "probe.service", "fail", [])
+        assert isinstance(sent, list)
+        assert {key: value for key, (_, value) in sent} == {
+            "Description": "x a b",
+            "Type": "exec",
+            "ExecStart": [("/bin/x", ["x", "a b"], False)],
+            "Environment": ["PATH=/bin"],
+            "CollectMode": "inactive-or-failed",
+            "WorkingDirectory": "/srv",
+            "User": "tester",
+            "StandardOutputFileToAppend": "/tmp/out",
+            "StandardErrorFileToAppend": "/tmp/out",
+        }
 
     run("active", body)
 
