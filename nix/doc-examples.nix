@@ -284,6 +284,7 @@ pkgs.runCommand "nixidae-doc-examples"
 
     echo "pynixd: the settings of each guide load"
     ${pynixdPython}/lib/venv/bin/python ${./doc-examples-pynixd.py} "$pynixdSettingsPath" | tee $out/pynixd
+    ${pynixdPython}/lib/venv/bin/pynixd check-settings ${sources.pynixd}/docs/settings/pynixd.json
 
     echo "easykubenix: the manifest fits the schemas"
     ls -d ${deployment.config.validation.schemaCheck}
