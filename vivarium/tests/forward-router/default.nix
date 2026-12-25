@@ -12,6 +12,7 @@ mkTest {
     script = ../inbound-runtime.py;
     after = [ "test" ];
   };
+  settings.ssh = pkgs.lib.getExe' pkgs.openssh "ssh";
   nodes.node =
     { config, ... }:
     {
