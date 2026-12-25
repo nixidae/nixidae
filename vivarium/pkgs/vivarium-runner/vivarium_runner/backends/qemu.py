@@ -737,11 +737,11 @@ class Qemu:
                     str(virtiofsd),
                     f"--fd={listener.fileno()}",
                     f"--shared-dir={shared}",
-                    # Nothing left to drop: this is already unprivileged, and
-                    # namespace sandboxing needs privileges a build does not
-                    # have.
+                    # Its own mount namespace, holding only the shared directory. The
+                    # run is root of a user namespace, in a build too, so this needs
+                    # nothing more. `storeview.build` shares the store with it.
                     "--sandbox",
-                    "none",
+                    "namespace",
                     "--cache",
                     "auto",
                     "--no-announce-submounts",

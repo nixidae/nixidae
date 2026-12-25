@@ -695,11 +695,6 @@ def _shares_userns(pid: int) -> bool:
     return Path(f"/proc/{pid}/ns/user").readlink() == Path("/proc/self/ns/user").readlink()
 
 
-_SYS_OPEN_TREE = 428
-_SYS_MOVE_MOUNT = 429
-_OPEN_TREE_CLONE = 1
-_MOVE_MOUNT_F_EMPTY_PATH = 4
-
 INIT_PID = "init.pid"
 """In crun's state directory: the guest's init, for `attach`."""
 
@@ -712,14 +707,7 @@ def attach(pid: int, paths: list[str]) -> int:
     and moves each clone onto the mount point `storeview.add` made. A
     process of its own: joining a mount namespace needs a single thread.
     """
-    libc = ctypes.CDLL(None, use_errno=True)
-    trees: list[tuple[str, int]] = []
-    for path in paths:
-        fd = libc.syscall(_SYS_OPEN_TREE, -100, path.encode(), _OPEN_TREE_CLONE | os.O_CLOEXEC)
-        if fd < 0:
-            raise OSError(ctypes.get_errno(), f"open_tree {path}")
-        storeview.read_only_tree(fd, path)
-        trees.append((path, fd))
+    trees = [(path, storeview.read_only_clone(path)) for path in paths]
     joins = [("mnt", os.CLONE_NEWNS)]
     if not _shares_userns(pid):
         joins.insert(0, ("user", os.CLONE_NEWUSER))
@@ -728,8 +716,7 @@ def attach(pid: int, paths: list[str]) -> int:
         os.setns(ns, flag)
         os.close(ns)
     for path, fd in trees:
-        if libc.syscall(_SYS_MOVE_MOUNT, fd, b"", -100, path.encode(), _MOVE_MOUNT_F_EMPTY_PATH) != 0:
-            raise OSError(ctypes.get_errno(), f"move_mount {path}")
+        storeview.place(fd, path)
         os.close(fd)
     return 0
 

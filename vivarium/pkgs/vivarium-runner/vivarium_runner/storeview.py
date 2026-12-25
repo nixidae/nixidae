@@ -25,13 +25,18 @@ from pathlib import Path
 _libc = ctypes.CDLL(None, use_errno=True)
 
 _MS_BIND = 4096
+_MS_SHARED = 1 << 20
 _MNT_DETACH = 2
 _AT_FDCWD = -100
 _AT_RECURSIVE = 0x8000
 _AT_EMPTY_PATH = 0x1000
 _MOUNT_ATTR_RDONLY = 0x1
+_OPEN_TREE_CLONE = 1
+_MOVE_MOUNT_F_EMPTY_PATH = 4
+# The same numbers on every architecture: they are newer than the split.
+_SYS_OPEN_TREE = 428
+_SYS_MOVE_MOUNT = 429
 _SYS_MOUNT_SETATTR = 442
-"""The same number on every architecture: it is newer than the split."""
 
 
 class _MountAttr(ctypes.Structure):
@@ -81,12 +86,27 @@ def _read_only(path: Path, *, recursive: bool) -> None:
     _set_read_only(path, True, recursive=recursive)
 
 
-def read_only_tree(fd: int, what: str) -> None:
-    """Make the detached mount *fd*, from `open_tree`, read-only."""
+def read_only_clone(path: str) -> int:
+    """A detached read-only mount of *path*, for `place`. The caller closes it."""
+    fd: int = _libc.syscall(_SYS_OPEN_TREE, _AT_FDCWD, path.encode(), _OPEN_TREE_CLONE | os.O_CLOEXEC)
+    _check(0 if fd >= 0 else fd, f"open_tree {path}")
     attr = _MountAttr(attr_set=_MOUNT_ATTR_RDONLY)
+    try:
+        _check(
+            _libc.syscall(_SYS_MOUNT_SETATTR, fd, b"", _AT_EMPTY_PATH, ctypes.byref(attr), ctypes.sizeof(attr)),
+            f"mount_setattr read-only on {path}",
+        )
+    except OSError:
+        os.close(fd)
+        raise
+    return fd
+
+
+def place(fd: int, target: str) -> None:
+    """Mount the detached *fd* on *target*."""
     _check(
-        _libc.syscall(_SYS_MOUNT_SETATTR, fd, b"", _AT_EMPTY_PATH, ctypes.byref(attr), ctypes.sizeof(attr)),
-        f"mount_setattr read-only on {what}",
+        _libc.syscall(_SYS_MOVE_MOUNT, fd, b"", _AT_FDCWD, target.encode(), _MOVE_MOUNT_F_EMPTY_PATH),
+        f"move_mount {target}",
     )
 
 
@@ -109,9 +129,16 @@ def _bind_path(store: Path, path: str, *, read_only: bool) -> None:
     if not _mount_point(store, path):
         return
     target = store / Path(path).name
-    _mount(path, target, None, _MS_BIND)
-    if read_only:
-        _read_only(target, recursive=False)
+    if not read_only:
+        _mount(path, target, None, _MS_BIND)
+        return
+    # Read-only before it is attached: a mount namespace that shares the view
+    # copies the bind at that moment, and a later flag does not reach the copy.
+    fd = read_only_clone(path)
+    try:
+        place(fd, str(target))
+    finally:
+        os.close(fd)
 
 
 def read_paths(store_paths: Path) -> list[str]:
@@ -137,6 +164,9 @@ def build(root: Path, paths: Iterable[str], *, writable: bool = False) -> Path:
         store.chmod(0o1775)
     else:
         _mount("tmpfs", store, "tmpfs", 0)
+        # virtiofsd serves the view from a mount namespace of its own, and sees
+        # what `add` binds later only through a shared mount.
+        _mount("none", store, None, _MS_SHARED)
     for path in paths:
         _bind_path(store, path, read_only=writable)
     if not writable:

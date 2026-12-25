@@ -8,16 +8,58 @@ absence mean something. Then a guest adds a path and Nix accepts it.
 Last, each guest takes the others' closures while it runs, as a switch
 to a configuration built after boot does: the files arrive, not empty
 mount points, and Nix in the guest holds the paths valid.
+
+And virtiofsd, which serves a QEMU guest its files, sees nothing of the host
+but the directory it serves.
 """
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 from vivarium_runner import Machines
 
 
+def _below(pid: int) -> dict[int, str]:
+    """Every process below *pid*, by its `comm`, with the ones that only wait for a child of the same name left out."""
+    parents: dict[int, int] = {}
+    names: dict[int, str] = {}
+    for entry in Path("/proc").iterdir():
+        if not entry.name.isdigit():
+            continue
+        try:
+            name, _, rest = (entry / "stat").read_text().partition("(")[2].rpartition(")")
+        except OSError:
+            continue  # It ended meanwhile.
+        names[int(entry.name)] = name
+        parents[int(entry.name)] = int(rest.split()[1])
+    waiting = {parents[child] for child in parents if names.get(parents[child]) == names[child]}
+
+    def ours(one: int) -> bool:
+        while one in parents:
+            one = parents[one]
+            if one == pid:
+                return True
+        return False
+
+    return {one: names[one] for one in parents if one not in waiting and ours(one)}
+
+
+def virtiofsd_is_confined(host_path: Path, qemu_guests: int) -> None:
+    servers = [pid for pid, name in _below(os.getpid()).items() if name == "virtiofsd"]
+    # One for the store and one for /artifacts.
+    assert len(servers) == 2 * qemu_guests, f"{len(servers)} virtiofsd serve {qemu_guests} QEMU guests"
+    for pid in servers:
+        root = Path(f"/proc/{pid}/root")
+        assert host_path.exists() and not (root / host_path.relative_to("/")).exists(), (
+            f"virtiofsd {pid} sees the host's {host_path}; its root holds {sorted(os.listdir(root))}"
+        )
+    print(f"[test] {len(servers)} virtiofsd see nothing of the host but what they serve")
+
+
 async def test(vms: Machines) -> None:
+    virtiofsd_is_confined(vms.artifacts, sum(vm.backend.name == "qemu" for vm in vms.values()))
     systems = {name: (await vm.succeed("readlink -f /run/current-system")).stdout.strip() for name, vm in vms.items()}
     for name, vm in vms.items():
         for other, system in systems.items():

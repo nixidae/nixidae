@@ -43,6 +43,10 @@ Two things to know about the QEMU guest:
   ten times slower, so a builder that lost KVM would look like a slow day
   rather than a broken one. The test derivation asks the daemon for the
   `kvm` feature, so a builder without it refuses the build instead.
+- **virtiofsd runs with `--sandbox namespace`.** Each has a mount namespace
+  that holds the directory it serves and nothing else of the host. It needs
+  the user namespace that every run needs. A store path added to a running
+  guest reaches it because the store view is a shared mount.
 - **virtiofsd runs with `--no-announce-submounts`.** NixOS binds
   `/nix/store` onto itself, so `store` is a submount of the shared
   directory. Announced, the guest makes it an automount dentry, and
