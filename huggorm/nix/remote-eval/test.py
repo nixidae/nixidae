@@ -47,7 +47,7 @@ async def test(vms: Machines) -> None:
     await client.succeed(f"mkdir -p /root/.ssh && ssh-keygen -q -t ed25519 -N '' -f {KEY}")
     public = (await client.succeed(f"cat {KEY}.pub")).stdout.strip()
     await server.succeed(f"mkdir -p /root/.ssh && echo '{public}' >> /root/.ssh/authorized_keys")
-    await server.wait_for_unit("sshd.service")
+    await server.units.wait("sshd.service")
 
     token = secrets.token_hex(8)
     await client.succeed(f"cp -r --no-preserve=mode {settings['project']} {ROOT}")

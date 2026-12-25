@@ -51,7 +51,7 @@ async def test(vms: Machines) -> None:
     server, client = vms.server, vms.client
     settings = vms.settings
 
-    await server.wait_for_unit("huggorm-server.service")
+    await server.units.wait("huggorm-server.service")
     await server.wait_until_succeeds(f"test -S {settings['socket']}", poll=0.1)
     await client.succeed(
         f"cp -r --no-preserve=mode {settings['project']} {ROOT}"
@@ -87,4 +87,6 @@ async def test(vms: Machines) -> None:
     fresh = await step(client, settings, "first")
     if fresh["value"] != 42:
         raise AssertionError(f"the server stopped serving after the drop: {fresh}")
-    print(f"[test] the server serves a new client after the drop; its log:\n{await server.journal('huggorm-server')}")
+    print(
+        f"[test] the server serves a new client after the drop; its log:\n{await server.units.journal('huggorm-server')}"
+    )

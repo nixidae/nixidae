@@ -47,8 +47,8 @@ async def test(vms: Machines) -> None:
     await client.succeed(f"mkdir -p /root/.ssh && ssh-keygen -q -t ed25519 -N '' -f {KEY}")
     public = (await client.succeed(f"cat {KEY}.pub")).stdout.strip()
     await server.succeed(f"mkdir -p /root/.ssh && echo '{public}' >> /root/.ssh/authorized_keys")
-    await server.wait_for_port(port)
-    before = await server.main_pid("huggorm-server.service")
+    await server.net.wait_listening(port)
+    before = await server.units.main_pid("huggorm-server.service")
 
     pinned = []
     for case, arguments in {
@@ -67,5 +67,5 @@ async def test(vms: Machines) -> None:
     if pinned:
         raise AssertionError(f"the server kept the connection of: {'; '.join(pinned)}")
 
-    if await server.main_pid("huggorm-server.service") != before:
+    if await server.units.main_pid("huggorm-server.service") != before:
         raise AssertionError("the server restarted")

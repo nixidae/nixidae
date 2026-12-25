@@ -51,7 +51,7 @@ async def test(vms: Machines) -> None:
     for home in ("/root", f"/home/{UNTRUSTED}"):
         await bare.succeed(f"mkdir -p {home}/.ssh && echo '{public}' >> {home}/.ssh/authorized_keys")
     await bare.succeed(f"chown -R {UNTRUSTED} /home/{UNTRUSTED}/.ssh")
-    await bare.wait_for_unit("sshd.service")
+    await bare.units.wait("sshd.service")
     await client.succeed(f"cp -r --no-preserve=mode {settings['project']} {ROOT}")
 
     # The negative control: bare cannot pass by holding the closure already.
