@@ -126,6 +126,7 @@ jobs:
     - kernel
     - sessions
     - test-agent-output
+    - test-agent-units
     - test-artifacts
     - test-artifacts-container
     - test-artifacts-krun
@@ -158,6 +159,7 @@ jobs:
     - test-k8s
     - test-k8s-add
     - test-k8s-add-routed
+    - test-k8s-clusters
     - test-k8s-devenv
     - test-k8s-devenv-kept
     - test-k8s-ha
@@ -561,6 +563,76 @@ jobs:
       with:
         if-no-files-found: warn
         name: attempt-agent-output
+        path: vivarium/attempt
+        retention-days: 7
+    timeout-minutes: 20
+  test-agent-units:
+    if: (github.event_name != 'workflow_dispatch' || inputs.jobs == '' || contains(format(',{0},', inputs.jobs), ',test-agent-units,'))
+    runs-on: ubuntu-24.04
+    steps:
+    - timeout-minutes: 10
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
+    - if: runner.os == 'Linux'
+      name: Make room on the runner
+      run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
+      timeout-minutes: 10
+      working-directory: /
+    - timeout-minutes: 15
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
+      with:
+        extra_nix_config: |
+          access-tokens = github.com=${{ github.token }}
+          auto-allocate-uids = true
+          cores = 4
+          experimental-features = nix-command flakes auto-allocate-uids cgroups
+          extra-system-features = uid-range
+          max-jobs = 1
+          use-cgroups = true
+    - env:
+        REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
+      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl","github-actions[bot]"]'), github.actor)
+      name: Build and substitute on ssh-ng://gha@37.27.129.237:2234
+      run: |
+        if [ -z "$REMOTE_BUILDER_KEY" ]; then echo "no PYNIXD_BUILDER_KEY: building on the runner"; exit 0; fi
+        printf '%s\n' "$REMOTE_BUILDER_KEY" | sudo install -m 0600 /dev/stdin /etc/nix/remote-builder-key
+        sudo mkdir -p /etc/nix-daemon /etc/systemd/system/nix-daemon.service.d
+        sudo tee /etc/nix-daemon/nix.conf <<'EOF'
+        include /etc/nix/nix.conf
+        builders = ssh-ng://gha@37.27.129.237:2234 x86_64-linux /etc/nix/remote-builder-key 16 2 benchmark,big-parallel,kvm,recursive-nix,uid-range - c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw=
+        builders-use-substitutes = true
+        extra-substituters = ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw=&trusted=1&priority=2
+        EOF
+        printf '[Service]\nEnvironment=NIX_CONF_DIR=/etc/nix-daemon\n' | sudo tee /etc/systemd/system/nix-daemon.service.d/remote-builder.conf
+        sudo systemctl daemon-reload
+        sudo systemctl restart nix-daemon
+        # As root, the user the daemon dials the remote as: the key is root's alone.
+        sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
+      timeout-minutes: 5
+    - timeout-minutes: 15
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
+      with:
+        authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+        extraPullNames: lillecarl
+        name: nixidae
+        useDaemon: false
+    - name: Allow the unprivileged user namespaces Nix and passt need
+      run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0; sudo sysctl -w kernel.unprivileged_userns_clone=1; unshare --user --map-root-user --mount --pid --fork --mount-proc true
+      timeout-minutes: 5
+    - name: Let the runner user open /dev/kvm
+      run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm; ls -l /dev/kvm
+      timeout-minutes: 5
+    - name: 'Run agent-units on qemu: the agent starts, stops and restarts a unit over D-Bus'
+      run: nix build --no-link --print-build-logs --keep-going --file . checks.agent-units.qemu
+      timeout-minutes: 10
+    - if: failure()
+      name: Copy the run's evidence
+      run: cp -r --dereference "$(nix eval --raw --file . checks.agent-units.qemu.attempt.outPath)" attempt && chmod -R u+w attempt
+    - if: failure()
+      name: Keep the evidence of a red run
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      with:
+        if-no-files-found: warn
+        name: attempt-agent-units
         path: vivarium/attempt
         retention-days: 7
     timeout-minutes: 20
@@ -2741,6 +2813,78 @@ jobs:
       with:
         if-no-files-found: warn
         name: attempt-k8s-add-routed
+        path: vivarium/attempt
+        retention-days: 7
+    timeout-minutes: 45
+  test-k8s-clusters:
+    if: '!cancelled() && (needs.test-containerd.result == ''success'' || needs.test-containerd.result == ''skipped'') && (github.event_name != ''workflow_dispatch'' || inputs.jobs == '''' || contains(format('',{0},'', inputs.jobs), '',test-k8s-clusters,''))'
+    needs:
+    - test-containerd
+    runs-on: ubuntu-24.04
+    steps:
+    - timeout-minutes: 10
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
+    - if: runner.os == 'Linux'
+      name: Make room on the runner
+      run: df -h /; sudo rm -rf /usr/lib/jvm /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia* /usr/local/lib/android /opt/az /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/firefox; docker system prune --all --force; docker builder prune --all --force; df -h /
+      timeout-minutes: 10
+      working-directory: /
+    - timeout-minutes: 15
+      uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989
+      with:
+        extra_nix_config: |
+          access-tokens = github.com=${{ github.token }}
+          auto-allocate-uids = true
+          cores = 4
+          experimental-features = nix-command flakes auto-allocate-uids cgroups
+          extra-system-features = uid-range
+          max-jobs = 1
+          use-cgroups = true
+    - env:
+        REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
+      if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl","github-actions[bot]"]'), github.actor)
+      name: Build and substitute on ssh-ng://gha@37.27.129.237:2234
+      run: |
+        if [ -z "$REMOTE_BUILDER_KEY" ]; then echo "no PYNIXD_BUILDER_KEY: building on the runner"; exit 0; fi
+        printf '%s\n' "$REMOTE_BUILDER_KEY" | sudo install -m 0600 /dev/stdin /etc/nix/remote-builder-key
+        sudo mkdir -p /etc/nix-daemon /etc/systemd/system/nix-daemon.service.d
+        sudo tee /etc/nix-daemon/nix.conf <<'EOF'
+        include /etc/nix/nix.conf
+        builders = ssh-ng://gha@37.27.129.237:2234 x86_64-linux /etc/nix/remote-builder-key 16 2 benchmark,big-parallel,kvm,recursive-nix,uid-range - c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw=
+        builders-use-substitutes = true
+        extra-substituters = ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw=&trusted=1&priority=2
+        EOF
+        printf '[Service]\nEnvironment=NIX_CONF_DIR=/etc/nix-daemon\n' | sudo tee /etc/systemd/system/nix-daemon.service.d/remote-builder.conf
+        sudo systemctl daemon-reload
+        sudo systemctl restart nix-daemon
+        # As root, the user the daemon dials the remote as: the key is root's alone.
+        sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
+      timeout-minutes: 5
+    - timeout-minutes: 15
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
+      with:
+        authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+        extraPullNames: lillecarl
+        name: nixidae
+        useDaemon: false
+    - name: Allow the unprivileged user namespaces Nix and passt need
+      run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0; sudo sysctl -w kernel.unprivileged_userns_clone=1; unshare --user --map-root-user --mount --pid --fork --mount-proc true
+      timeout-minutes: 5
+    - name: Let the runner user open /dev/kvm
+      run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm; ls -l /dev/kvm
+      timeout-minutes: 5
+    - name: 'Run k8s-clusters on qemu: one run holds two clusters, each with its own kubeconfig on the host'
+      run: nix build --no-link --print-build-logs --keep-going --file . checks.k8s-clusters.qemu
+      timeout-minutes: 35
+    - if: failure()
+      name: Copy the run's evidence
+      run: cp -r --dereference "$(nix eval --raw --file . checks.k8s-clusters.qemu.attempt.outPath)" attempt && chmod -R u+w attempt
+    - if: failure()
+      name: Keep the evidence of a red run
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      with:
+        if-no-files-found: warn
+        name: attempt-k8s-clusters
         path: vivarium/attempt
         retention-days: 7
     timeout-minutes: 45

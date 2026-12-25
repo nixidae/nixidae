@@ -71,6 +71,11 @@ let
       timeoutMinutes = 20;
       backend = "qemu";
     };
+    agent-units = {
+      description = "the agent starts, stops and restarts a unit over D-Bus";
+      timeoutMinutes = 20;
+      backend = "qemu";
+    };
     memory = {
       # One guest, one closure read, and four numbers. Its own job
       # because it is the only check that measures the host rather than
@@ -478,6 +483,11 @@ let
     };
     k8s-ha = {
       description = "three control planes behind the router outlive one API server";
+      timeoutMinutes = 45;
+      after = [ "test-containerd" ];
+    };
+    k8s-clusters = {
+      description = "one run holds two clusters, each with its own kubeconfig on the host";
       timeoutMinutes = 45;
       after = [ "test-containerd" ];
     };
