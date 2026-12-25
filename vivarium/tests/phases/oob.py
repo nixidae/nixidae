@@ -27,11 +27,11 @@ async def test(vms: Machines) -> None:
     address = (await client.wait_until_succeeds(LEASE)).stdout.strip()
     print(f"[test] the client leased {address} from Kea")
 
-    await client.succeed("ping -c1 -W2 10.42.0.1")
-    await svc.succeed(f"ping -c1 -W2 {address}")
+    await client.net.ping("10.42.0.1", 1, timeout=2)
+    await svc.net.ping(address, 1, timeout=2)
     print("[test] the client and the services guest reach each other over the management segment")
 
-    leases = (await svc.succeed("cat /var/lib/kea/dhcp4.leases")).stdout
+    leases = await svc.files.read_text("/var/lib/kea/dhcp4.leases")
     if address not in leases:
         raise AssertionError(f"Kea's lease file does not name {address}:\n{leases}")
     print("[test] Kea recorded the lease")

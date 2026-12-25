@@ -35,10 +35,10 @@ async def fetch(address: str) -> bytes:
 
 async def test(vms: Machines) -> None:
     box = vms.box
-    init = (await box.succeed("cat /proc/1/comm")).stdout.strip()
+    init = (await box.files.read_text("/proc/1/comm")).strip()
     if init != "dinit":
         raise AssertionError(f"PID 1 is {init!r}, not dinit")
-    mounts = (await box.succeed("cat /proc/mounts")).stdout
+    mounts = await box.files.read_text("/proc/mounts")
     # A VM mounts /nix, a container /nix/store.
     if not any(line.split()[1] in ("/nix", "/nix/store") for line in mounts.splitlines()):
         raise AssertionError(f"no store mount in /proc/mounts:\n{mounts}")

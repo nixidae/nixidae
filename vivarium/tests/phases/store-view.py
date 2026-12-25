@@ -60,11 +60,11 @@ def virtiofsd_is_confined(host_path: Path, qemu_guests: int) -> None:
 
 async def test(vms: Machines) -> None:
     virtiofsd_is_confined(vms.artifacts, sum(vm.backend.name == "qemu" for vm in vms.values()))
-    systems = {name: (await vm.succeed("readlink -f /run/current-system")).stdout.strip() for name, vm in vms.items()}
+    systems = {name: await vm.files.resolve("/run/current-system") for name, vm in vms.items()}
     for name, vm in vms.items():
         for other, system in systems.items():
             if other == name:
-                await vm.succeed(f"test -e {system}")
+                assert await vm.files.exists(system), f"{system} is not there"
                 continue
             if not Path(system).exists():
                 raise AssertionError(f"{other}'s system {system} is not on the host")
@@ -87,7 +87,7 @@ async def test(vms: Machines) -> None:
             await vm.fail(f"nix-store --check-validity {system}")
             # Looked up above and missing then: `add_paths` alone must make it appear (nixidae/nixidae#1585).
             await vm.add_paths([system])
-            await vm.succeed(f"test -e {system}")
+            assert await vm.files.exists(system), f"{system} is not there"
             assert peer.spec.store_paths is not None
             closure = await vm.add_closure(str(peer.spec.store_paths.parent))
             await vm.succeed(f"test -x {system}/init")

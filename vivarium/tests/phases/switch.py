@@ -11,7 +11,7 @@ async def agent_pid(vms: Machines) -> str:
 
 
 async def current(vms: Machines) -> str:
-    return (await vms.one.succeed("readlink /run/current-system")).stdout.strip()
+    return await vms.one.files.read_link("/run/current-system")
 
 
 async def test(vms: Machines) -> None:
@@ -19,7 +19,7 @@ async def test(vms: Machines) -> None:
     two = one.systems.configurations["two"]
     booted = one.systems.toplevel
     assert await current(vms) == booted
-    assert (await one.succeed("cat /etc/vivarium-config")).stdout.strip() == "one"
+    assert (await one.files.read_text("/etc/vivarium-config")).strip() == "one"
     assert await one.units.state("only-in-two.service") == "inactive"
     agent = await agent_pid(vms)
 
@@ -34,19 +34,19 @@ async def test(vms: Machines) -> None:
     await one.switch_to("two", "test")
     assert await current(vms) == two
     assert await one.units.state("only-in-two.service") == "active"
-    await one.fail("test -e /nix/var/nix/profiles/system")
+    assert not await one.files.exists("/nix/var/nix/profiles/system"), "/nix/var/nix/profiles/system is there"
 
     # By store path, as `vivarium switch` names a system built after boot.
     await one.switch_to(two)
-    profile = (await one.succeed("readlink -f /nix/var/nix/profiles/system")).stdout
+    profile = await one.files.resolve("/nix/var/nix/profiles/system")
     assert profile.strip() == two, profile
-    assert (await one.succeed("cat /etc/vivarium-config")).stdout.strip() == "two"
+    assert (await one.files.read_text("/etc/vivarium-config")).strip() == "two"
 
     await one.switch_to()
     assert await current(vms) == booted
-    assert (await one.succeed("cat /etc/vivarium-config")).stdout.strip() == "one"
+    assert (await one.files.read_text("/etc/vivarium-config")).strip() == "one"
     assert await one.units.state("only-in-two.service") == "inactive"
-    profile = (await one.succeed("readlink -f /nix/var/nix/profiles/system")).stdout
+    profile = await one.files.resolve("/nix/var/nix/profiles/system")
     assert profile.strip() == booted, profile
     generations = (await one.succeed("nix-env --profile /nix/var/nix/profiles/system --list-generations")).stdout
     assert len(generations.strip().splitlines()) == 2, generations

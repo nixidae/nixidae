@@ -47,7 +47,8 @@ async def test(vms: Machines) -> None:
 
     for vm in (server, client):
         await vm.units.wait("iperf3-server.service")
-    await server.succeed(f"ping -c2 {client.ip}")
+    assert client.ip, "client has no address on the segment"
+    await server.net.ping(client.ip, 2)
 
     for source, target in ((server, client), (client, server)):
         rate = await measure(source, target)

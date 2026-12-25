@@ -19,5 +19,5 @@ async def test(vms: Machines) -> None:
         resolved = (await vm.succeed(f"getent hosts {peer}")).stdout.split()[0]
         if resolved != ADDRESSES[peer]:
             raise AssertionError(f"{name} resolves {peer} to {resolved}, not {ADDRESSES[peer]}")
-        await vm.succeed(f"ping -c 1 -W 2 {peer}")
+        await vm.net.ping(peer, 1, timeout=2)
         print(f"[test] {name}: defaults applied; {peer} is {resolved} and answers")

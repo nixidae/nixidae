@@ -47,9 +47,9 @@ async def test(vms: Machines) -> None:
     root = (vms.access / trust.CERTIFICATE).read_text()
     await served(web)
 
-    hosts = (await client.succeed("getent hosts web.lab.test api.lab.test")).stdout
-    if len(hosts.splitlines()) != 2:
-        raise AssertionError(f"client's /etc/hosts lacks a lab name:\n{hosts}")
+    for name in ("web.lab.test", "api.lab.test"):
+        if not await client.net.lookup(name):
+            raise AssertionError(f"client's /etc/hosts lacks {name}")
     await pages(client, root)
     client.say("reaches web.lab.test and api.lab.test:8443 by name, trusting the lab root")
 
@@ -59,9 +59,11 @@ async def test(vms: Machines) -> None:
     client.say(f"without the lab root: {out.splitlines()[0]}")
 
     # As at a reboot: the key is on disk, and the path unit starts the rest.
-    await web.succeed("systemctl stop nginx vivarium-tls.target vivarium-tls.path")
-    await web.fail("systemctl is-active --quiet nginx")
-    await web.succeed("systemctl start vivarium-tls.path")
+    # The path unit first: while it runs, it starts the others again.
+    for unit in ("vivarium-tls.path", "vivarium-tls.target", "nginx"):
+        await web.units.stop(unit, wait=60)
+    assert await web.units.state("nginx") == "inactive"
+    await web.units.start("vivarium-tls.path", wait=60)
     await served(web)
     await pages(client, root)
     web.say("nginx is back from the path unit, with the key on disk")

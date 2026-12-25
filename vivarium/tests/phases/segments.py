@@ -15,31 +15,31 @@ from vivarium_runner import Machines
 async def test(vms: Machines) -> None:
     for name, vm in vms.items():
         for nic in vm.spec.interfaces:
-            mac = (await vm.succeed(f"cat /sys/class/net/{nic.name}/address")).stdout.strip()
-            if mac != nic.mac:
-                raise AssertionError(f"{name}: {nic.name} has MAC {mac}, expected {nic.mac}")
-            shown = (await vm.succeed(f"ip -br addr show dev {nic.name}")).stdout
-            for address in nic.addresses:
-                if address not in shown:
-                    raise AssertionError(f"{name}: {nic.name} lacks {address}: {shown}")
+            device = await vm.net.device(nic.name)
+            if device["mac"] != nic.mac:
+                raise AssertionError(f"{name}: {nic.name} has MAC {device['mac']}, expected {nic.mac}")
+            held = {f"{one['address']}/{one['prefix']}" for one in device["addresses"]}
+            if missing := set(nic.addresses) - held:
+                raise AssertionError(f"{name}: {nic.name} lacks {missing}: {held}")
         names = ", ".join(nic.name for nic in vm.spec.interfaces)
         print(f"[test] {name}: {names}, each with its MAC and addresses")
 
     r, q, c = vms.r, vms.q, vms.c
-    await q.succeed("ping -c 2 -W 5 r.a")
-    await q.succeed("ping -6 -c 2 -W 5 fd70:1::1")
-    await c.succeed("ping -c 2 -W 5 r.b")
+    await q.net.ping("r.a", 2, timeout=5)
+    await q.net.ping("fd70:1::1", 2, timeout=5)
+    await c.net.ping("r.b", 2, timeout=5)
     print("[test] q reaches r on a, over IPv4 and IPv6, and c reaches r on b")
 
     # The name maps to the segment it claims: out of the other one, no reply.
-    await r.succeed(f"ping -c 1 -W 5 -I {r.interface('a').name} 10.70.1.2")
-    await r.fail(f"ping -c 1 -W 2 -I {r.interface('b').name} 10.70.1.2")
-    await q.fail("ping -c 1 -W 2 10.70.2.2")
+    await r.net.ping("10.70.1.2", 1, timeout=5, device=r.interface("a").name)
+    assert not await r.net.answers("10.70.1.2", timeout=2, device=r.interface("b").name), "10.70.1.2 answers"
+    assert not await q.net.answers("10.70.2.2", timeout=2), "10.70.2.2 answers"
     print("[test] r answers on a only through left, and nothing crosses from a to b")
 
     side = c.interface("ll").name
-    local = (await c.succeed(f"ip -6 -br addr show dev {side} scope link")).stdout.split()[2]
-    link_local = local.split("/")[0]
-    await q.succeed(f"ping -6 -c 2 -W 5 {link_local}%{q.interface('ll').name}")
-    await q.fail(f"ping -6 -c 1 -W 2 {link_local}%{q.interface('a').name}")
+    [link_local] = [one["address"] for one in await c.net.addresses(side, family=6)]
+    await q.net.ping(f"{link_local}%{q.interface('ll').name}", 2, timeout=5)
+    assert not await q.net.answers(f"{link_local}%{q.interface('a').name}", timeout=2), (
+        f"{link_local}%{q.interface('a').name} answers"
+    )
     print(f"[test] q reaches c's {link_local} over ll, and not over a")

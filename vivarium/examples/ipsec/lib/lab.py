@@ -177,7 +177,7 @@ async def epoch(vm: Machine) -> float:
 
 
 async def xfrm_stats(vm: Machine) -> dict[str, int]:
-    out = (await vm.succeed("cat /proc/net/xfrm_stat")).stdout
+    out = await vm.files.read_text("/proc/net/xfrm_stat")
     return {name: int(value) for name, value in (line.split() for line in out.splitlines() if line.strip())}
 
 

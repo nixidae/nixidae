@@ -26,6 +26,6 @@ async def test(vms: Machines) -> None:
         raise AssertionError(f"this script serves census and suite, not {vms.phase!r}")
     if "before" not in vms.shared:
         raise AssertionError("census left nothing in vms.shared")
-    await vm.succeed("mkdir -p /artifacts/junit")
+    await vm.files.make_directory("/artifacts/junit")
     await vm.succeed(f"cat > /artifacts/junit/inner.xml <<'EOF'\n{JUNIT}\nEOF")
     print(f"[test] suite: saw the census of {vms.shared['before']}")

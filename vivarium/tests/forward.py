@@ -41,10 +41,8 @@ which is one the host lets anyone bind."""
 
 async def serve(vm: Machine, port: int) -> None:
     """Start a web server in the guest on *port* and leave it running."""
-    await vm.succeed(f"mkdir -p {DOC_ROOT} && echo {PAGE} > {DOC_ROOT}/probe")
-    await vm.succeed(
-        f"systemd-run --unit=probe-{port} --collect --working-directory={DOC_ROOT} python3 -m http.server {port}"
-    )
+    await vm.files.write_text(f"{DOC_ROOT}/probe", f"{PAGE}\n")
+    await vm.units.run(f"probe-{port}", ["python3", "-m", "http.server", str(port)], cwd=DOC_ROOT)
 
 
 def _get(where: str) -> str:
@@ -110,7 +108,7 @@ async def test(vms: Machines) -> None:
     print(f"[test] privileged {PRIVILEGED} answers on {where[0]}")
 
     # No fetch waited for UNLISTED's server, which has no forward.
-    await vm.wait_until_succeeds(f"ss -Htln 'sport = :{UNLISTED}' | grep -q .", timeout=30)
+    await vm.net.wait_listening(UNLISTED, timeout=30)
     listening = await vm.net.listening()
     for port in (PLAIN, PRIVILEGED, UNLISTED, vm.spec.ssh_port):
         assert port in listening, f"{port} missing from {listening}"

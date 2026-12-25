@@ -36,11 +36,11 @@ async def test(vms: Machines) -> None:
     address = await _lease(vyos)
     print(f"[test] VyOS's eth0 leased {address} from Kea over the management segment")
 
-    await vyos.succeed("ping -c1 -W2 10.42.0.1")
-    await svc.succeed(f"ping -c1 -W2 {address}")
+    await vyos.net.ping("10.42.0.1", 1, timeout=2)
+    await svc.net.ping(address, 1, timeout=2)
     print("[test] VyOS and the services guest reach each other over the fabric")
 
-    leases = (await svc.succeed("cat /var/lib/kea/dhcp4.leases")).stdout
+    leases = await svc.files.read_text("/var/lib/kea/dhcp4.leases")
     if address not in leases:
         raise AssertionError(f"Kea's lease file does not name {address}:\n{leases}")
     print("[test] Kea recorded the lease")

@@ -27,11 +27,10 @@ async def test(vms: Machines) -> None:
     if kind in ("none", ""):
         raise AssertionError(f"expected a container, got {kind!r}")
 
-    await one.succeed("test $(hostname) = one")
+    assert (await one.succeed("hostname")).stdout == "one"
     await one.units.wait("multi-user.target")
-    failed = (await one.succeed("systemctl --failed --no-legend --plain")).stdout
-    if failed.strip():
-        raise AssertionError(f"failed units:\n{failed}")
+    if failed := (await one.system_state())["failed"]:
+        raise AssertionError(f"failed units: {failed}")
 
     who = (await one.succeed("runuser -u nobody -- id -u")).stdout
     if who.strip() != "65534":
@@ -43,7 +42,9 @@ async def test(vms: Machines) -> None:
     fstype = (await one.succeed("stat -f -c %T /tmp")).stdout.strip()
     if fstype == "tmpfs":
         raise AssertionError("/tmp is a tmpfs")
-    await one.succeed("test $(stat -c %a /tmp) = 1777 && runuser -u nobody -- touch /tmp/by-nobody")
+    if (mode := (await one.files.stat("/tmp"))["mode"]) != 0o1777:
+        raise AssertionError(f"/tmp has mode {mode:o}")
+    await one.succeed("runuser -u nobody -- touch /tmp/by-nobody")
     print(f"[test] /tmp is {fstype}, mode 1777, and nobody writes there")
 
     # What a login shell gets, as on the other backends. `daemon` here made
@@ -100,7 +101,7 @@ async def _writable_store(one: Machine) -> None:
             " 2>/dev/null"
         )
     ).stdout.strip()
-    if (await one.succeed(f"cat {built}")).stdout.strip() != "built":
+    if (await one.files.read_text(built)).strip() != "built":
         raise AssertionError(f"{built} does not hold what the builder wrote")
     print(f"[test] the guest built {built} in its own sandbox")
 
@@ -108,11 +109,9 @@ async def _writable_store(one: Machine) -> None:
 async def _uplink(one: Machine) -> None:
     # The relay gives vec0 the address it gives the other backends, and
     # the egress's DNS forwarder answers.
-    await one.succeed(
-        "for i in $(seq 50); do ip -4 -o addr show vec0 | grep -q inet && exit 0; sleep 0.2; done; exit 1"
-    )
-    print(f"[test] vec0: {(await one.succeed('ip -4 -o addr show vec0')).stdout.split()[3]}")
-    await one.succeed("getent hosts localhost")
+    await one.net.wait_address(str(one.uplink_ip), "vec0", timeout=10)
+    print(f"[test] vec0: {one.uplink_ip}")
+    assert await one.net.lookup("localhost"), "localhost has no address"
 
     # A forward: the host reaches the guest's sshd through the egress.
     host, _, port = one.reachable(one.spec.ssh_port)[0].rpartition(":")

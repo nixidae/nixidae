@@ -17,8 +17,8 @@ async def test(vms: Machines) -> None:
     if kinds != {"small": "uml", "fast": "kvm"}:
         raise AssertionError(f"expected one UML and one QEMU guest, got {kinds}")
 
-    await vms.small.succeed("ping -c 3 -W 5 10.55.0.2")
-    await vms.fast.succeed("ping -c 3 -W 5 10.55.0.1")
+    await vms.small.net.ping("10.55.0.2", 3, timeout=5)
+    await vms.fast.net.ping("10.55.0.1", 3, timeout=5)
     print("[test] each reaches the other across the segment")
 
     for name, vm in vms.items():

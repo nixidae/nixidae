@@ -66,8 +66,8 @@ async def test(vms: Machines) -> None:
     print(f"[test] sw leased its reserved {SW_ADDRESS} and a default route via {GATEWAY}")
 
     # A service in sw, bound long after svc's egress took its forwards.
-    await sw.succeed(f"mkdir -p {DOC_ROOT} && echo {PAGE} > {DOC_ROOT}/probe")
-    await sw.succeed(f"systemd-run --unit=probe --collect --working-directory={DOC_ROOT} python3 -m http.server {PORT}")
+    await sw.files.write_text(f"{DOC_ROOT}/probe", f"{PAGE}\n")
+    await sw.units.run("probe", ["python3", "-m", "http.server", str(PORT)], cwd=DOC_ROOT)
 
     address = svc.forward[0].address
     if address is None:

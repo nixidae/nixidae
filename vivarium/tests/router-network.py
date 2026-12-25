@@ -28,21 +28,22 @@ RAW = 253
 """The uplink's relay port, and `other`'s: networks in order of name, 9000 + 2n."""
 
 
-async def address(vm: Machine, device: str, prefix: str, family: str = "-4") -> str:
-    """The address *vm* holds on *device* that starts with *prefix*, once it holds one."""
-    await vm.wait_until_succeeds(
-        f"ip {family} addr show dev {device} | grep -v tentative | grep -q 'inet6\\? {prefix}'", timeout=60
-    )
-    out = (await vm.succeed(f"ip {family} -br addr show dev {device}")).stdout.split()
-    return next(word.split("/")[0] for word in out[2:] if word.startswith(prefix))
+async def address(vm: Machine, device: str, prefix: str) -> str:
+    """The address *vm* holds on *device* that starts with *prefix*, once it can use one."""
+
+    async def held() -> str | None:
+        found = (one["address"] for one in await vm.net.addresses(device) if not one["tentative"])
+        return next((one for one in found if one.startswith(prefix)), None)
+
+    return await vm.until(f"an address {prefix}... on {device}", held, 60)
 
 
 async def serve(vm: Machine) -> None:
     """Answer the guest's name on TCP and UDP, so a probe that reaches it shows."""
     name = "OPEN:/proc/sys/kernel/hostname,rdonly"
-    udp_name = "'EXEC:/run/current-system/sw/bin/cat /proc/sys/kernel/hostname'"
-    await vm.succeed(f"systemd-run --collect --unit=tcp-{TCP} socat TCP-LISTEN:{TCP},fork,reuseaddr {name}")
-    await vm.succeed(f"systemd-run --collect --unit=udp-{UDP} socat UDP4-RECVFROM:{UDP},fork {udp_name}")
+    udp_name = "EXEC:/run/current-system/sw/bin/cat /proc/sys/kernel/hostname"
+    await vm.units.run(f"tcp-{TCP}", ["socat", f"TCP-LISTEN:{TCP},fork,reuseaddr", name])
+    await vm.units.run(f"udp-{UDP}", ["socat", f"UDP4-RECVFROM:{UDP},fork", udp_name])
     # The control: the server answers on the guest's own addresses.
     await vm.wait_until_succeeds(f"timeout 5 socat -u TCP:127.0.0.1:{TCP} - | grep -qx {vm.name}", timeout=30)
 
@@ -134,14 +135,14 @@ async def test(vms: Machines) -> None:
     d, x, m = vms.d, vms.x, vms.m
     d_lab = await address(d, LAB, "10.9.0.")
     x_other = await address(x, OTHER, "10.8.0.")
-    d_lab6 = await address(d, LAB, "fd00:9:", "-6")
+    d_lab6 = await address(d, LAB, "fd00:9:")
     m_uplink = await address(m, "vec0", "10.0.2.")
     print(f"[test] d leased {d_lab} and took {d_lab6} on {LAB}; x leased {x_other} on {OTHER}")
 
     # The data network's default route wins over the uplink's.
-    route = (await d.succeed("ip route get 192.0.2.1")).stdout
-    if f"via {LAB_ROUTER} dev {LAB}" not in route:
-        raise AssertionError(f"d routes off its networks by {route.strip()!r}, not by {LAB_ROUTER} on {LAB}")
+    route = await d.net.route_to("192.0.2.1")
+    if route["nexthops"] != ({"gateway": LAB_ROUTER, "device": LAB},):
+        raise AssertionError(f"d routes off its networks by {route}, not by {LAB_ROUTER} on {LAB}")
 
     await host_through(d, LAB, GATEWAY, socket.AF_INET)
     await host_through(x, OTHER, GATEWAY, socket.AF_INET)

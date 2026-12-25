@@ -20,7 +20,7 @@ async def test(vms: Machines) -> None:
     version = (await one.succeed("uname -v")).stdout
     if "SMP" not in version:
         raise AssertionError(f"the kernel is not SMP: {version}")
-    if "prefault=64K" not in (await one.succeed("cat /proc/cmdline")).stdout:
+    if "prefault=64K" not in (await one.files.read_text("/proc/cmdline")):
         raise AssertionError("prefault=64K is not on the kernel command line")
     unknown = (await one.succeed("dmesg | grep 'Unknown kernel command line' || true")).stdout
     if "prefault" in unknown:

@@ -15,17 +15,16 @@ ICMP = 28
 async def test(vms: Machines) -> None:
     for vm in vms.values():
         for interface, want in (("narrow", NARROW), ("wide", WIDE)):
-            mtu = int((await vm.succeed(f"cat /sys/class/net/{interface}/mtu")).stdout)
+            mtu = (await vm.net.device(interface))["mtu"]
             if mtu != want:
                 raise AssertionError(f"{vm.name}: {interface} has MTU {mtu}, want {want}")
     print(f"[test] narrow is {NARROW} and wide is {WIDE} on every guest")
 
     a = vms.a
-    await a.wait_until_succeeds(f"ping -c 1 -W 2 -M do -s {NARROW - ICMP} 10.81.1.2", 60)
-    done = await a.execute(f"ping -c 1 -W 2 -M do -s {NARROW - ICMP + 1} 10.81.1.2")
-    if done.returncode == 0:
-        raise AssertionError(f"a {NARROW + 1}-byte packet left on narrow:\n{done.stdout}")
+    await a.net.wait_answers("10.81.1.2", 60, size=NARROW - ICMP, fragment=False)
+    if await a.net.answers("10.81.1.2", size=NARROW - ICMP + 1, fragment=False):
+        raise AssertionError(f"a {NARROW + 1}-byte packet left on narrow")
     print(f"[test] narrow carries {NARROW} bytes through the hub, and refuses {NARROW + 1}")
 
-    await a.wait_until_succeeds(f"ping -c 1 -W 2 -M do -s {9000 - ICMP} 10.81.2.2", 60)
+    await a.net.wait_answers("10.81.2.2", 60, size=9000 - ICMP, fragment=False)
     print("[test] wide carries 9000 bytes")

@@ -30,7 +30,7 @@ def ipv4_sources(pcap: Path) -> set[str]:
 async def test(vms: Machines) -> None:
     a, b = vms.a, vms.b
 
-    await a.wait_until_succeeds("ping -c 1 -W 2 10.82.2.2", 60)
+    await a.net.wait_answers("10.82.2.2", 60)
     pcap = vms.segment("pair").capturing
     if pcap is None:
         raise AssertionError("pair is not capturing, though `segments.pair.capture` is set")
@@ -39,18 +39,18 @@ async def test(vms: Machines) -> None:
         raise AssertionError(f"{pcap} holds IPv4 frames from {sorted(sources)}, want 10.82.2.1 and 10.82.2.2")
     print(f"[test] {pcap.name} holds the ping, as bare Ethernet frames")
 
-    await a.wait_until_succeeds("ping -c 1 -W 2 10.82.1.2", 60)
+    await a.net.wait_answers("10.82.1.2", 60)
     tri = vms.segment("tri")
     await tri.cut("a")
-    await a.wait_until_fails("ping -c 1 -W 1 10.82.1.2", 30)
-    await b.succeed("ping -c 1 -W 2 10.82.1.3")
-    carrier = (await a.succeed("cat /sys/class/net/tri/carrier")).stdout.strip()
+    await a.net.wait_silent("10.82.1.2", 30)
+    await b.net.ping("10.82.1.3", 1, timeout=2)
+    carrier = (await a.files.read_text("/sys/class/net/tri/carrier")).strip()
     if carrier != "1":
         raise AssertionError(f"a's tri has carrier {carrier} during the cut, want 1")
     print("[test] a is cut from tri with its carrier up, and b still reaches c")
 
     await tri.restore("a")
-    await a.wait_until_succeeds("ping -c 1 -W 2 10.82.1.2", 60)
+    await a.net.wait_answers("10.82.1.2", 60)
     print("[test] a reaches b again after the restore")
 
     try:

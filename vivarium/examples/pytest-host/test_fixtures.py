@@ -22,9 +22,9 @@ MARK = "/tmp/marked"
 async def marked(vm) -> AsyncGenerator[str]:  # noqa: ANN001 -- a RemoteMachine
     async with anyio.create_task_group() as group:
         group.start_soon(anyio.sleep_forever)
-        await vm.succeed(f"touch {MARK}")
+        await vm.files.append_text(MARK, "")
         yield MARK
-        await vm.succeed(f"rm {MARK}")
+        await vm.files.remove(MARK)
         group.cancel_scope.cancel()
 
 
@@ -36,7 +36,7 @@ async def hostname(vm) -> str:  # noqa: ANN001 -- a RemoteMachine
 @pytest.mark.vivarium("one", scope="module")
 async def test_async_fixtures_use_the_guest(vm, marked: str, hostname: str) -> None:  # noqa: ANN001 -- a RemoteMachine
     assert hostname == "vm"
-    await vm.succeed(f"test -e {marked}")
+    assert await vm.files.exists(marked), f"{marked} is not there"
 
 
 @pytest.mark.vivarium("one", scope="module")

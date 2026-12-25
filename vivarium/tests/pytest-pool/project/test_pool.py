@@ -29,7 +29,7 @@ async def marked(vm: RemoteMachine) -> bool:
 @pytest.mark.vivarium("boxes", template="box", scope="function")
 async def test_clean_first(vm: RemoteMachine) -> None:
     GOT["clean_first"] = vm.name
-    await vm.succeed(f"touch {MARK}")
+    await vm.files.append_text(MARK, "")
 
 
 @pytest.mark.vivarium("boxes", template="box", scope="function")
@@ -42,7 +42,7 @@ async def test_clean_second_is_fresh(vm: RemoteMachine) -> None:
 @pytest.mark.vivarium("boxes", template="box", scope="function", dirty=True)
 async def test_dirty_first(vm: RemoteMachine) -> None:
     GOT["dirty_first"] = vm.name
-    await vm.succeed(f"touch {MARK}")
+    await vm.files.append_text(MARK, "")
 
 
 @pytest.mark.vivarium("boxes", template="box", scope="function", dirty=True)

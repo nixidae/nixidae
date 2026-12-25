@@ -33,8 +33,8 @@ async def test(vms: Machines) -> None:
     print(f"[test] {first['id']} pending; a second launch is refused: {refused['error']}")
 
     worker = await cloud.wait_running(first["id"])
-    assert (await worker.succeed("cat /run/vivarium/user-data")).stdout == "join-1"
-    await controller.succeed("ping -c2 -W5 10.9.0.100")
+    assert (await worker.files.read_text("/run/vivarium/user-data")).rstrip("\n") == "join-1"
+    await controller.net.ping("10.9.0.100", 2, timeout=5)
     status, own = await call(worker, "GET", "/v1/self")
     assert (status, own["id"], own["state"], own["notice"]) == (200, first["id"], "running", None), own
     assert (await call(controller, "GET", "/v1/self"))[0] == 404
@@ -50,7 +50,7 @@ async def test(vms: Machines) -> None:
     await cloud.wait_ended(first["id"])
     _, gone = await call(controller, "GET", f"/v1/instances/{first['id']}")
     assert gone["state"] == "terminated", gone
-    await controller.fail("ping -c1 -W2 10.9.0.100")
+    assert not await controller.net.answers("10.9.0.100", timeout=2), "10.9.0.100 answers"
     print(f"[test] {first['id']} saw its notice and ended with it")
 
     status, second = await call(controller, "POST", "/v1/instances", {"template": "worker"})

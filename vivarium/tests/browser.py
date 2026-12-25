@@ -24,6 +24,6 @@ async def test(vms: Machines) -> None:
     tls.mkdir(parents=True, exist_ok=True)
     (tls / "cert.pem").write_text(leaf.certificate_pem() + issuer.certificate)
     (tls / "key.pem").write_text(leaf.key_pem())
-    await web.succeed("systemctl start web-https")
-    await web.wait_until_succeeds("ss -Htln sport = :8443 | grep -q .")
+    await web.units.start("web-https", wait=60)
+    await web.net.wait_listening(8443)
     web.say("https://web.test/ serves a leaf of the run's intermediate")

@@ -51,8 +51,8 @@ async def answers(call: Callable[[str], bytes], where: str) -> bytes:
 
 
 async def serve(vm: Machine) -> None:
-    await vm.succeed(f"systemd-run --unit=echo-tcp --collect socat TCP-LISTEN:{TCP},fork,reuseaddr PIPE")
-    await vm.succeed(f"systemd-run --unit=echo-udp --collect socat UDP4-RECVFROM:{UDP},fork PIPE")
+    await vm.units.run("echo-tcp", ["socat", f"TCP-LISTEN:{TCP},fork,reuseaddr", "PIPE"])
+    await vm.units.run("echo-udp", ["socat", f"UDP4-RECVFROM:{UDP},fork", "PIPE"])
 
 
 async def test(vms: Machines) -> None:

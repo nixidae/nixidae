@@ -62,5 +62,5 @@ async def test(vms: Machines) -> None:
     assert macs.get("ether2") == fabric, macs
 
     target = f"{link_local(fabric)}%fabric"
-    await peer.succeed(f"ping -6 -c 3 -W 2 {target}")
+    await peer.net.ping(target, 3, timeout=2)
     print(f"[test] the peer reaches {target} across the segment")

@@ -31,7 +31,7 @@ async def test(vms: Machines) -> None:
         await ctl.succeed(ANSIBLE.format(inventory="'suse,' -e ansible_host=10.9.0.2", playbook=playbook), timeout=300)
     ).stdout
     recap = next((line for line in out.splitlines() if line.startswith("suse")), out)
-    said = (await suse.succeed("cat /etc/vivarium-ansible")).stdout.strip()
+    said = (await suse.files.read_text("/etc/vivarium-ansible")).strip()
     if said != "openSUSE Leap 16.0":
         raise AssertionError(f"the playbook wrote {said!r}:\n{out}")
     await suse.succeed("id deploy")

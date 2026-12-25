@@ -10,7 +10,6 @@ it with the guests behind a router, where each has its own address.
 
 from __future__ import annotations
 
-import anyio
 from vivarium_runner import GuestTimeout, Machines
 
 GATEWAY = "10.0.2.2"
@@ -20,26 +19,21 @@ async def test(vms: Machines) -> None:
     server, client = vms.server, vms.client
 
     for vm in (server, client):
-        await vm.succeed(f"test $(hostname) = {vm.name}")
-        print(f"[test] {vm.name} vec1: {(await vm.succeed('ip -4 -br addr show vec1')).stdout}")
+        assert (await vm.succeed("hostname")).stdout == vm.name
+        print(f"[test] {vm.name} vec1: {[one['address'] for one in await vm.net.addresses('vec1', family=4)]}")
 
     for vm in (server, client):
-        uplink = f"{vm.uplink_ip}/24"
-        addr = ""
-        for _ in range(60):
-            shown = await vm.execute("ip -4 -br addr show vec0")
-            addr = shown.stdout
-            if shown.returncode == 0 and f" {uplink}" in addr:
-                break
-            await anyio.sleep(1)
-        else:
-            raise AssertionError(f"{vm.name} vec0 is {addr.strip()!r}, not {uplink}")
-        route = (await vm.succeed("ip -4 route show default")).stdout
-        assert f"via {GATEWAY} " in route, f"{vm.name}: default is {route.strip()!r}"
-        print(f"[test] {vm.name} uplink: {uplink} via {GATEWAY}")
+        await vm.net.wait_address(str(vm.uplink_ip), "vec0", timeout=60)
+        held = [(one["address"], one["prefix"]) for one in await vm.net.addresses("vec0", family=4)]
+        assert held == [(vm.uplink_ip, 24)], f"{vm.name}: vec0 has {held}"
+        routes = await vm.net.routes("default")
+        gateways = [hop["gateway"] for route in routes for hop in route["nexthops"]]
+        assert GATEWAY in gateways, f"{vm.name}: default is {routes}"
+        print(f"[test] {vm.name} uplink: {vm.uplink_ip}/24 via {GATEWAY}")
 
-    await server.succeed(f"ping -c2 {client.ip}")
-    await client.succeed(f"ping -c2 {server.ip}")
+    assert server.ip and client.ip, "a guest has no address on the segment"
+    await server.net.ping(client.ip, 2)
+    await client.net.ping(server.ip, 2)
     print("[test] both directions ping")
 
     try:
@@ -53,5 +47,5 @@ async def test(vms: Machines) -> None:
     print("[test] a command past its timeout raises GuestTimeout, and its child is gone")
 
     await server.units.wait("sshd.service")
-    failed = (await server.execute("systemctl --failed --no-legend")).stdout
+    failed = [unit["name"] for unit in await server.units.find() if unit["active"] == "failed"]
     print(f"[test] failed units on {server.name}: {failed or 'none'}")

@@ -14,7 +14,7 @@ into it (nixidae/nixidae#1621).
 
 from __future__ import annotations
 
-from vivarium_runner import Machines
+from vivarium_runner import FileKind, Machines
 
 ADDRESSES = {"a": "10.56.0.1", "b": "10.56.0.2", "u": "10.56.0.3"}
 
@@ -28,15 +28,15 @@ async def test(vms: Machines) -> None:
     for name, vm in vms.items():
         for other, address in ADDRESSES.items():
             if other != name:
-                await vm.succeed(f"ping -c 2 -W 5 {address}")
+                await vm.net.ping(address, 2, timeout=5)
     print("[test] every guest reaches every other across the segment")
 
     # A frame larger than 1500 bytes: the veth carries the segment's MTU.
-    await vms.a.succeed("ping -c 2 -W 5 -M do -s 8000 10.56.0.3")
+    await vms.a.net.ping("10.56.0.3", 2, timeout=5, fragment=False, size=8000)
     print("[test] an 8000-byte ping crosses from a container to UML unfragmented")
 
-    await vms.b.succeed("systemd-run --unit=only-on-b sleep 600")
-    await vms.b.succeed("test -d /sys/fs/cgroup/system.slice/only-on-b.service")
-    if (await vms.a.execute("test -d /sys/fs/cgroup/system.slice/only-on-b.service")).returncode == 0:
+    await vms.b.units.run("only-on-b", ["sleep", "600"])
+    assert (await vms.b.files.stat("/sys/fs/cgroup/system.slice/only-on-b.service"))["kind"] == FileKind.DIRECTORY
+    if await vms.a.files.exists("/sys/fs/cgroup/system.slice/only-on-b.service"):
         raise AssertionError("container a sees b's unit cgroup: the two guests share one cgroup tree")
     print("[test] each container's systemd has a cgroup tree of its own")

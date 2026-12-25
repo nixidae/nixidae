@@ -60,5 +60,5 @@ async def test(vms: Machines) -> None:
         raise AssertionError("the default table reached the mgmt host; the tables are not isolated")
     print(f"[test] the {VRF} VRF and the default table cannot reach each other")
 
-    await svc.succeed(f"ping -c2 -W2 {address}")
+    await svc.net.ping(address, 2, timeout=2)
     print("[test] the management host reaches VyOS's management through the router's switch")

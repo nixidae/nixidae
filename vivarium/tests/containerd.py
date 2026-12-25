@@ -119,7 +119,7 @@ async def test(vms: Machines) -> None:
     # Checked here rather than left to the cluster test, where it costs
     # five minutes of kubeadm init to find out that kubelet has been
     # crash-looping the whole time.
-    cpuinfo = (await node.succeed("cat /proc/cpuinfo")).stdout
+    cpuinfo = await node.files.read_text("/proc/cpuinfo")
     speed = re.search(r"(?:cpu MHz|CPU MHz|clock)\s*:\s*([0-9]+\.[0-9]+)", cpuinfo)
     if not speed:
         raise MachineError(
@@ -162,7 +162,7 @@ async def test(vms: Machines) -> None:
         )
     print(f"[test] all {len(entrypoints)} image entrypoints resolve", flush=True)
 
-    await node.succeed(f"mkdir -p {LOG_DIR}")
+    await node.files.make_directory(LOG_DIR)
 
     # Asked of the runtime, so the script is the same on either backend
     # and either CRI. The CRI status lists the handlers since 1.30. The

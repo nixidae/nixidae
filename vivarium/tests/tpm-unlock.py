@@ -54,7 +54,7 @@ async def test(vms: Machines) -> None:
     status = (await vm.succeed("bootctl status")).stdout
     print(f"[test] bootctl status:\n{status}", flush=True)
     assert "Secure Boot: disabled (setup)" in status, "the firmware is not in Setup Mode"
-    pcr7 = (await vm.succeed(f"cat {PCR7}")).stdout.strip()
+    pcr7 = (await vm.files.read_text(PCR7)).strip()
     print(f"[test] PCR 7 on the direct boot: {pcr7}", flush=True)
     assert pcr7.strip("0"), "the firmware measured nothing into PCR 7"
 
@@ -64,9 +64,9 @@ async def test(vms: Machines) -> None:
     await vm.succeed(f"{unlock}/bin/switch-to-configuration boot")
     await reboot(vm)
 
-    booted = (await vm.succeed("readlink /run/booted-system")).stdout.strip()
+    booted = await vm.files.read_link("/run/booted-system")
     assert booted == unlock, f"booted {booted}, not unlock"
-    pcr7_after = (await vm.succeed(f"cat {PCR7}")).stdout.strip()
+    pcr7_after = (await vm.files.read_text(PCR7)).strip()
     print(f"[test] PCR 7 through systemd-boot: {pcr7_after}", flush=True)
     await vm.succeed("test -b /dev/mapper/secret")
     print("[test] the initrd unlocked the disk from the TPM", flush=True)

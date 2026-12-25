@@ -21,5 +21,5 @@ async def test(vms: Machines) -> None:
     for name, vm in vms.items():
         for other in KINDS:
             if other != name:
-                await vm.succeed(f"ping -c 2 -W 5 {other}")
+                await vm.net.ping(other, 2, timeout=5)
     print("[test] every guest reaches every other by name")

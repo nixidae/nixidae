@@ -24,7 +24,7 @@ async def test_uplink_is_vsock(vm) -> None:  # noqa: ANN001 -- a RemoteMachine
 @pytest.mark.vivarium("pair")
 class TestPair:
     async def test_a_reaches_b(self, vms) -> None:  # noqa: ANN001 -- RemoteMachines by name
-        await vms["a"].succeed("ping -c1 -W2 192.168.99.3")
+        await vms["a"].net.ping("192.168.99.3", 1, timeout=2)
 
     async def test_b_reaches_a(self, vms) -> None:  # noqa: ANN001 -- RemoteMachines by name
-        await vms["b"].succeed("ping -c1 -W2 192.168.99.2")
+        await vms["b"].net.ping("192.168.99.2", 1, timeout=2)

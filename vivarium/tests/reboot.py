@@ -46,16 +46,16 @@ async def test(vms: Machines) -> None:
                 break
     print("[test] the guest came back with a new boot id", flush=True)
 
-    booted = (await vm.succeed("readlink /run/booted-system")).stdout.strip()
+    booted = await vm.files.read_link("/run/booted-system")
     assert booted == target, f"booted {booted}, not {target}"
-    cmdline = (await vm.succeed("cat /proc/cmdline")).stdout
+    cmdline = await vm.files.read_text("/proc/cmdline")
     assert PARAM in cmdline.split(), f"{PARAM} is not on {cmdline!r}"
-    marker = (await vm.succeed("cat /etc/vivarium-reboot")).stdout.strip()
+    marker = (await vm.files.read_text("/etc/vivarium-reboot")).strip()
     assert marker == "next", f"/etc/vivarium-reboot says {marker!r}"
-    kept = (await vm.succeed("cat /var/lib/vivarium-reboot")).stdout.strip()
+    kept = (await vm.files.read_text("/var/lib/vivarium-reboot")).strip()
     assert kept == "kept", "the disk did not survive the reboot"
     # The agent answers before the network is up.
-    await vms.two.wait_until_succeeds("ping -c 1 -W 5 10.105.0.1")
+    await vms.two.net.wait_answers("10.105.0.1")
     print(f"[test] the guest booted {target}, on its disk and its segment", flush=True)
     await refuses_a_host_file(vms)
 

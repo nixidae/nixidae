@@ -118,7 +118,9 @@ async def test(vms: Machines) -> None:
     print(f"[test] the guest built {built}")
     await node.succeed(f"test $(cat {built}) = probe")
     await node.succeed(f"nix path-info {built}")
-    await node.succeed(f"test -e /.nix-upper/store/{os.path.basename(built)}")
+    assert await node.files.exists(f"/.nix-upper/store/{os.path.basename(built)}"), (
+        f"/.nix-upper/store/{os.path.basename(built)} is not there"
+    )
     print("[test] and it landed in the upper layer")
 
     # `--all` reads the upper database alone, so this counts the

@@ -38,11 +38,11 @@ async def answer(server: socket.socket, reply: bool) -> None:
 
 
 async def lease(vm: Machine, address: str, address6: str) -> None:
-    await vm.wait_until_succeeds(f"ip -4 -br addr show vec0 | grep -q ' {address}/24'", timeout=60)
-    # Not while tentative: duplicate detection holds a new address back.
-    await vm.wait_until_succeeds(
-        f"ip -6 addr show dev vec0 | grep -v tentative | grep -q 'inet6 {address6}/64'", timeout=60
-    )
+    for wanted, prefix in ((address, 24), (address6, 64)):
+        await vm.net.wait_address(wanted, "vec0", timeout=60)
+        held = {one["address"]: one["prefix"] for one in await vm.net.addresses("vec0")}
+        if held[wanted] != prefix:
+            raise AssertionError(f"{vm.name}: {wanted} has prefix {held[wanted]}, not {prefix}")
     print(f"[test] {vm.name} leased {address} and took {address6} on vec0")
 
 
@@ -78,20 +78,20 @@ async def test(vms: Machines) -> None:
     # egress shares this process's network namespace; the build sandbox's
     # refuses ping sockets.
     if ping_sockets(socket.AF_INET, socket.IPPROTO_ICMP):
-        await vms.a.succeed("ping -c2 -W2 10.0.2.2")
+        await vms.a.net.ping("10.0.2.2", 2, timeout=2)
         print("[test] a pinged the gateway through the router")
     else:
         print("[test] no ping sockets on this host side; echo not checked")
     if ping_sockets(socket.AF_INET6, socket.IPPROTO_ICMPV6):
-        await vms.a.succeed(f"ping -6 -c2 -W2 {GATEWAY6}")
+        await vms.a.net.ping(GATEWAY6, 2, timeout=2)
         print("[test] a pinged the IPv6 gateway through the router")
     else:
         print("[test] no IPv6 ping sockets on this host side; echo not checked")
 
-    await vms.a.succeed(f"ping -c2 -W2 {GUESTS['b']}")
-    await vms.b.succeed(f"ping -c2 -W2 {GUESTS['a']}")
-    await vms.a.succeed(f"ping -6 -c2 -W2 {GUESTS6['b']}")
-    await vms.b.succeed(f"ping -6 -c2 -W2 {GUESTS6['a']}")
+    await vms.a.net.ping(GUESTS["b"], 2, timeout=2)
+    await vms.b.net.ping(GUESTS["a"], 2, timeout=2)
+    await vms.a.net.ping(GUESTS6["b"], 2, timeout=2)
+    await vms.b.net.ping(GUESTS6["a"], 2, timeout=2)
     print("[test] a and b reach each other on vec0, IPv4 and IPv6")
 
     await forwards(vms)
@@ -141,7 +141,7 @@ UDP = 7778
 PRIVILEGED = 80
 NAME = "OPEN:/proc/sys/kernel/hostname,rdonly"
 """The guest answers its name. A transient unit's PATH has no `hostname` or `cat`."""
-UDP_NAME = "'EXEC:/run/current-system/sw/bin/cat /proc/sys/kernel/hostname'"
+UDP_NAME = "EXEC:/run/current-system/sw/bin/cat /proc/sys/kernel/hostname"
 """For UDP the child must read the datagram, or the forking parent finds it
 again and forks without end: `-U` with `NAME` sent 300 replies a second."""
 
@@ -180,11 +180,9 @@ async def ask(where: str, udp: bool = False, timeout: float = 30) -> str:
 async def forwards(vms: Machines) -> None:
     """The host reaches each guest on its own forwards, through the egress."""
     for name in GUESTS:
-        await vms[name].succeed(f"systemd-run --collect --unit=tcp-{TCP} socat TCP-LISTEN:{TCP},fork,reuseaddr {NAME}")
-    await vms.a.succeed(
-        f"systemd-run --collect --unit=tcp-{PRIVILEGED} socat TCP-LISTEN:{PRIVILEGED},fork,reuseaddr {NAME}"
-    )
-    await vms.a.succeed(f"systemd-run --collect --unit=udp-{UDP} socat UDP4-RECVFROM:{UDP},fork {UDP_NAME}")
+        await vms[name].units.run(f"tcp-{TCP}", ["socat", f"TCP-LISTEN:{TCP},fork,reuseaddr", NAME])
+    await vms.a.units.run(f"tcp-{PRIVILEGED}", ["socat", f"TCP-LISTEN:{PRIVILEGED},fork,reuseaddr", NAME])
+    await vms.a.units.run(f"udp-{UDP}", ["socat", f"UDP4-RECVFROM:{UDP},fork", UDP_NAME])
 
     checks = [(name, TCP, False) for name in GUESTS] + [("a", PRIVILEGED, False), ("a", UDP, True)]
     for name, port, udp in checks:

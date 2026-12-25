@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 
 import anyio
-from vivarium_runner import Machine, MachineError, Machines
+from vivarium_runner import FileKind, Machine, MachineError, Machines
 
 BACK_WITHIN = 300
 # The first call after a reboot goes to the agent of the guest that went down,
@@ -41,7 +41,7 @@ async def reboot(vm: Machine) -> None:
 
 
 async def booted(vm: Machine) -> str:
-    return (await vm.succeed("readlink /run/booted-system")).stdout.strip()
+    return await vm.files.read_link("/run/booted-system")
 
 
 async def counters(vm: Machine, toplevel: str) -> tuple[int, int] | None:
@@ -66,12 +66,12 @@ async def test(vms: Machines) -> None:
     vm = vms.one
     good = vms.settings["good"]
     bad = vms.settings["bad"]
-    await vm.succeed("test -d /sys/firmware/efi")
-    await vm.succeed("test -e /boot/loader/loader.conf")
+    assert (await vm.files.stat("/sys/firmware/efi"))["kind"] == FileKind.DIRECTORY
+    assert await vm.files.exists("/boot/loader/loader.conf"), "/boot/loader/loader.conf is not there"
 
     await boot_into(vm, good)
     assert await booted(vm) == good, f"booted {await booted(vm)}, not good"
-    await vm.succeed(f"test -e {COUNTED}")
+    assert await vm.files.exists(COUNTED), f"{COUNTED} is not there"
     await vm.units.wait("systemd-bless-boot.service")
     assert await counters(vm, good) is None, "systemd-bless-boot left good's counter"
     print("[test] good booted through systemd-boot and was blessed", flush=True)
