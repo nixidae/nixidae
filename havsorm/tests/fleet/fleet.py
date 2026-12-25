@@ -46,11 +46,11 @@ def applied(ret: dict[str, Any], minion: str) -> dict[str, Any]:
 
 
 async def current(web: Machine) -> str:
-    return (await web.succeed("readlink -f /run/current-system")).stdout.strip()
+    return await web.files.resolve("/run/current-system")
 
 
 async def generation(web: Machine) -> str:
-    return (await web.succeed("cat /etc/havsorm-generation")).stdout.strip()
+    return (await web.files.read_text("/etc/havsorm-generation")).strip()
 
 
 async def orchestrate(master: Machine, pillar: dict[str, Any]) -> CommandResult:
@@ -87,7 +87,7 @@ async def bootstrap(vms: Machines) -> None:
     master, suse1 = vms.master, vms.suse1
     settings = vms.settings["salt"]
     await master.units.wait("salt-master.service")
-    await suse1.fail("test -e /etc/salt/minion")
+    assert not await suse1.files.exists("/etc/salt/minion"), "/etc/salt/minion is there"
     await master.succeed(f"install -D -m 0600 {shlex.quote(settings['key'])} /etc/salt/ssh/id_ed25519")
     pillar = json.dumps({"bootstrap": {"salt": settings["env"], "master": "10.9.0.1", "config": settings["config"]}})
     out = (
@@ -128,7 +128,7 @@ async def bootstrap(vms: Machines) -> None:
     for minion in MINIONS:
         applied(done, minion)
         os_names[minion] = (await salt(master, minion, "grains.get", "os"))[minion]
-        said = (await getattr(vms, minion).succeed("cat /etc/havsorm-fleet")).stdout.strip()
+        said = (await getattr(vms, minion).files.read_text("/etc/havsorm-fleet")).strip()
         assert said == f"{os_names[minion]} {minion}", said
     assert os_names["web1"] == "NixOS" and os_names["suse1"] != "NixOS", os_names
     print(f"[test] one #!nix state rendered per minion: {os_names}")
@@ -142,7 +142,7 @@ async def nix_on_suse(vms: Machines) -> None:
     print("[test] huggorm evaluates on openSUSE, from the host's store")
 
     nix = vms.settings["install"]["nix"]
-    await suse1.fail(f"test -e {nix}")
+    assert not await suse1.files.exists(nix), f"{nix} is there"
     args = [
         "state.single",
         "havsorm.store_present",
@@ -153,7 +153,7 @@ async def nix_on_suse(vms: Machines) -> None:
     installed = state(await salt(master, "suse1", *args), "suse1")
     assert installed["result"] is True, installed
     profile = "/nix/var/nix/profiles/default"
-    assert (await suse1.succeed(f"readlink -f {profile}")).stdout.strip() == nix
+    assert await suse1.files.resolve(profile) == nix
     said = (await suse1.succeed(f"{profile}/bin/nix --version")).stdout
     assert said.startswith("nix (Nix)"), said
     again = state(await salt(master, "suse1", *args), "suse1")
@@ -187,7 +187,7 @@ async def nixos(vms: Machines) -> None:
     assert done["result"] is True, done
     assert await current(web1) == nxt
     assert await generation(web1) == "next"
-    assert (await web1.succeed("readlink -f /nix/var/nix/profiles/system")).stdout.strip() == nxt
+    assert await web1.files.resolve("/nix/var/nix/profiles/system") == nxt
     again = state(await salt(master, "web1", "state.single", "havsorm.system", nxt), "web1")
     assert again["result"] is True and again["changes"] == {}, again
     print("[test] havsorm.system switched web1 to the next system, and then changed nothing")
@@ -253,7 +253,7 @@ async def service(vms: Machines) -> None:
     master = vms.master
     units = vms.settings["service"]
     for name in WEBS:
-        await getattr(vms, name).fail(f"test -e {units['web']}")
+        assert not await getattr(vms, name).files.exists(units["web"]), f"{units['web']} is there"
 
     web = await salt(
         master, "-G", "roles:web", "state.apply", "web", f"pillar={json.dumps({'web': {'unit': units['web']}})}"
