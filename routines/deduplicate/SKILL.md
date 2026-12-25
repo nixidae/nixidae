@@ -51,11 +51,16 @@ A strong model reads each *same* and *drifted* again. The others get the verdict
 
 *Drifted* first: those are bugs, or will be.
 
-1. For a drift, write a test that fails on the wrong side.
+1. List each input on which the copies behave differently, before you merge them: a missing
+   file, an empty value, a kind of input that only one of them takes. Each difference is a
+   fault in one copy or a reason to leave both. For a fault, write a test that fails on the
+   wrong side.
 2. Choose the place with `docs/placement.md`. A source must not depend on a higher layer.
 3. Find what makes both pieces one. A function with a flag for each caller is not that. When
    you find nothing better than a flag, leave the copy and say so.
-4. Run the gates of each source that you touched. One commit for each merge.
+4. Run the gates of each source that you touched. One commit for each merge. Where the merge
+   must change nothing, compare the derivation path or the emitted code before and after:
+   the same path is a proof, and costs no build.
 
 ## Done when
 

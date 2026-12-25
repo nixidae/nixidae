@@ -35,6 +35,10 @@ A `SKILL.md` does not repeat these. Read them first.
   message are claims.
 - Run it when you can. When you only read it, say so.
 - A new check must fail once on a real fault before it counts.
+- Building a failed vivarium test again runs nothing: Nix returns the stored failure. To run
+  it again, run its `.driver`.
+- Run a slow test that has a time limit on a calm machine. When it fails, run it on `main`
+  as well before you decide what caused it.
 - Give each finding one verdict: *fixed*, *issue* with its number, or *left* with the
   reason.
 - Prefer a fix to an issue. A list of issues that nobody takes is not a result.
