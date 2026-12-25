@@ -68,6 +68,21 @@ raises `huggorm.ConnectionExpired` rather than failing later as an
 unknown handle. Recovery is a fresh `connect()` and re-acquiring what
 you held.
 
+The server can also listen on SSH itself, for clients on other hosts.
+Every key in the file of keys may log in:
+
+    python -m huggorm.server --ssh-listen 0.0.0.0:4000 \
+        --ssh-host-key ./host_key --ssh-authorized-keys ./authorized_keys
+
+    client:  async with asyncssh.connect("host", port=4000) as link:
+                 async with huggorm.connect(huggorm.ssh.sessions(link)) as client:
+                     ...
+
+One key holds at most 128 connections open at the same time, so one
+client cannot use up the server that all of them share.
+`--ssh-connection-limit` sets the number. This needs the `ssh` extra,
+and the same huggorm build on both hosts.
+
 ## Run it in a worker process
 
 A worker is a server for one session. huggorm starts it, connects,
