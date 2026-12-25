@@ -437,8 +437,8 @@ let
       # path and `make-venv.py` merges it like any other member.
       #
       # `fetched` is the same call that an artefact of the menu goes through:
-      # the output arrives with no context, and `builtins.appendContext` makes
-      # it a real dependency of whatever reads it. The outer store then
+      # the output carries the context of its derivation, so it is a real
+      # dependency of whatever reads it. The outer store then
       # **substitutes** that output from a cache, because the derivation kept
       # the identity that nixpkgs gave it.
       #

@@ -348,13 +348,16 @@ let
   # derivation without causing the download. `unsafeDiscardStringContext`
   # gives the planner the output path with no dependency on it.
   #
-  # `graph.nix` puts the dependency back, with `builtins.appendContext`, for
-  # the artefacts that the planner chooses.
+  # The planner puts the dependency back when it reads the plan document,
+  # before `graph.nix` sees a value: `pydd.modes.evaluate._document` in
+  # Python, `lib/modes/nix-eval.nix` in Nix. A mode with no evaluator writes
+  # the derivation as an input (`pydd.modes.render`). An artefact that no node
+  # reads is never fetched.
   #
   # **An entry that carries a `path` needs neither builtin, and passes
   # through.** Such an artefact is a file that this machine already holds, so
   # there is nothing to fetch and nothing to defer. `uv.nix` writes one for a
-  # source of kind `path`, and `graph.nix` names it with `builtins.storePath`.
+  # source of kind `path`, and it gets the context of a plain store path.
   row =
     entry:
     (
