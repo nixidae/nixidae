@@ -20,6 +20,7 @@
 !/shell.nix
 !/nix/
 !/pkgs/
+!/routines/
 
 # The sources. josh exports each one to its own repository.
 !/dinix/

@@ -18,6 +18,9 @@ identifies a source in four places:
 josh exports each source on every push to `main`. The exported repository
 is a read-only mirror: no issues, no pull requests, no workflow.
 
+A top-level folder that `nix/members.nix` does not name stays here: `docs/`,
+`nix/`, `pkgs/`, and `routines/`, the instructions for repeated upkeep.
+
 A folder boundary is not a pin boundary. Every source resolves from one
 nixidae commit, through `nix/wire.nix`. A dependency between two folders
 costs no pin. It costs a name that outside users also type.
