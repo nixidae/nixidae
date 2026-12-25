@@ -13,7 +13,7 @@
 { ghalib }:
 let
   setup = [
-    { uses = "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"; } # v4
+    { uses = "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"; } # v7.0.1
     {
       uses = "cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989"; # master
       "with".extra_nix_config = ''
