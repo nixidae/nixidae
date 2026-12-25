@@ -133,6 +133,19 @@ Four things to know:
 - **Two guests of one run cannot share a fixed host port.** Evaluation
   fails and names both.
 
+## Reach the host from a guest
+
+A guest with an uplink reaches the host's own loopback services at
+`10.0.2.2`: a server on the host's `127.0.0.1:5432` answers the guest at
+`10.0.2.2:5432`. This is on purpose, and there is no switch for it. A test
+or a lab can use a server on the host with no setup.
+
+**So software in a guest reaches every service that listens on the host's
+loopback, also one that asks for no password.** Do not run software you do
+not trust in a guest with an uplink on a host with such services. With
+`--offline`, and in a sandboxed check, the run has a loopback of its own,
+and the guest does not reach the host's.
+
 ## Cut a link or capture its frames
 
 Do it on the host, not in the guest: it then works the same on a guest
