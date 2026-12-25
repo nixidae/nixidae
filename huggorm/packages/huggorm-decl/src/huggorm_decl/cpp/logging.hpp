@@ -1154,6 +1154,14 @@ inline void install_log_tap()
     set_logger(nix::logger, std::make_unique<LogTap>());
 }
 
+/** The level a caller of the bindings gave, or the one refusal for a level Nix does not have. */
+inline nix::Verbosity checked_level(std::int64_t level)
+{
+    if (level < 0 || level > std::to_underlying(nix::lvlVomit))
+        throw std::invalid_argument("level must be from 0 (error) to 7 (vomit)");
+    return static_cast<nix::Verbosity>(level);
+}
+
 /**
  * Start recording this thread's records, and hand back the queue.
  *
@@ -1162,7 +1170,7 @@ inline void install_log_tap()
  * of the records, which is worse than either getting none.
  */
 inline std::shared_ptr<LogQueue> subscribe_logs(std::size_t capacity,
-                                                uint64_t level)
+                                                nix::Verbosity level)
 {
     // The thread level keeps the record here rather than on every
     // other thread, and its demand tells a daemon opened from now on
@@ -1170,7 +1178,7 @@ inline std::shared_ptr<LogQueue> subscribe_logs(std::size_t capacity,
     //
     // `set` owns the pairing of the two demands, because doing it
     // here by hand is exactly what nixidae/nixidae#633 got wrong.
-    thread_level().set(static_cast<nix::Verbosity>(level));
+    thread_level().set(level);
     auto & slot = thread_queue();
     if (slot)
         slot->close();
@@ -1212,7 +1220,7 @@ inline void unsubscribe_logs()
  * other order anywhere else is how a deadlock is built.
  */
 inline std::shared_ptr<LogQueue> subscribe_process_logs(std::size_t capacity,
-                                                        uint64_t level)
+                                                        nix::Verbosity level)
 {
     // RAISES BOTH, or this subscription's level is a lie. The records this sink exists for are raised on nix's own
     // threads - a fetcher, a file transfer, a build - and none of
@@ -1223,7 +1231,7 @@ inline std::shared_ptr<LogQueue> subscribe_process_logs(std::size_t capacity,
     // Process-wide state changed by one subscriber, which is what
     // this function already is: it REPLACES any subscription that was
     // there. `unsubscribe_process_logs` puts the default back.
-    set_default_verbosity(static_cast<nix::Verbosity>(level));
+    set_default_verbosity(level);
     auto fresh = std::make_shared<LogQueue>(capacity);
     std::shared_ptr<LogQueue> old;
     {

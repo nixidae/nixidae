@@ -1709,6 +1709,20 @@ def test_a_level_nix_does_not_have_is_refused(level: int) -> None:
         set_default_verbosity(level)
 
 
+@pytest.mark.parametrize("level", [-1, 8])
+def test_a_subscription_at_a_level_nix_does_not_have_is_refused(state: Any, level: int) -> None:
+    from huggorm_bindings import subscribe_process_logs, unsubscribe_process_logs
+
+    try:
+        with pytest.raises(ValueError, match="from 0"):
+            state.subscribe_logs(level=level)
+        with pytest.raises(ValueError, match="from 0"):
+            subscribe_process_logs(level=level)
+    finally:
+        state.unsubscribe_logs()
+        unsubscribe_process_logs()
+
+
 def test_the_current_request_is_the_one_begun() -> None:
     from huggorm_bindings import begin_request, current_request, end_request
 

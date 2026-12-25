@@ -2504,11 +2504,9 @@ class EvalState:
         Cxx("""
             if (capacity < 1)
                 throw std::invalid_argument("capacity must be at least 1");
-            if (level < 0)
-                throw std::invalid_argument("level must not be negative");
             (void) self;
             return huggorm::subscribe_logs(static_cast<std::size_t>(capacity),
-                                           static_cast<std::uint64_t>(level));
+                                           huggorm::checked_level(level));
         """)
 
     @subscription(Subscription.CLOSE)
@@ -2983,9 +2981,7 @@ def set_thread_verbosity(level: I64) -> None:
     :meth:`EvalState.subscribe_logs` replaces this level, and
     :meth:`EvalState.unsubscribe_logs` clears it: one thread holds one level."""
     Cxx("""
-        if (level < 0 || level > std::to_underlying(nix::lvlVomit))
-            throw std::invalid_argument("level must be from 0 (error) to 7 (vomit)");
-        huggorm::thread_level().set(static_cast<nix::Verbosity>(level));
+        huggorm::thread_level().set(huggorm::checked_level(level));
     """)
 
 
@@ -3017,9 +3013,7 @@ def set_default_verbosity(level: I64) -> None:
     subscription does. :func:`subscribe_process_logs` sets this too, and
     :func:`unsubscribe_process_logs` puts nix's own ``lvlInfo`` back."""
     Cxx("""
-        if (level < 0 || level > std::to_underlying(nix::lvlVomit))
-            throw std::invalid_argument("level must be from 0 (error) to 7 (vomit)");
-        huggorm::set_default_verbosity(static_cast<nix::Verbosity>(level));
+        huggorm::set_default_verbosity(huggorm::checked_level(level));
     """)
 
 
@@ -3030,9 +3024,7 @@ def log_message(level: I64, message: Str) -> None:
     The same call a Nix builtin makes, so a subscriber receives it as
     a ``msg`` record, and the level filters it as it filters Nix's own."""
     Cxx("""
-        if (level < 0 || level > std::to_underlying(nix::lvlVomit))
-            throw std::invalid_argument("level must be from 0 (error) to 7 (vomit)");
-        nix::logger->log(static_cast<nix::Verbosity>(level), message);
+        nix::logger->log(huggorm::checked_level(level), message);
     """)
 
 
@@ -3600,10 +3592,8 @@ def subscribe_process_logs(capacity: I64 = 1024, level: I64 = 3) -> LogStream:
     Cxx("""
         if (capacity < 1)
             throw std::invalid_argument("capacity must be at least 1");
-        if (level < 0)
-            throw std::invalid_argument("level must not be negative");
         return huggorm::subscribe_process_logs(static_cast<std::size_t>(capacity),
-                                               static_cast<std::uint64_t>(level));
+                                               huggorm::checked_level(level));
     """)
 
 
