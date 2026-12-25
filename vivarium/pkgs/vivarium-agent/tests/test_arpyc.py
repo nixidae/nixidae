@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import socket
 import struct
+import zlib
 from collections.abc import AsyncIterator, Awaitable, Callable
 from enum import IntEnum, StrEnum
 
@@ -172,15 +173,26 @@ def test_a_peer_that_stops_reading_stalls_the_call_not_the_loop() -> None:
     run(main)
 
 
+def compressed(payload: bytes) -> bytes:
+    return struct.pack("!LB", len(payload), 1) + payload + b"\n"
+
+
 @pytest.mark.parametrize(
     ("frame", "message"),
     [
         (struct.pack("!LB", arpyc.MAX_FRAME + 1, 0), "over the"),
+        (compressed(zlib.compress(bytes(4097))), "more than the"),
+        (compressed(zlib.compress(b"abc")[:-1]), "ends early"),
+        (compressed(b"abc"), "does not unpack"),
         (struct.pack("!LB", 3, 0) + b"abcX", "flusher"),
         (struct.pack("!LB", 3, 0) + b"abc\n", "unreadable frame"),
     ],
 )
-def test_an_unreadable_frame_reaches_the_pending_call(frame: bytes, message: str) -> None:
+def test_an_unreadable_frame_reaches_the_pending_call(
+    frame: bytes, message: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(arpyc, "MAX_FRAME", 4096)
+
     async def main() -> None:
         async with raw() as (conn, theirs):
 

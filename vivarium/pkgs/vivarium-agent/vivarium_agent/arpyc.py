@@ -51,8 +51,23 @@ _FLUSHER = b"\n"
 _READ_CHUNK = 65536
 
 MAX_FRAME = 256 * 1024 * 1024
-"""The longest frame a peer may announce. A length past it is a stream out
-of step, and reading it would buffer up to 4 GiB first."""
+"""The longest frame a peer may announce, and the longest it may unpack to. A
+length past it is a stream out of step, and reading it would buffer up to 4 GiB
+first. A compressed frame of 1 MiB can unpack to 1 GiB."""
+
+
+def _unpacked(data: bytes) -> bytes:
+    """The payload of a compressed frame, held to `MAX_FRAME` like a plain one."""
+    unpacker = zlib.decompressobj()
+    try:
+        plain = unpacker.decompress(data, MAX_FRAME)
+    except zlib.error as error:
+        raise ProtocolError(f"a compressed frame does not unpack: {error}") from error
+    if unpacker.unconsumed_tail:
+        raise ProtocolError(f"a compressed frame unpacks to more than the {MAX_FRAME}-byte limit")
+    if not unpacker.eof:
+        raise ProtocolError("a compressed frame ends early")
+    return plain
 
 
 def _plain(obj: object) -> object:
@@ -217,7 +232,7 @@ class Channel:
         if not data.endswith(_FLUSHER):
             raise ProtocolError("a frame does not end in rpyc's flusher byte")
         data = data[: -len(_FLUSHER)]
-        return zlib.decompress(data) if compressed else data
+        return _unpacked(data) if compressed else data
 
     async def send(self, data: bytes) -> None:
         await self._stream.write(_FRAME_HEADER.pack(len(data), 0) + data + _FLUSHER)
