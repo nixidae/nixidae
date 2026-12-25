@@ -6,6 +6,8 @@
   dinit-client,
 }:
 let
+  inherit (python3.stdenv.hostPlatform) isLinux;
+
   agent = python3Packages.buildPythonPackage {
     pname = "vivarium-agent";
     version = "0.1.0";
@@ -30,12 +32,11 @@ let
       python3Packages.jeepney
       # The agent's init on a dinix guest. Only the agent's dinit calls use it.
       dinit-client
-    ];
+    ]
+    ++ lib.optional isLinux python3Packages.systemd-python;
 
-    pythonImportsCheck = [
-      "vivarium_agent.agent"
-      "vivarium_agent.link"
-    ];
+    # A darwin host imports the channel, never the agent, whose journal reader is Linux's.
+    pythonImportsCheck = [ "vivarium_agent.link" ] ++ lib.optional isLinux "vivarium_agent.agent";
 
     passthru = { inherit tests; };
 

@@ -129,6 +129,8 @@ class RemoteUnits(_Remote):
     daemon_reload = _remote(Units.daemon_reload, "units")
     wait = _remote(Units.wait, "units")
     journal = _remote(Units.journal, "units")
+    messages = _remote(Units.messages, "units")
+    wait_message = _remote(Units.wait_message, "units")
 
 
 class RemoteFiles(_Remote):

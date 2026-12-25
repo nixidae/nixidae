@@ -132,5 +132,41 @@ class Units:
             raise MachineError(f"[{self.vm.name}] unit {unit} {why}:\n{await self.journal(unit)}")
 
     async def journal(self, unit: str | None = None, lines: int = 50) -> str:
-        """Tail of the guest's journal, optionally of one unit."""
+        """Tail of the guest's journal, optionally of one unit: for a person to read. :meth:`messages` is for a test."""
         return await self.vm.ask(f"journal {unit or 'all'}", lambda agent: agent.journal(unit, lines), ANSWER)
+
+    async def messages(
+        self,
+        unit: str | None = None,
+        pattern: str | None = None,
+        *,
+        since: float | None = None,
+        invocation: str | None = None,
+    ) -> list[str]:
+        """The messages in the guest's journal, oldest first: of *unit*, or of all of them.
+
+        *pattern* keeps those the regular expression is found in. *since* is a Unix time on the guest's clock.
+        *invocation* is one run of the unit: its ``InvocationID`` from :meth:`info`.
+        """
+        return list(
+            await self.vm.ask(
+                f"messages {unit or 'all'}", lambda agent: agent.messages(unit, pattern, since, invocation), ANSWER
+            )
+        )
+
+    async def wait_message(
+        self, unit: str | None, pattern: str, *, since: float | None = None, timeout: float = 120
+    ) -> str:
+        """Wait until the journal has a message as :meth:`messages` selects one, and return the first."""
+        with self.vm.waiting(f"message {pattern!r} of {unit or 'any unit'}"):
+            found = await self.vm.ask(
+                f"wait_message {unit or 'all'}",
+                lambda agent: agent.wait_message(unit, pattern, since, timeout),
+                timeout + ANSWER,
+            )
+        if found is None:
+            raise MachineError(
+                f"[{self.vm.name}] no message {pattern!r} of {unit or 'any unit'} after {timeout:.0f}s:\n"
+                f"{await self.journal(unit)}"
+            )
+        return found

@@ -31,7 +31,7 @@ from anyio.abc import SocketAttribute
 from dinit_client import DinitClient
 from dinit_client.protocol import ServiceState, ServiceStatus, ShutdownType, StoppedReason
 
-from . import cloud, files, network, systemd
+from . import cloud, files, journal, network, systemd
 from .arpyc import AsyncConnection, Service, connect, listen
 from .channel import AGENT_READY, DeviceInfo, FileInfo, MountInfo, ProcessInfo, SystemState, UnitInfo, Verb
 
@@ -374,6 +374,20 @@ class Agent(Service):
         _systemd("journal")
         scope = f"-u {unit!r}" if unit else ""
         return (await _sh_thread(f"journalctl --no-pager -n {lines:d} {scope}", 30)).stdout.rstrip()
+
+    async def exposed_messages(
+        self, unit: str | None, pattern: str | None, since: float | None, invocation: str | None
+    ) -> tuple[str, ...]:
+        """The journal's messages; see `journal.messages`."""
+        _systemd("messages")
+        return await journal.messages(unit and systemd.unit_name(unit), pattern, since, invocation)
+
+    async def exposed_wait_message(
+        self, unit: str | None, pattern: str, since: float | None, timeout: float
+    ) -> str | None:
+        """Wait up to *timeout* for a message; see `journal.wait_message`."""
+        _systemd("wait_message")
+        return await journal.wait_message(unit and systemd.unit_name(unit), pattern, since, timeout)
 
     async def exposed_relay(
         self, path: str, method: str, args: tuple[object, ...], kwargs: dict[str, object]

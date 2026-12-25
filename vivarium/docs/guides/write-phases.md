@@ -88,6 +88,8 @@ await vm.units.run("sink", ["socat", "-u", "TCP-LISTEN:7777,fork", "OPEN:/dev/nu
 - `state` gives one word, such as `active` or `failed`. `info` gives every
   property that `systemctl show` prints. `find("web*")` gives the loaded units
   that match, and `journal("web")` the end of a unit's log.
+  `messages("web", "listening on")` returns the messages a regular
+  expression matches, and `wait_message` waits for one.
 - After `kill`, systemd applies the unit's `Restart=`.
 - A guest that does not run systemd refuses these calls: see
   [](other-systems.md#know-which-calls-a-guest-answers).
