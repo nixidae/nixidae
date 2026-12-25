@@ -18,7 +18,7 @@ async def test(vms: Machines) -> None:
     ids = lab(vms)["ids"]
     for side in ("west", "east"):
         vm = vms[side]
-        await vm.wait_for_unit("strongswan-swanctl.service")
+        await vm.units.wait("strongswan-swanctl.service")
         certs = (await vm.succeed("swanctl --list-certs")).stdout
         for needle in (f"CN={ids[side]}", "has private key", "CN=vivarium IPsec lab CA"):
             if needle not in certs:

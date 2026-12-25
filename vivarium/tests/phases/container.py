@@ -28,7 +28,7 @@ async def test(vms: Machines) -> None:
         raise AssertionError(f"expected a container, got {kind!r}")
 
     await one.succeed("test $(hostname) = one")
-    await one.wait_for_unit("multi-user.target")
+    await one.units.wait("multi-user.target")
     failed = (await one.succeed("systemctl --failed --no-legend --plain")).stdout
     if failed.strip():
         raise AssertionError(f"failed units:\n{failed}")

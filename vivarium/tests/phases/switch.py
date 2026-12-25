@@ -7,7 +7,7 @@ from vivarium_runner import MachineError, Machines
 
 
 async def agent_pid(vms: Machines) -> str:
-    return (await vms.one.unit_info("vivarium-agent.service"))["MainPID"]
+    return (await vms.one.units.info("vivarium-agent.service"))["MainPID"]
 
 
 async def current(vms: Machines) -> str:
@@ -20,7 +20,7 @@ async def test(vms: Machines) -> None:
     booted = one.systems.toplevel
     assert await current(vms) == booted
     assert (await one.succeed("cat /etc/vivarium-config")).stdout.strip() == "one"
-    assert await one.unit_state("only-in-two.service") == "inactive"
+    assert await one.units.state("only-in-two.service") == "inactive"
     agent = await agent_pid(vms)
 
     try:
@@ -33,7 +33,7 @@ async def test(vms: Machines) -> None:
     # `test` activates without touching the profile, as nixos-rebuild test.
     await one.switch_to("two", "test")
     assert await current(vms) == two
-    assert await one.unit_state("only-in-two.service") == "active"
+    assert await one.units.state("only-in-two.service") == "active"
     await one.fail("test -e /nix/var/nix/profiles/system")
 
     # By store path, as `vivarium switch` names a system built after boot.
@@ -45,7 +45,7 @@ async def test(vms: Machines) -> None:
     await one.switch_to()
     assert await current(vms) == booted
     assert (await one.succeed("cat /etc/vivarium-config")).stdout.strip() == "one"
-    assert await one.unit_state("only-in-two.service") == "inactive"
+    assert await one.units.state("only-in-two.service") == "inactive"
     profile = (await one.succeed("readlink -f /nix/var/nix/profiles/system")).stdout
     assert profile.strip() == booted, profile
     generations = (await one.succeed("nix-env --profile /nix/var/nix/profiles/system --list-generations")).stdout

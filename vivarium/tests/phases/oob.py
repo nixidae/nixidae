@@ -20,7 +20,7 @@ async def test(vms: Machines) -> None:
     svc = vms.svc
     client = vms.client
 
-    await svc.wait_for_unit("kea-dhcp4-server.service")
+    await svc.units.wait("kea-dhcp4-server.service")
     print("[test] the services guest runs Kea DHCP4")
 
     # The client's uplink (vec0) leases an address from the pool.

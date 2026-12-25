@@ -46,7 +46,7 @@ async def test(vms: Machines) -> None:
     server, client = vms.server, vms.client
 
     for vm in (server, client):
-        await vm.wait_for_unit("iperf3-server.service")
+        await vm.units.wait("iperf3-server.service")
     await server.succeed(f"ping -c2 {client.ip}")
 
     for source, target in ((server, client), (client, server)):

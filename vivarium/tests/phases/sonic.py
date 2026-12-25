@@ -36,7 +36,7 @@ async def test(vms: Machines) -> None:
     print(f"[test] the SONiC CLI answers: {line.strip()}")
 
     try:
-        await sw1.unit_state("anything")
+        await sw1.units.state("anything")
     except MachineError as error:
         if "console" not in str(error):
             raise

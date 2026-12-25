@@ -14,8 +14,8 @@ async def test(vms: Machines) -> None:
         raise AssertionError("the run exports nothing")
     shell = os.environ | exports.shell(vms.exports.values, environment=None, out=vms.access.parent)
     web = vms["web"]
-    await web.wait_for_unit("nginx")
-    await web.wait_for_port(443)
+    await web.units.wait("nginx")
+    await web.net.wait_listening(443)
     done = await anyio.run_process(
         [vms.settings["curl"], "--silent", "--show-error", "--max-time", "20", "https://web.lab.test/"],
         env=shell,

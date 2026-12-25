@@ -72,7 +72,7 @@ async def test(vms: Machines) -> None:
     await boot_into(vm, good)
     assert await booted(vm) == good, f"booted {await booted(vm)}, not good"
     await vm.succeed(f"test -e {COUNTED}")
-    await vm.wait_for_unit("systemd-bless-boot.service")
+    await vm.units.wait("systemd-bless-boot.service")
     assert await counters(vm, good) is None, "systemd-bless-boot left good's counter"
     print("[test] good booted through systemd-boot and was blessed", flush=True)
 

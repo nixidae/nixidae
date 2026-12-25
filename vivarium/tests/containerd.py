@@ -111,8 +111,8 @@ async def test(vms: Machines) -> None:
     node = vms.node
     version = vms.settings["kubernetesVersion"]
 
-    await node.wait_for_unit("vivarium-k8s-cri.target", timeout=300)
-    await node.wait_for_unit("k8s-load-images.service", timeout=600)
+    await node.units.wait("vivarium-k8s-cri.target", timeout=300)
+    await node.units.wait("k8s-load-images.service", timeout=600)
 
     # cadvisor refuses to start kubelet on a machine with no clock speed.
     # The UML kernel prints one (pkgs/uml-kernel/0002-um-report-cpu-mhz.patch).

@@ -37,9 +37,9 @@ async def pages(client: Machine, root: str) -> None:
 
 
 async def served(web: Machine) -> None:
-    await web.wait_for_unit("nginx")
+    await web.units.wait("nginx")
     for port in (443, 8443):
-        await web.wait_for_port(port)
+        await web.net.wait_listening(port)
 
 
 async def test(vms: Machines) -> None:

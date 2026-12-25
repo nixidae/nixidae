@@ -29,7 +29,7 @@ async def test(vms: Machines) -> None:
     vyos = vms.vyos
     svc = vms.svc
 
-    await svc.wait_for_unit("kea-dhcp4-server.service")
+    await svc.units.wait("kea-dhcp4-server.service")
     release = (await vyos.succeed(". /etc/os-release && echo $ID")).stdout
     print(f"[test] the agent answers from {release.strip()}")
 

@@ -240,7 +240,7 @@ async def diagnose(vm: Machine) -> str:
         f"--- [{vm.name}] events, and the pods that are not running ---\n"
         f"{await unscheduled(vm)}\n"
         f"--- [{vm.name}] crictl ps -a ---\n{(await vm.execute('crictl ps -a 2>&1')).stdout}\n"
-        f"--- [{vm.name}] kubelet ---\n{await vm.journal('kubelet.service', lines=80)}\n"
-        f"--- [{vm.name}] {runtime[0]} ---\n{await vm.journal(runtime[0], lines=40)}\n"
+        f"--- [{vm.name}] kubelet ---\n{await vm.units.journal('kubelet.service', lines=80)}\n"
+        f"--- [{vm.name}] {runtime[0]} ---\n{await vm.units.journal(runtime[0], lines=40)}\n"
         f"--- [{vm.name}] pod logs ---\n{await _pod_logs(vm)}"
     )

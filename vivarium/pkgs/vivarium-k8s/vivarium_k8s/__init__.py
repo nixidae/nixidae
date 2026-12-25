@@ -207,7 +207,7 @@ async def wait_for_images(vms: Mapping[str, Machine]) -> None:
     """
     async with anyio.create_task_group() as group:
         for vm in vms.values():
-            group.start_soon(vm.wait_for_unit, "k8s-load-images.service", UNIT_TIMEOUT)
+            group.start_soon(vm.units.wait, "k8s-load-images.service", UNIT_TIMEOUT)
 
 
 # Where kubeadm's own narration lands, so that a deadline does not throw it
@@ -349,7 +349,7 @@ async def join(
     endpoint = (await _admin_config(cp))["clusters"][0]["cluster"]["server"].removeprefix("https://")
     # Pins the cluster CA, so a worker cannot be talked into
     # bootstrapping against something else answering on that address.
-    digest = ca_hash(await cp.read_bytes(CA_CERTIFICATE))
+    digest = ca_hash(await cp.files.read_bytes(CA_CERTIFICATE))
     token, secret = bootstrap_token(datetime.now(UTC))
     await retry("a token to join with", lambda: apply(api, secret), cp)
     key = ""
@@ -556,9 +556,9 @@ async def _apply_node_manifests(api: kr8s.asyncio.Api, vms: Mapping[str, Machine
     """Apply *path* from every node that has it; return those nodes' names."""
     applied: list[str] = []
     for name, vm in vms.items():
-        if not await vm.exists(path):
+        if not await vm.files.exists(path):
             continue
-        text = await vm.read_text(path)
+        text = await vm.files.read_text(path)
         await retry(f"{path} of {name}", lambda text=text: apply_all(api, text), vm)
         applied.append(name)
     return applied
@@ -580,7 +580,7 @@ KUBELET_CONF = "/etc/kubernetes/kubelet.conf"
 
 
 async def _fingerprint(cp: Machine) -> str:
-    return hashlib.sha256(await cp.read_bytes(KUBEADM_CONFIG)).hexdigest()
+    return hashlib.sha256(await cp.files.read_bytes(KUBEADM_CONFIG)).hexdigest()
 
 
 async def kept_cluster(
@@ -595,8 +595,8 @@ async def kept_cluster(
     so a kept cluster with another one would ignore this run's.
     """
     fingerprint = await _fingerprint(cp)
-    joined = {vm.name for vm in workers if await vm.exists(KUBELET_CONF)}
-    if not await cp.exists(ADMIN_CONF):
+    joined = {vm.name for vm in workers if await vm.files.exists(KUBELET_CONF)}
+    if not await cp.files.exists(ADMIN_CONF):
         if joined:
             raise MachineError(
                 f"{sorted(joined)} kept a cluster that the control plane {cp.name} did not;"
@@ -720,7 +720,7 @@ async def bring_up(
         schedulable = not workers
 
     for vm in guests.values():
-        await vm.wait_for_unit("vivarium-k8s-cri.target", timeout=UNIT_TIMEOUT)
+        await vm.units.wait("vivarium-k8s-cri.target", timeout=UNIT_TIMEOUT)
     if sources == {"nix"}:
         await wait_for_images(guests)
     else:
@@ -839,7 +839,7 @@ async def add_node(vms: Machines, template: str, name: str) -> Machine:
     api = await cluster(vms, which)
     async with ADDING:
         vm = await vms.launch(template, name)
-        await vm.wait_for_unit("vivarium-k8s-cri.target", timeout=UNIT_TIMEOUT)
+        await vm.units.wait("vivarium-k8s-cri.target", timeout=UNIT_TIMEOUT)
         if facts[template]["images"] == "nix":
             await wait_for_images({name: vm})
         else:
@@ -1009,7 +1009,7 @@ def _rename(config: dict[str, Any], cluster: str) -> None:
 
 async def _admin_config(cp: Machine) -> Manifest:
     """*cp*'s admin kubeconfig, with its certificates and key in it."""
-    return cast(Manifest, yaml.safe_load(await cp.read_text(ADMIN_CONF)))
+    return cast(Manifest, yaml.safe_load(await cp.files.read_text(ADMIN_CONF)))
 
 
 async def cluster(vms: Machines, name: str | None = None, namespace: str = "default") -> kr8s.asyncio.Api:
@@ -1110,7 +1110,7 @@ async def connect_load_balancer(api: kr8s.asyncio.Api, cp: Machine, router: Mach
     data = await until("the vivarium-lb token", issued, READY_TIMEOUT, cp)
     for name in ("namespace", "ca.crt", "token"):
         value = base64.b64decode(data[name])
-        await router.write_bytes(f"{LOAD_BALANCER_CREDENTIALS}/{name}", value, mode=0o600, parents=0o700)
+        await router.files.write_bytes(f"{LOAD_BALANCER_CREDENTIALS}/{name}", value, mode=0o600, parents=0o700)
     cp.say(f"[k8s] {router.name}: LoadBalancer controller credentials written")
 
 

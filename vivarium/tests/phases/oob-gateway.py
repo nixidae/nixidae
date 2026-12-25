@@ -58,8 +58,8 @@ async def test(vms: Machines) -> None:
     svc = vms.svc
     sw = vms.sw
 
-    await svc.wait_for_unit("kea-dhcp4-server.service")
-    await svc.wait_for_unit("nat.service")
+    await svc.units.wait("kea-dhcp4-server.service")
+    await svc.units.wait("nat.service")
     print("[test] the services guest runs Kea and the NAT gateway")
 
     await sw.wait_until_succeeds(SETTLED, timeout=60)

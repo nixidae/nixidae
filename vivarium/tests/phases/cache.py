@@ -20,7 +20,7 @@ async def test(vms: Machines) -> None:
     hello = vms.settings["hello"]
 
     # Socket-activated: the service starts on the first request.
-    await cache.wait_for_unit("harmonia.socket")
+    await cache.units.wait("harmonia.socket")
     rc = (await client.execute(f"nix-store --check-validity {hello}")).returncode
     if rc == 0:
         raise MachineError(f"[client] {hello} is valid before any fetch")

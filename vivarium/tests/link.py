@@ -79,7 +79,7 @@ async def test(vms: Machines) -> None:
     a, b, c, d = vms["a"], vms["b"], vms["c"], vms["d"]
     # The shaping units run before multi-user.target.
     for vm in (vms["router"], a, c, d):
-        await vm.wait_for_unit("multi-user.target")
+        await vm.units.wait("multi-user.target")
 
     took = await connect_ms(d, "http://10.0.2.2:9/")
     if not 50 <= took <= 55:

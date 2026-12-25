@@ -87,7 +87,7 @@ async def test(vms: Machines) -> None:
     assert address is not None, "the guest booted with an unresolved forward"
     assert address.startswith("127.0.0."), f"expected a loopback address, got {address}"
 
-    await vm.wait_for_unit("sshd.service")
+    await vm.units.wait("sshd.service")
     assert vm.reachable(vm.spec.ssh_port), "sshd's port is not forwarded"
     await ssh(vms)
 
@@ -111,7 +111,7 @@ async def test(vms: Machines) -> None:
 
     # No fetch waited for UNLISTED's server, which has no forward.
     await vm.wait_until_succeeds(f"ss -Htln 'sport = :{UNLISTED}' | grep -q .", timeout=30)
-    listening = await vm.listening()
+    listening = await vm.net.listening()
     for port in (PLAIN, PRIVILEGED, UNLISTED, vm.spec.ssh_port):
         assert port in listening, f"{port} missing from {listening}"
     print(f"[test] guest reports listening on {', '.join(map(str, listening))}")

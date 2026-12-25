@@ -113,7 +113,7 @@ async def test(vms: Machines) -> None:
     print(f"[test] a daemon that exits 1 shows: {report}")
 
     try:
-        await box.unit_state("vivarium-agent")
+        await box.units.state("vivarium-agent")
     except RuntimeError as error:
         if "asks systemd" not in str(error):
             raise

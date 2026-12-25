@@ -41,7 +41,7 @@ async def test(vms: Machines) -> None:
         found = [node.name for node in await listed(Node, await cluster(vms, name))]
         if found != [name]:
             raise RuntimeError(f"{name}'s API lists the Nodes {found}, not only {name}")
-        info = yaml.safe_load(await vms[name].read_text(ADMIN_CONF))["clusters"][0]["name"]
+        info = yaml.safe_load(await vms[name].files.read_text(ADMIN_CONF))["clusters"][0]["name"]
         if info != name:
             raise RuntimeError(
                 f"{name}'s admin kubeconfig names the cluster {info!r}, not kubeadm's clusterName {name}"

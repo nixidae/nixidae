@@ -43,7 +43,7 @@ async def test(vms: Machines) -> None:
     print(f"[test] RouterOS {version.strip()}")
 
     try:
-        await r1.unit_state("anything")
+        await r1.units.state("anything")
     except MachineError as error:
         if "console" not in str(error):
             raise

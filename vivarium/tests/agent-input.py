@@ -25,7 +25,7 @@ async def test(vms: Machines) -> None:
     one = vms.one
     for size in SIZES + tuple(s for s in LARGE for _ in range(REPEATS)):
         data = os.urandom(size)
-        await one.write_bytes("/tmp/input", data)
+        await one.files.write_bytes("/tmp/input", data)
         done = await one.succeed("sha256sum < /tmp/input", timeout=60)
         if done.stdout.split()[0] != hashlib.sha256(data).hexdigest():
             raise AssertionError(f"a write of {size} bytes reached the guest changed")

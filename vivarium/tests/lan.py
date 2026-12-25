@@ -52,6 +52,6 @@ async def test(vms: Machines) -> None:
         raise AssertionError(f"pid {child} outlived the command that timed out")
     print("[test] a command past its timeout raises GuestTimeout, and its child is gone")
 
-    await server.wait_for_unit("sshd.service")
+    await server.units.wait("sshd.service")
     failed = (await server.execute("systemctl --failed --no-legend")).stdout
     print(f"[test] failed units on {server.name}: {failed or 'none'}")

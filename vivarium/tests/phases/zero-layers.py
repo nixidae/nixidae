@@ -104,7 +104,7 @@ async def test(vms: Machines) -> None:
     print(f"[{name}] {version}")
     if fixed != ("zero-layers-fix" in version):
         raise MachineError(f"[{name}] runs the wrong containerd: {version}")
-    await vm.wait_for_unit("vivarium-k8s-cri.target", timeout=300)
+    await vm.units.wait("vivarium-k8s-cri.target", timeout=300)
     await vm.succeed(f"vivarium-k8s-cni {POD_CIDR}")
     for archive in settings["images"].values():
         await vm.succeed(f"ctr -n k8s.io images import {archive}")
