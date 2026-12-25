@@ -52,7 +52,7 @@ async def test(vms: Machines) -> None:
 
     state = (await vm.succeed("systemctl is-active drip || true")).stdout
     print(f"[test] the writer unit ended as: {state.strip()}")
-    print((await vm.succeed("journalctl -u drip --no-pager -o cat | tail -5")).stdout)
+    print("\n".join((await vm.units.messages("drip"))[-5:]))
 
     final = await sizes(vm, here)
     print(f"[test] after it finished: guest {final[0]}, host {final[1]}")

@@ -169,7 +169,7 @@ async def route_mtu(vm: Machine, address: str) -> int | None:
 
 
 async def journal_since(vm: Machine, unit: str, since: float) -> str:
-    return (await vm.succeed(f"journalctl -u {unit} -o cat --since @{int(since)} --no-pager")).stdout
+    return "\n".join(await vm.units.messages(unit, since=since))
 
 
 async def epoch(vm: Machine) -> float:
