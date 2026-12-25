@@ -120,6 +120,48 @@ let
   };
   libraryOf = lib.mapAttrs (_: callLib) modeArgs;
 
+  # The modes of the test sets: those of `modeArgs`, and variants that no
+  # consumer names.
+  testModes = modeArgs // {
+    # Stock 2.35 with recursive-nix: the planner writes through the build's
+    # daemon socket, with the release's own `nix`, and its root to `$out`.
+    recursive = modeArgs.recursive // {
+      writer = "cli";
+    };
+    # recursive-nix with EnsurePath used: a stock `nix eval` evaluates
+    # graph.nix in the planner, with `builtins.storePath` and
+    # `builtins.appendContext`. No huggorm, and no renderer.
+    recursive-eval = testModes.recursive // {
+      plannerRender = "nix-cli";
+    };
+    # recursive-eval, with nixpkgs in the planner: a source build is a
+    # `stdenv.mkDerivation`. Its environments differ from every other mode's.
+    recursive-nixpkgs = testModes.recursive-eval // {
+      plannerNixpkgs = pkgs.path;
+    };
+    # stdenv as data on builder-rpc-v0: the host evaluates
+    # `stdenv.mkDerivation` once, and a planner with no nixpkgs writes the
+    # node it would write. Through the Python renderer, with `nix`.
+    stdenv = modeArgs.cli // {
+      plannerStdenv = pkgs;
+    };
+    # stdenv as data on released Nix, with no socket at all.
+    out-stdenv = modeArgs.out // {
+      plannerStdenv = pkgs;
+    };
+  };
+
+  # The checks of the test set *directory*, once for each of *modes*.
+  testSet =
+    directory: modes:
+    lib.genAttrs modes (
+      mode:
+      import directory {
+        inherit pkgs;
+        pydd = callLib testModes.${mode};
+      }
+    );
+
   internal = rec {
     inherit
       pkgs
@@ -283,242 +325,58 @@ let
     # 2.35, where the host makes every node that a planner names but its root.
     # nix run --file . internal.run -- projects.cli.pure-app
     # nix run --file . internal.run-released -- projects.out.pure-app
-    projects =
-      lib.genAttrs [ "cli" "huggorm" "drv" ] (
-        writer:
-        import ./tests/projects {
-          inherit pkgs;
-          pydd = callLib {
-            inherit huggorm nix writer;
-            pyddDrv = pydd-drv;
-          };
-        }
-      )
-      // {
-        out = import ./tests/projects {
-          inherit pkgs;
-          pydd = callLib {
-            huggorm = huggormReleased;
-            nix = nixReleased;
-            writer = "huggorm";
-            plannerProtocol = "out";
-          };
-        };
-        # recursive-nix with EnsurePath used: a stock `nix eval` evaluates
-        # graph.nix in the planner, with `builtins.storePath` and
-        # `builtins.appendContext`. No huggorm, and no renderer.
-        recursive-eval = import ./tests/projects {
-          inherit pkgs;
-          pydd = callLib {
-            huggorm = huggormReleased;
-            nix = nixReleased;
-            writer = "cli";
-            plannerProtocol = "recursive";
-            plannerRender = "nix-cli";
-          };
-        };
-        # recursive-eval, with nixpkgs in the planner: a source build is a
-        # `stdenv.mkDerivation`. Its environments differ from every other mode's.
-        recursive-nixpkgs = import ./tests/projects {
-          inherit pkgs;
-          pydd = callLib {
-            huggorm = huggormReleased;
-            nix = nixReleased;
-            writer = "cli";
-            plannerProtocol = "recursive";
-            plannerRender = "nix-cli";
-            plannerNixpkgs = pkgs.path;
-          };
-        };
-        # stdenv as data on builder-rpc-v0: the host evaluates
-        # `stdenv.mkDerivation` once, and a planner with no nixpkgs writes the
-        # node it would write. Through the Python renderer, with `nix`.
-        stdenv = import ./tests/projects {
-          inherit pkgs;
-          pydd = callLib {
-            inherit huggorm nix;
-            writer = "cli";
-            plannerStdenv = pkgs;
-          };
-        };
-        # stdenv as data on released Nix, with no socket at all.
-        out-stdenv = import ./tests/projects {
-          inherit pkgs;
-          pydd = callLib {
-            huggorm = huggormReleased;
-            nix = nixReleased;
-            writer = "huggorm";
-            plannerProtocol = "out";
-            plannerStdenv = pkgs;
-          };
-        };
-        # Stock 2.35 with recursive-nix: the planner writes through the build's
-        # daemon socket, with the release's own `nix`, and its root to `$out`.
-        recursive = import ./tests/projects {
-          inherit pkgs;
-          pydd = callLib {
-            huggorm = huggormReleased;
-            nix = nixReleased;
-            writer = "cli";
-            plannerProtocol = "recursive";
-          };
-        };
-      };
+    projects = testSet ./tests/projects (builtins.attrNames testModes);
 
     # Real uv projects from GitHub, as they are: `tests/live`.
-    live =
-      lib.genAttrs [ "cli" "huggorm" ] (
-        writer:
-        import ./tests/live {
-          inherit pkgs;
-          pydd = callLib { inherit huggorm nix writer; };
-        }
-      )
-      // {
-        out = import ./tests/live {
-          inherit pkgs;
-          pydd = callLib {
-            huggorm = huggormReleased;
-            nix = nixReleased;
-            writer = "huggorm";
-            plannerProtocol = "out";
-          };
-        };
-        recursive = import ./tests/live {
-          inherit pkgs;
-          pydd = callLib {
-            huggorm = huggormReleased;
-            nix = nixReleased;
-            writer = "cli";
-            plannerProtocol = "recursive";
-          };
-        };
-      };
+    live = testSet ./tests/live [
+      "cli"
+      "huggorm"
+      "out"
+      "recursive"
+    ];
 
     # Cargo projects of `tests/rust`, in each mode where a planner writes its
     # own nodes. `out` is not one: there the host makes every node, and only
     # cargo, in a build, knows the units.
     # nix run --file . internal.run -- rust.cli.serde-app
-    rust =
-      lib.genAttrs [ "cli" "huggorm" "drv" ] (
-        writer:
-        import ./tests/rust {
-          inherit pkgs;
-          pydd = callLib {
-            inherit huggorm nix writer;
-            pyddDrv = pydd-drv;
-          };
-        }
-      )
-      // {
-        recursive = import ./tests/rust {
-          inherit pkgs;
-          pydd = callLib {
-            huggorm = huggormReleased;
-            nix = nixReleased;
-            writer = "cli";
-            plannerProtocol = "recursive";
-          };
-        };
-      };
+    rust = testSet ./tests/rust [
+      "cli"
+      "huggorm"
+      "drv"
+      "recursive"
+    ];
 
-    # npm projects of `tests/node`, in each mode.
+    # npm projects of `tests/node`, in each mode. In `out` the host makes
+    # every node (`lib/node/graph.nix`), and the planner writes the root.
     # nix run --file . internal.run -- node.cli.hello-npm
-    node =
-      lib.genAttrs [ "cli" "huggorm" "drv" ] (
-        writer:
-        import ./tests/node {
-          inherit pkgs;
-          pydd = callLib {
-            inherit huggorm nix writer;
-            pyddDrv = pydd-drv;
-          };
-        }
-      )
-      // {
-        recursive = import ./tests/node {
-          inherit pkgs;
-          pydd = callLib {
-            huggorm = huggormReleased;
-            nix = nixReleased;
-            writer = "cli";
-            plannerProtocol = "recursive";
-          };
-        };
-        # Released Nix with no socket: the host makes every node
-        # (`lib/node/graph.nix`), and the planner writes the root.
-        out = import ./tests/node {
-          inherit pkgs;
-          pydd = callLib {
-            huggorm = huggormReleased;
-            nix = nixReleased;
-            writer = "huggorm";
-            plannerProtocol = "out";
-          };
-        };
-      };
+    node = testSet ./tests/node [
+      "cli"
+      "huggorm"
+      "drv"
+      "recursive"
+      "out"
+    ];
 
     # Real npm projects, at the releases that nixpkgs builds: `tests/node-live`.
-    node-live =
-      lib.genAttrs [ "cli" "huggorm" ] (
-        writer:
-        import ./tests/node-live {
-          inherit pkgs;
-          pydd = callLib { inherit huggorm nix writer; };
-        }
-      )
-      // {
-        recursive = import ./tests/node-live {
-          inherit pkgs;
-          pydd = callLib {
-            huggorm = huggormReleased;
-            nix = nixReleased;
-            writer = "cli";
-            plannerProtocol = "recursive";
-          };
-        };
-        # Released Nix with no socket: the host makes every node
-        # (`lib/node/graph.nix`), and the planner writes the root.
-        out = import ./tests/node-live {
-          inherit pkgs;
-          pydd = callLib {
-            huggorm = huggormReleased;
-            nix = nixReleased;
-            writer = "huggorm";
-            plannerProtocol = "out";
-          };
-        };
-      };
+    node-live = testSet ./tests/node-live [
+      "cli"
+      "huggorm"
+      "recursive"
+      "out"
+    ];
 
     # Two revisions of a real npm project: `tests/node-revisions`.
     node-revisions = import ./tests/node-revisions {
       inherit pkgs;
-      pydd = callLib {
-        inherit huggorm nix;
-        writer = "cli";
-      };
+      pydd = callLib testModes.cli;
     };
 
     # Real Cargo projects from GitHub, as they are: `tests/rust-live`.
-    rust-live =
-      lib.genAttrs [ "cli" "huggorm" ] (
-        writer:
-        import ./tests/rust-live {
-          inherit pkgs;
-          pydd = callLib { inherit huggorm nix writer; };
-        }
-      )
-      // {
-        recursive = import ./tests/rust-live {
-          inherit pkgs;
-          pydd = callLib {
-            huggorm = huggormReleased;
-            nix = nixReleased;
-            writer = "cli";
-            plannerProtocol = "recursive";
-          };
-        };
-      };
+    rust-live = testSet ./tests/rust-live [
+      "cli"
+      "huggorm"
+      "recursive"
+    ];
 
     # Run every check of a test set in each mode, and compare the environments
     # and the roots. A check needs a Nix that this machine's daemon may not be,
