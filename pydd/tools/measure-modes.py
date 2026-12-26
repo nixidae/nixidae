@@ -61,9 +61,10 @@ MODE_FILES = {
     ],
 }
 RUNS = 3
-#: What `run` sets: a private store cannot create a cgroup.
+#: What `run` sets: a private store cannot create a cgroup, and signs nothing.
 NIX_ENV = {
-    "NIX_CONFIG": "extra-experimental-features = nix-command ca-derivations dynamic-derivations\nuse-cgroups = false",
+    "NIX_CONFIG": "extra-experimental-features = nix-command ca-derivations dynamic-derivations"
+    "\nuse-cgroups = false\nsecret-key-files =",
 }
 CACHE = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "pydd"
 OUT = Path("docs/_generated")
