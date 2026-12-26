@@ -47,8 +47,11 @@ async def test(vms: Machines) -> None:
     print("[test] a route came and went")
 
     answer = await one.net.ping(two.ip, 3, interval=0.2)
-    if (answer["sent"], answer["received"]) != (3, 3) or answer["average_ms"] is None:
+    if (answer["sent"], answer["received"], answer["ttl"]) != (3, 3, 64) or answer["average_ms"] is None:
         raise AssertionError(f"ping says {answer}")
+    silence = await one.net.ping("10.77.0.9", 1, timeout=1, check=False)
+    if silence["received"] != 0:
+        raise AssertionError(f"an address nobody has answers: {silence}")
     if not await one.net.answers(two.ip, device=lan.name, size=1000, fragment=False):
         raise AssertionError(f"{two.ip} does not answer 1000 bytes")
     if await one.net.answers("10.77.0.9", timeout=1):

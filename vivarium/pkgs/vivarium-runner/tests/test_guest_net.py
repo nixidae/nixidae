@@ -22,6 +22,9 @@ ROUTES = """[{"dst":"default","gateway":"10.1.0.254","dev":"lan0","flags":[]},\
 {"dst":"10.9.0.0/24","protocol":"bgp","metric":20,"flags":[],"nexthops":[\
 {"gateway":"10.1.0.2","dev":"lan0","weight":1,"flags":[]},{"gateway":"10.2.0.2","dev":"lan1","weight":1,"flags":[]}]}]"""
 
+CACHED = """[{"dst":"10.9.0.1","gateway":"10.1.0.2","dev":"lan0","prefsrc":"10.1.0.1","flags":[],"uid":0,\
+"cache":[],"metrics":[{"mtu":1400}]}]"""
+
 ANSWERED = """PING 127.0.0.1 (127.0.0.1) 56(84) bytes of data.
 64 bytes from 127.0.0.1: icmp_seq=1 ttl=64 time=0.019 ms
 64 bytes from 127.0.0.1: icmp_seq=2 ttl=64 time=0.025 ms
@@ -99,7 +102,12 @@ def test_each_kind_of_route_is_read() -> None:
     assert via6["nexthops"] == ({"gateway": "fe80::1", "device": "lan0"},)
     assert (blackhole["kind"], blackhole["nexthops"]) == ("blackhole", ())
     assert [hop["gateway"] for hop in multipath["nexthops"]] == ["10.1.0.2", "10.2.0.2"]
-    assert (multipath["protocol"], multipath["metric"]) == ("bgp", 20)
+    assert (multipath["protocol"], multipath["metric"], multipath["mtu"]) == ("bgp", 20, None)
+
+
+def test_a_cached_path_mtu_is_the_routes() -> None:
+    [route] = net.parse_routes(CACHED)
+    assert route["mtu"] == 1400
 
 
 def test_no_routes_is_an_empty_answer() -> None:
@@ -127,10 +135,18 @@ def test_a_route_that_is_not_there_is_not_removed() -> None:
     assert vm.commands == ["ip -json -4 route show 10.9.0.0/24"]
 
 
-def test_a_pings_summary_is_read() -> None:
-    assert net.parse_ping(ANSWERED) == {"sent": 2, "received": 2, "average_ms": 0.022}
-    assert net.parse_ping(BUSYBOX) == {"sent": 2, "received": 2, "average_ms": 0.031}
-    assert net.parse_ping(SILENT) == {"sent": 1, "received": 0, "average_ms": None}
+def test_what_a_ping_printed_is_read() -> None:
+    assert net.parse_ping(ANSWERED) == {
+        "sent": 2,
+        "received": 2,
+        "shortest_ms": 0.019,
+        "average_ms": 0.022,
+        "longest_ms": 0.025,
+        "ttl": 64,
+    }
+    busybox = net.parse_ping(BUSYBOX)
+    assert (busybox["shortest_ms"], busybox["average_ms"], busybox["longest_ms"]) == (0.020, 0.031, 0.042)
+    assert net.parse_ping(SILENT) == {**net.NOT_SENT, "sent": 1}
 
 
 def test_an_option_shows_only_when_asked_for() -> None:
@@ -166,6 +182,15 @@ def test_a_peer_that_cannot_answer_does_not(done: CommandResult) -> None:
 def test_a_ping_that_never_ran_is_an_error_and_not_silence(done: CommandResult) -> None:
     with pytest.raises(MachineError, match=r"\[one\] ping"):
         run(lambda: Scripted(done).net.answers("10.1.0.77"))
+
+
+@pytest.mark.parametrize(
+    ("done", "sent"),
+    [(CommandResult(1, SILENT, ""), 1), (CommandResult(2, "", "ping: connect: Network is unreachable"), 0)],
+)
+def test_unchecked_silence_is_an_answer(done: CommandResult, sent: int) -> None:
+    answer = run(lambda: Scripted(done).net.ping("10.1.0.77", check=False))
+    assert (answer["sent"], answer["received"]) == (sent, 0)
 
 
 def test_a_ping_with_no_answer_raises() -> None:

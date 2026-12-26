@@ -36,7 +36,8 @@ such host. Its exit code does not tell: a wrong option or device exits 1 or 2
 too, as silence does."""
 
 _PING_SENT: Final = re.compile(r"(\d+) packets transmitted, (\d+) (?:packets )?received")
-_PING_AVERAGE: Final = re.compile(r"min/avg/max(?:/mdev)? = [\d.]+/([\d.]+)/")
+_PING_TIMES: Final = re.compile(r"min/avg/max(?:/mdev)? = ([\d.]+)/([\d.]+)/([\d.]+)")
+_PING_TTL: Final = re.compile(r"\bttl=(\d+)")
 
 
 class Nexthop(TypedDict):
@@ -61,6 +62,8 @@ class RouteInfo(TypedDict):
     source: str | None
     """The address the guest prefers to send from."""
     metric: int | None
+    mtu: int | None
+    """The route's own MTU: one set on it, or the path MTU that :meth:`Net.route_to` finds in the kernel's cache."""
 
 
 class PingInfo(TypedDict):
@@ -68,8 +71,22 @@ class PingInfo(TypedDict):
 
     sent: int
     received: int
+    shortest_ms: float | None
+    """The shortest round trip; this and the next three are ``None`` when nothing came back."""
     average_ms: float | None
-    """The mean round trip; ``None`` when nothing came back."""
+    longest_ms: float | None
+    ttl: int | None
+    """What the last reply had left: a Linux peer sends 64, and each router on the way takes one."""
+
+
+NOT_SENT: Final[PingInfo] = {
+    "sent": 0,
+    "received": 0,
+    "shortest_ms": None,
+    "average_ms": None,
+    "longest_ms": None,
+    "ttl": None,
+}
 
 
 def ping_command(
@@ -95,15 +112,19 @@ def ping_command(
 
 
 def parse_ping(out: str) -> PingInfo:
-    """The counts and the mean of a ``ping``'s summary."""
+    """What a ``ping`` printed: the last reply's TTL and the summary's counts and times."""
     counts = _PING_SENT.search(out)
     if counts is None:
         raise ValueError(f"no summary in ping's output:\n{out}")
-    average = _PING_AVERAGE.search(out)
+    times = _PING_TIMES.search(out)
+    ttls = _PING_TTL.findall(out)
     return {
         "sent": int(counts[1]),
         "received": int(counts[2]),
-        "average_ms": None if average is None else float(average[1]),
+        "shortest_ms": None if times is None else float(times[1]),
+        "average_ms": None if times is None else float(times[2]),
+        "longest_ms": None if times is None else float(times[3]),
+        "ttl": int(ttls[-1]) if ttls else None,
     }
 
 
@@ -130,6 +151,7 @@ def parse_routes(out: str) -> tuple[RouteInfo, ...]:
                 "protocol": row.get("protocol"),
                 "source": row.get("prefsrc"),
                 "metric": row.get("metric"),
+                "mtu": next((one["mtu"] for one in row.get("metrics", []) if "mtu" in one), None),
             }
         )
     return tuple(found)
@@ -356,17 +378,20 @@ class Net:
         size: int | None = None,
         device: str | None = None,
         fragment: bool = True,
+        check: bool = True,
     ) -> PingInfo:
         """Send *count* echo requests to *address*, a name or an address; raise when nothing comes back.
 
         *timeout* is seconds for each reply. *size* is the payload: IPv4 adds 28 bytes to it and IPv6 48. Without
-        *fragment* a packet over the path's MTU is an error, not two packets. *device* is where it leaves.
+        *fragment* a packet over the path's MTU is an error, not two packets. *device* is the device it leaves by, or
+        the guest's own address it comes from. Without *check*, silence is an answer too: 0 received, and 0 sent when
+        the guest has no way there.
         """
         command = ping_command(address, count, timeout, interval, size, device, fragment)
         done = await self._ping(command, _within(count, timeout, interval))
-        if done.returncode != 0:
+        if check and done.returncode != 0:
             raise MachineError(f"[{self.vm.name}] no answer from {address}: {command}\n{done.stdout}\n{done.stderr}")
-        return parse_ping(done.stdout)
+        return parse_ping(done.stdout) if _PING_SENT.search(done.stdout) else NOT_SENT
 
     async def answers(
         self,
@@ -397,11 +422,11 @@ class Net:
 
         await self.vm.until(f"{address} to answer", up, timeout)
 
-    async def wait_silent(self, address: str, timeout: float = 120) -> None:
+    async def wait_silent(self, address: str, timeout: float = 120, *, device: str | None = None) -> None:
         """Wait until *address* does not answer: a link that is cut, a peer that is gone."""
 
         async def gone() -> bool | None:
-            return None if await self.answers(address) else True
+            return None if await self.answers(address, device=device) else True
 
         await self.vm.until(f"{address} to go silent", gone, timeout)
 
