@@ -92,6 +92,7 @@ in
   site = pkgs.python3Packages.callPackage ../nix/shared/sphinx-site.nix { inherit nixvenv; } {
     name = "dinix";
     root = ../.;
+    recordings = true;
     # Both also serve a reader of the repository, where they are now.
     pages = {
       "porting.md" = ../PORTING.md;

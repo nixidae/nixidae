@@ -42,7 +42,14 @@ $ ./result/bin/dinitctl --user catlog web
 `config.tuiWrapper` looks for services in a directory of the project before it
 reads the store. A program can point that directory at a new build, and dinit
 then reads the new description with no restart. The terminal interface of the
-[examples](examples.md) works in this way.
+[examples](examples.md) works in this way. It also starts and stops each service:
+
+```{recording} recordings/services.cast
+:poster: 19
+
+The key `l` shows the log of `database`, and `x` stops it. `migrate` depends on it and
+stops too, but `worker` goes on. The key `s` on `migrate` starts `database` first.
+```
 
 ## In a virtual machine
 
