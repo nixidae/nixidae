@@ -3,12 +3,11 @@
 from __future__ import annotations
 
 import json
-import re
 from collections.abc import Awaitable, Callable
 from typing import Any
 
 import anyio
-from vivarium_runner import Machine, Machines
+from vivarium_runner import Machine, Machines, PingInfo
 
 CONVERGE = 60.0
 """Seconds for IKE, BGP or DPD to settle after boot or a change."""
@@ -40,8 +39,18 @@ def lab(vms: Machines) -> dict[str, Any]:
     return value
 
 
-def ping(address: str, count: int = 3, extra: str = "") -> str:
-    return f"ping -n -c {count} -i 0.2 -W 2 {extra} {address}"
+async def ping(
+    vm: Machine, address: str, count: int = 3, interval: float = 0.2, device: str | None = None, check: bool = True
+) -> PingInfo:
+    """`vm.net.ping`, fast: *count* requests 200 ms apart, 2 s for each reply."""
+    return await vm.net.ping(address, count, timeout=2, interval=interval, device=device, check=check)
+
+
+async def unanswered(vm: Machine, address: str, count: int, device: str | None = None) -> None:
+    """Raise when *address* answers any of *count* requests."""
+    found = await ping(vm, address, count, device=device, check=False)
+    if found["received"]:
+        raise AssertionError(f"{vm.name}: {address} answered {found['received']} of {found['sent']} pings")
 
 
 def parse_pretty(text: str) -> dict[str, Any]:
@@ -130,9 +139,9 @@ async def bgp_up(vm: Machine, peers: list[str], timeout: float = CONVERGE) -> di
     return await vm.until(f"BGP with {', '.join(peers)}", check, timeout, POLL)
 
 
-def nexthops(route: str) -> list[str]:
-    """Devices a route in `ip route show` output goes out of."""
-    return re.findall(r"dev (\S+)", route)
+async def exits(vm: Machine, prefix: str) -> list[str]:
+    """The devices *vm*'s routes to *prefix* go out of, sorted."""
+    return sorted(hop["device"] for route in await vm.net.routes(prefix) for hop in route["nexthops"])
 
 
 async def capture(
@@ -164,8 +173,7 @@ async def captured_during(
 
 async def route_mtu(vm: Machine, address: str) -> int | None:
     """The path MTU the kernel has cached for *address*, if any."""
-    match = re.search(r"\bmtu (\d+)", (await vm.succeed(f"ip route get {address}")).stdout)
-    return int(match.group(1)) if match else None
+    return (await vm.net.route_to(address))["mtu"]
 
 
 async def journal_since(vm: Machine, unit: str, since: float) -> str:
@@ -179,11 +187,3 @@ async def epoch(vm: Machine) -> float:
 async def xfrm_stats(vm: Machine) -> dict[str, int]:
     out = await vm.files.read_text("/proc/net/xfrm_stat")
     return {name: int(value) for name, value in (line.split() for line in out.splitlines() if line.strip())}
-
-
-def loss(ping_output: str) -> tuple[int, int]:
-    """(transmitted, received) from ping's summary line."""
-    match = re.search(r"(\d+) packets transmitted, (\d+) received", ping_output)
-    if not match:
-        raise AssertionError(f"no ping summary in:\n{ping_output}")
-    return int(match.group(1)), int(match.group(2))

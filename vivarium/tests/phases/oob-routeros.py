@@ -79,5 +79,5 @@ async def test(vms: Machines) -> None:
         raise AssertionError("the main VRF reached the mgmt network; the VRFs are not isolated")
     print("[test] the mgmt and main VRFs cannot reach each other")
 
-    await svc.succeed(f"ping -c2 -W2 {r1.uplink_ip}")
+    await svc.net.ping(r1.uplink_ip, timeout=2)
     print("[test] the management host reaches RouterOS's management through the router's switch")

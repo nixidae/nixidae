@@ -20,8 +20,8 @@ async def test(vms: Machines) -> None:
     print("[test] the router reaches both guests")
 
     for src, dst in ((a, "10.2.0.2"), (b, "10.1.0.2")):
-        out = (await src.succeed(f"ping -c 3 -W 2 {dst}")).stdout
+        pings = await src.net.ping(dst, 3, timeout=2)
         # A Linux guest answers with TTL 64, and the router takes one.
-        if "ttl=63" not in out:
-            raise AssertionError(f"{src.name} reached {dst} with no hop between:\n{out}")
+        if pings["ttl"] != 63:
+            raise AssertionError(f"{src.name} reached {dst} with no hop between: {pings}")
     print("[test] a and b reach each other through one hop")

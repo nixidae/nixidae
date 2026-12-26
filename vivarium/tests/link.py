@@ -28,15 +28,15 @@ from __future__ import annotations
 import json
 
 import anyio
-from vivarium_runner import Direction, Link, LinkControl, LinkError, Machine, MachineError, Machines
+from vivarium_runner import Direction, Link, LinkControl, LinkError, Machine, MachineError, Machines, PingInfo
 
 
 async def rtt(source: Machine, target: str) -> float:
     """The shortest round trip from *source* to *target*, in milliseconds."""
-    out = (await source.succeed(f"ping -c 10 -i 0.2 -q {target}")).stdout
-    summary = out.splitlines()[-1]
-    # rtt min/avg/max/mdev = 40.4/40.5/40.6/0.03 ms
-    return float(summary.split("=")[1].split("/")[0])
+    took = (await source.net.ping(target, 10, interval=0.2))["shortest_ms"]
+    if took is None:
+        raise AssertionError(f"{source.name} to {target}: ping gave no times")
+    return took
 
 
 async def within(source: Machine, target: str, low: float, high: float) -> None:
@@ -90,21 +90,21 @@ async def test(vms: Machines) -> None:
     await within(a, "b.lab.test", 40, 45)
     await within(a, "10.120.0.2", 60, 65)
 
-    loaded: list[float] = []
+    loaded: list[PingInfo] = []
 
     async def ping_under_load() -> None:
         await anyio.sleep(2)
-        out = (await a.succeed("ping -c 6 -i 0.5 -q c.lab.test")).stdout
-        loaded.append(float(out.splitlines()[-1].split("=")[1].split("/")[2]))
+        loaded.append(await a.net.ping("c.lab.test", 6, interval=0.5))
 
     async with anyio.create_task_group() as group:
         group.start_soon(speed, b, c, "", 20)
         group.start_soon(ping_under_load)
     # a's 40 ms, the 100 ms buffer, and a 65000-byte frame at 20 Mbit/s: 26 ms.
     # Measured: 166 (container) to 222 ms (QEMU); with no bound, 1.2 s.
-    if loaded[0] > 300:
-        raise AssertionError(f"a to c under load: at most {loaded[0]} ms, not under 300 ms")
-    a.say(f"to c.lab.test under load: at most {loaded[0]} ms")
+    longest = loaded[0]["longest_ms"]
+    if longest is None or longest > 300:
+        raise AssertionError(f"a to c under load: at most {longest} ms, not under 300 ms")
+    a.say(f"to c.lab.test under load: at most {longest} ms")
     await speed(b, c, "--reverse", 5)
 
 
@@ -137,17 +137,16 @@ async def runtime(vms: Machines) -> None:
     b.say("reset gives each device the qdiscs it booted with")
 
     await within(b, "c.lab.test", 0, 5)
-    lost: list[str] = []
+    across: list[PingInfo] = []
 
     async def ping_through_the_change() -> None:
-        out = (await b.execute("ping -c 100 -i 0.01 -q c.lab.test")).stdout
-        lost.append(next(line for line in out.splitlines() if "packet loss" in line))
+        across.append(await b.net.ping("c.lab.test", 100, interval=0.01, check=False))
 
     async with anyio.create_task_group() as group:
         group.start_soon(ping_through_the_change)
         await anyio.sleep(0.3)
         await vms.link("b").set(Link(delay="50ms"))
-    b.say(f"pings across the set: {lost[0]}")
+    b.say(f"pings across the set: {across[0]['received']} of {across[0]['sent']} answered")
     await within(b, "c.lab.test", 100, 105)
     await vms.link("b").set(Link(send=Direction(delay="20ms")))
     await within(b, "c.lab.test", 20, 25)

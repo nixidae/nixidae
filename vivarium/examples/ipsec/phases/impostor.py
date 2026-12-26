@@ -21,7 +21,7 @@ import anyio
 from vivarium_runner import Machines
 from vivarium_runner.machine import MachineError
 
-from lab import POLL, capture, epoch, established, journal_since, lab, ping, xfrm_stats
+from lab import POLL, capture, epoch, established, journal_since, lab, ping, unanswered, xfrm_stats
 
 # What east logs as the reason, and the notify it answers with.
 ATTEMPTS = {
@@ -74,7 +74,7 @@ async def test(vms: Machines) -> None:
     async with anyio.create_task_group() as tg:
         tg.start_soon(watch)
         await anyio.sleep(2)
-        await mallory.fail(ping(alice_address, count=3, extra=f"-I {bob}"))
+        await unanswered(mallory, alice_address, 3, device=bob)
     if seen["alice"][0] != 124:
         raise AssertionError(f"spoofed plaintext reached alice:\n{seen['alice'][1]}")
     stats_after = await xfrm_stats(west)
@@ -88,5 +88,5 @@ async def test(vms: Machines) -> None:
     after = await established(west, "policy")
     if (after["initiator-spi"], after["responder-spi"]) != (before["initiator-spi"], before["responder-spi"]):
         raise AssertionError("west's IKE_SA changed while mallory was at it")
-    await alice.succeed(ping(bob))
+    await ping(alice, bob)
     print("[test] west's IKE_SA untouched, alice still reaches bob")

@@ -9,7 +9,7 @@ default route from a fabric peer's router advertisements.
 
 from __future__ import annotations
 
-from fabric import CONVERGE, bgp_down, bgp_up, loopbacks, nexthops, ping, switches
+from fabric import CONVERGE, bgp_down, bgp_up, loopbacks, spread, switches
 from vivarium_runner import Machines
 
 
@@ -23,22 +23,17 @@ async def test(vms: Machines) -> None:
     for name, vm in fabric.items():
         for other, address in addresses.items():
             if other != name and not {name, other} <= spines:
-                await vm.wait_until_succeeds(ping(address, addresses[name]), CONVERGE)
+                await vm.net.wait_answers(address, CONVERGE, device=addresses[name])
     print("[test] every loopback reaches every other, spine to spine aside")
 
     leaves = list(vms.settings["clos"]["leaves"])
     first, last = leaves[0], leaves[-1]
-    route = (
-        await vms[first].wait_until_succeeds(f"ip route show {addresses[last]} | grep -c nexthop", CONVERGE)
-    ).stdout
-    paths = nexthops((await vms[first].succeed(f"ip route show {addresses[last]}")).stdout)
-    if paths != len(vms.settings["clos"]["spines"]):
-        raise AssertionError(f"{first} reaches {last} over {paths} paths: {route}")
-    print(f"[test] {first} reaches {last} over {paths} spines at once")
+    await spread(vms[first], addresses[last], len(spines))
+    print(f"[test] {first} reaches {last} over {len(spines)} spines at once")
 
     for name, vm in fabric.items():
-        defaults = (await vm.succeed("ip -6 route show default; ip -4 route show default")).stdout
-        stray = [line for line in defaults.splitlines() if line and "dev vec0" not in line]
+        defaults = [*await vm.net.routes("default", family=6), *await vm.net.routes("default", family=4)]
+        stray = [route for route in defaults if any(hop["device"] != "vec0" for hop in route["nexthops"])]
         if stray:
             raise AssertionError(f"{name} took a default route from the fabric: {stray}")
     print("[test] no switch routes its default through the fabric")

@@ -47,16 +47,14 @@ async def test(vms: Machines) -> None:
     print(f"[test] eth0 leased {address} in the {VRF} VRF")
 
     # The reachable directions, once the lease and the data host settle.
-    await vyos.wait_until_succeeds(f"ip vrf exec {VRF} ping -c2 -W2 {mgmt_host}", timeout=120)
-    await vyos.wait_until_succeeds(f"ping -c2 -W2 {DATA_HOST}", timeout=120)
+    await vyos.net.wait_answers(mgmt_host, 120, device=VRF)
+    await vyos.net.wait_answers(DATA_HOST, 120)
     print(f"[test] the {VRF} VRF reaches the mgmt host; the default table reaches the dataplane")
 
     # The isolated directions: separate tables.
-    rc = (await vyos.execute(f"ip vrf exec {VRF} ping -c2 -W2 {DATA_HOST}")).returncode
-    if rc == 0:
+    if await vyos.net.answers(DATA_HOST, device=VRF):
         raise AssertionError(f"the {VRF} VRF reached the dataplane; the tables are not isolated")
-    rc = (await vyos.execute(f"ping -c2 -W2 {mgmt_host}")).returncode
-    if rc == 0:
+    if await vyos.net.answers(mgmt_host):
         raise AssertionError("the default table reached the mgmt host; the tables are not isolated")
     print(f"[test] the {VRF} VRF and the default table cannot reach each other")
 

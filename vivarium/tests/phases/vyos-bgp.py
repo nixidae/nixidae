@@ -54,10 +54,9 @@ async def learned(vm: Machine) -> bool | None:
 async def test(vms: Machines) -> None:
     r1, a, b = vms.r1, vms.a, vms.b
 
-    links = (await r1.succeed("ip -br link show eth1; ip -br link show eth2")).stdout
     for name, mac in (("eth1", r1.spec.interfaces[0].mac), ("eth2", r1.spec.interfaces[1].mac)):
-        if name not in links or mac.lower() not in links.lower():
-            raise AssertionError(f"VyOS has no {name} with MAC {mac}:\n{links}")
+        if (has := (await r1.net.device(name))["mac"]) != mac.lower():
+            raise AssertionError(f"VyOS's {name} has MAC {has}, not {mac}")
     print("[test] VyOS's interfaces carry their vivarium names")
 
     await vms.until("the BGP session", established, CONVERGE, machines=PEERS)
@@ -67,7 +66,7 @@ async def test(vms: Machines) -> None:
     print("[test] each router learned the other's LAN over BGP")
 
     for src, dst in ((a, "10.2.0.2"), (b, "10.1.0.2")):
-        out = (await src.succeed(f"ping -c 3 -W 2 {dst}")).stdout
-        if "ttl=62" not in out:
-            raise AssertionError(f"{src.name} reached {dst} other than through both routers:\n{out}")
+        pings = await src.net.ping(dst, 3, timeout=2)
+        if pings["ttl"] != 62:
+            raise AssertionError(f"{src.name} reached {dst} other than through both routers: {pings}")
     print("[test] a and b reach each other through both routers")

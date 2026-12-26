@@ -16,11 +16,20 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Awaitable, Callable
 
 import anyio
 from vivarium_runner import Machine, Machines
 
-from lab import capture, captured_during, esp_inner_mtu, lab, ping, route_mtu
+from lab import capture, captured_during, esp_inner_mtu, lab, route_mtu
+
+OVERSIZED = 1472
+"""ICMP payload of a 1500-byte packet."""
+
+
+def ping_dont(address: str, options: str = "") -> str:
+    """One ping whose packets leave with DF clear: `vm.net.ping` has the kernel's default, DF set, and no way to clear it."""
+    return f"ping -n -c 1 -W 2 -M dont {options} {address}"
 
 
 async def test(vms: Machines) -> None:
@@ -30,22 +39,19 @@ async def test(vms: Machines) -> None:
     east = cfg["policy"]["eastAddress"]
     westward = f"src {cfg['westAddress']} and dst {east}"
 
-    for df, flag, want in (("do", "[DF]", "with DF"), ("dont", "[none]", "without DF")):
-        rc, out = await captured_during(
-            west,
-            "internet",
-            f"esp and {westward}",
-            1,
-            lambda df=df: alice.succeed(ping(bob, count=1, extra=f"-M {df}")),
-            "-v",
-        )
+    probes: dict[str, tuple[str, Callable[[], Awaitable[object]]]] = {
+        "with DF": ("[DF]", lambda: alice.net.ping(bob, 1, timeout=2, fragment=False)),
+        "without DF": ("[none]", lambda: alice.succeed(ping_dont(bob))),
+    }
+    for want, (flag, probe) in probes.items():
+        rc, out = await captured_during(west, "internet", f"esp and {westward}", 1, probe, "-v")
         if rc != 0 or f"flags {flag}" not in out:
-            raise AssertionError(f"ping -M {df}: outer ESP header should be {want}:\n{out}")
+            raise AssertionError(f"a ping {want}: the outer ESP header should be {want}:\n{out}")
     print("[test] DF copied: ping -M do leaves west as ESP with DF, ping -M dont as ESP without it")
 
     for sender, target, expected in ((alice, bob, esp_inner_mtu(1500)), (carol, dave, cfg["tunnelMtu"])):
         await sender.succeed("ip route flush cache")
-        await sender.execute(ping(target, count=1, extra="-M do -s 1472"))
+        await sender.net.answers(target, size=OVERSIZED, fragment=False)
         cached = await route_mtu(sender, target)
         if cached != expected:
             raise AssertionError(f"{sender.name}: cached path MTU to {target} is {cached}, want {expected}")
@@ -53,7 +59,7 @@ async def test(vms: Machines) -> None:
 
     async def oversized() -> None:
         await alice.succeed("ip route flush cache")
-        await alice.succeed(ping(bob, count=1, extra="-M dont -s 1472"))
+        await alice.succeed(ping_dont(bob, f"-s {OVERSIZED}"))
 
     # ESP, or any IP fragment: an outer fragment past the first has no ESP
     # header to match. Not plain `westward`: DPD sends IKE every 2 s.
@@ -91,7 +97,7 @@ async def test(vms: Machines) -> None:
         )
         await anyio.sleep(2)
         await carol.succeed("ip route flush cache")
-        await carol.succeed(ping(dave, count=1, extra="-M dont -s 1472"))
+        await carol.succeed(ping_dont(dave, f"-s {OVERSIZED}"))
     rc, inner = seen["inner"]
     interfaces = set(re.findall(r"\b(ipsec\d) In\b", inner))
     if rc != 0 or not interfaces:

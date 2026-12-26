@@ -36,7 +36,7 @@ async def test(vms: Machines) -> None:
     print(f"[k8s-ha] etcd on {hosts}", flush=True)
 
     # The kubelet stops a static pod whose manifest leaves the directory.
-    await cp.succeed(f"mv {MANIFEST} /root/")
+    await cp.files.rename(MANIFEST, "/root/kube-apiserver.yaml")
 
     async def stopped() -> tuple[bool, str]:
         up, said = await own_api(cp, others[0])

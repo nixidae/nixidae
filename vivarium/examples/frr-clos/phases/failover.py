@@ -12,7 +12,7 @@ again: the vector driver closes the segment fd on down (measured:
 
 from __future__ import annotations
 
-from fabric import CONVERGE, established, loopbacks, nexthops, ping
+from fabric import CONVERGE, established, loopbacks, spread
 from vivarium_runner import Machines
 
 
@@ -29,23 +29,20 @@ async def test(vms: Machines) -> None:
     uplinks = [vms.segment(f"{leaf.name}-{spine}") for spine in spines]
 
     await uplinks[0].cut()
-    await leaf.wait_until_succeeds(f"test $(ip route show {target} | grep -c nexthop) = 0", CONVERGE)
-    route = (await leaf.succeed(f"ip route show {target}")).stdout
-    if nexthops(route) != 1:
-        raise AssertionError(f"{leaf.name} without {spines[0]}: {route}")
-    await leaf.wait_until_succeeds(ping(target, source), CONVERGE)
-    await vms[tenant].wait_until_succeeds(ping(remote), CONVERGE)
+    await spread(leaf, target, 1)
+    await leaf.net.wait_answers(target, CONVERGE, device=source)
+    await vms[tenant].net.wait_answers(remote, CONVERGE)
     print(f"[test] without {spines[0]}, {leaf.name} reaches {other} over {spines[1]}, and so does {tenant}")
 
     for uplink in uplinks[1:]:
         await uplink.cut()
-    await leaf.wait_until_fails(ping(target, source), CONVERGE)
-    await vms[tenant].wait_until_fails(ping(remote), CONVERGE)
+    await leaf.net.wait_silent(target, CONVERGE, device=source)
+    await vms[tenant].net.wait_silent(remote, CONVERGE)
     print(f"[test] with every uplink down, {leaf.name} and {tenant} reach nothing")
 
     for uplink in uplinks:
         await uplink.restore()
     await established(leaf)
-    await leaf.wait_until_succeeds(f"test $(ip route show {target} | grep -c nexthop) = {len(spines)}", CONVERGE)
-    await vms[tenant].wait_until_succeeds(ping(remote), CONVERGE)
+    await spread(leaf, target, len(spines))
+    await vms[tenant].net.wait_answers(remote, CONVERGE)
     print(f"[test] with the uplinks back, {leaf.name} spreads over {len(spines)} spines again")

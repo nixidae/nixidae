@@ -48,11 +48,8 @@ async def test(vms: Machines) -> None:
     # has the uplink's fixed one.
     want = box.spec.uplink_address or box.spec.uplink_network.address
 
-    async def leased() -> str | None:
-        found = (await box.succeed("ip -4 -o addr show dev vec0")).stdout
-        return found if f" {want}/" in found else None
-
-    print(f"[test] vec0 leased {want}: {(await box.until('vec0 to lease', leased, timeout=30, poll=0.2)).strip()}")
+    await box.net.wait_address(str(want), "vec0", timeout=30)
+    print(f"[test] vec0 leased {want}")
     # The uplink found its NIC on the first start: the backend made vec0
     # before the init ran. A retry costs dinit's 5 s restart delay.
     missed = [line for line in box.console_tail(2000) if "no NIC has the uplink's MAC" in line]

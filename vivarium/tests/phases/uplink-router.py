@@ -23,10 +23,10 @@ async def answer(server: socket.socket) -> None:
 
 
 async def reach(vm: Machine) -> None:
-    addresses = (await vm.succeed("ip -4 -o addr show")).stdout
-    uplink = [line.split()[3] for line in addresses.splitlines() if " 10.0.2." in line]
+    addresses = [one["address"] for one in await vm.net.addresses(family=4)]
+    uplink = [address for address in addresses if address.startswith("10.0.2.")]
     if not uplink:
-        raise AssertionError(f"{vm.name} has no address on the uplink's subnet:\n{addresses}")
+        raise AssertionError(f"{vm.name} has no address on the uplink's subnet, but {addresses}")
     print(f"[test] {vm.name} leased {', '.join(uplink)} from the router")
 
     # A server on the host's loopback, which the guest reaches as the gateway.
@@ -35,8 +35,7 @@ async def reach(vm: Machine) -> None:
         port = server.getsockname()[1]
         async with anyio.create_task_group() as group:
             group.start_soon(answer, server)
-            command = f"timeout 10 bash -c 'exec 3<>/dev/tcp/{GATEWAY}/{port}; cat <&3'"
-            got = (await vm.succeed(command)).stdout.strip()
+            got = (await vm.net.exchange(GATEWAY, port)).decode().strip()
     if got != "host":
         raise AssertionError(f"{vm.name}: the host's server said {got!r}")
     print(f"[test] {vm.name} reached the host's loopback through the router")

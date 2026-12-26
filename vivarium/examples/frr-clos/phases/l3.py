@@ -9,8 +9,8 @@ carries a tenant prefix.
 
 from __future__ import annotations
 
-from fabric import CONVERGE, ping
-from vivarium_runner import Machines
+from fabric import CONVERGE
+from vivarium_runner import Machines, RouteInfo
 
 
 async def test(vms: Machines) -> None:
@@ -20,21 +20,22 @@ async def test(vms: Machines) -> None:
     leaf = servers[source]["leaf"]
     address = servers[target]["address"]
 
-    silent = (await vms[leaf].succeed(f"ip route show vrf RED {address}")).stdout
-    if silent.strip():
+    silent = await vms[leaf].net.routes(address, vrf="RED")
+    if silent:
         raise AssertionError(f"{leaf} routes {target} before it said anything: {silent}")
     for name, server in servers.items():
         gateway = vms.settings["clos"]["gateways"][server["vlan"]]
-        await vms[name].wait_until_succeeds(ping(gateway), CONVERGE)
+        await vms[name].net.wait_answers(gateway, CONVERGE)
     print(f"[test] {leaf} had no route to {target} until each server greeted its gateway")
 
-    await vms[source].wait_until_succeeds(ping(address), CONVERGE)
+    await vms[source].net.wait_answers(address, CONVERGE)
     print(f"[test] {source} on VLAN 10 reaches {target} on VLAN 20, routed")
 
-    tenant = (await vms[leaf].wait_until_succeeds(f"ip route show vrf RED {address} | grep .", CONVERGE)).stdout
-    underlay = (
-        await vms[leaf].succeed(f"ip route show table main {address}; ip route show table main 10.1.20.0/24")
-    ).stdout
-    if underlay.strip():
+    async def routed() -> tuple[RouteInfo, ...] | None:
+        return await vms[leaf].net.routes(address, vrf="RED") or None
+
+    tenant = await vms[leaf].until(f"a route to {address} in VRF RED", routed, CONVERGE)
+    underlay = [*await vms[leaf].net.routes(address), *await vms[leaf].net.routes("10.1.20.0/24")]
+    if underlay:
         raise AssertionError(f"{leaf}'s main table carries a tenant route: {underlay}")
-    print(f"[test] {leaf} routes {address} in VRF RED ({tenant.strip()}) and not in its main table")
+    print(f"[test] {leaf} routes {address} in VRF RED ({tenant}) and not in its main table")

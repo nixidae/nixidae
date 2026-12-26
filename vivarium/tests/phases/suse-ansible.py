@@ -12,10 +12,10 @@ ANSIBLE = (
 
 async def test(vms: Machines) -> None:
     suse, ctl = vms.suse, vms.ctl
-    lab = (await suse.succeed("ip -br -4 addr show lab")).stdout.split()
-    if "10.9.0.2/24" not in lab:
-        raise AssertionError(f"SUSE's lab interface is {lab}")
-    print(f"[test] SUSE named its segment link `lab` and holds {lab[2]}, from the seed's network-config")
+    lab = [(one["address"], one["prefix"]) for one in await suse.net.addresses("lab", family=4)]
+    if lab != [("10.9.0.2", 24)]:
+        raise AssertionError(f"SUSE's lab interface has {lab}")
+    print(f"[test] SUSE named its segment link `lab` and holds {lab[0][0]}, from the seed's network-config")
 
     await ctl.succeed(f"install -m 0600 {vms.settings['key']} /tmp/key")
     playbook = vms.settings["playbook"]

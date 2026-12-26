@@ -19,7 +19,7 @@ import re
 import anyio
 from vivarium_runner import Machine, Machines
 
-from lab import bgp_up, capture, child, established, lab, nexthops, ping
+from lab import bgp_up, capture, child, established, exits, lab, ping
 
 PORT = 7000
 
@@ -38,13 +38,13 @@ async def test(vms: Machines) -> None:
     if hosts["frank"]["address"] != address:
         raise AssertionError(f"erin and frank must collide: {address} and {hosts['frank']['address']}")
     for vm in (erin, frank):
-        if f"inet {address}/24" not in (await vm.succeed("ip -4 addr show lan")).stdout:
+        if (address, 24) not in [(one["address"], one["prefix"]) for one in await vm.net.addresses("lan")]:
             raise AssertionError(f"{vm.name} does not hold {address}")
     print(f"[test] erin behind west and frank behind east are both {address}")
 
     # On demand, as in the policy phase. The out policy matches only after
     # SNAT, and that second lookup is what raises the acquire.
-    await erin.execute(ping(host(nm["east"]["policy"], address), count=1))
+    await erin.net.answers(host(nm["east"]["policy"], address))
     sa = await established(west, "policy", "netmap")
     esp = child(sa, "netmap")
     assert esp is not None
@@ -56,18 +56,17 @@ async def test(vms: Machines) -> None:
     await bgp_up(west, peers)
     for vm, other in ((west, "east"), (east, "west")):
         prefix = nm[other]["routed"]
-        route = (await vm.succeed(f"ip route show {prefix}")).stdout
-        if sorted(nexthops(route)) != ["ipsec1", "ipsec2"]:
-            raise AssertionError(f"{vm.name}: {prefix} is not ECMP over ipsec1 and ipsec2:\n{route}")
-        if (await vm.succeed(f"ip route show {nm['inside']} proto bgp")).stdout.strip():
+        if (devices := await exits(vm, prefix)) != ["ipsec1", "ipsec2"]:
+            raise AssertionError(f"{vm.name}: {prefix} is not ECMP over ipsec1 and ipsec2, but goes out of {devices}")
+        if any(route["protocol"] == "bgp" for route in await vm.net.routes(nm["inside"])):
             raise AssertionError(f"{vm.name} learned {nm['inside']} over BGP")
     print(
         f"[test] BGP: {nm['east']['routed']} on west and {nm['west']['routed']} on east, ECMP; {nm['inside']} never announced"
     )
 
     for vm in (erin, frank):
-        await vm.succeed(
-            f"systemd-run --collect --unit whoami socat -U TCP-LISTEN:{PORT},reuseaddr,fork OPEN:/proc/sys/kernel/hostname"
+        await vm.units.run(
+            "whoami", ["socat", "-U", f"TCP-LISTEN:{PORT},reuseaddr,fork", "OPEN:/proc/sys/kernel/hostname"]
         )
 
     # Not a count of ESP on the internet: BGP keepalives are ESP too. The
@@ -100,7 +99,7 @@ async def test(vms: Machines) -> None:
                 tg.start_soon(watch, "plain-west", west, "internet", "icmp", 1, "-Q out", 5)  # type: ignore[arg-type]  # zuban-bug: start_soon counts defaulted parameters
                 tg.start_soon(watch, "plain-east", east, "internet", "icmp", 1, "-Q out", 5)  # type: ignore[arg-type]  # zuban-bug: start_soon counts defaulted parameters
                 await anyio.sleep(2)
-                await source.succeed(ping(reach))
+                await ping(source, reach)
             if results["target"][0] != 0:
                 raise AssertionError(f"{target.name} did not see {seen_as} -> {address}:\n{results['target'][1]}")
             rc, out = results["decrypted"]

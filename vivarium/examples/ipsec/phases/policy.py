@@ -31,7 +31,7 @@ async def test(vms: Machines) -> None:
     # The CHILD_SA is on demand: west's trap policy turns alice's first
     # packet into an acquire, if the start at boot did not already
     # establish it.
-    await alice.execute(ping(bob_address, count=1))
+    await alice.net.answers(bob_address)
     sa = await established(west, "policy")
     for side_sa, local, remote in (
         (sa, cfg["ids"]["west"], cfg["ids"]["east"]),
@@ -85,8 +85,8 @@ async def test(vms: Machines) -> None:
         tg.start_soon(watch, "plain-east", east, "internet", "icmp", 1, "-Q out")
         tg.start_soon(watch, "bob", bob, "lan", f"icmp and src {alice_address}", 3)  # type: ignore[arg-type]  # zuban-bug: start_soon counts defaulted parameters
         await anyio.sleep(2)
-        out = (await alice.succeed(ping(bob_address))).stdout
-        print(f"[test] alice -> bob: {out.strip().splitlines()[-2]}")
+        pings = await ping(alice, bob_address)
+        print(f"[test] alice -> bob: {pings['received']}/{pings['sent']} answered")
 
     for side in ("esp", "esp-east"):
         rc, out = results[side]

@@ -25,9 +25,9 @@ import re
 from typing import Any
 
 import anyio
-from vivarium_runner import Machine, Machines
+from vivarium_runner import Machine, Machines, PingInfo
 
-from lab import POLL, epoch, established, journal_since, lab, loss, ping
+from lab import POLL, epoch, established, journal_since, lab, ping, unanswered
 
 SPARE = "/etc/ipsec-lab"
 SWANCTL = "/etc/swanctl"
@@ -65,10 +65,10 @@ async def delayed_outage(west: Machine, east: Machine, alice: Machine, bob: str,
     after = await established(west, "policy")
     if ike_spis(after) != ike_spis(before):
         raise AssertionError("a refused reauthentication replaced the IKE_SA")
-    await alice.succeed(ping(bob, count=2))
+    await ping(alice, bob, 2)
 
     await west.succeed("swanctl --terminate --ike policy --timeout 10", timeout=30)
-    await alice.fail(ping(bob, count=3))
+    await unanswered(alice, bob, 3)
     return reason
 
 
@@ -79,17 +79,17 @@ async def test(vms: Machines) -> None:
     await east.files.copy(f"{SWANCTL}/x509crl/ca.crl", "/root/orig/ca.crl")
 
     before = await established(west, "policy")
-    outcome: dict[str, str] = {}
+    outcome: dict[str, PingInfo] = {}
 
     async def load() -> None:
-        outcome["ping"] = (await alice.succeed(ping(bob, count=60, extra="-i 0.1"), timeout=30)).stdout
+        outcome["ping"] = await ping(alice, bob, 60, interval=0.1)
 
     async with anyio.create_task_group() as tg:
         tg.start_soon(load)
         await anyio.sleep(1)
         await swap(west, {"x509/west.pem": f"{SPARE}/renewed.pem", "private/west.key": f"{SPARE}/renewed.key"})
         await west.succeed("swanctl --rekey --ike policy --reauth", timeout=30)
-    sent, received = loss(outcome["ping"])
+    sent, received = outcome["ping"]["sent"], outcome["ping"]["received"]
     if sent - received > 1:
         raise AssertionError(f"{sent - received} of {sent} pings lost across a make-before-break reauth")
     after = await established(west, "policy")
@@ -106,13 +106,13 @@ async def test(vms: Machines) -> None:
     reason = await delayed_outage(west, east, alice, bob, "subject certificate invalid (valid from")
     print(f"[test] expired: east refuses ({reason}); the old IKE_SA carries traffic until it is terminated")
     await swap(west, {"x509/west.pem": f"{SPARE}/renewed.pem", "private/west.key": f"{SPARE}/renewed.key"})
-    await alice.wait_until_succeeds(ping(bob, count=1), 15)
+    await alice.net.wait_answers(bob, 15)
     print("[test] expired: the renewed certificate back, the trap policy brings the tunnel up on the next packet")
 
     await swap(east, {"x509crl/ca.crl": f"{SPARE}/stale.crl"})
     reason = await delayed_outage(west, east, alice, bob, "RULE_CRL_VALIDATION is STALE")
     print(f"[test] stale CRL: east refuses a good certificate ({reason}); the outage again waits for a terminate")
     await swap(east, {"x509crl/ca.crl": "/root/orig/ca.crl"})
-    await alice.wait_until_succeeds(ping(bob, count=1), 15)
+    await alice.net.wait_answers(bob, 15)
     await established(west, "policy")
     print("[test] stale CRL: a current CRL back on east, the tunnel up again")

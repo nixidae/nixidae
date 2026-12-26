@@ -15,9 +15,9 @@ Not `ip link set down`: under UML a link once down never comes back
 from __future__ import annotations
 
 import anyio
-from vivarium_runner import Machine, Machines
+from vivarium_runner import Machine, Machines, PingInfo
 
-from lab import CONVERGE, POLL, bgp_peers, bgp_up, established, lab, loss, nexthops, ping, sas
+from lab import CONVERGE, POLL, bgp_peers, bgp_up, established, exits, lab, ping, sas
 
 
 async def cut(vm: Machine, address: str) -> None:
@@ -42,10 +42,10 @@ async def test(vms: Machines) -> None:
     prefix = cfg["routed"]["east"]
     first, second = tunnels["1"]["east"], tunnels["2"]["east"]
 
-    outcome: dict[str, str] = {}
+    outcome: dict[str, PingInfo] = {}
 
     async def load() -> None:
-        outcome["ping"] = (await carol.execute(ping(dave, count=150, extra="-i 0.1"), timeout=40)).stdout
+        outcome["ping"] = await ping(carol, dave, 150, interval=0.1, check=False)
 
     async with anyio.create_task_group() as tg:
         tg.start_soon(load)
@@ -53,25 +53,22 @@ async def test(vms: Machines) -> None:
         await cut(east, tunnels["1"]["eastAddress"])
         cut_at = anyio.current_time()
 
-        async def withdrawn() -> str | None:
-            peers = await bgp_peers(west)
-            route = (await west.succeed(f"ip route show {prefix}")).stdout
-            if peers.get(first, {}).get("state") != "Established" and nexthops(route) == ["ipsec2"]:
-                return route
-            return None
+        async def withdrawn() -> bool | None:
+            down = (await bgp_peers(west)).get(first, {}).get("state") != "Established"
+            return True if down and await exits(west, prefix) == ["ipsec2"] else None
 
         await west.until("the route to fall back to ipsec2", withdrawn, 15, POLL)
         print(
             f"[test] tunnel 1 cut: BGP to {first} down, {prefix} only via ipsec2 after {anyio.current_time() - cut_at:.1f}s"
         )
 
-    sent, received = loss(outcome["ping"])
+    sent, received = outcome["ping"]["sent"], outcome["ping"]["received"]
     # Measured: 22 of 150 lost, 2.2 s at one ping per 100 ms, under the
     # 3 s hold timer.
     if sent - received > 40:
         raise AssertionError(f"{sent - received} of {sent} pings lost: the route took more than 4 s to move")
     print(f"[test] carol -> dave across the failure: {received}/{sent} answered ({sent - received} lost)")
-    await carol.succeed(ping(dave))
+    await ping(carol, dave)
 
     async def dead() -> bool | None:
         sa = (await sas(west)).get("tunnel1")
@@ -86,10 +83,9 @@ async def test(vms: Machines) -> None:
     await established(west, "tunnel1")
     await bgp_up(west, [first, second])
 
-    async def ecmp() -> str | None:
-        route = (await west.succeed(f"ip route show {prefix}")).stdout
-        return route if sorted(nexthops(route)) == ["ipsec1", "ipsec2"] else None
+    async def ecmp() -> bool | None:
+        return True if await exits(west, prefix) == ["ipsec1", "ipsec2"] else None
 
     await west.until("ECMP over both tunnels again", ecmp, CONVERGE, POLL)
-    await carol.succeed(ping(dave))
+    await ping(carol, dave)
     print("[test] path back: tunnel1 re-established by west, BGP up, ECMP over both tunnels again")

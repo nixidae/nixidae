@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import ipaddress
 
+import anyio
 from vivarium_runner import Machines
 
 TARGET = "1.1.1.1"
@@ -52,13 +53,13 @@ async def test(vms: Machines) -> None:
 
     # SLAAC needs a router advertisement first; checked at once, a
     # connected run shows only link-local and looks as offline as it is not.
-    await vms.one.execute("sleep 8", timeout=20)
+    await anyio.sleep(8)
     rc = (await vms.one.execute(answers(TARGET6), timeout=20)).returncode
     print(f"[test] tcp to [{TARGET6}]:53 -> {'reachable' if rc == 0 else 'no route'}")
     if rc == 0:
         out_of_host.append(f"tcp to [{TARGET6}]:53")
 
-    addresses = (await vms.one.execute("ip -6 -br addr show vec0", timeout=20)).stdout.split()[2:]
+    addresses = [one["address"] for one in await vms.one.net.addresses("vec0", family=6)]
     print(f"[test] vec0 IPv6 -> {' '.join(addresses) or 'none'}")
     # The uplink's own ULA is the run's; any other global address came
     # from the host's network.
@@ -66,13 +67,12 @@ async def test(vms: Machines) -> None:
     out_of_host += [
         f"vec0 has {address}"
         for address in addresses
-        if not (interface := ipaddress.ip_interface(address)).is_link_local and interface.ip not in own
+        if not (found := ipaddress.ip_address(address)).is_link_local and found not in own
     ]
 
     # Not past the host: the egress answers it, offline too
     # (`namespace.allow_ping`).
-    rc = (await vms.one.execute(f"ping -c 2 -W 2 {GATEWAY} >/dev/null 2>&1", timeout=20)).returncode
-    print(f"[test] ping {GATEWAY} -> {'answered' if rc == 0 else 'no answer'}")
+    print(f"[test] ping {GATEWAY} -> {'answered' if await vms.one.net.answers(GATEWAY) else 'no answer'}")
 
     rc = (await vms.one.execute("timeout 5 getent hosts example.com 2>&1", timeout=20)).returncode
     print(f"[test] dns for example.com -> {'answered' if rc == 0 else 'no answer'}")

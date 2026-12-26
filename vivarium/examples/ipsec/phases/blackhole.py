@@ -76,7 +76,7 @@ async def test(vms: Machines) -> None:
             "nft add chain inet narrow postrouting '{ type filter hook postrouting priority 10; }'; "
             f"nft add rule inet narrow postrouting oifname internet meta l4proto esp meta length gt {NARROW} counter drop"
         )
-        await carol.succeed(ping(address))
+        await ping(carol, address)
         if await transfer(carol, address) == 0:
             raise AssertionError("the transfer passed a hop that drops ESP over 1400 bytes")
         dropped = (await west.succeed("nft list chain inet narrow postrouting | grep -o 'packets [0-9]*'")).stdout

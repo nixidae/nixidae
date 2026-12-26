@@ -53,11 +53,18 @@ async def established(vm: Machine, timeout: float = CONVERGE) -> None:
     await vm.until("BGP established, IPv4 and EVPN", lambda: bgp_up(vm), timeout, evidence=lambda: bgp_down(vm))
 
 
-def nexthops(route: str) -> int:
-    """Paths in `ip route show <prefix>` output: ECMP lists each as `nexthop`."""
-    many = route.count("nexthop")
-    return many if many else (1 if route.strip() else 0)
+async def paths(vm: Machine, target: str) -> int:
+    """How many ways *vm* routes to *target*: ECMP gives one route several next hops."""
+    return sum(len(route["nexthops"]) for route in await vm.net.routes(target))
 
 
-def ping(address: str, source: str | None = None) -> str:
-    return f"ping -c 1 -W 2 {f'-I {source} ' if source else ''}{address}"
+async def spread(vm: Machine, target: str, count: int) -> None:
+    """Wait until *vm* routes to *target* over *count* paths."""
+
+    async def there() -> bool | None:
+        return True if await paths(vm, target) == count else None
+
+    async def seen() -> str:
+        return str(await vm.net.routes(target))
+
+    await vm.until(f"{count} paths to {target}", there, CONVERGE, evidence=seen)

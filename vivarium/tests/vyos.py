@@ -12,18 +12,11 @@ footer kept VyOS from migrating a config that is already current.
 
 from __future__ import annotations
 
-import anyio
 from vivarium_runner import Machines
 
 
 async def test(vms: Machines) -> None:
     for address in ("192.0.2.1", "2001:db8::1"):
         # The console says `configure.` before the commit has finished.
-        for _ in range(60):
-            rc = (await vms.peer.execute(f"ping -c 1 -W 2 {address}")).returncode
-            if rc == 0:
-                break
-            await anyio.sleep(2)
-        else:
-            raise AssertionError(f"VyOS never answered at {address}")
+        await vms.peer.net.wait_answers(address, 240)
         print(f"[test] the peer reaches VyOS at {address}")

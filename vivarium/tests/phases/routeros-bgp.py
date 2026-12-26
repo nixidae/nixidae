@@ -34,8 +34,8 @@ async def test(vms: Machines) -> None:
     print("[test] FRR learned RouterOS's LAN")
 
     for src, dst in ((a, "10.2.0.2"), (b, "10.1.0.2")):
-        out = (await src.succeed(f"ping -c 3 -W 2 {dst}")).stdout
+        pings = await src.net.ping(dst, 3, timeout=2)
         # TTL 64 from a Linux guest, less one per router.
-        if "ttl=62" not in out:
-            raise AssertionError(f"{src.name} reached {dst} other than through both routers:\n{out}")
+        if pings["ttl"] != 62:
+            raise AssertionError(f"{src.name} reached {dst} other than through both routers: {pings}")
     print("[test] a and b reach each other through both routers")

@@ -15,11 +15,7 @@ async def test(vms: Machines) -> None:
     print(f"[test] the agent answers from {release.strip()}")
 
     # vyos-router applies config.boot after the agent is up.
-    await vyos.succeed(
-        "for i in $(seq 300); do ip -br addr show dum0 2>/dev/null | grep -q 10.255.0.1 && exit 0;"
-        " sleep 1; done; exit 1",
-        timeout=330,
-    )
+    await vyos.net.wait_address("10.255.0.1", "dum0", timeout=300)
     name = (await vyos.succeed("hostname")).stdout
     if name.strip() != "vyos1":
         raise AssertionError(f"the host name is {name!r}")

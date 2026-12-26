@@ -13,9 +13,9 @@ from __future__ import annotations
 from typing import Any
 
 import anyio
-from vivarium_runner import Machine, Machines
+from vivarium_runner import Machine, Machines, PingInfo
 
-from lab import child, established, lab, loss, ping, vtysh
+from lab import child, established, lab, ping, vtysh
 
 
 async def rekey_under_load(
@@ -24,10 +24,10 @@ async def rekey_under_load(
     before = await established(gateway, connection)
     old = child(before, connection)
     assert old is not None
-    outcome: dict[str, str] = {}
+    outcome: dict[str, PingInfo] = {}
 
     async def load() -> None:
-        outcome["ping"] = (await sender.succeed(ping(target, count=60, extra="-i 0.1"), timeout=30)).stdout
+        outcome["ping"] = await ping(sender, target, 60, interval=0.1)
 
     async with anyio.create_task_group() as tg:
         tg.start_soon(load)
@@ -36,7 +36,7 @@ async def rekey_under_load(
         await anyio.sleep(1.5)
         await gateway.succeed(f"swanctl --rekey --ike {connection}")
 
-    sent, received = loss(outcome["ping"])
+    sent, received = outcome["ping"]["sent"], outcome["ping"]["received"]
     if sent != received:
         raise AssertionError(f"{connection}: {sent - received} of {sent} pings lost across the rekeys")
     after = await established(gateway, connection)
