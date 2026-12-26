@@ -85,8 +85,8 @@ let
     ip link set vec0 up
     ip address add ${addresses.address 0}/${toString addresses.prefixLength} dev vec0
     ip -6 address add ${addresses.address6 0}/64 dev vec0 nodad
-    ip route add default via ${addresses.gateway} dev vec0
-    ip -6 route add default via ${addresses.gateway6} dev vec0
+    ip route add default via ${addresses.gateway} dev vec0 metric ${toString addresses.metric}
+    ip -6 route add default via ${addresses.gateway6} dev vec0 metric ${toString addresses.metric}
     echo "nameserver ${addresses.dns}" > /etc/resolv.conf
   '';
 

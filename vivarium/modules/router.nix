@@ -933,10 +933,12 @@ in
       networking.defaultGateway = {
         address = gateway;
         interface = "vec0";
+        inherit (uplink) metric;
       };
       networking.defaultGateway6 = {
         address = gateway6;
         interface = "vec0";
+        inherit (uplink) metric;
       };
       systemd.network.networks."40-vec0".networkConfig.IPv6DuplicateAddressDetection = 0;
 

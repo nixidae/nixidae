@@ -10,9 +10,19 @@ it with the guests behind a router, where each has its own address.
 
 from __future__ import annotations
 
-from vivarium_runner import GuestTimeout, Machines
+from functools import partial
+
+from vivarium_runner import GuestTimeout, Machine, Machines
 
 GATEWAY = "10.0.2.2"
+# Of the uplink's default route (nix/uplink.nix). An IPv6 route has 1024 by
+# default, so at 1024 a segment's static one only ties.
+METRIC = 2048
+
+
+async def uplink_metrics(vm: Machine, family: int) -> list[int | None] | None:
+    routes = await vm.net.routes("default", family=family)
+    return [route["metric"] for route in routes if any(hop["device"] == "vec0" for hop in route["nexthops"])] or None
 
 
 async def test(vms: Machines) -> None:
@@ -29,6 +39,11 @@ async def test(vms: Machines) -> None:
         routes = await vm.net.routes("default")
         gateways = [hop["gateway"] for route in routes for hop in route["nexthops"]]
         assert GATEWAY in gateways, f"{vm.name}: default is {routes}"
+        for family in (4, 6):
+            metrics = await vm.until(f"an IPv{family} default route on vec0", partial(uplink_metrics, vm, family), 60)
+            assert metrics == [METRIC], (
+                f"{vm.name}: a segment's default route cannot win over IPv{family}'s at {metrics}"
+            )
         print(f"[test] {vm.name} uplink: {vm.uplink_ip}/24 via {GATEWAY}")
 
     assert server.ip and client.ip, "a guest has no address on the segment"

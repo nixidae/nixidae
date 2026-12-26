@@ -23,6 +23,8 @@ let
       prefixLength = lib.toIntBase10 (lib.elemAt parts 1);
     };
 
+  uplink = import ../nix/uplink.nix;
+
   # A segment interface with no static address leases one where the run's
   # router serves DHCP. Not the router's own interface there.
   leases =
@@ -210,9 +212,15 @@ in
   systemd.network.networks = {
     # The resolver the uplink advertises stays off vec0; see below.
     "40-vec0" = {
-      dhcpV4Config.UseDNS = false;
+      dhcpV4Config = {
+        UseDNS = false;
+        RouteMetric = uplink.metric;
+      };
       dhcpV6Config.UseDNS = false;
-      ipv6AcceptRAConfig.UseDNS = false;
+      ipv6AcceptRAConfig = {
+        UseDNS = false;
+        RouteMetric = uplink.metric;
+      };
     };
   }
   // lib.listToAttrs (
@@ -221,8 +229,8 @@ in
       lib.nameValuePair "40-${nic.name}" (
         lib.mkMerge [
           { networkConfig.IPv6DuplicateAddressDetection = 0; }
-          # The data network's default route, ahead of the uplink's at
-          # networkd's 1024: the router's uplink is management.
+          # The data network's default route, ahead of one a test gives at
+          # networkd's 1024, and of the uplink's (nix/uplink.nix).
           (lib.mkIf (leases nic) {
             dhcpV4Config.RouteMetric = 512;
             ipv6AcceptRAConfig.RouteMetric = 512;

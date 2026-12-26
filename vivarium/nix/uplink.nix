@@ -15,6 +15,10 @@ rec {
   subnet = "${net}.0/${toString prefixLength}";
   gateway = "${net}.2";
   dns = "${net}.3";
+  # Of the default route on `vec0`, leased or static. Above 1024, networkd's
+  # for a lease and the kernel's for an IPv6 route with none: every default
+  # route a segment gives wins, as the uplink is management.
+  metric = 2048;
   # The router's own address for services the guests reach: the router
   # sends a guest's TCP to `gateway` on to the host, as QEMU's user
   # network does.
