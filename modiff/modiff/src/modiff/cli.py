@@ -23,8 +23,7 @@ def build_parser() -> argparse.ArgumentParser:
     which.add_argument("--expr", help="an expression that evaluates to an evalModules result")
     parser.add_argument(
         "--nixpkgs",
-        default="<nixpkgs>",
-        help="the nixpkgs a NixOS configuration evaluates against (default: <nixpkgs>)",
+        help="the nixpkgs a NixOS configuration evaluates against (default: <nixpkgs>); not with --expr",
     )
     parser.add_argument(
         "--force",
@@ -43,6 +42,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     # A directory is fine: the module system imports its `default.nix`.
     if args.nixos is not None and not args.nixos.exists():
         parser.error(f"--nixos {args.nixos}: no such file or directory")
+    if args.force and args.expr is None:
+        parser.error("--force needs --expr: a NixOS configuration evaluates config.system.build.toplevel.drvPath")
+    if args.nixpkgs is not None and args.expr is not None:
+        parser.error("--nixpkgs does not apply to --expr: the expression names its own nixpkgs")
     return args
 
 
@@ -50,7 +53,7 @@ def source_of(args: argparse.Namespace) -> Source:
     if args.expr is not None:
         return Source(args.expr, tuple(parse_option_path(p) for p in args.force), base_dir=str(Path.cwd()))
     nixos = None if args.nixos is None else str(args.nixos.resolve())
-    return nixos_source(nixos, args.nixpkgs)
+    return nixos_source(nixos, args.nixpkgs or "<nixpkgs>")
 
 
 def edits_of(args: argparse.Namespace) -> list[Edit]:

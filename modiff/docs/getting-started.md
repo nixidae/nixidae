@@ -33,7 +33,8 @@ Give it the module that you give to NixOS:
 modiff --nixos /etc/nixos/configuration.nix
 ```
 
-`--nixpkgs` takes another nixpkgs than `<nixpkgs>`, as a path.
+`--nixpkgs` takes another nixpkgs than `<nixpkgs>`, as a path. It does not apply
+to `--expr`, which names its own nixpkgs.
 
 A configuration that a flake makes is an expression:
 
@@ -45,7 +46,9 @@ modiff \
 
 `--expr` takes any `evalModules` result. `--force` names what modiff evaluates
 in it. An option that this evaluation does not read is not compared, so name the
-path of the thing that you build. Give `--force` again for a second path.
+path of the thing that you build. Give `--force` again for a second path. Without
+`--expr`, modiff always evaluates `config.system.build.toplevel.drvPath` and
+refuses `--force`.
 
 ## Your home-manager configuration
 

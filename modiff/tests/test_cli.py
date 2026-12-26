@@ -65,3 +65,31 @@ def test_an_existing_nixos_file_parses(tmp_path: Path) -> None:
 def test_a_nixos_directory_parses(tmp_path: Path) -> None:
     (tmp_path / "default.nix").write_text("{ }")
     assert parse_args(["--nixos", str(tmp_path)]).nixos == tmp_path
+
+
+@pytest.mark.parametrize(
+    ("argv", "message"),
+    [
+        (["--force", "config.networking.hostName"], "--force needs --expr"),
+        (["--nixos", ".", "--force", "config.networking.hostName"], "--force needs --expr"),
+        (["--expr", "{ }", "--nixpkgs", "/nixpkgs"], "--nixpkgs does not apply to --expr"),
+        (["--expr", "{ }", "--nixpkgs", "<nixpkgs>"], "--nixpkgs does not apply to --expr"),
+    ],
+)
+def test_a_flag_that_the_source_does_not_read_is_refused(
+    argv: list[str], message: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with pytest.raises(SystemExit) as stopped:
+        parse_args(argv)
+    assert stopped.value.code == 2
+    assert message in capsys.readouterr().err
+
+
+def test_force_reaches_an_expression() -> None:
+    source = cli.source_of(parse_args(["--expr", "{ }", "--force", "a.b", "--force", "c"]))
+    assert source.force == (("a", "b"), ("c",))
+
+
+def test_nixpkgs_reaches_a_nixos_configuration() -> None:
+    assert "<nixpkgs/nixos/lib/eval-config.nix>" in cli.source_of(parse_args([])).expr
+    assert "/other/nixos/lib/eval-config.nix" in cli.source_of(parse_args(["--nixpkgs", "/other"])).expr
