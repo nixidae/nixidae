@@ -37,6 +37,7 @@ let
     "sphinx-static/nixidae.css"
     "sphinx-static/nixidae.js"
     "sphinx-static/nixidae.svg"
+    "sphinx-templates/page.html"
     "sphinx-templates/sidebar/nixidae.html"
     "sphinx-templates/sidebar/nixidae-brand.html"
     "sphinx-templates/autosummary/module.rst"

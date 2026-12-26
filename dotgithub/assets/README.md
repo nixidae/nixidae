@@ -58,8 +58,9 @@ with, endorsed by, or sponsored by the NixOS Foundation.
 
 The disclaimer appears in the footer of
 [`profile/README.md`](../profile/README.md), of the repository
-[`README.md`](../README.md) and of [nixidae.org](https://nixidae.org/). Anywhere
-else the mark goes, such as a docs site or a conference slide, needs it too.
+[`README.md`](../README.md), of [nixidae.org](https://nixidae.org/) and of each
+project's documentation. Anywhere else the mark goes, such as a conference slide,
+needs it too.
 
 ### Licence of this file
 
