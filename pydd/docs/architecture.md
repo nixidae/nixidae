@@ -70,6 +70,7 @@ changed planner that writes the same files gives the same environment.
 | which fork, extras and groups | `_uvlock.py` | the rules are uv's |
 | which file fits the target | `_select.py` | `packaging` implements the standards |
 | which backend builds an archive | `_sdist.py` | the answer is in the archive |
+| which hints, overrides and build backends apply | `environment.nix` | the rule is the same for each lock format |
 | how a node builds | `graph.nix` | a build step is a derivation |
 | where a file comes from | `uv.nix` | a fetch is a derivation |
 
