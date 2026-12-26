@@ -119,8 +119,8 @@ label, a lock file and a members entry.
 2. Write its `docs/`: [](documentation.md) gives the structure. Add it to
    `nix/projects.nix`.
 3. Add it to `nix/members.nix`, to the root `.gitignore` allowlist
-   (`!/<name>/`), to the lists in the root `default.nix`, and to the
-   table below.
+   (`!/<name>/`), to the lists in the root `default.nix`, to the project list of
+   each form in `dotgithub/.github/ISSUE_TEMPLATE/`, and to the table below.
 4. Create `nixidae/<name>` with issues and pull requests off. Add it to
    the `JOSH_EXPORT_TOKEN` token. Create the label `source: <name>`. If
    the repository or the token is missing, the export stops at this
@@ -171,5 +171,5 @@ has no history yet, so the full history goes with it.
 | `pytest-agent` | A pytest plugin for runs that an agent drives | 4 |
 | `dotgithub` | The organisation profile and community files | - |
 
-Root `nix/`, `pkgs/`, `docs/` and `.github/` are monorepo plumbing. They
+Root `nix/`, `pkgs/`, `docs/`, `routines/` and `.github/` are monorepo plumbing. They
 are not sources and josh does not export them.

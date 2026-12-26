@@ -51,7 +51,7 @@ A pull request runs the gates of the repository's root. Run them from there,
 with a new file added to git first, because Nix reads only what git tracks:
 
 ```bash
-nix build --file . checks.nixfmt checks.statix checks.licenses checks.sharedConfig checks.ciWorkflows checks.ciPins \
+nix build --file . checks.nixfmt checks.statix checks.licenses checks.sharedConfig checks.ciWorkflows checks.ciPins checks.pins \
   checks.docGraphs checks.callFlake checks.pythonpath checks.mypyIni
 ```
 
@@ -59,8 +59,9 @@ A workflow names each action by its full commit hash, with the tag or branch in 
 comment: `uses = "actions/checkout@<commit>"; # v4`. `checks.ciPins` refuses a tag
 or a branch.
 
-It also builds the documentation, and fails on a dead link inside it. After a
-change to a page, run `nix build --file . docs.default`.
+It also builds the documentation, and fails on a dead link inside it. It runs the example
+of each getting-started page. After a change to a page, run
+`nix build --file . docs.default checks.docExamples`.
 
 Some files are written by a command. Edit their source, then run it:
 
