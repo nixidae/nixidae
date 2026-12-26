@@ -285,13 +285,15 @@ def writable_copy(source: Path) -> Path:
     """A copy of the project that the backend may write beside.
 
     **The backend records where it ran, and it is allowed to write there.** The
-    store copy is read only, so neither is possible in it.
+    store copy is read only, so neither is possible in it. A link stays a
+    link: its target may be outside the sandbox.
     """
     build_dir = Path.cwd() / "project"
-    shutil.copytree(source, build_dir)
+    shutil.copytree(source, build_dir, symlinks=True)
     # The top too: pdm-backend writes `.pdm-build` there.
     for path in [build_dir, *build_dir.rglob("*")]:
-        path.chmod(path.stat().st_mode | 0o200)
+        if not path.is_symlink():
+            path.chmod(path.stat().st_mode | 0o200)
     return build_dir
 
 

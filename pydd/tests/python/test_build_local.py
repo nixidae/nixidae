@@ -1,4 +1,4 @@
-"""`scripts/build-local.py`: the redirect of an editable install."""
+"""`scripts/build-local.py`: the redirect of an editable install, and the copy that a backend writes in."""
 
 from __future__ import annotations
 
@@ -10,6 +10,8 @@ from pathlib import Path
 from types import ModuleType
 
 import pytest
+
+from pydd.python._hook import writable
 
 SCRIPT = Path(__file__).parents[2] / "src/pydd/python/scripts/build-local.py"
 
@@ -44,6 +46,24 @@ def test_a_finder_that_names_nothing_is_left_alone() -> None:
     text, patched = load().patch_finder(FINDER, "/elsewhere", "$DEMO_ROOT")
     assert not patched
     assert text == FINDER
+
+
+@pytest.mark.parametrize("reader", ["build", "hook"])
+def test_a_link_to_nowhere_survives_the_copy(reader: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """`nix build` leaves a link `result` in the project, and the sandbox does not hold its target."""
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "pyproject.toml").write_text("[project]\n")
+    (source / "pyproject.toml").chmod(0o444)
+    (source / "result").symlink_to("/nix/store/absent")
+    build = tmp_path / "build"
+    build.mkdir()
+    monkeypatch.chdir(build)
+
+    copy = load().writable_copy(source) if reader == "build" else writable(str(source), build)
+
+    assert (copy / "result").readlink() == Path("/nix/store/absent")
+    assert (copy / "pyproject.toml").stat().st_mode & 0o200
 
 
 def _record_line(name: str, data: bytes) -> str:

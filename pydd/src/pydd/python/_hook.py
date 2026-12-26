@@ -68,14 +68,16 @@ def writable(source: str, into: Path) -> Path:
     """The project of `source`: a source distribution unpacked, or a tree copied.
 
     The copy has to be writable: setuptools' hook runs `egg_info`, which
-    writes into the project, and a tree in the store is read only.
+    writes into the project, and a tree in the store is read only. A link
+    stays a link: its target may be outside the sandbox.
     """
     if not Path(source).is_dir():
         return unpack(source, into)
     tree = into / "tree"
-    shutil.copytree(source, tree)
+    shutil.copytree(source, tree, symlinks=True)
     for path in [tree, *tree.rglob("*")]:
-        path.chmod(path.stat().st_mode | 0o200)
+        if not path.is_symlink():
+            path.chmod(path.stat().st_mode | 0o200)
     return tree
 
 
