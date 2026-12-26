@@ -36,6 +36,8 @@ leaves out a section that it does not need.
 - **A reference comes from the code.** Options use `{nix-options}`, Nix
   functions `{nix-functions}`, a command line `{argparse}`, and Python modules
   `autosummary`. `nix/shared/nixidae_reference.py` shows how to call them. A hand-written list of flags goes stale with no error.
+- **A terminal session is a recording**, not a picture: `{recording}` plays an asciicast
+  (`nix/shared/nixidae_recording.py`). pynix's `docs/recordings.md` shows how to make one.
 - **A design document that is not built is a proposal**, and its caption says
   so. When it is built, what a reader needs moves to Explanation.
 - **Records of an investigation** belong in the issue that they came from. A

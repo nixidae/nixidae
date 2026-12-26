@@ -34,6 +34,7 @@ let
     "nixidae_options.py"
     "nixidae_api.py"
     "nixidae_reference.py"
+    "nixidae_recording.py"
     "sphinx-static/nixidae.css"
     "sphinx-static/nixidae.js"
     "sphinx-static/nixidae.svg"
