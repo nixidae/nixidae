@@ -673,12 +673,18 @@ def _configure(parser: argparse.ArgumentParser, command: type[Command]) -> None:
             help=_summary(child),
             factory=functools.partial(_configure, command=child),
             description=_describe(child),
+            formatter_class=argparse.RawDescriptionHelpFormatter,
         )
 
 
 def build_parser(root: type[Command]) -> argparse.ArgumentParser:
     """*root*, and everything under it, as an argparse parser."""
-    parser = argparse.ArgumentParser(prog=command_name(root), description=_describe(root))
+    parser = argparse.ArgumentParser(
+        prog=command_name(root),
+        description=_describe(root),
+        # The lines of a docstring stay as they are: a list of examples is one command per line.
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
     _configure(parser, root)
     return parser
 

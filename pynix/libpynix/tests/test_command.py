@@ -10,7 +10,9 @@ what the layer promises to a program that declares different ones.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import gettext
+import io
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Literal
@@ -71,6 +73,27 @@ def test_a_subcommand_is_summarised_by_its_whole_first_paragraph() -> None:
 
     # argparse wraps the line it gets.
     assert "the whole delivery in one command." in " ".join(build_parser(root).format_help().split())
+
+
+def test_help_keeps_the_lines_of_a_docstring() -> None:
+    class Deploy(Command):
+        """Deploy it.
+
+        Examples:
+          root deploy --now
+          root deploy --later
+        """
+
+        async def run(self) -> None: ...
+
+    lines = "\n  root deploy --now\n  root deploy --later\n"
+    assert lines in build_parser(Deploy).format_help()
+
+    parser = build_parser(group("root", help="Root.", subcommands=[Deploy]))
+    printed = io.StringIO()
+    with contextlib.redirect_stdout(printed), pytest.raises(SystemExit):
+        parser.parse_args(["deploy", "--help"])
+    assert lines in printed.getvalue()
 
 
 def test_cli_name_overrides_the_class_name() -> None:
