@@ -1,5 +1,5 @@
-# Do `vm.units`, `vm.files` and `vm.net` say what a real guest's systemd,
-# files and kernel say?
+# Do `vm.units`, `vm.files`, `vm.net` and `vm.proc` say what a real guest's
+# systemd, files and kernel say?
 { mkTest, pkgs, ... }:
 mkTest {
   name = "guest-api";
@@ -11,6 +11,7 @@ mkTest {
       address = "10.77.0.1/24";
     };
     environment.systemPackages = [ pkgs.socat ];
+    networking.firewall.enable = false;
     users.users.tester.isNormalUser = true;
     systemd.services.refuses = {
       serviceConfig = {
@@ -18,6 +19,7 @@ mkTest {
         ExecStart = "${pkgs.coreutils}/bin/false";
       };
     };
+    systemd.services.web.serviceConfig.ExecStart = "${pkgs.busybox}/bin/httpd -f -p 8080 -h /srv/www";
     systemd.services.slow = {
       serviceConfig = {
         Type = "oneshot";
@@ -41,5 +43,9 @@ mkTest {
   phases.net = {
     script = ../phases/guest-net.py;
     after = [ "files" ];
+  };
+  phases.proc = {
+    script = ../phases/guest-proc.py;
+    after = [ "net" ];
   };
 }

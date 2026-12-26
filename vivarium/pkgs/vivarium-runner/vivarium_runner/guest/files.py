@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final
 
-from ..errors import MachineError
+from .answer import answer
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
@@ -16,6 +16,9 @@ if TYPE_CHECKING:
 
 ANSWER: Final = 60
 """Seconds one file call may take: a file of the guest's own disk."""
+
+TREE: Final = 600
+"""Seconds a call that goes through a whole tree may take."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -29,12 +32,7 @@ class Files:
     vm: Machine
 
     async def _ask[T](self, what: str, call: Callable[[AgentRpc], Awaitable[T]]) -> T:
-        try:
-            return await self.vm.ask(what, call, ANSWER)
-        except OSError as error:
-            # `args`: rpyc rebuilds an OSError without its errno and text.
-            why = error.args[1] if len(error.args) > 1 else type(error).__name__
-            raise MachineError(f"[{self.vm.name}] {what}: {why}") from None
+        return await answer(self.vm, what, call, ANSWER)
 
     async def exists(self, path: str) -> bool:
         """Whether *path* is there. A symlink to nothing is not."""
@@ -108,6 +106,44 @@ class Files:
     async def rename(self, path: str, target: str) -> None:
         """Give *path* the name *target*, on the same filesystem, in place of what has it."""
         await self._ask(f"rename {path} {target}", lambda agent: agent.rename_path(path, target))
+
+    async def copy(self, source: str, target: str) -> None:
+        """Make *target* a copy of *source*, a file or a whole directory, that its owner can write.
+
+        So a copy of a store path can be changed. Symlinks stay symlinks, and missing directories above *target* are
+        made. A directory *target* must not be there yet: :meth:`remove` it first.
+        """
+        await answer(self.vm, f"copy {source} {target}", lambda agent: agent.copy_path(source, target), TREE)
+
+    async def link(self, path: str, target: str) -> None:
+        """Make *path* a symlink to *target*, as ``ln -sfn``: at once in place of the file or link that has the name."""
+        await self._ask(f"link {path} {target}", lambda agent: agent.make_link(path, target))
+
+    async def set_mode(self, path: str, mode: int) -> None:
+        """Give *path* the permission bits *mode*, such as ``0o600``."""
+        await self._ask(f"set_mode {path} {mode:#o}", lambda agent: agent.set_mode(path, mode))
+
+    async def set_owner(
+        self, path: str, user: str | int, group: str | int | None = None, *, recursive: bool = False
+    ) -> None:
+        """Give *path*, with all it holds when *recursive*, to *user* and *group*: a name of the guest, or a number.
+
+        Without *group*, to the user's own group. Of a symlink, the link itself changes hands.
+        """
+        await answer(
+            self.vm, f"set_owner {path} {user}", lambda agent: agent.set_owner(path, user, group, recursive), TREE
+        )
+
+    async def find(
+        self, path: str, pattern: str = "*", *, kind: FileKind | None = None, depth: int | None = None
+    ) -> tuple[str, ...]:
+        """The paths under the directory *path* whose name matches the glob *pattern*, sorted.
+
+        Only those that are a *kind*, when one is given; a symlink is one itself. *depth* 1 is *path*'s own entries.
+        """
+        return await answer(
+            self.vm, f"find {path} {pattern}", lambda agent: agent.find_paths(path, pattern, kind, depth), TREE
+        )
 
     async def mounts(self) -> tuple[MountInfo, ...]:
         """Every mount, in the order the kernel lists them: the last one on a path is the one in use."""

@@ -6,8 +6,12 @@ events record them and a shell reads its quotes.
 
 from __future__ import annotations
 
+import contextlib
 import errno
+import fnmatch
+import grp
 import os
+import pwd
 import shutil
 import stat
 import tempfile
@@ -93,6 +97,65 @@ def remove(path: Path, *, recursive: bool) -> None:
             path.rmdir()
         return
     path.unlink(missing_ok=True)
+
+
+def copy(source: Path, target: Path) -> None:
+    """Make *target* a copy of *source*, a file or a whole tree, that its owner can write."""
+    make_parents(target, 0o755)
+    if not source.is_dir():
+        shutil.copyfile(source, target)
+        target.chmod(stat.S_IMODE(source.stat().st_mode) | stat.S_IWUSR)
+        return
+    # Not `copy2`: a store path's files are of 1970, which zip and make refuse or misread.
+    shutil.copytree(source, target, symlinks=True, copy_function=shutil.copy)
+    for path in (target, *target.rglob("*")):
+        if not path.is_symlink():
+            path.chmod(stat.S_IMODE(path.stat().st_mode) | stat.S_IWUSR)
+
+
+def link(path: Path, target: str) -> None:
+    """Make *path* a symlink to *target*, at once in place of a file or link that has the name."""
+    make_parents(path, 0o755)
+    beside = path.with_name(f".{path.name}.{os.getpid()}")
+    beside.unlink(missing_ok=True)
+    beside.symlink_to(target)
+    try:
+        beside.replace(path)
+    except BaseException:
+        beside.unlink()
+        raise
+
+
+def own(path: Path, user: str | int, group: str | int | None, *, recursive: bool) -> None:
+    """Give *path* to *user* and *group*, by name or number; without *group*, to the user's own."""
+    try:
+        uid = user if isinstance(user, int) else pwd.getpwnam(user).pw_uid
+        if group is None:
+            gid = pwd.getpwuid(uid).pw_gid
+        else:
+            gid = group if isinstance(group, int) else grp.getgrnam(group).gr_gid
+    except KeyError as error:
+        raise OSError(errno.EINVAL, str(error.args[0])) from error
+    for one in (path, *(path.rglob("*") if recursive else ())):
+        os.chown(one, uid, gid, follow_symlinks=False)
+
+
+def find(path: Path, pattern: str, kind: str | None, depth: int | None) -> tuple[str, ...]:
+    """The paths under *path* whose name matches the glob *pattern*, sorted.
+
+    A directory that goes away during the walk, as a cgroup does, is no error.
+    """
+    path.stat()  # `os.walk` finds nothing where nothing is; this raises.
+    found: list[str] = []
+    for root, directories, names in os.walk(path):
+        here = Path(root)
+        for name in fnmatch.filter([*directories, *names], pattern):
+            with contextlib.suppress(FileNotFoundError):
+                if kind is None or info(here / name, follow=False)["kind"] == kind:
+                    found.append(str(here / name))
+        if depth is not None and len(here.relative_to(path).parts) + 1 >= depth:
+            directories.clear()
+    return tuple(sorted(found))
 
 
 def mounts() -> tuple[MountInfo, ...]:

@@ -32,7 +32,7 @@ from typing import Literal, cast
 import anyio
 from anyio.abc import TaskGroup, UNIXSocketStream
 from vivarium_agent.arpyc import AsyncConnection, ProtocolError, Service, connect
-from vivarium_agent.channel import AGENT_READY, AgentRpc, ProcessInfo, SystemState
+from vivarium_agent.channel import AGENT_READY, AgentRpc, SystemState
 
 from . import backends, display, forward, guestdir, ocr, report, storeview
 from .backends.host import EGRESS_ANSWER, egress_exchange, memory_bytes
@@ -54,7 +54,7 @@ from .control import (
 )
 from .errors import GuestTimeout as GuestTimeout, MachineError as MachineError
 from .flat import FlatNames
-from .guest import Files, Net, Units
+from .guest import Files, Net, Proc, Units
 from .guestprocess import GuestProcess
 from .held import Held, hold
 from .link import UPLINK, LinkControl, LinkRouteError, route as link_route
@@ -290,6 +290,11 @@ class Machine(FlatNames):
     def net(self) -> Net:
         """The guest's own view of its network: addresses, routes, ports, names and peers."""
         return Net(self)
+
+    @property
+    def proc(self) -> Proc:
+        """The guest's processes."""
+        return Proc(self)
 
     def __repr__(self) -> str:
         return f"<Machine {self.name}>"
@@ -1345,23 +1350,6 @@ class Machine(FlatNames):
         Empty when nothing forwards it; :meth:`open_inbound` then does.
         """
         return forward.reachable(self.forward, guest_port, protocol)
-
-    async def processes(self) -> list[ProcessInfo]:
-        """Every process in the guest: pid, ppid, name and cmdline.
-
-        For proving that the thing under test left nothing running.  A
-        guest is thrown away at poweroff, so it is where a leak can be
-        counted with no machine to clean up afterwards.
-        """
-        return await self._ask("processes", self._agent.processes(), _SYSTEMD_TIMEOUT)
-
-    async def count_processes(self, pattern: str) -> int:
-        """How many processes have *pattern* in their name or command.
-
-        Both fields: a script's name is its interpreter's, and the script
-        is in the command.
-        """
-        return sum(1 for p in await self.processes() if pattern in p["name"] or pattern in p["cmdline"])
 
     # ── memory ─────────────────────────────────────────────────────
 

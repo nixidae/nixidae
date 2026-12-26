@@ -19,6 +19,18 @@ async def test(vms: Machines) -> None:
         raise AssertionError("a start that was waited for returned before the unit was active")
     print(f"[test] a waited start took {time.monotonic() - started:.1f}s, as its 2 s command does")
     await one.units.stop("slow", wait=60)
+    await one.units.start("slow")
+    try:
+        await one.units.wait_no_jobs(timeout=0.5)
+    except MachineError as error:
+        if "slow.service" not in str(error):
+            raise
+    else:
+        raise AssertionError("the job queue is empty while slow starts")
+    await one.units.wait_no_jobs(timeout=60)
+    if (state := await one.units.state("slow")) != "active":
+        raise AssertionError(f"slow is {state} with no job left")
+    await one.units.stop("slow", wait=60)
     if (state := await one.units.state("slow")) != "inactive":
         raise AssertionError(f"slow is {state} after a stop that was waited for")
 
@@ -27,7 +39,9 @@ async def test(vms: Machines) -> None:
     except MachineError as error:
         if "failed" not in str(error):
             raise
-        print("[test] a waited start of a unit that fails raises")
+        if (failed := await one.units.failed()) != ["refuses.service"]:
+            raise AssertionError(f"these units failed: {failed}") from None
+        print("[test] a waited start of a unit that fails raises, and the unit is listed as failed")
     else:
         raise AssertionError("a start of a unit that fails returned")
 
@@ -36,7 +50,9 @@ async def test(vms: Machines) -> None:
     await one.units.stop("listener", wait=30)
     if (state := await one.units.state("listener")) != "inactive":
         raise AssertionError(f"listener is {state} after its stop")
-    await one.units.run("listener", ["true"])
+    await one.units.run("listener", ["sleep", "1"])
+    if (ended := await one.units.wait_ended("listener", timeout=30)) != "inactive":
+        raise AssertionError(f"listener ended {ended}")
     print("[test] a transient unit ran, stopped, and gave its name back")
 
     await one.files.write_bytes(OUTPUT, b"", mode=0o666)

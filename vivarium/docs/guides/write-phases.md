@@ -37,7 +37,7 @@ await vm.files.write_bytes("/var/lib/web/copy.png", image)
 - No event holds what a file contains, so a secret can go this way. The text
   of a command is in `events.jsonl`.
 - The agent writes as root, with mode `0o644` unless you give `mode=`. A file
-  that was there loses its owner and mode. For another owner, run `chown`
+  that was there loses its owner and mode. For another owner, call `set_owner`
   after the write.
 - A file that is not there raises `MachineError` when you read it.
 - Write to `/proc` and `/sys` with `write_kernel`: nothing can make the
@@ -46,6 +46,10 @@ await vm.files.write_bytes("/var/lib/web/copy.png", image)
   `rename`, `remove` and `mounts` do what `stat`, `ls`, `readlink`, `mkdir -p`,
   `>>`, `mv`, `rm` and `findmnt` do, and return typed results.
 - `await vm.files.wait("/run/web.sock", FileKind.SOCKET)` waits for a path.
+- `copy` copies a file or a whole directory, and its owner can write the copy,
+  also when the source is a store path. `link` makes or moves a symlink,
+  `set_mode` and `set_owner` do what `chmod` and `chown` do, and `find` gives
+  the paths below a directory by name, kind and depth.
 
 Each call holds the whole file in memory. A file of 256 MiB or more breaks the
 connection to the agent, and no later call reaches the guest. For a large file,
@@ -93,12 +97,30 @@ await vm.units.run("sink", ["socat", "-u", "TCP-LISTEN:7777,fork", "OPEN:/dev/nu
   none yet. A message from before the call counts too: after a restart, give `since=`,
   a Unix time on the guest's clock.
 - After `kill`, systemd applies the unit's `Restart=`.
+- `wait_ended` waits until a unit runs no more, and returns `inactive` or
+  `failed`. `failed` gives the names of the failed units. `wait_no_jobs` waits until
+  systemd has nothing left to start or stop, for after a command that queues
+  jobs and does not wait.
 - A guest that does not run systemd refuses these calls: see
   [](other-systems.md#know-which-calls-a-guest-answers).
 
-`processes()` lists every process of the guest, and
-`count_processes("nix-daemon")` counts those with that text in the name or the
-command line.
+## Look at a guest's processes
+
+```python
+assert await vm.proc.count("nix-daemon") == 0  # in the name or the command line
+[server] = await vm.proc.find("postgres", parent=1)
+print(server["argv"], await vm.proc.environment(server["pid"]))
+
+await vm.proc.signal(server["pid"], signal.SIGSTOP)  # one process, not a unit
+await vm.proc.signal(server["pid"], signal.SIGKILL)
+await vm.proc.wait_gone(server["pid"], 30)
+```
+
+- `find` takes the whole name, a part of the command line, or the parent's pid.
+  With none of them it gives every process.
+- `alive` is `False` for a process that exited and waits for its parent.
+- `signal` raises when the process is gone. For every process of a service, use
+  `units.kill`.
 
 ## Look at a guest's network
 
@@ -123,6 +145,22 @@ await vm.net.wait_silent("10.0.0.1", 30)  # until it stops
 - `lookup` asks the guest's own resolver. `listening` gives the TCP ports that
   something listens on, and `wait_listening` waits for one.
 
+A request goes out from the guest, with no `curl` in it:
+
+```python
+page = await vm.net.wait_http("http://127.0.0.1:8080/ready", timeout=60)  # until it answers 200
+answer = await vm.net.http("http://10.0.0.1/jobs", method="POST", body=b"{}")
+print(answer["status"], answer["headers"], json.loads(answer["body"]))
+
+banner = await vm.net.exchange("10.0.0.1", 25, timeout=5)  # plain TCP; udp=True for a datagram
+```
+
+- `http` returns the answer whatever its status, follows no redirect and reads
+  no proxy variable. `unix=` asks a Unix socket, and `roots=` trusts the
+  certificates you give it alone.
+- A server that does not answer, or a certificate that is not trusted, raises.
+- `exchange` returns all that a TCP peer sends until it closes.
+
 ## Wait for a guest's state
 
 Do not write a retry loop in a phase. Each `Machine` has these:
@@ -130,6 +168,7 @@ Do not write a retry loop in a phase. Each `Machine` has these:
 ```python
 await vm.units.wait("nginx")  # until systemd says it is active
 await vm.net.wait_listening(443)  # until something listens there
+await vm.net.wait_http("http://127.0.0.1/")  # until it answers 200
 await vm.net.wait_answers("10.0.0.1", 90)  # until it answers a ping
 await vm.wait_until_succeeds("nft list table inet web", 90)  # until it exits 0
 await vm.wait_until_fails("nft list table inet web", 90)  # until it exits non-zero
@@ -147,7 +186,8 @@ await vms.until("BGP up", lambda vm: up_on(vm), 90)  # every guest at once
 
 - `units.wait` returns the moment the unit is active. Most services are
   active before they listen: only `Type=notify` says when it is ready. Wait
-  for the port before you connect.
+  for the port before you connect. A server that listens can still be loading:
+  `net.wait_http` waits for its answer.
 - `until` returns the first answer that is not `None`. `False` and `{}`
   are answers.
 - At the timeout, `until` raises `MachineError`. Pass `evidence=` (an

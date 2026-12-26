@@ -5,8 +5,17 @@ from typing import Any
 
 import anyio
 import pytest
-from vivarium.remote import CALLS, READABLE, MachinesService, RemoteFiles, RemoteMachine, RemoteNet, RemoteUnits
-from vivarium_runner import Files, Net, Units
+from vivarium.remote import (
+    CALLS,
+    READABLE,
+    MachinesService,
+    RemoteFiles,
+    RemoteMachine,
+    RemoteNet,
+    RemoteProc,
+    RemoteUnits,
+)
+from vivarium_runner import Files, Net, Proc, Units
 from vivarium_runner.control import CommandResult
 from vivarium_runner.machine import Machine, MachineError
 
@@ -15,6 +24,7 @@ GROUPS: dict[str, tuple[type, type]] = {
     "units": (Units, RemoteUnits),
     "files": (Files, RemoteFiles),
     "net": (Net, RemoteNet),
+    "proc": (Proc, RemoteProc),
 }
 
 
@@ -70,7 +80,7 @@ def test_each_call_is_a_method_of_machine(name: str) -> None:
     assert inspect.signature(getattr(remote, method)) == inspect.signature(getattr(local, method))
 
 
-@pytest.mark.parametrize("group", ["units", "files", "net"])
+@pytest.mark.parametrize("group", ["units", "files", "net", "proc"])
 def test_a_group_serves_every_method_of_the_machines(group: str) -> None:
     local, _ = GROUPS[group]
     public = {name for name, member in vars(local).items() if inspect.isfunction(member) and not name.startswith("_")}

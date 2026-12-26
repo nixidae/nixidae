@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+import socket
+import threading
+from collections.abc import Callable
 from pathlib import Path
 
 import anyio
+import pytest
 from vivarium_agent import network
 
 # A table of the kernel's, with one address that duplicate detection holds back.
@@ -35,6 +39,43 @@ def test_a_kernel_with_no_ipv6_has_devices(tmp_path: Path) -> None:
     devices = network.devices(tmp_path / "absent")
     assert "lo" in [one["name"] for one in devices]
     assert all(address["family"] == 4 for one in devices for address in one["addresses"])
+
+
+def answered(server: socket.socket, serve: Callable[[], None], *, data: bytes, udp: bool = False) -> bytes:
+    thread = threading.Thread(target=serve)
+    thread.start()
+    try:
+        return network.exchange("127.0.0.1", server.getsockname()[1], data, udp=udp, device=None, timeout=5)
+    finally:
+        thread.join()
+
+
+def test_a_tcp_exchange_is_all_until_the_peer_closes() -> None:
+    with socket.create_server(("127.0.0.1", 0)) as server:
+
+        def serve() -> None:
+            peer, _ = server.accept()
+            with peer:
+                peer.sendall(b"got " + peer.recv(100))
+                peer.sendall(b", bye")
+
+        assert answered(server, serve, data=b"hi") == b"got hi, bye"
+
+
+def test_a_udp_exchange_is_one_datagram() -> None:
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as server:
+        server.bind(("127.0.0.1", 0))
+
+        def serve() -> None:
+            data, peer = server.recvfrom(100)
+            server.sendto(data * 2, peer)
+
+        assert answered(server, serve, data=b"hi", udp=True) == b"hihi"
+
+
+def test_an_exchange_with_a_peer_that_never_closes_times_out() -> None:
+    with socket.create_server(("127.0.0.1", 0)) as server, pytest.raises(TimeoutError, match="did not close"):
+        network.exchange("127.0.0.1", server.getsockname()[1], b"", udp=False, device=None, timeout=0.2)
 
 
 def test_an_address_looks_up_to_itself_and_an_unknown_name_to_nothing() -> None:

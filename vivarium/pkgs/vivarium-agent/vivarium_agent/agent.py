@@ -33,7 +33,17 @@ from dinit_client.protocol import ServiceState, ServiceStatus, ShutdownType, Sto
 
 from . import cloud, files, journal, network, systemd
 from .arpyc import AsyncConnection, Service, connect, listen
-from .channel import AGENT_READY, DeviceInfo, FileInfo, MountInfo, ProcessInfo, SystemState, UnitInfo, Verb
+from .channel import (
+    AGENT_READY,
+    DeviceInfo,
+    FileInfo,
+    HttpAnswer,
+    MountInfo,
+    ProcessInfo,
+    SystemState,
+    UnitInfo,
+    Verb,
+)
 
 
 class Init(StrEnum):
@@ -127,9 +137,31 @@ def _processes() -> list[ProcessInfo]:
     for process in psutil.process_iter(["pid", "ppid", "name", "cmdline"]):
         info = process.info
         # None for a zombie, which has no command line left.
-        cmdline = " ".join(info["cmdline"] or []).strip()
-        found.append({"pid": info["pid"], "ppid": info["ppid"] or 0, "name": info["name"] or "", "cmdline": cmdline})
+        argv = tuple(info["cmdline"] or ())
+        found.append(
+            {
+                "pid": info["pid"],
+                "ppid": info["ppid"] or 0,
+                "name": info["name"] or "",
+                "cmdline": " ".join(argv).strip(),
+                "argv": argv,
+            }
+        )
     return sorted(found, key=lambda one: one["pid"])
+
+
+def _alive(pid: int) -> bool:
+    try:
+        status: str = psutil.Process(pid).status()
+    except psutil.NoSuchProcess:
+        return False
+    return status != psutil.STATUS_ZOMBIE
+
+
+def _environment(pid: int) -> dict[str, str]:
+    # Not psutil's: its NoSuchProcess does not cross the channel, and an OSError does.
+    pairs = (entry.partition(b"=") for entry in Path(f"/proc/{pid}/environ").read_bytes().split(b"\0"))
+    return {os.fsdecode(name): os.fsdecode(value) for name, sep, value in pairs if sep}
 
 
 DROP_CACHES = Path("/proc/sys/vm/drop_caches")
@@ -236,6 +268,12 @@ class Agent(Service):
         _systemd("wait_unit")
         return await systemd.wait_unit(unit, timeout)
 
+    async def exposed_wait_unit_ended(self, unit: str, timeout: float) -> str:
+        """Wait up to *timeout* until *unit* is inactive or failed; its ActiveState then."""
+        _systemd("wait_unit_ended")
+        ended = (systemd.ActiveState.INACTIVE, systemd.ActiveState.FAILED)
+        return await systemd.wait_unit(unit, timeout, states=ended)
+
     async def exposed_queue_unit(self, verb: str, unit: str) -> str:
         """Queue a start, stop or restart (:class:`~vivarium_agent.channel.Verb`) of *unit*; the job's path."""
         _systemd("queue_unit")
@@ -295,6 +333,11 @@ class Agent(Service):
         _systemd("list_units")
         return await systemd.list_units(pattern)
 
+    async def exposed_wait_no_jobs(self, timeout: float) -> tuple[str, ...]:
+        """Wait up to *timeout* until no unit has a job; those that still have one."""
+        _systemd("wait_no_jobs")
+        return await systemd.wait_no_jobs(timeout)
+
     async def exposed_listening(self) -> list[int]:
         """Ports this guest has a TCP socket listening on.
 
@@ -307,6 +350,22 @@ class Agent(Service):
     async def exposed_processes(self) -> list[ProcessInfo]:
         """Every process in this guest: pid, ppid, name and command line."""
         return await anyio.to_thread.run_sync(_processes)
+
+    async def exposed_process_alive(self, pid: int) -> bool:
+        """Whether *pid* runs. A zombie does not."""
+        return await anyio.to_thread.run_sync(_alive, pid)
+
+    async def exposed_signal_process(self, pid: int, signum: int) -> None:
+        """Send *signum* to *pid*."""
+        os.kill(pid, signum)
+
+    async def exposed_process_environment(self, pid: int) -> dict[str, str]:
+        """The environment *pid* started with."""
+        return await anyio.to_thread.run_sync(_environment, pid)
+
+    async def exposed_process_program(self, pid: int) -> str:
+        """The file *pid* executes."""
+        return str(await anyio.Path(f"/proc/{pid}/exe").readlink())
 
     async def exposed_exists(self, path: str) -> bool:
         """Whether *path* is there. A symlink to nothing is not."""
@@ -352,6 +411,26 @@ class Agent(Service):
         """Give *path* the name *target*, in place of what has it."""
         await anyio.Path(path).replace(target)
 
+    async def exposed_set_mode(self, path: str, mode: int) -> None:
+        """Give *path* the permission bits *mode*."""
+        await anyio.Path(path).chmod(mode)
+
+    async def exposed_set_owner(self, path: str, user: str | int, group: str | int | None, recursive: bool) -> None:  # noqa: FBT001 -- arpyc passes it positionally
+        """Give *path* to *user* and *group*; see `files.own`."""
+        await anyio.to_thread.run_sync(lambda: files.own(Path(path), user, group, recursive=recursive))
+
+    async def exposed_copy_path(self, source: str, target: str) -> None:
+        """Copy *source* to *target*; see `files.copy`."""
+        await anyio.to_thread.run_sync(files.copy, Path(source), Path(target))
+
+    async def exposed_make_link(self, path: str, target: str) -> None:
+        """Make *path* a symlink to *target*; see `files.link`."""
+        await anyio.to_thread.run_sync(files.link, Path(path), target)
+
+    async def exposed_find_paths(self, path: str, pattern: str, kind: str | None, depth: int | None) -> tuple[str, ...]:
+        """The paths under *path*; see `files.find`."""
+        return await anyio.to_thread.run_sync(files.find, Path(path), pattern, kind, depth)
+
     async def exposed_mounts(self) -> tuple[MountInfo, ...]:
         """Every mount in this guest."""
         return await anyio.to_thread.run_sync(files.mounts)
@@ -363,6 +442,36 @@ class Agent(Service):
     async def exposed_lookup(self, name: str) -> tuple[str, ...]:
         """The addresses this guest's resolver gives *name*."""
         return await network.lookup(name)
+
+    async def exposed_http(
+        self,
+        url: str,
+        method: str,
+        headers: dict[str, str],
+        body: bytes | None,
+        unix: str | None,
+        roots: str | None,
+        timeout: float,
+    ) -> HttpAnswer:
+        """Make one HTTP request from this guest; see `web.request`."""
+        # Here and not at the top: `http.client` and `ssl` are 4.5 MiB in each guest, and few tests ask.
+        from . import web  # noqa: PLC0415 -- see above
+
+        return await anyio.to_thread.run_sync(web.request, url, method, headers, body, unix, roots, timeout)
+
+    async def exposed_exchange(
+        self,
+        address: str,
+        port: int,
+        data: bytes,
+        udp: bool,  # noqa: FBT001 -- arpyc passes it positionally
+        device: str | None,
+        timeout: float,
+    ) -> bytes:
+        """Send *data* to *address*; see `network.exchange`."""
+        return await anyio.to_thread.run_sync(
+            lambda: network.exchange(address, port, data, udp=udp, device=device, timeout=timeout)
+        )
 
     async def exposed_drop_caches(self, what: int) -> None:
         """Free clean cache as ``/proc/sys/vm/drop_caches`` takes *what*:

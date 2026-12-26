@@ -438,7 +438,7 @@ Commands run from `vivarium/`. `README.md` explains the pieces; `docs/guides/` i
 
 - Every test runs with plain Nix, in the sandbox and out of it: `nix build --file . <test>` and `nix run --file . <test>.driver`. The runner (`vivarium-runner`, in each spec) never evaluates. Anything else may use vivarium's own programs, as long as a Nix-compatible CLI wraps them.
 - The `vivarium` CLI is built on huggorm (`pkgs/vivarium-eval`). Impure runs evaluate in-process through it, so it can evaluate a run again, switch a guest and reload a live run. This is the base for agent troubleshooting workflows on impure runs. Prefer a huggorm solution over one that shells out to `nix`.
-- A guest function, not a command. A phase, recipe or helper does a common task through `vm.units`, `vm.files` or `vm.net` (`vivarium_runner/guest/`; `docs/python-api.md` lists them), not through `succeed("systemctl ...")`, `cat`, `test -e`, `ip ... | grep` or `ping`. On the host: a library (psutil, kr8s, anyio, pathlib, `socket`), not a subprocess whose output is parsed.
+- A guest function, not a command. A phase, recipe or helper does a common task through `vm.units`, `vm.files`, `vm.net` or `vm.proc` (`vivarium_runner/guest/`; `docs/python-api.md` lists them), not through `succeed("systemctl ...")`, `cat`, `test -e`, `curl`, `kill`, `ip ... | grep` or `ping`. On the host: a library (psutil, kr8s, anyio, pathlib, `socket`), not a subprocess whose output is parsed.
   - No function for it: add one when the output would be parsed, or when a second script wants it. It goes in the group it is about, answered by the agent (`vivarium_agent`) and typed in `channel.py`, with a case in `checks.guest-api`; a new subject is a new group. `Machine` itself holds the guest's life, `succeed`/`execute`/`fail` and `until`, no new task.
   - Still a command: the program is the thing under test (`swanctl`, `vtysh`, `nft`, `kubectl`, a login shell); or it runs once for its exit code and nobody else needs it. A function may run a program itself (`ping`, `ip -json`).
   - A library the agent imports costs every guest's boot. Measure first: pyroute2 was 185 ms of CPU against a 400 ms dinix boot (nixidae/nixidae#2044).
@@ -480,7 +480,7 @@ Commands run from `vivarium/`. `README.md` explains the pieces; `docs/guides/` i
 - `events.jsonl`: every event carries `machine`, `phase`, `seconds`; ask with `jq`, not a regex. `console/<guest>.log` per guest; `log` unfiltered.
 - Each guest's journal streams as `journal` events (`data.unit`, `data.identifier`, `data.priority`) through `/artifacts/journal.jsonl`; hostfs and virtiofs are write-through, so a SIGKILLed guest keeps what it logged (`stream`).
 - `/artifacts` in the guest is a host directory (`vms.artifacts / "<node>"`); put junit, logs and `ps` snapshots there, not through `succeed`.
-- `await vm.processes()`, `await vm.count_processes("nix-daemon")` read `/proc` through the agent.
+- `await vm.proc.find()`, `await vm.proc.count("nix-daemon")` read `/proc` through the agent.
 - Never `print` in the runner (ruff T201): `Session.emit` is the one way in, and a recipe says progress about a guest with `vm.say(...)`, which carries the guest's name. A phase script may print. `-vv` shows consoles; a failed phase replays the last 20 lines of each guest.
 - `report.json`: `total_seconds`, `boot_seconds`, `waiting_seconds`, `.slowest`, `.by_command`. A `wait` step contains its `rpc` steps; never sum them. `Machine._ask` is the one choke point. Never guess at slowness or add timing prints.
 

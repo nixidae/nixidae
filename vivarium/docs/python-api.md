@@ -6,11 +6,11 @@ and each guest in it is a `Machine`.
 | To | Use |
 | --- | --- |
 | run a command | {meth}`~vivarium_runner.Machine.succeed`, {meth}`~vivarium_runner.Machine.fail`, {meth}`~vivarium_runner.Machine.execute` |
-| wait | {meth}`~vivarium_runner.Units.wait`, {meth}`~vivarium_runner.Net.wait_listening`, {meth}`~vivarium_runner.Files.wait`, {meth}`~vivarium_runner.Machine.wait_until_succeeds`, {meth}`~vivarium_runner.Machine.until`, {meth}`~vivarium_runner.Machine.never` |
+| wait | {meth}`~vivarium_runner.Units.wait`, {meth}`~vivarium_runner.Net.wait_listening`, {meth}`~vivarium_runner.Net.wait_http`, {meth}`~vivarium_runner.Files.wait`, {meth}`~vivarium_runner.Machine.wait_until_succeeds`, {meth}`~vivarium_runner.Machine.until`, {meth}`~vivarium_runner.Machine.never` |
 | work with services and the journal | `vm.units`: {class}`~vivarium_runner.Units` |
 | work with files, directories and mounts | `vm.files`: {class}`~vivarium_runner.Files` |
-| look at addresses, routes, ports and names, and ping | `vm.net`: {class}`~vivarium_runner.Net` |
-| see processes | {meth}`~vivarium_runner.Machine.processes`, {meth}`~vivarium_runner.Machine.count_processes` |
+| look at addresses, routes, ports and names, ping, and make HTTP requests | `vm.net`: {class}`~vivarium_runner.Net` |
+| look at processes and signal them | `vm.proc`: {class}`~vivarium_runner.Proc` |
 | switch, reboot or stop the guest | {meth}`~vivarium_runner.Machine.switch_to`, {meth}`~vivarium_runner.Machine.reboot`, {meth}`~vivarium_runner.Machine.power_off`, {meth}`~vivarium_runner.Machine.crash`, {meth}`~vivarium_runner.Machine.exited` |
 | change the network | {meth}`~vivarium_runner.Machine.link`, {meth}`~vivarium_runner.Machines.segment`, {meth}`~vivarium_runner.Machine.open_inbound` |
 | use the screen | {meth}`~vivarium_runner.Machine.wait_for_text`, {meth}`~vivarium_runner.Machine.click_text`, {meth}`~vivarium_runner.Machine.screenshot` |
@@ -49,6 +49,10 @@ phase parses no command output.
 .. autoclass:: vivarium_runner.Net()
    :members:
    :exclude-members: vm
+
+.. autoclass:: vivarium_runner.Proc()
+   :members:
+   :exclude-members: vm
 ```
 
 ## What the methods return and take
@@ -76,6 +80,9 @@ phase parses no command output.
    :members:
 
 .. autoclass:: vivarium_runner.PingInfo
+   :members:
+
+.. autoclass:: vivarium_runner.HttpAnswer
    :members:
 
 .. autoclass:: vivarium_runner.control.CommandResult

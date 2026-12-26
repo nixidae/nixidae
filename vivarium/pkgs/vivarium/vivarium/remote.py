@@ -33,7 +33,7 @@ from typing import TYPE_CHECKING, Any, Concatenate, Final, Literal, get_args
 import anyio
 from anyio.abc import SocketAttribute
 from vivarium_agent.arpyc import AsyncConnection, Service, listen
-from vivarium_runner import Files, Net, Units
+from vivarium_runner import Files, Net, Proc, Units
 from vivarium_runner.control import CommandResult
 from vivarium_runner.machine import Machine, MachineError
 
@@ -119,6 +119,8 @@ class RemoteUnits(_Remote):
     state = _remote(Units.state, "units")
     info = _remote(Units.info, "units")
     find = _remote(Units.find, "units")
+    failed = _remote(Units.failed, "units")
+    wait_no_jobs = _remote(Units.wait_no_jobs, "units")
     main_pid = _remote(Units.main_pid, "units")
     start = _remote(Units.start, "units")
     stop = _remote(Units.stop, "units")
@@ -128,6 +130,7 @@ class RemoteUnits(_Remote):
     kill = _remote(Units.kill, "units")
     daemon_reload = _remote(Units.daemon_reload, "units")
     wait = _remote(Units.wait, "units")
+    wait_ended = _remote(Units.wait_ended, "units")
     journal = _remote(Units.journal, "units")
     messages = _remote(Units.messages, "units")
     wait_message = _remote(Units.wait_message, "units")
@@ -151,6 +154,11 @@ class RemoteFiles(_Remote):
     make_directory = _remote(Files.make_directory, "files")
     remove = _remote(Files.remove, "files")
     rename = _remote(Files.rename, "files")
+    copy = _remote(Files.copy, "files")
+    link = _remote(Files.link, "files")
+    set_mode = _remote(Files.set_mode, "files")
+    set_owner = _remote(Files.set_owner, "files")
+    find = _remote(Files.find, "files")
     mounts = _remote(Files.mounts, "files")
     mount = _remote(Files.mount, "files")
 
@@ -173,6 +181,21 @@ class RemoteNet(_Remote):
     answers = _remote(Net.answers, "net")
     wait_answers = _remote(Net.wait_answers, "net")
     wait_silent = _remote(Net.wait_silent, "net")
+    http = _remote(Net.http, "net")
+    wait_http = _remote(Net.wait_http, "net")
+    exchange = _remote(Net.exchange, "net")
+
+
+class RemoteProc(_Remote):
+    """`vm.proc` of a guest of another process's run."""
+
+    find = _remote(Proc.find, "proc")
+    count = _remote(Proc.count, "proc")
+    alive = _remote(Proc.alive, "proc")
+    wait_gone = _remote(Proc.wait_gone, "proc")
+    signal = _remote(Proc.signal, "proc")
+    environment = _remote(Proc.environment, "proc")
+    program = _remote(Proc.program, "proc")
 
 
 class RemoteMachine(_Remote):
@@ -192,6 +215,11 @@ class RemoteMachine(_Remote):
     def net(self) -> RemoteNet:
         """The guest's own view of its network."""
         return RemoteNet(self.conn, self.name)
+
+    @property
+    def proc(self) -> RemoteProc:
+        """The guest's processes."""
+        return RemoteProc(self.conn, self.name)
 
     execute = _remote_result(Machine.execute)
     succeed = _remote_result(Machine.succeed)

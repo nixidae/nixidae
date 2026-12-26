@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import contextlib
 import itertools
-from collections.abc import AsyncGenerator, Mapping, Sequence
+from collections.abc import AsyncGenerator, Collection, Mapping, Sequence
 from contextlib import asynccontextmanager
 from enum import StrEnum
 from pathlib import Path
@@ -52,6 +52,7 @@ _SUFFIXES: Final = frozenset(
 
 class ActiveState(StrEnum):
     ACTIVE = "active"
+    INACTIVE = "inactive"
     FAILED = "failed"
 
 
@@ -264,8 +265,13 @@ async def unit_state(unit: str, socket: Path = PRIVATE_SOCKET) -> str:
             return UNKNOWN
 
 
-async def wait_unit(unit: str, timeout: float, socket: Path = PRIVATE_SOCKET) -> str:
-    """Wait up to *timeout* until *unit* is active or failed; its state then.
+async def wait_unit(
+    unit: str,
+    timeout: float,
+    socket: Path = PRIVATE_SOCKET,
+    states: Collection[str] = (ActiveState.ACTIVE, ActiveState.FAILED),
+) -> str:
+    """Wait up to *timeout* until *unit* is in one of *states*; its state then.
 
     The state is read again at each signal, whatever it is about: a unit
     changes its state only with one, and a read costs less than knowing
@@ -281,7 +287,7 @@ async def wait_unit(unit: str, timeout: float, socket: Path = PRIVATE_SOCKET) ->
                             state = await manager.unit_state(unit)
                         except ManagerError:
                             return UNKNOWN
-                        if state in (ActiveState.ACTIVE, ActiveState.FAILED):
+                        if state in states:
                             return state
                         await manager.changed()
             await anyio.sleep(_REOPEN)
@@ -324,6 +330,20 @@ async def finish(verb: Verb, unit: str, timeout: float, socket: Path = PRIVATE_S
     with anyio.fail_after(timeout):
         async with connect(socket) as manager:
             return await manager.result(await manager.queue(verb, unit))
+
+
+async def wait_no_jobs(timeout: float, socket: Path = PRIVATE_SOCKET) -> tuple[str, ...]:
+    """Wait up to *timeout* until systemd's queue holds no job; the units that still have one."""
+    left: tuple[str, ...] = (UNKNOWN,)
+    with anyio.move_on_after(timeout):
+        while True:
+            with contextlib.suppress(ConnectionClosed):
+                async with connect(socket) as manager:
+                    while left := tuple(sorted(await manager.jobs())):
+                        await manager.changed()
+                    return ()
+            await anyio.sleep(_REOPEN)
+    return left
 
 
 def transient(

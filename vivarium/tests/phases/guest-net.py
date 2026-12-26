@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+from http import HTTPStatus
+
 from vivarium_runner import MachineError, Machines
 
 PORT = 7777
+BANNER = 7778
+WEB = 8080
 ROUTED = "10.99.0.0/24"
 EXTRA = "fd77::1"
 
@@ -63,6 +67,46 @@ async def test(vms: Machines) -> None:
 
     await one.units.run("listener", ["socat", f"TCP-LISTEN:{PORT},fork,reuseaddr", "PIPE"])
     await one.net.wait_listening(PORT, timeout=30)
+    await one.units.run("banner", ["socat", f"TCP-LISTEN:{BANNER},fork,reuseaddr", "EXEC:echo hello"])
+    await one.net.wait_listening(BANNER, timeout=30)
+    if (said := await two.net.exchange(one.ip, BANNER, device=two.interface("lab").name)) != b"hello\n":
+        raise AssertionError(f"the banner is {said!r}")
+    await one.units.run("echo", ["socat", f"UDP-RECVFROM:{PORT},fork", "PIPE"])
+
+    async def echoed() -> bytes | None:
+        try:
+            return await two.net.exchange(one.ip or "", PORT, b"ping", udp=True, timeout=2)
+        except MachineError:
+            return None
+
+    if (said := await two.until("the UDP echo", echoed, 30)) != b"ping":
+        raise AssertionError(f"the echo is {said!r}")
+    try:
+        await two.net.exchange(one.ip, 9)
+    except MachineError as error:
+        if "refused" not in str(error):
+            raise
+    else:
+        raise AssertionError("a port nobody listens on answered")
+    print("[test] TCP and UDP peers answered, and a closed port is an error")
+
+    await one.files.write_text("/srv/www/page", "a page")
+    await one.units.start("web")
+    page = await two.net.wait_http(f"http://{one.ip}:{WEB}/page", timeout=30)
+    if page["body"] != b"a page" or page["headers"]["content-length"] != "6":
+        raise AssertionError(f"the page is {page}")
+    if (gone := await two.net.http(f"http://{one.ip}:{WEB}/none"))["status"] != HTTPStatus.NOT_FOUND:
+        raise AssertionError(f"a page that is not there: {gone}")
+    try:
+        await two.net.wait_http(f"http://{one.ip}:{WEB}/none", timeout=2)
+    except MachineError as error:
+        if "status 404" not in str(error):
+            raise
+        print(f"[test] {error}")
+    else:
+        raise AssertionError("a wait for 200 took a 404")
+    print("[test] a page was fetched, and a wait says what the server answers instead")
+
     if "127.0.0.1" not in await one.net.lookup("localhost"):
         raise AssertionError("localhost has no 127.0.0.1")
     if found := await one.net.lookup("nosuch.invalid"):

@@ -15,9 +15,12 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final, TypedDict
 
 from ..errors import MachineError
+from .answer import answer
 
 if TYPE_CHECKING:
-    from vivarium_agent.channel import AddressInfo, DeviceInfo
+    from collections.abc import Mapping
+
+    from vivarium_agent.channel import AddressInfo, DeviceInfo, HttpAnswer
 
     from ..control import CommandResult
     from ..machine import Machine
@@ -244,6 +247,84 @@ class Net:
     async def lookup(self, name: str) -> tuple[str, ...]:
         """The addresses the guest's own resolver gives *name*; none when it knows none."""
         return await self.vm.ask(f"lookup {name}", lambda agent: agent.lookup(name), ANSWER)
+
+    # ── HTTP and TCP ───────────────────────────────────────────────
+
+    async def http(
+        self,
+        url: str,
+        *,
+        method: str = "GET",
+        headers: Mapping[str, str] | None = None,
+        body: bytes | None = None,
+        unix: str | None = None,
+        roots: str | None = None,
+        timeout: float = 10,
+    ) -> HttpAnswer:
+        """Make one HTTP request from the guest and return the answer, whatever its status.
+
+        A server that does not answer, or whose certificate is not trusted, raises. It follows no redirect and reads no
+        proxy variable. *unix* is the path of a Unix socket to ask instead of *url*'s host. *roots* are the PEM
+        certificates ``https`` trusts, in place of the guest's own. *timeout* bounds the connect and each read.
+        """
+        return await answer(
+            self.vm,
+            f"{method} {url}",
+            lambda agent: agent.http(url, method, dict(headers or {}), body, unix, roots, timeout),
+            timeout + ANSWER,
+        )
+
+    async def wait_http(
+        self,
+        url: str,
+        status: int | None = 200,
+        timeout: float = 120,
+        *,
+        unix: str | None = None,
+        roots: str | None = None,
+    ) -> HttpAnswer:
+        """Wait until *url* answers with *status*, or with any when it is ``None``, and return that answer.
+
+        A unit that is active, or a port that listens, may still be loading.
+        """
+        last = "nothing yet"
+
+        async def up() -> HttpAnswer | None:
+            nonlocal last
+            try:
+                found = await self.http(url, unix=unix, roots=roots, timeout=5)
+            except MachineError as error:
+                last = str(error)
+                return None
+            last = f"status {found['status']}: {found['body'][:500]!r}"
+            return found if status is None or found["status"] == status else None
+
+        async def seen() -> str:
+            return last
+
+        return await self.vm.until(f"{url} to answer {status or ''}".rstrip(), up, timeout, poll=0.5, evidence=seen)
+
+    async def exchange(
+        self,
+        address: str,
+        port: int,
+        data: bytes = b"",
+        *,
+        udp: bool = False,
+        device: str | None = None,
+        timeout: float = 10,
+    ) -> bytes:
+        """Connect to *port* of *address*, send *data*, and return what comes back.
+
+        Over TCP that is all the peer sends until it closes; over UDP it is one datagram. Raises when nothing answers
+        within *timeout* seconds. *device* is where it leaves.
+        """
+        return await answer(
+            self.vm,
+            f"exchange {'udp' if udp else 'tcp'} {address}:{port}",
+            lambda agent: agent.exchange(address, port, data, udp, device, timeout),
+            timeout + ANSWER,
+        )
 
     # ── reaching a peer ────────────────────────────────────────────
 

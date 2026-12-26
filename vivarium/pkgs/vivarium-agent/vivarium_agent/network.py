@@ -6,8 +6,10 @@ guest boots in 400 ms.
 
 from __future__ import annotations
 
+import contextlib
 import ipaddress
 import socket
+import time
 from pathlib import Path
 
 import anyio
@@ -17,6 +19,9 @@ from .channel import AddressInfo, DeviceInfo
 
 IF_INET6 = Path("/proc/net/if_inet6")
 """Every IPv6 address with its flags, which psutil does not give."""
+
+_DATAGRAM = 64 * 1024
+"""The most one ``recv`` takes: no datagram is larger."""
 
 _TENTATIVE = 0x40
 """``IFA_F_TENTATIVE``: duplicate address detection has not passed it yet."""
@@ -70,6 +75,31 @@ def devices(table: Path) -> tuple[DeviceInfo, ...]:
             }
         )
     return tuple(found)
+
+
+def exchange(address: str, port: int, data: bytes, *, udp: bool, device: str | None, timeout: float) -> bytes:
+    """Send *data* to *address* and return what comes back: over TCP all until the peer closes, over UDP one datagram."""
+    kind = socket.SOCK_DGRAM if udp else socket.SOCK_STREAM
+    family, _, _, _, where = socket.getaddrinfo(address, port, type=kind)[0]
+    deadline = time.monotonic() + timeout
+    with socket.socket(family, kind) as sock:
+        if device is not None:
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_BINDTODEVICE, device.encode())
+        sock.settimeout(timeout)
+        sock.connect(where)
+        if data or udp:
+            sock.sendall(data)
+        if udp:
+            return sock.recv(_DATAGRAM)
+        received = b""
+        with contextlib.suppress(TimeoutError):
+            while (left := deadline - time.monotonic()) > 0:
+                sock.settimeout(left)
+                piece = sock.recv(_DATAGRAM)
+                if not piece:
+                    return received
+                received += piece
+    raise TimeoutError(f"{address}:{port} did not close within {timeout:g}s; it sent {received!r}")
 
 
 async def lookup(name: str) -> tuple[str, ...]:

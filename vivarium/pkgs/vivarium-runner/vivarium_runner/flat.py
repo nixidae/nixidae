@@ -1,6 +1,6 @@
 """The names :class:`Machine <vivarium_runner.Machine>`'s grouped functions have outside their group.
 
-Each forwards to ``vm.units``, ``vm.files`` or ``vm.net``, and warns. They go
+Each forwards to ``vm.units``, ``vm.files``, ``vm.net`` or ``vm.proc``, and warns. They go
 when no consumer calls one (nixidae/nixidae#2204).
 """
 
@@ -12,9 +12,9 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     import signal
 
-    from vivarium_agent.channel import UnitInfo
+    from vivarium_agent.channel import ProcessInfo, UnitInfo
 
-    from .guest import Files, Net, Units
+    from .guest import Files, Net, Proc, Units
 
 
 def _moved(new: str) -> None:
@@ -33,6 +33,8 @@ class FlatNames:
         def files(self) -> Files: ...
         @property
         def net(self) -> Net: ...
+        @property
+        def proc(self) -> Proc: ...
 
     async def unit_state(self, unit: str) -> str:
         """:meth:`units.state <vivarium_runner.guest.Units.state>`."""
@@ -103,6 +105,16 @@ class FlatNames:
         """:meth:`net.wait_listening <vivarium_runner.guest.Net.wait_listening>`."""
         _moved("net.wait_listening")
         await self.net.wait_listening(port, timeout)
+
+    async def processes(self) -> list[ProcessInfo]:
+        """:meth:`proc.find <vivarium_runner.guest.Proc.find>`."""
+        _moved("proc.find")
+        return await self.proc.find()
+
+    async def count_processes(self, pattern: str) -> int:
+        """:meth:`proc.count <vivarium_runner.guest.Proc.count>`."""
+        _moved("proc.count")
+        return await self.proc.count(pattern)
 
     async def exists(self, path: str) -> bool:
         """:meth:`files.exists <vivarium_runner.guest.Files.exists>`."""

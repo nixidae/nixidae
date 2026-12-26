@@ -29,6 +29,35 @@ async def test(vms: Machines) -> None:
         raise AssertionError(f"after the rename: {names}")
     print("[test] a file was written, added to, read back and moved")
 
+    source = await files.resolve("/etc/ssh")
+    await files.copy(source, f"{TREE}/copy")
+    await files.write_text(f"{TREE}/copy/mine", "")
+    await files.set_owner(f"{TREE}/copy", "tester", recursive=True)
+    await files.set_mode(f"{TREE}/copy/mine", 0o600)
+    tester = await files.stat(f"{TREE}/copy")
+    mine = await files.stat(f"{TREE}/copy/mine")
+    if tester["uid"] == 0 or (mine["uid"], mine["gid"], mine["mode"]) != (tester["uid"], tester["gid"], 0o600):
+        raise AssertionError(f"after set_owner and set_mode: {tester}, {mine}")
+    if (group := (await vms.one.succeed("id -gn tester")).stdout) != "users":
+        raise AssertionError(f"tester's own group is {group}")
+    await files.link(f"{TREE}/link", f"{TREE}/a")
+    await files.link(f"{TREE}/link", f"{TREE}/b")
+    if (target := await files.read_link(f"{TREE}/link")) != f"{TREE}/b":
+        raise AssertionError(f"the link names {target}")
+    if (found_links := await files.find(TREE, "l*", kind=FileKind.SYMLINK, depth=1)) != (f"{TREE}/link",):
+        raise AssertionError(f"find says {found_links}")
+    for what, call in (
+        ("an owner nobody is", lambda: files.set_owner(TREE, "no-such-user")),
+        ("no-such-place", lambda: files.find("/no-such-place")),
+    ):
+        try:
+            await call()
+        except MachineError as error:
+            print(f"[test] {what}: {error}")
+        else:
+            raise AssertionError(f"{what} was taken")
+    print("[test] a tree was copied and changed hands, and a link moved")
+
     try:
         await files.remove(TREE)
     except MachineError as error:

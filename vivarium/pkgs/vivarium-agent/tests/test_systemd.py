@@ -54,6 +54,8 @@ class FakeManager:
         self.asked: list[str] = []
         self.jobs: list[tuple[object, ...]] = []
         self.connections = 0
+        self.queued: list[tuple[int, str, str, str, str, str]] = []
+        """What `ListJobs` answers."""
         self.result = "done"
         """How each job ends, which systemd says before it answers the call that queued it."""
         self._streams: list[SocketStream] = []
@@ -94,6 +96,8 @@ class FakeManager:
         elif member == "KillUnit":
             self.jobs.append((member, *call.body))
             answer = new_method_return(call)
+        elif member == "ListJobs":
+            answer = new_method_return(call, "a(usssoo)", (self.queued,))
         elif member == "Reload":
             self.jobs.append((member,))
             answer = new_method_return(call)
@@ -169,6 +173,24 @@ def test_a_wait_ends_with_the_signal_and_asks_nothing_between() -> None:
         assert found == ["active"]
 
     run("inactive", body)
+
+
+def test_a_wait_for_the_end_takes_an_active_unit_for_not_yet() -> None:
+    async def body(fake: FakeManager, socket: Path) -> None:
+        ended = (systemd.ActiveState.INACTIVE, systemd.ActiveState.FAILED)
+        found: list[str] = []
+
+        async def wait() -> None:
+            found.append(await systemd.wait_unit("web", 5, socket, ended))
+
+        async with anyio.create_task_group() as group:
+            group.start_soon(wait)
+            while fake.asked.count("Get") < 1:
+                await anyio.lowlevel.checkpoint()
+            await fake.say("inactive")
+        assert found == ["inactive"]
+
+    run("active", body)
 
 
 def test_a_failed_unit_ends_the_wait() -> None:
@@ -273,6 +295,26 @@ def test_main_pid_reads_the_service_property() -> None:
         assert fake.asked == ["LoadUnit", "Get"]
 
     run("active", body)
+
+
+def test_a_wait_for_no_jobs_ends_with_the_last_one() -> None:
+    async def body(fake: FakeManager, socket: Path) -> None:
+        fake.queued = [(7, "web.service", "start", "waiting", JOB_PATH, UNIT_PATH)]
+        assert await systemd.wait_no_jobs(0.2, socket) == ("web.service",)
+        left: list[tuple[str, ...]] = []
+
+        async def wait() -> None:
+            left.append(await systemd.wait_no_jobs(5, socket))
+
+        async with anyio.create_task_group() as group:
+            group.start_soon(wait)
+            await anyio.wait_all_tasks_blocked()
+            assert left == []
+            fake.queued = []
+            await fake.say("active")
+        assert left == [()]
+
+    run("inactive", body)
 
 
 def test_a_job_on_a_name_systemd_refuses_raises() -> None:

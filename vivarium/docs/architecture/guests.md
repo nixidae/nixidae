@@ -109,12 +109,15 @@ What the agent does for a call:
 - **Routes and pings** are commands, `ip -json` and `ping`, which the host
   parses (`vivarium_runner/guest/net.py`): a netlink library costs each guest
   more to import than the programs cost to run.
+- **HTTP requests** are `http.client`'s (`vivarium_agent/web.py`). The agent
+  imports it at the first request: it takes 4.5 MiB of the guest's memory.
 
 On a dinix guest the agent asks dinit for the end of the boot and for the
 poweroff, and refuses the unit calls.
 
 The functions are in groups, one module each in `vivarium_runner/guest/`:
-`vm.units`, `vm.files` and `vm.net`. Each function calls `Machine.ask`.
+`vm.units`, `vm.files`, `vm.net` and `vm.proc`. Each function calls
+`Machine.ask`.
 
 `Machine._ask` is the one place where a call to the agent is timed and
 recorded. `report.json` reads from it.

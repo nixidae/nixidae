@@ -47,6 +47,20 @@ class Units:
         """The loaded units whose name matches *pattern*, as dicts of the ``systemctl list-units`` columns."""
         return await self.vm.ask(f"list_units {pattern}", lambda agent: agent.list_units(pattern), ANSWER)
 
+    async def failed(self) -> list[str]:
+        """The names of the units that failed, as ``systemctl --failed``."""
+        return [one["name"] for one in await self.find() if one["active"] == "failed"]
+
+    async def wait_no_jobs(self, timeout: float = 120) -> None:
+        """Wait until systemd's queue is empty: nothing starts, stops or waits for its turn.
+
+        For after a command that queues jobs and does not wait, such as ``systemctl --no-block`` in a switch.
+        """
+        with self.vm.waiting("the job queue to empty"):
+            left = await self.vm.ask("wait_no_jobs", lambda agent: agent.wait_no_jobs(timeout), timeout + ANSWER)
+        if left:
+            raise MachineError(f"[{self.vm.name}] after {timeout:.0f}s these units still have a job: {', '.join(left)}")
+
     async def main_pid(self, unit: str) -> int:
         """``MainPID`` of the service *unit*: 0 while it has no main process."""
         return await self.vm.ask(f"main_pid {unit}", lambda agent: agent.main_pid(unit), ANSWER)
@@ -65,7 +79,10 @@ class Units:
         await self._job(Verb.STOP, unit, wait)
 
     async def restart(self, unit: str, *, wait: float | None = None) -> None:
-        """Restart *unit*; *wait* is as for :meth:`start`. :meth:`main_pid` tells the new process."""
+        """Restart *unit*; *wait* is as for :meth:`start`.
+
+        Without *wait* the old process can still serve when this returns: :meth:`main_pid` tells the new process.
+        """
         await self._job(Verb.RESTART, unit, wait)
 
     async def reload(self, unit: str, *, wait: float | None = None) -> None:
@@ -130,6 +147,21 @@ class Units:
                 return
             why = "failed" if state == "failed" else f"is {state} after {timeout:.0f}s"
             raise MachineError(f"[{self.vm.name}] unit {unit} {why}:\n{await self.journal(unit)}")
+
+    async def wait_ended(self, unit: str, timeout: float = 120) -> str:
+        """Wait until *unit* runs no more, and return how it ended: ``inactive``, or ``failed``.
+
+        A unit that is not there is ``inactive``, as one that :meth:`run` started is once it exits.
+        """
+        with self.vm.waiting(f"unit {unit} to end"):
+            state = await self.vm.ask(
+                f"wait_ended {unit}", lambda agent: agent.wait_unit_ended(unit, timeout), timeout + ANSWER
+            )
+        if state not in ("inactive", "failed"):
+            raise MachineError(
+                f"[{self.vm.name}] unit {unit} is {state} after {timeout:.0f}s:\n{await self.journal(unit)}"
+            )
+        return state
 
     async def journal(self, unit: str | None = None, lines: int = 50) -> str:
         """Tail of the guest's journal, optionally of one unit: for a person to read. :meth:`messages` is for a test."""

@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import os
 import shutil
+import signal
 import socket
 import subprocess
 
 import anyio
+import pytest
 from vivarium_agent.agent import Agent
 
 
@@ -25,7 +27,36 @@ def test_a_child_is_listed_with_its_whole_name_and_command(tmp_path: object) -> 
     assert found[child.pid]["ppid"] == os.getpid()
     assert found[child.pid]["name"] == "a-name-longer-than-fifteen"
     assert found[child.pid]["cmdline"] == f"{link} -c read line an argument"
+    assert found[child.pid]["argv"] == (link, "-c", "read line", "an argument")
     assert list(found) == sorted(found)
+
+
+def test_a_process_has_its_environment_and_program_and_a_zombie_is_not_alive() -> None:
+    agent = Agent()
+    cat = shutil.which("cat")
+    assert cat is not None
+
+    async def main() -> None:
+        # Not `with`: a zombie is a child nobody waited for.
+        child = subprocess.Popen([cat], stdin=subprocess.PIPE, env={"GREETING": "a=b\nc"})
+        try:
+            assert await agent.exposed_process_alive(child.pid)
+            assert await agent.exposed_process_environment(child.pid) == {"GREETING": "a=b\nc"}
+            assert await agent.exposed_process_program(child.pid) == os.path.realpath(cat)
+            await agent.exposed_signal_process(child.pid, signal.SIGKILL)
+            with anyio.fail_after(10):
+                while await agent.exposed_process_alive(child.pid):
+                    await anyio.sleep(0.01)
+            os.kill(child.pid, 0)
+        finally:
+            child.kill()
+            child.communicate()
+        with pytest.raises(ProcessLookupError):
+            await agent.exposed_signal_process(child.pid, signal.SIGTERM)
+        with pytest.raises(OSError, match="No such"):
+            await agent.exposed_process_environment(child.pid)
+
+    anyio.run(main)
 
 
 def test_only_a_listening_port_is_listed() -> None:
