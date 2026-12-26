@@ -26,7 +26,8 @@ jobs.test = {
 
 These steps come before the steps that the job writes for itself, in a fixed
 order: checkout, disk space, Nix, remote builder, cachix, user namespaces, KVM,
-limits. `freeDiskSpace` is on by default. Set `freeDiskSpace.enable = false` in
+limits. `nix.install.pynixdGhaCache` also adds a last step, which waits for the uploads.
+`freeDiskSpace` is on by default. Set `freeDiskSpace.enable = false` in
 a job that needs no room.
 
 [Workflow options](options.md) describes each option, under `jobs.<name>.ghanix`.
@@ -45,6 +46,8 @@ jobs.test.steps = [
 
 [Steps](steps.md) lists the functions and their arguments. It also has the
 steps that no job option gives, such as artifacts and GitHub Pages.
+
+ghanix pins each action to a commit hash. An action moves when you update ghanix.
 
 ## Time limits
 

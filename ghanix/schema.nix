@@ -596,7 +596,8 @@ let
           description = ''
             Steps this job asks for by name. Each one it enables is put at
             the front of `steps`, in a fixed order, before every step the job
-            wrote for itself.
+            wrote for itself. `nix.install.pynixdGhaCache` also adds a last
+            step, which waits for the uploads.
 
             Stripped before rendering: nothing under here reaches GitHub.
           '';

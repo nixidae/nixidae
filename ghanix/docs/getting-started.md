@@ -19,7 +19,7 @@ disk comes between them, because `ghanix.freeDiskSpace` is on by default.
 
 ```console
 $ nix build --file ci.nix
-$ cp result .github/workflows/build.yml
+$ install -D -m 644 result .github/workflows/build.yml
 ```
 
 A key that the workflow level does not know is an evaluation error. A job
