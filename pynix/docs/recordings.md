@@ -1,7 +1,8 @@
 # Record a terminal session
 
 The recordings of these pages are in `docs/recordings/`. A *scenario* is a function in
-`record.py` that types into a terminal and waits for what it prints.
+`record.py` that types into a terminal and waits for what it prints. The functions that it
+calls are in `nix/shared/pymux_recording.py`, which modiff and dinix use too.
 [pymux](https://github.com/Lillecarl/pyterm) plays it, and writes an
 [asciicast](https://docs.asciinema.org/manual/asciicast/v3/). Record a scenario again when
 the output of its command changes.

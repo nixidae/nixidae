@@ -300,6 +300,8 @@ ignorelist = ["eval", "hash"]
 "docs/**" = ["S101", "PLR2004"]
 # deferimport installs before the first-party imports, so they load lazily.
 "pynix/src/pynix/__init__.py" = ["E402"]
+# nixidae shares this file with projects that ban neither of the two.
+"nix/shared/pymux_recording.py" = ["S603", "TID251"]
 
 # Runnable documentation. `docs/libpynix/index.md`
 # includes both of these files, and

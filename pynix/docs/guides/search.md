@@ -52,6 +52,20 @@ The query `ripgrep` goes in letter by letter, and the list below it gets shorter
 arrow keys move through the packages.
 ```
 
+The options of a configuration open in the same list. The lower part describes the
+selected option:
+
+```console
+$ pynix search --file '<nixpkgs/nixos>' --arg configuration ./configuration.nix --options
+```
+
+```{recording} ../recordings/options.cast
+:poster: 25
+
+The query `nginx virtualHosts root` finds the option for the root directory of a virtual
+host. The lower part shows its type, its description and its default.
+```
+
 ## Use it in a script
 
 `--json-output` prints each match with all its fields:
