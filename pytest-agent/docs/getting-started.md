@@ -76,6 +76,7 @@ $ pytest-agent rerun
 re-running 2 failed from .pytest-agent/runs-0001
 [pytest-agent] run 2, pid 3411985: writing full per-test detail to: /home/me/cart/.pytest-agent/runs-0002
 [pytest-agent] done in 0.0s -- 2 passed, 0 failed, 0 error, 0 skipped, 0 collection errors
+[pytest-agent] full detail: /home/me/cart/.pytest-agent/runs-0002 (see index.jsonl)
 ```
 
 Next: [find what broke](failures.md) in a larger suite, or
