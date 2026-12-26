@@ -2,6 +2,8 @@
 
 Generated from pynix's live command tree — see `docs/_generate_pynix_reference.py`. Every command also accepts `--help` for the same information at the terminal.
 
+`pynix --version` prints the version of pynix and of the Nix that it links. With `--json`, it prints them as JSON.
+
 ## `pynix`
 
 pynix — a Nix CLI in Python
@@ -14,13 +16,13 @@ Build a Nix derivation value
 | --- | --- | --- |
 | `--option` | `list[tuple[str, str]]` | Set the Nix configuration setting NAME to VALUE (overriding nix.conf). Repeatable. (default: `None`) |
 | `--verbosity` | `str or None` | Nix log verbosity: error, warn, notice, info, talkative, chatty, debug, vomit, or 0-7. (default: `None`) |
-| `--file` | `str or None` | Evaluate FILE as a Nix expression. FILE is a path, a lookup path, a URL, or a flake reference, and it may end with '#' and an attribute path. (default: `None`) |
+| `--file`, `-f` | `str or None` | Evaluate FILE as a Nix expression. FILE is a path, a lookup path, a URL, or a flake reference, and it may end with '#' and an attribute path. (default: `None`) |
 | `--expr` | `str or None` | Build the derivations that the Nix expression EXPR gives, in place of --file. It is pure unless --impure. (default: `None`) |
 | `--arg` | `list[tuple[str, str]]` | Pass the value of the Nix expression EXPR as the argument NAME to the function that --file names. Repeatable. (default: `None`) |
 | `--argstr` | `list[tuple[str, str]]` | Pass the string STRING as the argument NAME to the function that --file names. Repeatable. (default: `None`) |
 | `--argjson` | `list[tuple[str, str]]` | Pass the JSON value JSON as the argument NAME to the function that --file names. Repeatable. (default: `None`) |
 | `--args-json` | `str or None` | Pass each key of the JSON object JSON as an argument to the function that --file names. '@FILE' reads the object from FILE. (default: `None`) |
-| `--attr` | `list[str]` | Dot-separated attribute path within the evaluation result. Repeatable: each one is a target. (default: `None`) |
+| `--attr`, `-A` | `list[str]` | Dot-separated attribute path within the evaluation result. Repeatable: each one is a target. (default: `None`) |
 | `--flake` | `str or None` | Evaluate FLAKE, optionally with a '#'-separated attribute path. (default: `None`) |
 | `--impure` | `bool` | Evaluate a flake impurely: allow the environment, mutable paths and builtins.currentSystem. (default: `False`) |
 | `--store` | `str` | Store URI to build with. (default: `'auto'`) |
@@ -29,7 +31,7 @@ Build a Nix derivation value
 | `--trusted-public-keys` | `str or None` | Space-separated substituter public keys. (default: `None`) |
 | `--print-build-logs` | `bool` | Print build log lines to stderr. (default: `False`) |
 | `--nom` | `bool` | Show the progress as nix-output-monitor does: the dependency graph of the builds and downloads, and a row of totals, at the bottom of stderr. (default: `False`) |
-| `--keep-going` | `bool` | Keep going in case of failed builds, to the greatest extent possible. (default: `False`) |
+| `--keep-going`, `-k` | `bool` | Keep going in case of failed builds, to the greatest extent possible. (default: `False`) |
 | `--rebuild` | `bool` | Rebuild an already built package and compare the result to the existing store paths. (default: `False`) |
 | `--update-fod` | `bool` | Update plain fixed-output hash literals after a hash mismatch. (default: `False`) |
 | `--dry-run` | `bool` | Build nothing. Report what the build would build and fetch. With --update-fod, show the hash changes without writing them. (default: `False`) |
@@ -40,7 +42,7 @@ Build a Nix derivation value
 | `--darwin-builder` | `bool` | Build in a macOS VM that this command starts from a snapshot on QEMU and Hypervisor.framework, and stops when it exits. The snapshot loads in a fraction of a second, and every build starts from the same guest. The VM substitutes or receives every input. Apple silicon only. (default: `False`) |
 | `--darwin-builder-snapshot` | `str or None` | The directory of the --darwin-builder snapshot: a booted macOS guest that `darwin_builder.py save` wrote, with snapshot.json naming QEMU and its arguments. (default: `None`) |
 | `--copy-back` | `bool` | Copy the outputs of a --namespaced, --linux-builder or --darwin-builder build into the host store when the build succeeds. With --no-copy-back the outputs are gone when the worker or the VM exits. (default: `True`) |
-| `--out-link` | `Path or None` | Use PATH as prefix for the symlinks to the results. Each one is a garbage collector root. By default, no out links are created. (default: `None`) |
+| `--out-link`, `-o` | `Path or None` | Use PATH as prefix for the symlinks to the results. Each one is a garbage collector root. By default, no out links are created. (default: `None`) |
 | `--print-out-paths` | `bool` | Print the resulting output paths on stdout, one on each line, in place of the JSON result. (default: `False`) |
 | `--copy` | `str or None` | Store URI to copy the closure of the outputs into when the build succeeds. --store and the configured builders decide where the build runs, and this option decides where the result ends up. (default: `None`) |
 | `--sandbox-path` | `list[str]` | Extra path to mount into the build sandbox, as /inside=/outside or /path. Repeatable. Requires --namespaced, because the daemon does not let a client change its sandbox. (default: `None`) |
@@ -86,12 +88,12 @@ Copy the closure of a store path from one store to another
 | `--option` | `list[tuple[str, str]]` | Set the Nix configuration setting NAME to VALUE (overriding nix.conf). Repeatable. (default: `None`) |
 | `--verbosity` | `str or None` | Nix log verbosity: error, warn, notice, info, talkative, chatty, debug, vomit, or 0-7. (default: `None`) |
 | `paths` | `list[str]` | Store paths to copy. Give none when --file or --flake names the target. (default: `[]`) |
-| `--file` | `str or None` | Evaluate FILE as a Nix expression. FILE is a path, a lookup path, a URL, or a flake reference, and it may end with '#' and an attribute path. (default: `None`) |
+| `--file`, `-f` | `str or None` | Evaluate FILE as a Nix expression. FILE is a path, a lookup path, a URL, or a flake reference, and it may end with '#' and an attribute path. (default: `None`) |
 | `--arg` | `list[tuple[str, str]]` | Pass the value of the Nix expression EXPR as the argument NAME to the function that --file names. Repeatable. (default: `None`) |
 | `--argstr` | `list[tuple[str, str]]` | Pass the string STRING as the argument NAME to the function that --file names. Repeatable. (default: `None`) |
 | `--argjson` | `list[tuple[str, str]]` | Pass the JSON value JSON as the argument NAME to the function that --file names. Repeatable. (default: `None`) |
 | `--args-json` | `str or None` | Pass each key of the JSON object JSON as an argument to the function that --file names. '@FILE' reads the object from FILE. (default: `None`) |
-| `--attr` | `str or None` | Dot-separated attribute path within the evaluation result. (default: `None`) |
+| `--attr`, `-A` | `str or None` | Dot-separated attribute path within the evaluation result. (default: `None`) |
 | `--flake` | `str or None` | Evaluate FLAKE, optionally with a '#'-separated attribute path. (default: `None`) |
 | `--impure` | `bool` | Evaluate a flake impurely: allow the environment, mutable paths and builtins.currentSystem. (default: `False`) |
 | `--to` | `str or None` | Store URI to copy into. --store is the other side. (default: `None`) |
@@ -108,12 +110,12 @@ Evaluate a Nix expression and print the result as JSON
 | `--option` | `list[tuple[str, str]]` | Set the Nix configuration setting NAME to VALUE (overriding nix.conf). Repeatable. (default: `None`) |
 | `--verbosity` | `str or None` | Nix log verbosity: error, warn, notice, info, talkative, chatty, debug, vomit, or 0-7. (default: `None`) |
 | `--expr` | `str or None` | Nix expression to evaluate. Reads from stdin if not provided. (default: `None`) |
-| `--file` | `str or None` | Evaluate FILE as a Nix expression. FILE is a path, a lookup path, a URL, or a flake reference, and it may end with '#' and an attribute path. (default: `None`) |
+| `--file`, `-f` | `str or None` | Evaluate FILE as a Nix expression. FILE is a path, a lookup path, a URL, or a flake reference, and it may end with '#' and an attribute path. (default: `None`) |
 | `--arg` | `list[tuple[str, str]]` | Pass the value of the Nix expression EXPR as the argument NAME to the function that --file names. Repeatable. (default: `None`) |
 | `--argstr` | `list[tuple[str, str]]` | Pass the string STRING as the argument NAME to the function that --file names. Repeatable. (default: `None`) |
 | `--argjson` | `list[tuple[str, str]]` | Pass the JSON value JSON as the argument NAME to the function that --file names. Repeatable. (default: `None`) |
 | `--args-json` | `str or None` | Pass each key of the JSON object JSON as an argument to the function that --file names. '@FILE' reads the object from FILE. (default: `None`) |
-| `--attr` | `str or None` | Dot-separated attribute path within the evaluation result. (default: `None`) |
+| `--attr`, `-A` | `str or None` | Dot-separated attribute path within the evaluation result. (default: `None`) |
 | `--flake` | `str or None` | Evaluate FLAKE, optionally with a '#'-separated attribute path. (default: `None`) |
 | `--store` | `str` | Store URI to evaluate with. (default: `'auto'`) |
 | `--apply` | `str or None` | Apply the function EXPR to the result before it is printed. (default: `None`) |
@@ -131,20 +133,23 @@ Inspect and manipulate Nix derivations
 Show the contents of a Nix derivation
 
 Examples:
-  pynix derivation show --file default.nix --attr hello
-  pynix derivation show --flake .#hello
-  pynix derivation show --flake nixpkgs#python3Packages.requests
+
+```console
+$ pynix derivation show --file default.nix --attr hello
+$ pynix derivation show --flake .#hello
+$ pynix derivation show --flake nixpkgs#python3Packages.requests
+```
 
 | Argument | Type | Help |
 | --- | --- | --- |
 | `--option` | `list[tuple[str, str]]` | Set the Nix configuration setting NAME to VALUE (overriding nix.conf). Repeatable. (default: `None`) |
 | `--verbosity` | `str or None` | Nix log verbosity: error, warn, notice, info, talkative, chatty, debug, vomit, or 0-7. (default: `None`) |
-| `--file` | `str or None` | Evaluate FILE as a Nix expression. FILE is a path, a lookup path, a URL, or a flake reference, and it may end with '#' and an attribute path. (default: `None`) |
+| `--file`, `-f` | `str or None` | Evaluate FILE as a Nix expression. FILE is a path, a lookup path, a URL, or a flake reference, and it may end with '#' and an attribute path. (default: `None`) |
 | `--arg` | `list[tuple[str, str]]` | Pass the value of the Nix expression EXPR as the argument NAME to the function that --file names. Repeatable. (default: `None`) |
 | `--argstr` | `list[tuple[str, str]]` | Pass the string STRING as the argument NAME to the function that --file names. Repeatable. (default: `None`) |
 | `--argjson` | `list[tuple[str, str]]` | Pass the JSON value JSON as the argument NAME to the function that --file names. Repeatable. (default: `None`) |
 | `--args-json` | `str or None` | Pass each key of the JSON object JSON as an argument to the function that --file names. '@FILE' reads the object from FILE. (default: `None`) |
-| `--attr` | `str or None` | Dot-separated attribute path within the evaluation result. (default: `None`) |
+| `--attr`, `-A` | `str or None` | Dot-separated attribute path within the evaluation result. (default: `None`) |
 | `--flake` | `str or None` | Evaluate FLAKE, optionally with a '#'-separated attribute path. (default: `None`) |
 | `--impure` | `bool` | Evaluate a flake impurely: allow the environment, mutable paths and builtins.currentSystem. (default: `False`) |
 | `--store` | `str` | Store URI to use. (default: `'auto'`) |
@@ -157,20 +162,23 @@ Everything after -- is the command. Without a command, this starts an
 interactive bash.
 
 Examples:
-  pynix develop --file default.nix --attr hello
-  pynix develop --flake .# -- make -j4
-  pynix develop --flake .# -- bash -c 'make | less'
+
+```console
+$ pynix develop --file default.nix --attr hello
+$ pynix develop --flake .# -- make -j4
+$ pynix develop --flake .# -- bash -c 'make | less'
+```
 
 | Argument | Type | Help |
 | --- | --- | --- |
 | `--option` | `list[tuple[str, str]]` | Set the Nix configuration setting NAME to VALUE (overriding nix.conf). Repeatable. (default: `None`) |
 | `--verbosity` | `str or None` | Nix log verbosity: error, warn, notice, info, talkative, chatty, debug, vomit, or 0-7. (default: `None`) |
-| `--file` | `str or None` | Evaluate FILE as a Nix expression. FILE is a path, a lookup path, a URL, or a flake reference, and it may end with '#' and an attribute path. (default: `None`) |
+| `--file`, `-f` | `str or None` | Evaluate FILE as a Nix expression. FILE is a path, a lookup path, a URL, or a flake reference, and it may end with '#' and an attribute path. (default: `None`) |
 | `--arg` | `list[tuple[str, str]]` | Pass the value of the Nix expression EXPR as the argument NAME to the function that --file names. Repeatable. (default: `None`) |
 | `--argstr` | `list[tuple[str, str]]` | Pass the string STRING as the argument NAME to the function that --file names. Repeatable. (default: `None`) |
 | `--argjson` | `list[tuple[str, str]]` | Pass the JSON value JSON as the argument NAME to the function that --file names. Repeatable. (default: `None`) |
 | `--args-json` | `str or None` | Pass each key of the JSON object JSON as an argument to the function that --file names. '@FILE' reads the object from FILE. (default: `None`) |
-| `--attr` | `str or None` | Dot-separated attribute path within the evaluation result. (default: `None`) |
+| `--attr`, `-A` | `str or None` | Dot-separated attribute path within the evaluation result. (default: `None`) |
 | `--flake` | `str or None` | Evaluate FLAKE, optionally with a '#'-separated attribute path. (default: `None`) |
 | `--impure` | `bool` | Evaluate a flake impurely: allow the environment, mutable paths and builtins.currentSystem. (default: `False`) |
 | `--store` | `str` | Store URI to build with. (default: `'auto'`) |
@@ -186,19 +194,22 @@ Opens the file of meta.position at its line, as nix edit does. $EDITOR
 defaults to cat. emacs, nano, vim and kak get the line as +LINE.
 
 Examples:
-  pynix edit --flake nixpkgs#hello
-  pynix edit --file '<nixpkgs>' --attr hello
+
+```console
+$ pynix edit --flake nixpkgs#hello
+$ pynix edit --file '<nixpkgs>' --attr hello
+```
 
 | Argument | Type | Help |
 | --- | --- | --- |
 | `--option` | `list[tuple[str, str]]` | Set the Nix configuration setting NAME to VALUE (overriding nix.conf). Repeatable. (default: `None`) |
 | `--verbosity` | `str or None` | Nix log verbosity: error, warn, notice, info, talkative, chatty, debug, vomit, or 0-7. (default: `None`) |
-| `--file` | `str or None` | Evaluate FILE as a Nix expression. FILE is a path, a lookup path, a URL, or a flake reference, and it may end with '#' and an attribute path. (default: `None`) |
+| `--file`, `-f` | `str or None` | Evaluate FILE as a Nix expression. FILE is a path, a lookup path, a URL, or a flake reference, and it may end with '#' and an attribute path. (default: `None`) |
 | `--arg` | `list[tuple[str, str]]` | Pass the value of the Nix expression EXPR as the argument NAME to the function that --file names. Repeatable. (default: `None`) |
 | `--argstr` | `list[tuple[str, str]]` | Pass the string STRING as the argument NAME to the function that --file names. Repeatable. (default: `None`) |
 | `--argjson` | `list[tuple[str, str]]` | Pass the JSON value JSON as the argument NAME to the function that --file names. Repeatable. (default: `None`) |
 | `--args-json` | `str or None` | Pass each key of the JSON object JSON as an argument to the function that --file names. '@FILE' reads the object from FILE. (default: `None`) |
-| `--attr` | `str or None` | Dot-separated attribute path within the evaluation result. (default: `None`) |
+| `--attr`, `-A` | `str or None` | Dot-separated attribute path within the evaluation result. (default: `None`) |
 | `--flake` | `str or None` | Evaluate FLAKE, optionally with a '#'-separated attribute path. (default: `None`) |
 | `--impure` | `bool` | Evaluate a flake impurely: allow the environment, mutable paths and builtins.currentSystem. (default: `False`) |
 | `--store` | `str` | Store URI to use. (default: `'auto'`) |
@@ -216,16 +227,19 @@ propagates. Without --file, each installable is a flake reference;
 with --file, each is an attribute path in that file.
 
 Examples:
-  pynix env shell nixpkgs#jq nixpkgs#hello
-  pynix env shell nixpkgs#git --command git log -- README.md
-  pynix env shell --file '<nixpkgs>' jq --command jq --version
+
+```console
+$ pynix env shell nixpkgs#jq nixpkgs#hello
+$ pynix env shell nixpkgs#git --command git log -- README.md
+$ pynix env shell --file '<nixpkgs>' jq --command jq --version
+```
 
 | Argument | Type | Help |
 | --- | --- | --- |
 | `--option` | `list[tuple[str, str]]` | Set the Nix configuration setting NAME to VALUE (overriding nix.conf). Repeatable. (default: `None`) |
 | `--verbosity` | `str or None` | Nix log verbosity: error, warn, notice, info, talkative, chatty, debug, vomit, or 0-7. (default: `None`) |
 | `installables` | `list[str]` | Flake references, or attribute paths of --file. (default: `[]`) |
-| `--file` | `str or None` | Evaluate FILE as a Nix expression. FILE is a path, a lookup path, a URL, or a flake reference, and it may end with '#' and an attribute path. (default: `None`) |
+| `--file`, `-f` | `str or None` | Evaluate FILE as a Nix expression. FILE is a path, a lookup path, a URL, or a flake reference, and it may end with '#' and an attribute path. (default: `None`) |
 | `--impure` | `bool` | Evaluate a flake impurely: allow the environment, mutable paths and builtins.currentSystem. (default: `False`) |
 | `--arg` | `list[tuple[str, str]]` | Pass the value of the Nix expression EXPR as the argument NAME to the function that --file names. Repeatable. (default: `None`) |
 | `--argstr` | `list[tuple[str, str]]` | Pass the string STRING as the argument NAME to the function that --file names. Repeatable. (default: `None`) |
@@ -233,7 +247,7 @@ Examples:
 | `--args-json` | `str or None` | Pass each key of the JSON object JSON as an argument to the function that --file names. '@FILE' reads the object from FILE. (default: `None`) |
 | `--store` | `str` | Store URI to build with. (default: `'auto'`) |
 | `--print-build-logs` | `bool` | Print build log lines to stderr. (default: `False`) |
-| `--command` | `list[str]` | Command and arguments to run, instead of $SHELL. Takes every argument after it. (default: `None`) |
+| `--command`, `-c` | `list[str]` | Command and arguments to run, instead of $SHELL. Takes every argument after it. (default: `None`) |
 
 ### `pynix flake`
 
@@ -248,7 +262,7 @@ Show the outputs provided by a flake
 | `--option` | `list[tuple[str, str]]` | Set the Nix configuration setting NAME to VALUE (overriding nix.conf). Repeatable. (default: `None`) |
 | `--verbosity` | `str or None` | Nix log verbosity: error, warn, notice, info, talkative, chatty, debug, vomit, or 0-7. (default: `None`) |
 | `flake_ref` | `str` | Flake reference (e.g. '.#' or 'nixpkgs#'). *(required)* |
-| `--attrpath` | `str or None` | Dot-separated attribute path within the flake outputs to start from. (default: `None`) |
+| `--attrpath`, `-A` | `str or None` | Dot-separated attribute path within the flake outputs to start from. (default: `None`) |
 | `--store` | `str` | Store URI to evaluate with. (default: `'auto'`) |
 
 #### `pynix flake metadata`
@@ -281,8 +295,11 @@ An entry that is in the lock file already stays as it is. Nix reports
 each entry that it adds on stderr.
 
 Examples:
-  pynix flake lock
-  pynix flake lock ./path/to/flake
+
+```console
+$ pynix flake lock
+$ pynix flake lock ./path/to/flake
+```
 
 | Argument | Type | Help |
 | --- | --- | --- |
@@ -299,9 +316,12 @@ With no input named, this updates every input. Nix reports each input
 that moves on stderr, with the old and the new revision.
 
 Examples:
-  pynix flake update
-  pynix flake update nixpkgs
-  pynix flake update mid/leaf --flake ./path/to/flake
+
+```console
+$ pynix flake update
+$ pynix flake update nixpkgs
+$ pynix flake update mid/leaf --flake ./path/to/flake
+```
 
 | Argument | Type | Help |
 | --- | --- | --- |
@@ -320,8 +340,11 @@ of this system are built. With --keep-going every failure is reported
 before the command fails; without it the first one ends it.
 
 Examples:
-  pynix flake check
-  pynix flake check --no-build ./path/to/flake
+
+```console
+$ pynix flake check
+$ pynix flake check --no-build ./path/to/flake
+```
 
 | Argument | Type | Help |
 | --- | --- | --- |
@@ -330,8 +353,8 @@ Examples:
 | `flake_ref` | `str` | Flake reference (default: '.'). (default: `'.'`) |
 | `--no-build` | `bool` | Do not build the checks; evaluate only, and write nothing to the store. (default: `False`) |
 | `--all-systems` | `bool` | Check the outputs of every system, not only this one. (default: `False`) |
-| `--keep-going` | `bool` | Report every failure, not only the first one. (default: `False`) |
-| `--out-link` | `Path or None` | Use PATH as prefix for the symlinks to the results. Each one is a garbage collector root. By default, no out links are created. (default: `None`) |
+| `--keep-going`, `-k` | `bool` | Report every failure, not only the first one. (default: `False`) |
+| `--out-link`, `-o` | `Path or None` | Use PATH as prefix for the symlinks to the results. Each one is a garbage collector root. By default, no out links are created. (default: `None`) |
 | `--print-out-paths` | `bool` | Print the output paths of the checks on stdout, one on each line. (default: `False`) |
 | `--store` | `str` | Store URI to evaluate and build with. (default: `'auto'`) |
 
@@ -339,13 +362,16 @@ Examples:
 
 Reformat your code in the standard style
 
-Runs formatter.<system> of the flake in the current directory, as nix fmt
+Runs formatter.\<system> of the flake in the current directory, as nix fmt
 does. The formatter gets the arguments, and PRJ_ROOT names the top of the
 flake. Its exit status is the exit status of pynix.
 
 Examples:
-  pynix fmt
-  pynix fmt -- --check .
+
+```console
+$ pynix fmt
+$ pynix fmt -- --check .
+```
 
 | Argument | Type | Help |
 | --- | --- | --- |
@@ -462,7 +488,7 @@ Generate a secret key for signing store paths
 | --- | --- | --- |
 | `--option` | `list[tuple[str, str]]` | Set the Nix configuration setting NAME to VALUE (overriding nix.conf). Repeatable. (default: `None`) |
 | `--verbosity` | `str or None` | Nix log verbosity: error, warn, notice, info, talkative, chatty, debug, vomit, or 0-7. (default: `None`) |
-| `--key-name` | `str` | Identifier of the key (e.g. `cache.example.org-1`). (default: `None`) |
+| `--key-name` | `str` | Identifier of the key (e.g. `cache.example.org-1`). *(required)* |
 | `--key-type` | `str` | Type of key: one of the types this Nix has. NixOS/nix has ed25519 only; Determinate Nix also has ml-dsa-44, ml-dsa-65, ml-dsa-87 and ecdsa-p384, which need the cnsa experimental feature. (default: `'ed25519'`) |
 
 #### `pynix key convert-secret-to-public`
@@ -538,9 +564,9 @@ Show information about a path inside a NAR file
 | `--verbosity` | `str or None` | Nix log verbosity: error, warn, notice, info, talkative, chatty, debug, vomit, or 0-7. (default: `None`) |
 | `nar` | `Path` | NAR file to read. *(required)* |
 | `path` | `str` | Path inside the NAR. *(required)* |
-| `--recursive` | `bool` | List subdirectories recursively. (default: `False`) |
-| `--long` | `bool` | Show detailed file information. (default: `False`) |
-| `--directory` | `bool` | Show directories rather than their contents. (default: `False`) |
+| `--recursive`, `-R` | `bool` | List subdirectories recursively. (default: `False`) |
+| `--long`, `-l` | `bool` | Show detailed file information. (default: `False`) |
+| `--directory`, `-d` | `bool` | Show directories rather than their contents. (default: `False`) |
 | `--json` | `bool` | Produce output in JSON format. (default: `False`) |
 
 #### `pynix nar pack`
@@ -569,19 +595,22 @@ Show information about a store path
 Print the build environment of a derivation
 
 Examples:
-  pynix print-dev-env --file default.nix --attr hello
-  pynix print-dev-env --flake .#hello --json
+
+```console
+$ pynix print-dev-env --file default.nix --attr hello
+$ pynix print-dev-env --flake .#hello --json
+```
 
 | Argument | Type | Help |
 | --- | --- | --- |
 | `--option` | `list[tuple[str, str]]` | Set the Nix configuration setting NAME to VALUE (overriding nix.conf). Repeatable. (default: `None`) |
 | `--verbosity` | `str or None` | Nix log verbosity: error, warn, notice, info, talkative, chatty, debug, vomit, or 0-7. (default: `None`) |
-| `--file` | `str or None` | Evaluate FILE as a Nix expression. FILE is a path, a lookup path, a URL, or a flake reference, and it may end with '#' and an attribute path. (default: `None`) |
+| `--file`, `-f` | `str or None` | Evaluate FILE as a Nix expression. FILE is a path, a lookup path, a URL, or a flake reference, and it may end with '#' and an attribute path. (default: `None`) |
 | `--arg` | `list[tuple[str, str]]` | Pass the value of the Nix expression EXPR as the argument NAME to the function that --file names. Repeatable. (default: `None`) |
 | `--argstr` | `list[tuple[str, str]]` | Pass the string STRING as the argument NAME to the function that --file names. Repeatable. (default: `None`) |
 | `--argjson` | `list[tuple[str, str]]` | Pass the JSON value JSON as the argument NAME to the function that --file names. Repeatable. (default: `None`) |
 | `--args-json` | `str or None` | Pass each key of the JSON object JSON as an argument to the function that --file names. '@FILE' reads the object from FILE. (default: `None`) |
-| `--attr` | `str or None` | Dot-separated attribute path within the evaluation result. (default: `None`) |
+| `--attr`, `-A` | `str or None` | Dot-separated attribute path within the evaluation result. (default: `None`) |
 | `--flake` | `str or None` | Evaluate FLAKE, optionally with a '#'-separated attribute path. (default: `None`) |
 | `--impure` | `bool` | Evaluate a flake impurely: allow the environment, mutable paths and builtins.currentSystem. (default: `False`) |
 | `--store` | `str` | Store URI to build with. (default: `'auto'`) |
@@ -650,37 +679,40 @@ Open an interactive Nix evaluation session.
 | `--option` | `list[tuple[str, str]]` | Set the Nix configuration setting NAME to VALUE (overriding nix.conf). Repeatable. (default: `None`) |
 | `--verbosity` | `str or None` | Nix log verbosity: error, warn, notice, info, talkative, chatty, debug, vomit, or 0-7. (default: `None`) |
 | `--store` | `str` | Store URI to evaluate with. (default: `'auto'`) |
-| `--file` | `str or None` | Evaluate FILE as a Nix expression. FILE is a path, a lookup path, a URL, or a flake reference, and it may end with '#' and an attribute path. (default: `None`) |
+| `--file`, `-f` | `str or None` | Evaluate FILE as a Nix expression. FILE is a path, a lookup path, a URL, or a flake reference, and it may end with '#' and an attribute path. (default: `None`) |
 | `--arg` | `list[tuple[str, str]]` | Pass the value of the Nix expression EXPR as the argument NAME to the function that --file names. Repeatable. (default: `None`) |
 | `--argstr` | `list[tuple[str, str]]` | Pass the string STRING as the argument NAME to the function that --file names. Repeatable. (default: `None`) |
 | `--argjson` | `list[tuple[str, str]]` | Pass the JSON value JSON as the argument NAME to the function that --file names. Repeatable. (default: `None`) |
 | `--args-json` | `str or None` | Pass each key of the JSON object JSON as an argument to the function that --file names. '@FILE' reads the object from FILE. (default: `None`) |
-| `--attr` | `str or None` | Dot-separated attribute path within the evaluation result. (default: `None`) |
+| `--attr`, `-A` | `str or None` | Dot-separated attribute path within the evaluation result. (default: `None`) |
 | `--flake` | `str or None` | Evaluate FLAKE, optionally with a '#'-separated attribute path. (default: `None`) |
 
 ### `pynix run`
 
 Build an app or a package, and run it
 
-A flake fragment selects as nix run does: apps.<system> first, then
-packages.<system> and legacyPackages.<system>. A package runs
-bin/<meta.mainProgram>, or bin/<pname> when it sets none.
+A flake fragment selects as nix run does: apps.\<system> first, then
+packages.\<system> and legacyPackages.\<system>. A package runs
+bin/\<meta.mainProgram>, or bin/\<pname> when it sets none.
 
 Examples:
-  pynix run --flake nixpkgs#hello
-  pynix run --flake .# -- --version
-  pynix run --file '<nixpkgs>' --attr coreutils --bin ls -- -l
+
+```console
+$ pynix run --flake nixpkgs#hello
+$ pynix run --flake .# -- --version
+$ pynix run --file '<nixpkgs>' --attr coreutils --bin ls -- -l
+```
 
 | Argument | Type | Help |
 | --- | --- | --- |
 | `--option` | `list[tuple[str, str]]` | Set the Nix configuration setting NAME to VALUE (overriding nix.conf). Repeatable. (default: `None`) |
 | `--verbosity` | `str or None` | Nix log verbosity: error, warn, notice, info, talkative, chatty, debug, vomit, or 0-7. (default: `None`) |
-| `--file` | `str or None` | Evaluate FILE as a Nix expression. FILE is a path, a lookup path, a URL, or a flake reference, and it may end with '#' and an attribute path. (default: `None`) |
+| `--file`, `-f` | `str or None` | Evaluate FILE as a Nix expression. FILE is a path, a lookup path, a URL, or a flake reference, and it may end with '#' and an attribute path. (default: `None`) |
 | `--arg` | `list[tuple[str, str]]` | Pass the value of the Nix expression EXPR as the argument NAME to the function that --file names. Repeatable. (default: `None`) |
 | `--argstr` | `list[tuple[str, str]]` | Pass the string STRING as the argument NAME to the function that --file names. Repeatable. (default: `None`) |
 | `--argjson` | `list[tuple[str, str]]` | Pass the JSON value JSON as the argument NAME to the function that --file names. Repeatable. (default: `None`) |
 | `--args-json` | `str or None` | Pass each key of the JSON object JSON as an argument to the function that --file names. '@FILE' reads the object from FILE. (default: `None`) |
-| `--attr` | `str or None` | Dot-separated attribute path within the evaluation result. (default: `None`) |
+| `--attr`, `-A` | `str or None` | Dot-separated attribute path within the evaluation result. (default: `None`) |
 | `--flake` | `str or None` | Evaluate FLAKE, optionally with a '#'-separated attribute path. (default: `None`) |
 | `--impure` | `bool` | Evaluate a flake impurely: allow the environment, mutable paths and builtins.currentSystem. (default: `False`) |
 | `--store` | `str` | Store URI to build with. (default: `'auto'`) |
@@ -700,21 +732,24 @@ license, source, hashes and patches of each package. --buildtime adds
 the build closure. The JSON goes to stdout.
 
 Examples:
-  pynix sbom --flake nixpkgs#hello
-  pynix sbom --file '<nixpkgs>' --attr hello --format spdx
-  pynix sbom --flake .#default --buildtime
-  pynix sbom --flake nixpkgs#hello --cpe-dictionary cpes.csv
+
+```console
+$ pynix sbom --flake nixpkgs#hello
+$ pynix sbom --file '<nixpkgs>' --attr hello --format spdx
+$ pynix sbom --flake .#default --buildtime
+$ pynix sbom --flake nixpkgs#hello --cpe-dictionary cpes.csv
+```
 
 | Argument | Type | Help |
 | --- | --- | --- |
 | `--option` | `list[tuple[str, str]]` | Set the Nix configuration setting NAME to VALUE (overriding nix.conf). Repeatable. (default: `None`) |
 | `--verbosity` | `str or None` | Nix log verbosity: error, warn, notice, info, talkative, chatty, debug, vomit, or 0-7. (default: `None`) |
-| `--file` | `str or None` | Evaluate FILE as a Nix expression. FILE is a path, a lookup path, a URL, or a flake reference, and it may end with '#' and an attribute path. (default: `None`) |
+| `--file`, `-f` | `str or None` | Evaluate FILE as a Nix expression. FILE is a path, a lookup path, a URL, or a flake reference, and it may end with '#' and an attribute path. (default: `None`) |
 | `--arg` | `list[tuple[str, str]]` | Pass the value of the Nix expression EXPR as the argument NAME to the function that --file names. Repeatable. (default: `None`) |
 | `--argstr` | `list[tuple[str, str]]` | Pass the string STRING as the argument NAME to the function that --file names. Repeatable. (default: `None`) |
 | `--argjson` | `list[tuple[str, str]]` | Pass the JSON value JSON as the argument NAME to the function that --file names. Repeatable. (default: `None`) |
 | `--args-json` | `str or None` | Pass each key of the JSON object JSON as an argument to the function that --file names. '@FILE' reads the object from FILE. (default: `None`) |
-| `--attr` | `str or None` | Dot-separated attribute path within the evaluation result. (default: `None`) |
+| `--attr`, `-A` | `str or None` | Dot-separated attribute path within the evaluation result. (default: `None`) |
 | `--flake` | `str or None` | Evaluate FLAKE, optionally with a '#'-separated attribute path. (default: `None`) |
 | `--impure` | `bool` | Evaluate a flake impurely: allow the environment, mutable paths and builtins.currentSystem. (default: `False`) |
 | `--store` | `str` | Store URI to build with. (default: `'auto'`) |
@@ -732,16 +767,16 @@ Search the NixOS options and the packages of one target.
 | `--option` | `list[tuple[str, str]]` | Set the Nix configuration setting NAME to VALUE (overriding nix.conf). Repeatable. (default: `None`) |
 | `--verbosity` | `str or None` | Nix log verbosity: error, warn, notice, info, talkative, chatty, debug, vomit, or 0-7. (default: `None`) |
 | `query` | `str or None` | Search query. Omit to browse in a terminal, or with --no-tui to only build the index. (default: `None`) |
-| `--file` | `str or None` | Evaluate FILE as a Nix expression. FILE is a path, a lookup path, a URL, or a flake reference, and it may end with '#' and an attribute path. (default: `None`) |
+| `--file`, `-f` | `str or None` | Evaluate FILE as a Nix expression. FILE is a path, a lookup path, a URL, or a flake reference, and it may end with '#' and an attribute path. (default: `None`) |
 | `--arg` | `list[tuple[str, str]]` | Pass the value of the Nix expression EXPR as the argument NAME to the function that --file names. Repeatable. (default: `None`) |
 | `--argstr` | `list[tuple[str, str]]` | Pass the string STRING as the argument NAME to the function that --file names. Repeatable. (default: `None`) |
 | `--argjson` | `list[tuple[str, str]]` | Pass the JSON value JSON as the argument NAME to the function that --file names. Repeatable. (default: `None`) |
 | `--args-json` | `str or None` | Pass each key of the JSON object JSON as an argument to the function that --file names. '@FILE' reads the object from FILE. (default: `None`) |
-| `--attr` | `str or None` | Dot-separated attribute path within the evaluation result. (default: `None`) |
+| `--attr`, `-A` | `str or None` | Dot-separated attribute path within the evaluation result. (default: `None`) |
 | `--flake` | `str or None` | Evaluate FLAKE, optionally with a '#'-separated attribute path. (default: `None`) |
 | `--impure` | `bool` | Evaluate a flake impurely: allow the environment, mutable paths and builtins.currentSystem. (default: `False`) |
-| `--options` | `bool` | Search the NixOS module options only. Without this and --packages, the search reads whichever of the two the target offers. (default: `False`) |
-| `--packages` | `bool` | Search the packages only. Without this and --options, the search reads whichever of the two the target offers. (default: `False`) |
+| `--options`, `-o` | `bool` | Search the NixOS module options only. Without this and --packages, the search reads whichever of the two the target offers. (default: `False`) |
+| `--packages`, `-p` | `bool` | Search the packages only. Without this and --options, the search reads whichever of the two the target offers. (default: `False`) |
 | `--options-attr` | `str or None` | Attribute path to the options tree, relative to the target. The default tries 'options'. (default: `None`) |
 | `--lib-attr` | `str or None` | Attribute path to nixpkgs lib, relative to the target. The default tries 'lib', then the 'lib' of the package set that the target holds. (default: `None`) |
 | `--pkgs-attr` | `str or None` | Attribute path to the package set, relative to the target. The default tries 'pkgs', then '_module.args.pkgs', and then the target itself. (default: `None`) |
@@ -749,7 +784,7 @@ Search the NixOS options and the packages of one target.
 | `--channel` | `str` | The channel to read programs.sqlite from, when the nixpkgs of the target carries none. (default: `'nixos-unstable'`) |
 | `--update-index` | `bool` | Re-evaluate and rebuild the cached index instead of using it. (default: `False`) |
 | `--limit` | `int` | Maximum number of results to print. (default: `20`) |
-| `--json-output` | `bool` | Print results as JSON instead of a human-readable list. (default: `False`) |
+| `--json-output`, `-j` | `bool` | Print results as JSON instead of a human-readable list. (default: `False`) |
 | `--tui` | `bool or None` | Browse the results in a full-screen interface. The default opens it for a person at a terminal who gave no query, and prints a list otherwise. (default: `None`) |
 | `--store` | `str` | Store URI to evaluate with. (default: `'auto'`) |
 
@@ -762,16 +797,19 @@ propagates. Without --file, each installable is a flake reference;
 with --file, each is an attribute path in that file.
 
 Examples:
-  pynix env shell nixpkgs#jq nixpkgs#hello
-  pynix env shell nixpkgs#git --command git log -- README.md
-  pynix env shell --file '<nixpkgs>' jq --command jq --version
+
+```console
+$ pynix env shell nixpkgs#jq nixpkgs#hello
+$ pynix env shell nixpkgs#git --command git log -- README.md
+$ pynix env shell --file '<nixpkgs>' jq --command jq --version
+```
 
 | Argument | Type | Help |
 | --- | --- | --- |
 | `--option` | `list[tuple[str, str]]` | Set the Nix configuration setting NAME to VALUE (overriding nix.conf). Repeatable. (default: `None`) |
 | `--verbosity` | `str or None` | Nix log verbosity: error, warn, notice, info, talkative, chatty, debug, vomit, or 0-7. (default: `None`) |
 | `installables` | `list[str]` | Flake references, or attribute paths of --file. (default: `[]`) |
-| `--file` | `str or None` | Evaluate FILE as a Nix expression. FILE is a path, a lookup path, a URL, or a flake reference, and it may end with '#' and an attribute path. (default: `None`) |
+| `--file`, `-f` | `str or None` | Evaluate FILE as a Nix expression. FILE is a path, a lookup path, a URL, or a flake reference, and it may end with '#' and an attribute path. (default: `None`) |
 | `--impure` | `bool` | Evaluate a flake impurely: allow the environment, mutable paths and builtins.currentSystem. (default: `False`) |
 | `--arg` | `list[tuple[str, str]]` | Pass the value of the Nix expression EXPR as the argument NAME to the function that --file names. Repeatable. (default: `None`) |
 | `--argstr` | `list[tuple[str, str]]` | Pass the string STRING as the argument NAME to the function that --file names. Repeatable. (default: `None`) |
@@ -779,7 +817,7 @@ Examples:
 | `--args-json` | `str or None` | Pass each key of the JSON object JSON as an argument to the function that --file names. '@FILE' reads the object from FILE. (default: `None`) |
 | `--store` | `str` | Store URI to build with. (default: `'auto'`) |
 | `--print-build-logs` | `bool` | Print build log lines to stderr. (default: `False`) |
-| `--command` | `list[str]` | Command and arguments to run, instead of $SHELL. Takes every argument after it. (default: `None`) |
+| `--command`, `-c` | `list[str]` | Command and arguments to run, instead of $SHELL. Takes every argument after it. (default: `None`) |
 
 ### `pynix store`
 
@@ -1030,7 +1068,7 @@ Add a file or directory to a Nix store
 | `--option` | `list[tuple[str, str]]` | Set the Nix configuration setting NAME to VALUE (overriding nix.conf). Repeatable. (default: `None`) |
 | `--verbosity` | `str or None` | Nix log verbosity: error, warn, notice, info, talkative, chatty, debug, vomit, or 0-7. (default: `None`) |
 | `path` | `str` | Filesystem path to add. *(required)* |
-| `--name` | `str or None` | Override the store path name component. (default: `None`) |
+| `--name`, `-n` | `str or None` | Override the store path name component. (default: `None`) |
 | `--mode` | `Literal[nar, flat, git]` | Content-addressing method. (default: `'nar'`) |
 | `--hash-algo` | `Literal[md5, sha1, sha256, sha512, blake3]` | Hash algorithm to use. (default: `'sha256'`) |
 | `--dry-run` | `bool` | Compute the store path without adding the content. (default: `False`) |
@@ -1045,7 +1083,7 @@ Add a single file to a Nix store
 | `--option` | `list[tuple[str, str]]` | Set the Nix configuration setting NAME to VALUE (overriding nix.conf). Repeatable. (default: `None`) |
 | `--verbosity` | `str or None` | Nix log verbosity: error, warn, notice, info, talkative, chatty, debug, vomit, or 0-7. (default: `None`) |
 | `path` | `str` | Filesystem path to add. *(required)* |
-| `--name` | `str or None` | Override the store path name component. (default: `None`) |
+| `--name`, `-n` | `str or None` | Override the store path name component. (default: `None`) |
 | `--hash-algo` | `Literal[md5, sha1, sha256, sha512, blake3]` | Hash algorithm to use. (default: `'sha256'`) |
 | `--dry-run` | `bool` | Compute the store path without adding the content. (default: `False`) |
 | `--store` | `str` | Store URI to use. (default: `'auto'`) |
@@ -1059,7 +1097,7 @@ Add a path to a Nix store using NAR ingestion
 | `--option` | `list[tuple[str, str]]` | Set the Nix configuration setting NAME to VALUE (overriding nix.conf). Repeatable. (default: `None`) |
 | `--verbosity` | `str or None` | Nix log verbosity: error, warn, notice, info, talkative, chatty, debug, vomit, or 0-7. (default: `None`) |
 | `path` | `str` | Filesystem path to add. *(required)* |
-| `--name` | `str or None` | Override the store path name component. (default: `None`) |
+| `--name`, `-n` | `str or None` | Override the store path name component. (default: `None`) |
 | `--hash-algo` | `Literal[md5, sha1, sha256, sha512, blake3]` | Hash algorithm to use. (default: `'sha256'`) |
 | `--dry-run` | `bool` | Compute the store path without adding the content. (default: `False`) |
 | `--store` | `str` | Store URI to use. (default: `'auto'`) |
@@ -1111,15 +1149,15 @@ Delete paths from the Nix store, when no garbage collector root reaches them
 | `--option` | `list[tuple[str, str]]` | Set the Nix configuration setting NAME to VALUE (overriding nix.conf). Repeatable. (default: `None`) |
 | `--verbosity` | `str or None` | Nix log verbosity: error, warn, notice, info, talkative, chatty, debug, vomit, or 0-7. (default: `None`) |
 | `paths` | `list[str]` | Store paths to operate on. Give none when --file or --flake names the target. (default: `[]`) |
-| `--file` | `str or None` | Evaluate FILE as a Nix expression. FILE is a path, a lookup path, a URL, or a flake reference, and it may end with '#' and an attribute path. (default: `None`) |
+| `--file`, `-f` | `str or None` | Evaluate FILE as a Nix expression. FILE is a path, a lookup path, a URL, or a flake reference, and it may end with '#' and an attribute path. (default: `None`) |
 | `--arg` | `list[tuple[str, str]]` | Pass the value of the Nix expression EXPR as the argument NAME to the function that --file names. Repeatable. (default: `None`) |
 | `--argstr` | `list[tuple[str, str]]` | Pass the string STRING as the argument NAME to the function that --file names. Repeatable. (default: `None`) |
 | `--argjson` | `list[tuple[str, str]]` | Pass the JSON value JSON as the argument NAME to the function that --file names. Repeatable. (default: `None`) |
 | `--args-json` | `str or None` | Pass each key of the JSON object JSON as an argument to the function that --file names. '@FILE' reads the object from FILE. (default: `None`) |
-| `--attr` | `str or None` | Dot-separated attribute path within the evaluation result. (default: `None`) |
+| `--attr`, `-A` | `str or None` | Dot-separated attribute path within the evaluation result. (default: `None`) |
 | `--flake` | `str or None` | Evaluate FLAKE, optionally with a '#'-separated attribute path. (default: `None`) |
 | `--impure` | `bool` | Evaluate a flake impurely: allow the environment, mutable paths and builtins.currentSystem. (default: `False`) |
-| `--recursive` | `bool` | Apply operation to closure of the specified paths. (default: `False`) |
+| `--recursive`, `-r` | `bool` | Apply operation to closure of the specified paths. (default: `False`) |
 | `--all` | `bool` | Apply the operation to every store path. (default: `False`) |
 | `--store` | `str` | Store URI to operate on. (default: `'auto'`) |
 | `--ignore-liveness` | `bool` | Do not check whether the paths are reachable from a root. (default: `False`) |
@@ -1135,21 +1173,21 @@ Verify the integrity of store paths
 | `--option` | `list[tuple[str, str]]` | Set the Nix configuration setting NAME to VALUE (overriding nix.conf). Repeatable. (default: `None`) |
 | `--verbosity` | `str or None` | Nix log verbosity: error, warn, notice, info, talkative, chatty, debug, vomit, or 0-7. (default: `None`) |
 | `paths` | `list[str]` | Store paths to operate on. Give none when --file or --flake names the target. (default: `[]`) |
-| `--file` | `str or None` | Evaluate FILE as a Nix expression. FILE is a path, a lookup path, a URL, or a flake reference, and it may end with '#' and an attribute path. (default: `None`) |
+| `--file`, `-f` | `str or None` | Evaluate FILE as a Nix expression. FILE is a path, a lookup path, a URL, or a flake reference, and it may end with '#' and an attribute path. (default: `None`) |
 | `--arg` | `list[tuple[str, str]]` | Pass the value of the Nix expression EXPR as the argument NAME to the function that --file names. Repeatable. (default: `None`) |
 | `--argstr` | `list[tuple[str, str]]` | Pass the string STRING as the argument NAME to the function that --file names. Repeatable. (default: `None`) |
 | `--argjson` | `list[tuple[str, str]]` | Pass the JSON value JSON as the argument NAME to the function that --file names. Repeatable. (default: `None`) |
 | `--args-json` | `str or None` | Pass each key of the JSON object JSON as an argument to the function that --file names. '@FILE' reads the object from FILE. (default: `None`) |
-| `--attr` | `str or None` | Dot-separated attribute path within the evaluation result. (default: `None`) |
+| `--attr`, `-A` | `str or None` | Dot-separated attribute path within the evaluation result. (default: `None`) |
 | `--flake` | `str or None` | Evaluate FLAKE, optionally with a '#'-separated attribute path. (default: `None`) |
 | `--impure` | `bool` | Evaluate a flake impurely: allow the environment, mutable paths and builtins.currentSystem. (default: `False`) |
-| `--recursive` | `bool` | Apply operation to closure of the specified paths. (default: `False`) |
+| `--recursive`, `-r` | `bool` | Apply operation to closure of the specified paths. (default: `False`) |
 | `--all` | `bool` | Apply the operation to every store path. (default: `False`) |
 | `--store` | `str` | Store URI to operate on. (default: `'auto'`) |
 | `--no-contents` | `bool` | Do not verify the contents of each store path. (default: `False`) |
 | `--no-trust` | `bool` | Do not verify whether each store path is trusted. (default: `False`) |
-| `--substituter` | `list[str]` | Use signatures from the specified store. (default: `None`) |
-| `--sigs-needed` | `int` | Require that each path is signed by at least N different keys. (default: `0`) |
+| `--substituter`, `-s` | `list[str]` | Use signatures from the specified store. (default: `None`) |
+| `--sigs-needed`, `-n` | `int` | Require that each path is signed by at least N different keys. (default: `0`) |
 
 #### `pynix store sign`
 
@@ -1160,18 +1198,18 @@ Sign store paths with a local key
 | `--option` | `list[tuple[str, str]]` | Set the Nix configuration setting NAME to VALUE (overriding nix.conf). Repeatable. (default: `None`) |
 | `--verbosity` | `str or None` | Nix log verbosity: error, warn, notice, info, talkative, chatty, debug, vomit, or 0-7. (default: `None`) |
 | `paths` | `list[str]` | Store paths to operate on. Give none when --file or --flake names the target. (default: `[]`) |
-| `--file` | `str or None` | Evaluate FILE as a Nix expression. FILE is a path, a lookup path, a URL, or a flake reference, and it may end with '#' and an attribute path. (default: `None`) |
+| `--file`, `-f` | `str or None` | Evaluate FILE as a Nix expression. FILE is a path, a lookup path, a URL, or a flake reference, and it may end with '#' and an attribute path. (default: `None`) |
 | `--arg` | `list[tuple[str, str]]` | Pass the value of the Nix expression EXPR as the argument NAME to the function that --file names. Repeatable. (default: `None`) |
 | `--argstr` | `list[tuple[str, str]]` | Pass the string STRING as the argument NAME to the function that --file names. Repeatable. (default: `None`) |
 | `--argjson` | `list[tuple[str, str]]` | Pass the JSON value JSON as the argument NAME to the function that --file names. Repeatable. (default: `None`) |
 | `--args-json` | `str or None` | Pass each key of the JSON object JSON as an argument to the function that --file names. '@FILE' reads the object from FILE. (default: `None`) |
-| `--attr` | `str or None` | Dot-separated attribute path within the evaluation result. (default: `None`) |
+| `--attr`, `-A` | `str or None` | Dot-separated attribute path within the evaluation result. (default: `None`) |
 | `--flake` | `str or None` | Evaluate FLAKE, optionally with a '#'-separated attribute path. (default: `None`) |
 | `--impure` | `bool` | Evaluate a flake impurely: allow the environment, mutable paths and builtins.currentSystem. (default: `False`) |
-| `--recursive` | `bool` | Apply operation to closure of the specified paths. (default: `False`) |
+| `--recursive`, `-r` | `bool` | Apply operation to closure of the specified paths. (default: `False`) |
 | `--all` | `bool` | Apply the operation to every store path. (default: `False`) |
 | `--store` | `str` | Store URI to operate on. (default: `'auto'`) |
-| `--key-file` | `str` | File containing the secret signing key. (default: `None`) |
+| `--key-file`, `-k` | `str` | File containing the secret signing key. *(required)* |
 
 #### `pynix store copy-sigs`
 
@@ -1182,18 +1220,18 @@ Copy store path signatures from substituters
 | `--option` | `list[tuple[str, str]]` | Set the Nix configuration setting NAME to VALUE (overriding nix.conf). Repeatable. (default: `None`) |
 | `--verbosity` | `str or None` | Nix log verbosity: error, warn, notice, info, talkative, chatty, debug, vomit, or 0-7. (default: `None`) |
 | `paths` | `list[str]` | Store paths to operate on. Give none when --file or --flake names the target. (default: `[]`) |
-| `--file` | `str or None` | Evaluate FILE as a Nix expression. FILE is a path, a lookup path, a URL, or a flake reference, and it may end with '#' and an attribute path. (default: `None`) |
+| `--file`, `-f` | `str or None` | Evaluate FILE as a Nix expression. FILE is a path, a lookup path, a URL, or a flake reference, and it may end with '#' and an attribute path. (default: `None`) |
 | `--arg` | `list[tuple[str, str]]` | Pass the value of the Nix expression EXPR as the argument NAME to the function that --file names. Repeatable. (default: `None`) |
 | `--argstr` | `list[tuple[str, str]]` | Pass the string STRING as the argument NAME to the function that --file names. Repeatable. (default: `None`) |
 | `--argjson` | `list[tuple[str, str]]` | Pass the JSON value JSON as the argument NAME to the function that --file names. Repeatable. (default: `None`) |
 | `--args-json` | `str or None` | Pass each key of the JSON object JSON as an argument to the function that --file names. '@FILE' reads the object from FILE. (default: `None`) |
-| `--attr` | `str or None` | Dot-separated attribute path within the evaluation result. (default: `None`) |
+| `--attr`, `-A` | `str or None` | Dot-separated attribute path within the evaluation result. (default: `None`) |
 | `--flake` | `str or None` | Evaluate FLAKE, optionally with a '#'-separated attribute path. (default: `None`) |
 | `--impure` | `bool` | Evaluate a flake impurely: allow the environment, mutable paths and builtins.currentSystem. (default: `False`) |
-| `--recursive` | `bool` | Apply operation to closure of the specified paths. (default: `False`) |
+| `--recursive`, `-r` | `bool` | Apply operation to closure of the specified paths. (default: `False`) |
 | `--all` | `bool` | Apply the operation to every store path. (default: `False`) |
 | `--store` | `str` | Store URI to operate on. (default: `'auto'`) |
-| `--substituter` | `list[str]` | Copy signatures from the specified store. (default: `None`) |
+| `--substituter`, `-s` | `list[str]` | Copy signatures from the specified store. (default: `None`) |
 
 ### `pynix task`
 
@@ -1211,9 +1249,12 @@ Without NAME, pynix prints each task with its meta.description, as JSON.
 For --arg or another file: pynix run --file tasks.nix --attr NAME.
 
 Examples:
-  pynix task
-  pynix task fmt
-  pynix task lint.ruff --fix
+
+```console
+$ pynix task
+$ pynix task fmt
+$ pynix task lint.ruff --fix
+```
 
 | Argument | Type | Help |
 | --- | --- | --- |

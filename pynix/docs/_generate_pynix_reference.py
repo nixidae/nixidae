@@ -12,11 +12,17 @@ gating it. Run standalone with::
 
 from __future__ import annotations
 
+import re
 import sys
+import textwrap
 import types
 import typing
 from pathlib import Path
-from typing import Any
+from typing import Any, Final
+
+_CODE: Final = re.compile(r"(`[^`]*`)")
+#: The indented command lines under "Examples:", which is how ``--help`` shows them.
+_EXAMPLES: Final = re.compile(r"^Examples?:\n(?P<lines>(?: {2,}.*(?:\n|$))+)", re.MULTILINE)
 
 _DOCS_DIR = Path(__file__).resolve().parent
 _OUTPUT = _DOCS_DIR / "pynix" / "reference.md"
@@ -57,6 +63,23 @@ def _render_type(tp: Any) -> str:
     return str(tp).replace("typing.", "").replace("pathlib.", "")
 
 
+def _escape(text: str) -> str:
+    """Keep ``<system>`` as text: Markdown reads it as an HTML tag and drops it."""
+    parts = _CODE.split(text)
+    return "".join(part if index % 2 else part.replace("<", "\\<") for index, part in enumerate(parts))
+
+
+def _render_doc(doc: str) -> str:
+    """The docstring as Markdown, with its examples in a code block."""
+    rendered: list[str] = []
+    end = 0
+    for match in _EXAMPLES.finditer(doc):
+        commands = textwrap.indent(textwrap.dedent(match["lines"]).rstrip(), "$ ")
+        rendered += [_escape(doc[end : match.start()]), f"Examples:\n\n```console\n{commands}\n```\n"]
+        end = match.end()
+    return "".join([*rendered, _escape(doc[end:])]).strip()
+
+
 def _render_default_suffix(name: str, spec: Any, annotation: Any) -> str:
     """Render a trailing " (default: ...)" / " *(required)*" note for the Help column.
 
@@ -71,6 +94,8 @@ def _render_default_suffix(name: str, spec: Any, annotation: Any) -> str:
         if typing.get_origin(annotation) is list:
             return " (default: `[]`)"
         return " *(required)*"
+    if spec.required:
+        return " *(required)*"
     # A configuration-backed option takes its value from the environment or the
     # configuration file when the caller names no flag. The reference is
     # checked in and gated, so it states the built-in default, which is what a
@@ -82,14 +107,15 @@ def _render_default_suffix(name: str, spec: Any, annotation: Any) -> str:
 
 
 def _display_name(name: str, spec: Any) -> str:
-    """What the caller types: a flag for an option, the bare name otherwise.
+    """What the caller types: each flag of an option, the bare name otherwise.
 
     ``option_flags`` and not a spelling of its own, for the reason that
     function gives: a field ending in an underscore declares a flag without
     one, and this file rendered ``--from-`` while the parser answered
     ``--from``.
     """
-    return name if spec.positional else option_flags(name, spec)[0]
+    names = [name] if spec.positional else option_flags(name, spec)
+    return ", ".join(f"`{spelling}`" for spelling in names)
 
 
 def _render_args_table(cmd: type[Command]) -> list[str]:
@@ -99,10 +125,10 @@ def _render_args_table(cmd: type[Command]) -> list[str]:
     for name, spec in cmd.specs.items():
         if spec.hidden:
             continue
-        help_text = spec.help.replace("|", "\\|")
+        help_text = _escape(spec.help).replace("|", "\\|")
         type_text = _render_type(cmd.types[name])
         lines.append(
-            f"| `{_display_name(name, spec)}` | `{type_text}` | {help_text}{_render_default_suffix(name, spec, cmd.types[name])} |"
+            f"| {_display_name(name, spec)} | `{type_text}` | {help_text}{_render_default_suffix(name, spec, cmd.types[name])} |"
         )
     lines.append("")
     return lines
@@ -114,7 +140,7 @@ def _render_command(cmd: type[Command], path: list[str]) -> list[str]:
     lines = [f"{heading} `{' '.join(full_path)}`", ""]
     doc = (cmd.__doc__ or "").strip()
     if doc:
-        lines += [doc, ""]
+        lines += [_render_doc(doc), ""]
     lines += _render_args_table(cmd)
     for sub in cmd.subcommands:
         lines += _render_command(sub, full_path)
@@ -135,6 +161,11 @@ def render() -> str:
             "Generated from pynix's live command tree — see"
             " `docs/_generate_pynix_reference.py`. Every command also accepts"
             " `--help` for the same information at the terminal."
+        ),
+        "",
+        (
+            "`pynix --version` prints the version of pynix and of the Nix that it"
+            " links. With `--json`, it prints them as JSON."
         ),
         "",
     ]
