@@ -25,7 +25,6 @@ async def test(vms: Machines) -> None:
     if answer != "12 True":
         raise AssertionError(f"KVM in the nested guest answered {answer!r}")
 
-    rc = (await vms.plain.execute("test -e /dev/kvm")).returncode
-    if rc == 0:
+    if await vms.plain.files.exists("/dev/kvm"):
         raise AssertionError("the guest without nestedVirtualization has /dev/kvm; the check proves nothing")
     print("[test] plain: no /dev/kvm")

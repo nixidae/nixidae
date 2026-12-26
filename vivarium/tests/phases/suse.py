@@ -19,7 +19,7 @@ async def test(vms: Machines) -> None:
     print(f"[test] the agent answers from {release.strip()}")
 
     python = vms.settings["python"]
-    if (await suse.execute(f"test -e {python['bin']}")).returncode == 0:
+    if await suse.files.exists(python["bin"]):
         raise AssertionError(f"{python['bin']} is in the guest before add_closure")
     await suse.add_closure(python["closure"])
     said = (

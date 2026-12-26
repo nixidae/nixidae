@@ -16,8 +16,7 @@ async def test(vms: Machines) -> None:
     # No nixbld group on the image, so no build users.
     nix = f"NIX_CONFIG='build-users-group =' {vms.settings['nix']}"
     nix_path = vms.settings["nix"]
-    pid = (await suse.succeed("systemctl show -p MainPID --value vivarium-agent")).stdout.strip()
-    agent = await suse.files.resolve(f"/proc/{pid}/exe")
+    agent = await suse.proc.program(await suse.units.main_pid("vivarium-agent"))
     assert agent.startswith("/nix/store/"), agent
 
     valid = (await suse.succeed(f"{nix}/bin/nix-store --check-validity {nix_path} && echo valid")).stdout
@@ -41,7 +40,8 @@ async def test(vms: Machines) -> None:
     await suse.succeed(f"{nix}/bin/nix-store --gc")
     assert not await suse.files.exists(added), f"{added} is there"
     assert not await suse.files.exists(units), f"{units} is there"
-    await suse.succeed(f"for r in {roots}/*; do test -e $(readlink $r); done")
+    for name in await suse.files.names(roots):
+        assert await suse.files.exists(f"{roots}/{name}"), f"what the root {name} names is gone"
     assert await suse.files.exists(agent), f"{agent} is not there"
     release = (await suse.succeed(". /etc/os-release && echo $ID")).stdout
     assert release.strip() == "opensuse-leap", release

@@ -78,8 +78,8 @@ async def test(vms: Machines) -> None:
             raise RuntimeError(f"{vm.name} registered {registered}, not its address {vm.ip}")
         # kubelet takes the last --node-ip. 0.0.0.0 makes it guess, and the
         # guess can land on the same address as above.
-        argv = (await vm.succeed("tr '\\0' '\\n' < /proc/$(pidof kubelet)/cmdline")).stdout.split()
-        given = [arg.removeprefix("--node-ip=") for arg in argv if arg.startswith("--node-ip=")]
+        [kubelet] = await vm.proc.find("kubelet")
+        given = [arg.removeprefix("--node-ip=") for arg in kubelet["argv"] if arg.startswith("--node-ip=")]
         if given[-1:] != [vm.ip]:
             raise RuntimeError(f"{vm.name}'s kubelet runs with --node-ip {given}, not {vm.ip}")
     print(f"[k8s-add] {', '.join(f'{vm.name} on {vm.ip}' for vm in workers)}", flush=True)

@@ -23,7 +23,7 @@ MARK = "/root/mark"
 
 
 async def marked(vm: RemoteMachine) -> bool:
-    return (await vm.execute(f"test -e {MARK}")).returncode == 0
+    return await vm.files.exists(MARK)
 
 
 @pytest.mark.vivarium("boxes", template="box", scope="function")

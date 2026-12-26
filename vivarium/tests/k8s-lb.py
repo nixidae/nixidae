@@ -22,7 +22,7 @@ import anyio
 from kr8s.asyncio import Api
 from kr8s.asyncio.objects import Service
 from vivarium_k8s import apply_all, bring_up, cluster, raw, until, wait_for_condition, wait_for_pod
-from vivarium_runner import Machine, Machines
+from vivarium_runner import Machine, MachineError, Machines
 
 WEB = """
 apiVersion: v1
@@ -156,8 +156,11 @@ async def test(vms: Machines) -> None:
         print(f"[k8s-lb] the host reached {url} through {proxy}: {body}", flush=True)
 
     async def from_client() -> tuple[bool, str]:
-        done = await vms["client"].execute(f"curl --silent --show-error --max-time 10 http://{given}/")
-        return done.returncode == 0 and GREETING in done.stdout, done.stdout + done.stderr
+        try:
+            body = (await vms["client"].net.http(f"http://{given}/"))["body"].decode()
+        except MachineError as error:
+            return False, str(error)
+        return GREETING in body, body
 
     body = await until(f"{given} from the guest client", from_client, 120, cp)
     print(f"[k8s-lb] client reached {given} through the router: {body.strip()}", flush=True)

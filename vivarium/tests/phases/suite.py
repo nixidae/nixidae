@@ -19,13 +19,12 @@ JUNIT = """<testsuites><testsuite name="inner">
 async def test(vms: Machines) -> None:
     vm = vms.one
     if vms.phase == "census":
-        vms.shared["before"] = int((await vm.succeed("ls /proc | grep -c '^[0-9]'")).stdout.strip())
+        vms.shared["before"] = len(await vm.proc.find())
         print(f"[test] census: {vms.shared['before']} processes")
         return
     if vms.phase != "suite":
         raise AssertionError(f"this script serves census and suite, not {vms.phase!r}")
     if "before" not in vms.shared:
         raise AssertionError("census left nothing in vms.shared")
-    await vm.files.make_directory("/artifacts/junit")
-    await vm.succeed(f"cat > /artifacts/junit/inner.xml <<'EOF'\n{JUNIT}\nEOF")
+    await vm.files.write_text("/artifacts/junit/inner.xml", JUNIT)
     print(f"[test] suite: saw the census of {vms.shared['before']}")

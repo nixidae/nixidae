@@ -45,7 +45,8 @@ async def test(vms: Machines) -> None:
     # for: without it there is no fusermount3 under /run/wrappers, and the
     # mount fails before bindfs ever sees it.
     assert (await vm.files.stat("/run/wrappers/bin/fusermount3"))["mode"] & stat.S_ISUID, "fusermount3 is not setuid"
-    await vm.succeed("install -d -o alice -g users /home/alice/mnt")
+    await vm.files.make_directory("/home/alice/mnt")
+    await vm.files.set_owner("/home/alice/mnt", "alice")
 
     # --no-allow-other, so this is the private mount FUSE gives by default.
     # bindfs asks for allow_other unless told not to.

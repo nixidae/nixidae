@@ -13,14 +13,16 @@ PROBE = "/var/lib/probe"
 
 async def test(vms: Machines) -> None:
     one = vms["one"]
-    await one.succeed(f"mountpoint -q {PROBE}")
-    on_disk = int((await one.succeed(f"cat {PROBE}/runs 2>/dev/null || echo 0")).stdout)
+    if await one.files.mount(PROBE) is None:
+        raise AssertionError(f"{PROBE} is no mount")
+    on_disk = int(await one.files.read_text(f"{PROBE}/runs")) if await one.files.exists(f"{PROBE}/runs") else 0
     kept = int(vms.state.get("runs", 0))
     if on_disk != kept:
         raise AssertionError(f"the disk counts {on_disk} runs, vms.state {kept}")
     if kept and vms.previous.get("count") != "passed":
         raise AssertionError(f"run {kept + 1} reads the last run's count as {vms.previous.get('count')!r}")
-    # No `sync`: the end of the run must write what the guest still holds in memory.
+    # No `sync`: the end of the run must write what the guest still holds in memory. And not `files.write_text`:
+    # it renames a new file into place, and ext4 writes such a file out at once.
     await one.succeed(f"echo {kept + 1} > {PROBE}/runs")
     vms.state["runs"] = kept + 1
     one.say(f"run {kept + 1} of this store")

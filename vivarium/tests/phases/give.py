@@ -27,7 +27,7 @@ async def test(vms: Machines) -> None:
             raise MachineError(f"give printed {found!r}, not an object")
         return found
 
-    if (await one.execute(f"test -e {path}")).returncode == 0:
+    if await one.files.exists(path):
         raise MachineError(f"{path} is in the guest before `give`: this proves nothing")
     one.say("missing before give")
 

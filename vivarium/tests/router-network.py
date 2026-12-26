@@ -16,7 +16,7 @@ from __future__ import annotations
 import socket
 
 import anyio
-from vivarium_runner import Machine, Machines
+from vivarium_runner import Machine, MachineError, Machines
 
 LAB, OTHER = "lab", "other"
 LAB_ROUTER = "10.9.0.1"
@@ -45,17 +45,18 @@ async def serve(vm: Machine) -> None:
     await vm.units.run(f"tcp-{TCP}", ["socat", f"TCP-LISTEN:{TCP},fork,reuseaddr", name])
     await vm.units.run(f"udp-{UDP}", ["socat", f"UDP4-RECVFROM:{UDP},fork", udp_name])
     # The control: the server answers on the guest's own addresses.
-    await vm.wait_until_succeeds(f"timeout 5 socat -u TCP:127.0.0.1:{TCP} - | grep -qx {vm.name}", timeout=30)
+    await vm.net.wait_listening(TCP, timeout=30)
+    if (said := await probe(vm, "127.0.0.1", TCP, None)) != vm.name:
+        raise AssertionError(f"{vm.name}'s own server says {said!r}")
 
 
 async def probe(vm: Machine, target: str, port: int, device: str | None, udp: bool = False) -> str:
     """What *vm* reads back from *target*:*port*, bound to *device*; empty if nothing answers."""
-    bind = f",so-bindtodevice={device}" if device else ""
-    if udp:
-        cmd = f"echo who | timeout 5 socat -t3 - UDP4:{target}:{port}{bind}"
-    else:
-        cmd = f"timeout 5 socat -u TCP:{target}:{port}{bind},connect-timeout=3 -"
-    return (await vm.execute(cmd)).stdout.strip()
+    data = b"who\n" if udp else b""
+    try:
+        return (await vm.net.exchange(target, port, data, udp=udp, device=device, timeout=4)).decode().strip()
+    except MachineError:
+        return ""
 
 
 async def refused(vm: Machine, target: str, port: int, device: str | None, why: str, udp: bool = False) -> None:
@@ -68,8 +69,6 @@ async def refused(vm: Machine, target: str, port: int, device: str | None, why: 
 async def host_through(vm: Machine, device: str, gateway: str, family: socket.AddressFamily) -> None:
     """*vm* bound to *device* reaches a server on the host's loopback as *gateway*."""
     loopback = "::1" if family == socket.AF_INET6 else "127.0.0.1"
-    target = f"[{gateway}]" if family == socket.AF_INET6 else gateway
-    proto = "TCP6" if family == socket.AF_INET6 else "TCP4"
     with socket.create_server((loopback, 0), family=family) as server:
         server.setblocking(False)
         port = server.getsockname()[1]
@@ -82,9 +81,7 @@ async def host_through(vm: Machine, device: str, gateway: str, family: socket.Ad
 
         async with anyio.create_task_group() as group:
             group.start_soon(answer)
-            got = (
-                await vm.succeed(f"timeout 10 socat -u {proto}:{target}:{port},so-bindtodevice={device} -")
-            ).stdout.strip()
+            got = (await vm.net.exchange(gateway, port, device=device)).decode().strip()
         if got != "host":
             raise AssertionError(f"{vm.name}: the host's server on {loopback} said {got!r} through {device}")
         print(f"[test] {vm.name} reached the host's {loopback} through {device}")
@@ -104,12 +101,8 @@ async def udp_host_through(vm: Machine, device: str) -> None:
 
         async with anyio.create_task_group() as group:
             group.start_soon(echo)
-            got = (
-                await vm.succeed(f"echo hi | timeout 10 socat -t2 - UDP4:{GATEWAY}:{port},so-bindtodevice={device}")
-            ).stdout.strip()
-            # socat exits 0 with no echo, and `echo` would wait on.
-            group.cancel_scope.cancel()
-    if got != "host:hi":
+            got = await vm.net.exchange(GATEWAY, port, b"hi", udp=True, device=device)
+    if got != b"host:hi":
         raise AssertionError(f"{vm.name}: the host's UDP echo said {got!r} through {device}")
     print(f"[test] {vm.name} reached the host's 127.0.0.1 over UDP through {device}")
 
@@ -202,5 +195,9 @@ async def test(vms: Machines) -> None:
 
 
 async def connect(vm: Machine, target: str, port: int) -> str:
-    """socat's messages for a TCP connection to *target*:*port*."""
-    return (await vm.execute(f"timeout 5 socat -u TCP:{target}:{port},connect-timeout=3 /dev/null 2>&1")).stdout.strip()
+    """Why a TCP exchange with *target*:*port* fails; empty when it does not."""
+    try:
+        await vm.net.exchange(target, port, timeout=5)
+    except MachineError as error:
+        return str(error)
+    return ""

@@ -23,7 +23,7 @@ async def stopped(vm: Machine, unit: str) -> bool | None:
 
 
 async def reloaded(vm: Machine) -> bool | None:
-    return True if (await vm.execute("test -e /run/sleeper-reloaded")).returncode == 0 else None
+    return True if await vm.files.exists("/run/sleeper-reloaded") else None
 
 
 async def activating(vm: Machine, unit: str) -> bool | None:

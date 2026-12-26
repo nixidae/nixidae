@@ -99,7 +99,7 @@ async def _store_mounts_outlive_shutdown(one: Machine) -> None:
 async def _writable_store(one: Machine) -> None:
     # The guest adds a path, and the host's store does not get it.
     added = (await one.succeed("echo from-the-guest > /tmp/f && nix-store --add /tmp/f 2>/dev/null")).stdout.strip()
-    await one.succeed(f"test -e {added} && nix-store --verify-path {added}")
+    await one.succeed(f"nix-store --verify-path {added}")
     if Path(added).exists():
         raise AssertionError(f"{added} reached the host's store")
     print(f"[test] the guest added {added} to its own store")

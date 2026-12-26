@@ -81,9 +81,9 @@ async def mechanism(vm: Machine) -> None:
     active = "ctr -n k8s.io snapshots ls | awk 'NR>1 && NF==2 && $2==\"Active\" {print $1}'"
     for key in (await vm.succeed(active)).stdout.split():
         mount = (await vm.succeed(f"ctr -n k8s.io snapshots mounts /x {key}")).stdout.strip()
-        owner = (await vm.succeed(f"stat -c %u:%g {mount.split()[3]}")).stdout.strip()
-        if owner == f"{HOST_ID}:{HOST_ID}":
-            print(f"[{vm.name}] a zero-layer userns rootfs: {mount} (owned by {owner})")
+        root = await vm.files.stat(mount.split()[3])
+        if (root["uid"], root["gid"]) == (HOST_ID, HOST_ID):
+            print(f"[{vm.name}] a zero-layer userns rootfs: {mount} (owned by {HOST_ID}:{HOST_ID})")
             break
     for owner in ("0", str(HOST_ID)):
         shown = (

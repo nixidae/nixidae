@@ -109,14 +109,14 @@ async def test(vms: Machines) -> None:
             for side in ("plain-west", "plain-east"):
                 if results[side][0] != 124:
                     raise AssertionError(f"{side}: ICMP left for the internet in the clear:\n{results[side][1]}")
-            name = (await source.succeed(f"timeout 5 socat -u TCP:{reach}:{PORT},connect-timeout=3 STDOUT")).stdout
-            if name.strip() != target.name:
+            name = (await source.net.exchange(reach, PORT, timeout=5)).decode().strip()
+            if name != target.name:
                 raise AssertionError(f"{source.name} -> {reach}:{PORT} answered {name!r}, want {target.name}")
             via = re.search(arrives[path], out)
             assert via is not None
             print(
                 f"[test] {path}: {source.name} {address} -> {reach}, decrypted on {far}'s {via.group(0).split()[0]}, "
-                f"{target.name} sees {seen_as} -> {address}; TCP answers {name.strip()}"
+                f"{target.name} sees {seen_as} -> {address}; TCP answers {name}"
             )
 
     after = child(await established(west, "policy", "netmap"), "netmap")
@@ -128,7 +128,7 @@ async def test(vms: Machines) -> None:
     # The original direction holds the inside address, the reply direction
     # the mapped one it was rewritten to.
     near, far = host(nm["west"]["routed"], address), host(nm["east"]["routed"], address)
-    await erin.succeed(f"timeout 5 socat -u TCP:{far}:{PORT} STDOUT")
+    await erin.net.exchange(far, PORT, timeout=5)
     table = (await west.succeed(f"conntrack -L -p tcp --dport {PORT} 2>/dev/null")).stdout
     want = rf"src={re.escape(address)} dst={re.escape(far)} .* src={re.escape(far)} dst={re.escape(near)} "
     if not re.search(want, table):
@@ -136,4 +136,4 @@ async def test(vms: Machines) -> None:
     print(f"[test] west conntrack: {address} -> {far} out, {far} -> {near} back")
 
     for vm in (erin, frank):
-        await vm.succeed("systemctl stop whoami")
+        await vm.units.stop("whoami", wait=30)

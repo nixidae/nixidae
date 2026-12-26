@@ -9,7 +9,6 @@
   ../lab.py.
 */
 {
-  pkgs,
   mkTest,
   ...
 }:
@@ -17,7 +16,7 @@ mkTest {
   name = "lab";
   vivarium.recipes.lab.enable = true;
   nodes.web = ../../examples/web-devenv/web.nix;
-  nodes.client.environment.systemPackages = [ pkgs.curl ];
+  nodes.client = { };
   phases.guests = {
     script = ../lab.py;
     after = [ "lab" ];

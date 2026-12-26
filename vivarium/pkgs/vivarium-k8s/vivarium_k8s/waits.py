@@ -45,6 +45,8 @@ POLL = 1
 # How often `until` says what it is still waiting for.
 _SAY_EVERY = 30
 
+POD_LOGS = "/var/log/pods"
+
 _SERVER_ERROR = 500
 """The first HTTP status that is the server's fault, and may pass."""
 
@@ -210,7 +212,7 @@ async def _pod_logs(vm: Machine) -> str:
 
     kube-system is still worth having, so it gets a budget of its own.
     """
-    found = (await vm.execute("find /var/log/pods -name '*.log'")).stdout.splitlines()
+    found = await vm.files.find(POD_LOGS, "*.log") if await vm.files.exists(POD_LOGS) else ()
     parts = []
     for paths, each, budget in zip(by_owner(sorted(found)), (40, 15), (300, 150), strict=True):
         if paths:

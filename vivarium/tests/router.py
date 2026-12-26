@@ -12,7 +12,7 @@ from __future__ import annotations
 import socket
 
 import anyio
-from vivarium_runner import Machine, Machines
+from vivarium_runner import Machine, MachineError, Machines
 
 GUESTS = {"a": "10.0.2.15", "b": "10.0.2.16"}
 """10.0.2.(15 + index); `a` and `b` are indexes 0 and 1."""
@@ -60,9 +60,7 @@ async def test(vms: Machines) -> None:
         async with anyio.create_task_group() as group:
             group.start_soon(answer, server, False)
             for name in GUESTS:
-                got = (
-                    await vms[name].succeed(f"timeout 10 bash -c 'exec 3<>/dev/tcp/10.0.2.2/{port}; cat <&3'")
-                ).stdout.strip()
+                got = (await vms[name].net.exchange("10.0.2.2", port)).decode().strip()
                 if got != "host":
                     raise AssertionError(f"{name}: the host's server said {got!r}")
                 print(f"[test] {name} reached the host's loopback through the router")
@@ -105,7 +103,7 @@ async def ipv6(vms: Machines) -> None:
         async with anyio.create_task_group() as group:
             group.start_soon(answer, server, True)
             for name in GUESTS:
-                got = (await vms[name].succeed(f"timeout 10 socat -u TCP6:[{GATEWAY6}]:{port} -")).stdout.strip()
+                got = (await vms[name].net.exchange(GATEWAY6, port)).decode().strip()
                 # The egress connects from the host's own ::1.
                 if got != "::1":
                     raise AssertionError(f"{name}: the host's IPv6 server saw {got!r}")
@@ -123,16 +121,17 @@ async def ipv6(vms: Machines) -> None:
 
         async with anyio.create_task_group() as group:
             group.start_soon(echo)
-            got = (await vms.a.succeed(f"echo hi | timeout 10 socat -t1 - UDP6:[{GATEWAY6}]:{port}")).stdout.strip()
-            # socat exits 0 with no echo, and `echo` would wait on.
-            group.cancel_scope.cancel()
+            got = (await vms.a.net.exchange(GATEWAY6, port, b"hi", udp=True)).decode()
         if got != "host:hi":
             raise AssertionError(f"a: the host's IPv6 UDP echo said {got!r}")
         print("[test] a reached the host's ::1 over UDP through the router")
 
     # Nothing answers an IPv6 connection the egress cannot make.
-    rc = (await vms.a.execute("timeout 10 socat -u TCP6:[2001:db8::1]:80 /dev/null")).returncode
-    if rc == 0:
+    try:
+        await vms.a.net.exchange("2001:db8::1", 80)
+    except MachineError as error:
+        print(f"[test] {error}")
+    else:
         raise AssertionError("a connected to 2001:db8::1, which no host has")
 
 

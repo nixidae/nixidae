@@ -101,7 +101,8 @@ async def test(vms: Machines) -> None:
     # The guest owns its artifacts: a directory it turns into a symlink must not take the screenshot elsewhere.
     elsewhere = vms.artifacts / "elsewhere"
     elsewhere.mkdir()
-    await desk.succeed(f"mv /artifacts/screenshots /artifacts/kept && ln -s {elsewhere} /artifacts/screenshots")
+    await desk.files.rename("/artifacts/screenshots", "/artifacts/kept")
+    await desk.files.link("/artifacts/screenshots", str(elsewhere))
     try:
         await desk.screenshot("planted")
     except MachineError as error:

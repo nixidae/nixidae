@@ -40,7 +40,7 @@ mkTest {
       address = "10.108.0.1/24";
     };
   };
-  nodes.client.environment.systemPackages = [ pkgs.curl ];
+  nodes.client = { };
   settings = {
     inherit (k8sConfig.services.vivarium-k8s) workloadImage;
     curl = lib.getExe hostPkgs.curl;

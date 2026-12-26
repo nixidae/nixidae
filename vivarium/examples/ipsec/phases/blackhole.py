@@ -65,7 +65,7 @@ async def test(vms: Machines) -> None:
     west, carol, dave = vms.west, vms.carol, vms.dave
     address = cfg["hosts"]["dave"]["address"]
 
-    await dave.succeed(f"systemd-run --unit tcp-sink socat -u TCP-LISTEN:{PORT},reuseaddr,fork OPEN:/dev/null")
+    await dave.units.run("tcp-sink", ["socat", "-u", f"TCP-LISTEN:{PORT},reuseaddr,fork", "OPEN:/dev/null"])
     try:
         if await transfer(carol, address) != 0:
             raise AssertionError("4 MB carol -> dave failed before any narrowing")
@@ -101,4 +101,4 @@ async def test(vms: Machines) -> None:
         print("[test] clamp to 1300: dave sees MSS 1300, 1340-byte packets are 1396 as ESP, 4 MB pass")
     finally:
         await west.execute("nft delete table inet narrow; nft delete table inet clamp")
-        await dave.execute("systemctl stop tcp-sink")
+        await dave.units.stop("tcp-sink", wait=30)

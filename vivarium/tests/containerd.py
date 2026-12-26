@@ -104,7 +104,7 @@ def container(image: str) -> dict[str, object]:
 
 
 async def write_json(vm: Machine, path: str, data: dict[str, object]) -> None:
-    await vm.succeed(f"cat <<'EOF' > {path}\n{json.dumps(data, indent=2)}\nEOF")
+    await vm.files.write_text(path, json.dumps(data, indent=2))
 
 
 async def test(vms: Machines) -> None:
@@ -132,7 +132,7 @@ async def test(vms: Machines) -> None:
     # one it cannot open is an exit rather than a warning.  Four are in
     # files every kernel compiles; the keyring pair needs CONFIG_KEYS,
     # which an allnoconfig kernel does not give you.
-    missing = [tunable for tunable in TUNABLES if (await node.execute(f"test -e /proc/sys/{tunable}")).returncode != 0]
+    missing = [tunable for tunable in TUNABLES if not await node.files.exists(f"/proc/sys/{tunable}")]
     if missing:
         raise MachineError(
             f"[{node.name}] the kernel is missing sysctls kubelet exits without:\n"
@@ -154,7 +154,7 @@ async def test(vms: Machines) -> None:
     # control plane that crash-loops for twenty minutes because the one
     # image this test happens to run is the one that works.
     entrypoints = vms.settings["entrypoints"]
-    dangling = [path for path in entrypoints if (await node.execute(f"test -x {path}")).returncode != 0]
+    dangling = [path for path in entrypoints if not await node.files.exists(path)]
     if dangling:
         raise MachineError(
             f"[{node.name}] an image points at a binary the node does not have, "

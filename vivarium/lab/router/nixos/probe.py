@@ -9,7 +9,7 @@ PEERS = {"plain": "10.9.0.2", "slimmer": "10.9.0.1"}
 
 async def test(vms: Machines) -> None:
     for vm in vms.values():
-        await vm.succeed("sync; echo 3 > /proc/sys/vm/drop_caches")
+        await vm.drop_caches()
         print(f"[test] {vm.name} host_kib={vm.host_memory_kib()}")
         print(f"[test] {vm.name} analyze: {(await vm.succeed('systemd-analyze 2>&1 | head -1')).stdout}")
         print(

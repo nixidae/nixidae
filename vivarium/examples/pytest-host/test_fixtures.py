@@ -41,7 +41,7 @@ async def test_async_fixtures_use_the_guest(vm, marked: str, hostname: str) -> N
 
 @pytest.mark.vivarium("one", scope="module")
 async def test_the_teardown_ran(vm) -> None:  # noqa: ANN001 -- a RemoteMachine
-    assert (await vm.execute(f"test -e {MARK}")).returncode != 0
+    assert not await vm.files.exists(MARK)
 
 
 @pytest.mark.vivarium("one", scope="module")

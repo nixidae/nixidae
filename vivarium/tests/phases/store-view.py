@@ -68,8 +68,7 @@ async def test(vms: Machines) -> None:
                 continue
             if not Path(system).exists():
                 raise AssertionError(f"{other}'s system {system} is not on the host")
-            rc = (await vm.execute(f"test -e {system}")).returncode
-            if rc == 0:
+            if await vm.files.exists(system):
                 raise AssertionError(f"{name} sees {other}'s system {system}")
         count = (await vm.succeed("ls /nix/store | wc -l")).stdout.strip()
         print(f"[test] {name}: {count} store entries; its own system, not the other's")
@@ -90,6 +89,6 @@ async def test(vms: Machines) -> None:
             assert await vm.files.exists(system), f"{system} is not there"
             assert peer.spec.store_paths is not None
             closure = await vm.add_closure(str(peer.spec.store_paths.parent))
-            await vm.succeed(f"test -x {system}/init")
+            assert await vm.files.exists(f"{system}/init"), f"{system}/init is not there"
             await vm.succeed(f"nix-store --verify-path {system}")
             print(f"[test] {name} took {other}'s closure while running: {len(closure)} paths")

@@ -57,7 +57,7 @@ async def test(vms: Machines) -> None:
         child = int(str(error).rpartition("\n")[2])
     else:
         raise AssertionError("a command past its timeout returned")
-    if child in {p["pid"] for p in await server.processes()}:
+    if child in {p["pid"] for p in await server.proc.find()}:
         raise AssertionError(f"pid {child} outlived the command that timed out")
     print("[test] a command past its timeout raises GuestTimeout, and its child is gone")
 

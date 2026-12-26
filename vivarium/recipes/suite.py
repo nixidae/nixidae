@@ -35,18 +35,17 @@ async def test(vms: Machines) -> None:
     env = "".join(f"{key}={value} " for key, value in sorted(suite["environment"].items()))
     command = f"cd {shlex.quote(suite['directory'])} && {env}{shlex.join(words)} > /artifacts/{name}.log 2>&1"
     user = suite["user"]
-    await vm.succeed("mkdir -p /artifacts/junit")
+    await vm.files.make_directory("/artifacts/junit")
     prefix = ""
     if suite["delegateCgroup"]:
         # The agent's cgroup is root's. A suite that makes cgroups of its
         # own needs one it owns, as `Delegate=yes` gives a unit. `su` does
         # not move a process, so the shell moves itself first.
         cgroup = f"/sys/fs/cgroup/vivarium-suite-{name}"
-        await vm.succeed(
-            "echo '+cpu +memory +io' > /sys/fs/cgroup/cgroup.subtree_control && "
-            f"mkdir -p {cgroup} && "
-            f"chown {user} {cgroup} {cgroup}/cgroup.procs {cgroup}/cgroup.threads {cgroup}/cgroup.subtree_control"
-        )
+        await vm.files.write_kernel("/sys/fs/cgroup/cgroup.subtree_control", "+cpu +memory +io")
+        await vm.files.make_directory(cgroup)
+        for path in (cgroup, *(f"{cgroup}/cgroup.{name}" for name in ("procs", "threads", "subtree_control"))):
+            await vm.files.set_owner(path, user)
         prefix = f"echo $$ > {cgroup}/cgroup.procs && "
     # `su -`, root too: a login shell gives the user its own HOME, where
     # pytest writes. The agent's environment is not a login's.

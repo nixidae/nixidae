@@ -76,7 +76,7 @@ async def test(vms: Machines) -> None:
     cfg = lab(vms)
     west, east, alice = vms.west, vms.east, vms.alice
     bob = cfg["hosts"]["bob"]["address"]
-    await east.succeed(f"mkdir -p /root/orig && cp {SWANCTL}/x509crl/ca.crl /root/orig/")
+    await east.files.copy(f"{SWANCTL}/x509crl/ca.crl", "/root/orig/ca.crl")
 
     before = await established(west, "policy")
     outcome: dict[str, str] = {}

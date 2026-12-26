@@ -18,5 +18,6 @@ async def test(vms: Machines) -> None:
     killed = [line for line in kernel.splitlines() if "Out of memory: Killed process" in line]
     if not killed or not all("(tail)" in line for line in killed):
         raise AssertionError(f"the kernel did not kill tail alone: {killed}")
-    await a.succeed("systemctl is-active vivarium-agent.service")
+    if (state := await a.units.state("vivarium-agent")) != "active":
+        raise AssertionError(f"the agent's unit is {state}")
     print("[test] the OOM killer ends the command, and the agent runs the next one")

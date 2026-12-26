@@ -21,11 +21,12 @@ async def test(vms: Machines) -> None:
     assert int(count.splitlines()[-1]) > 0, count
     print(f"[test] an unprivileged read-only reader sees {count.splitlines()[-1]} valid paths")
 
-    await one.succeed("rm /nix/var/nix/db/db.sqlite-wal /nix/var/nix/db/db.sqlite-shm")
+    for name in ("db.sqlite-wal", "db.sqlite-shm"):
+        await one.files.remove(f"/nix/var/nix/db/{name}")
     done = await one.execute(READ)
     assert done.returncode != 0 and "unable to open database file" in done.stderr, done
     print("[test] without the WAL files the same reader fails")
 
-    await one.succeed("systemctl restart vivarium-nix-db.service")
+    await one.units.restart("vivarium-nix-db", wait=60)
     await one.succeed(READ)
     print("[test] the boot unit puts them back, and the reader works again")

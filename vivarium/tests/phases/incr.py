@@ -16,33 +16,30 @@ from pathlib import Path
 import anyio
 from vivarium_runner import Machine, Machines
 
+DRIP = "/artifacts/drip"
+
 
 async def sizes(vm: Machine, host_path: Path) -> tuple[int, int]:
     """(what the guest sees, what the host sees), as close to together
     as two different machines allow."""
-    guest = (await vm.succeed("stat -c %s /artifacts/drip 2>/dev/null || echo 0")).stdout
+    guest = (await vm.files.stat(DRIP))["size"] if await vm.files.exists(DRIP) else 0
     try:
         host = host_path.stat().st_size
     except OSError:
         host = 0
-    return int(guest.strip()), host
+    return guest, host
 
 
 async def test(vms: Machines) -> None:
     vm = vms.one
     here = vms.artifacts / "one" / "drip"
 
-    # In a file, not inline: systemd-run expands `$i` itself, so an
+    # In a file, not inline: systemd expands `$i` itself, so an
     # inline loop runs with every variable empty and writes nothing.
     # A bash `echo` is one write(2) per line -- no userspace buffer
     # stands between it and the kernel.
-    await vm.succeed("printf '%s\\n' 'for i in 1 2 3 4 5 6; do echo line-$i; sleep 1; done' > /tmp/drip.sh")
-    await vm.succeed(
-        "systemd-run --unit=drip --no-block --service-type=exec "
-        "--property=StandardOutput=append:/artifacts/drip "
-        "--setenv=PATH=/run/current-system/sw/bin "
-        "/run/current-system/sw/bin/bash /tmp/drip.sh"
-    )
+    await vm.files.write_text("/tmp/drip.sh", "for i in 1 2 3 4 5 6; do echo line-$i; sleep 1; done\n")
+    await vm.units.run("drip", ["bash", "/tmp/drip.sh"], output=DRIP)
 
     readings = []
     for _ in range(10):
@@ -50,8 +47,7 @@ async def test(vms: Machines) -> None:
         readings.append(await sizes(vm, here))
     print(f"[test] (guest, host) bytes: {readings}")
 
-    state = (await vm.succeed("systemctl is-active drip || true")).stdout
-    print(f"[test] the writer unit ended as: {state.strip()}")
+    print(f"[test] the writer unit ended as: {await vm.units.state('drip')}")
     print("\n".join((await vm.units.messages("drip"))[-5:]))
 
     final = await sizes(vm, here)

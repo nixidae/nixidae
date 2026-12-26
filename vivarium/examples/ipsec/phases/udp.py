@@ -22,7 +22,7 @@ SINK = "/tmp/udp.bin"
 
 
 async def received(dave: Machine) -> int:
-    return int((await dave.succeed(f"stat -c %s {SINK} 2>/dev/null || echo 0")).stdout)
+    return (await dave.files.stat(SINK))["size"] if await dave.files.exists(SINK) else 0
 
 
 async def send(carol: Machine, address: str, size: int, options: str = "") -> tuple[int, str]:
@@ -38,15 +38,18 @@ async def test(vms: Machines) -> None:
     carol, dave = vms.carol, vms.dave
     address = cfg["hosts"]["dave"]["address"]
 
-    await dave.succeed(
-        f"rm -f {SINK}; systemd-run --unit udp-sink socat -u -b 65536 UDP-RECV:{PORT} OPEN:{SINK},creat,append"
-    )
+    await dave.files.remove(SINK)
+    await dave.units.run("udp-sink", ["socat", "-u", "-b", "65536", f"UDP-RECV:{PORT}", f"OPEN:{SINK},creat,append"])
     try:
         await anyio.sleep(1)
         rc, out = await send(carol, address, 1600)
         if rc != 0:
             raise AssertionError(f"sending 1600 bytes without DF failed:\n{out}")
-        await dave.wait_until_succeeds(f"test $(stat -c %s {SINK}) -eq 1600", 10)
+
+        async def whole() -> bool | None:
+            return True if await received(dave) == 1600 else None
+
+        await dave.until("1600 bytes at dave", whole, 10, poll=0.2)
         print("[test] no DF: a 1600-byte datagram is fragmented, and dave reassembles all 1600 bytes")
 
         await carol.succeed("ip route flush cache")
@@ -66,4 +69,4 @@ async def test(vms: Machines) -> None:
             raise AssertionError(f"the second DF send should fail with EMSGSIZE:\n{out}")
         print("[test] next DF send: EMSGSIZE at carol, nothing on the wire; resizing is the application's job")
     finally:
-        await dave.execute("systemctl stop udp-sink")
+        await dave.units.stop("udp-sink", wait=30)

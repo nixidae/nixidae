@@ -67,7 +67,7 @@ async def test(vms: Machines) -> None:
     for vm in servers:
         await vm.units.wait("iperf3-server.service")
         await vm.net.wait_listening(PORT)
-    mtus = {vm.name: (await vm.succeed("cat /sys/class/net/vec0/mtu")).stdout.strip() for vm in servers}
+    mtus = {vm.name: (await vm.net.device("vec0"))["mtu"] for vm in servers}
     rates: defaultdict[tuple[str, str], list[float]] = defaultdict(list)
     for round_ in range(1, ROUNDS + 1):
         for vm in servers:

@@ -77,8 +77,7 @@ async def test(vms: Machines) -> None:
         port = server.getsockname()[1]
         async with anyio.create_task_group() as group:
             group.start_soon(answer, server)
-            # busybox nc waits on an open stdin after the host closes.
-            got = (await box.succeed(f"timeout 10 nc {GATEWAY} {port} </dev/null")).stdout.strip()
+            got = (await box.net.exchange(GATEWAY, port)).decode().strip()
             # Nothing may have connected: the answer then waits forever.
             group.cancel_scope.cancel()
     if got != "host":

@@ -25,7 +25,7 @@ AGENT = "vivarium-agent"
 
 async def test(vms: Machines) -> None:
     for name, vm in vms.items():
-        await vm.succeed("mountpoint -q /artifacts")
+        assert await vm.files.mount("/artifacts") is not None, f"{name}'s /artifacts is no mount"
         await vm.succeed(f"echo {name} > /artifacts/who")
         await vm.succeed(f"dd if=/dev/urandom of=/artifacts/blob bs=1024 count={BLOB // 1024} 2>/dev/null")
         await vm.succeed("runuser -u tester -- sh -c 'echo tester > /artifacts/by-user'")
@@ -48,10 +48,10 @@ async def test(vms: Machines) -> None:
     await vms.one.succeed("grep -q hello /artifacts/from-the-host")
     print("[test] and the guest reads what the host put there")
 
-    procs = await vms.one.processes()
-    running = await vms.one.count_processes(AGENT)
+    procs = await vms.one.proc.find()
+    running = await vms.one.proc.count(AGENT)
     assert running >= 1, f"the agent answering this call is not in its own list of {len(procs)}"
     print(f"[test] the guest lists {len(procs)} processes, and finds its own agent")
 
-    assert await vms.one.count_processes("no-such-program") == 0
+    assert await vms.one.proc.count("no-such-program") == 0
     print("[test] and counts none of a program that is not there")

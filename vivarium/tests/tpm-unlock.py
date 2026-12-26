@@ -10,7 +10,7 @@ at the passphrase prompt.
 
 from __future__ import annotations
 
-from vivarium_runner import MachineError, Machines
+from vivarium_runner import FileKind, MachineError, Machines
 
 BACK_WITHIN = 300
 DISK = "/dev/disk/by-id/virtio-secret"
@@ -46,7 +46,7 @@ async def test(vms: Machines) -> None:
     assert booted == unlock, f"booted {booted}, not unlock"
     pcr7_after = (await vm.files.read_text(PCR7)).strip()
     print(f"[test] PCR 7 through systemd-boot: {pcr7_after}", flush=True)
-    await vm.succeed("test -b /dev/mapper/secret")
+    assert (await vm.files.stat("/dev/mapper/secret"))["kind"] == FileKind.BLOCK
     print("[test] the initrd unlocked the disk from the TPM", flush=True)
 
     await vm.succeed(f"PASSWORD={PASSPHRASE} systemd-cryptenroll --wipe-slot=tpm2 {DISK}")

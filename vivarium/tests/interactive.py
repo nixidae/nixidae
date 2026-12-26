@@ -15,7 +15,7 @@ from pathlib import Path
 
 INPUT = """\
 print("states:", sorted(set(map(str, session.state.values()))))
-print("merged:", (await one.succeed("cat /etc/vivarium-interactive")).stdout)
+print("merged:", await one.files.read_text("/etc/vivarium-interactive"))
 print("hello:", await run("hello"))
 """
 
