@@ -63,6 +63,8 @@ async def test(vms: Machines) -> None:
         raise AssertionError(f"a user's ssh refuses the system config:\n{done.stderr}")
     print("[test] a user's ssh reads the system config")
 
+    await _store_mounts_outlive_shutdown(one)
+
     # What the host pays, as for the other backends: the processes' PSS,
     # since a container has no memory file.
     kib = one.host_memory_kib()
@@ -80,6 +82,18 @@ async def test(vms: Machines) -> None:
         await _uplink(one)
     else:
         print("[test] skipped: the uplink and forwards (no veth pair here)")
+
+
+async def _store_mounts_outlive_shutdown(one: Machine) -> None:
+    # systemd runs one `umount` for each mount unit that conflicts with
+    # umount.target, all at once.
+    shown = (await one.succeed("systemctl show --property=Id --property=Conflicts 'nix-store-*.mount'")).stdout
+    units = [block for block in shown.split("\n\n") if block.strip()]
+    if not units:
+        raise AssertionError("the guest's store has no mount units, so this proves nothing")
+    if stopped := [block for block in units if "umount.target" in block]:
+        raise AssertionError(f"shutdown runs umount for {len(stopped)} of {len(units)} store paths:\n{stopped[0]}")
+    print(f"[test] shutdown leaves the guest's {len(units)} store mounts to the kernel")
 
 
 async def _writable_store(one: Machine) -> None:

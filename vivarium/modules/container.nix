@@ -64,6 +64,15 @@ lib.mkMerge [
         [Service]
         KeyringMode=inherit
       '')
+      # The store is one bind per path, and systemd makes a mount unit of
+      # each. By default shutdown runs `umount` for all of them at once:
+      # 5650 processes on one host, load 534 (measured). Without the
+      # default dependencies they do not conflict with umount.target, and
+      # the kernel drops them with the mount namespace.
+      (pkgs.writeTextDir "etc/systemd/system/nix-store-.mount.d/10-vivarium-shutdown.conf" ''
+        [Unit]
+        DefaultDependencies=no
+      '')
     ];
 
     # isContainer's login prompt, on the console the runner reads.
