@@ -26,9 +26,9 @@ VIAS = ("socket", "listen")
 async def test(vms: Machines) -> None:
     client = vms.client
     settings: dict[str, Any] = vms.settings  # Any: vivarium's settings, read by key.
-    await client.succeed(
-        f"test -d {ROOT} || (cp -r --no-preserve=mode {settings['project']} {ROOT} && echo warm > {ROOT}/live.txt)"
-    )
+    if not await client.files.exists(ROOT):
+        await client.files.copy(settings["project"], ROOT)
+        await client.files.write_text(f"{ROOT}/live.txt", "warm\n")
 
     rows = []
     for via in VIAS:

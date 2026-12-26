@@ -45,14 +45,15 @@ async def test(vms: Machines) -> None:
     settings = vms.settings
 
     await client.succeed(f"mkdir -p /root/.ssh && ssh-keygen -q -t ed25519 -N '' -f {KEY}")
-    public = (await client.files.read_text(f"{KEY}.pub")).strip()
-    await server.succeed(f"mkdir -p /root/.ssh && echo '{public}' >> /root/.ssh/authorized_keys")
+    await server.files.make_directory("/root/.ssh", mode=0o700)
+    await server.files.append_text("/root/.ssh/authorized_keys", await client.files.read_text(f"{KEY}.pub"))
     await server.units.wait("sshd.service")
 
     token = secrets.token_hex(8)
-    await client.succeed(f"cp -r --no-preserve=mode {settings['project']} {ROOT}")
-    await client.succeed(f"echo {token} > {ROOT}/live.txt")
-    await client.succeed(f"cd {ROOT} && find . -type f -printf '%P\\n' > {FILES}")
+    await client.files.copy(settings["project"], ROOT)
+    await client.files.write_text(f"{ROOT}/live.txt", f"{token}\n")
+    tracked = await client.files.find(ROOT, kind=FileKind.FILE)
+    await client.files.write_text(FILES, "".join(f"{path.removeprefix(f'{ROOT}/')}\n" for path in tracked))
     await client.succeed(
         f"mkdir {ROOT}/scratch && for i in $(seq {SCRATCH_FILES}); do echo $i > {ROOT}/scratch/$i; done"
     )
@@ -78,11 +79,11 @@ async def test(vms: Machines) -> None:
     print(f"[test] the server reads the client's tracked files, and an absolute path fails: {error}")
 
     # The declared link, as the client sees it: the proof it is shaped.
-    rtt = (await client.succeed(f"ping -c5 -q {settings['server']} | tail -1")).stdout.strip()
+    rtt = (await client.net.ping(settings["server"], 5))["average_ms"]
     timed = await evaluate(client, settings, "--repeat 2")
     cold, warm = timed["passes"]
     print(
-        f"[test] link {settings['linkName']} ({rtt}): connect {timed['seconds']['connect']:.2f} s,"
+        f"[test] link {settings['linkName']} (round trip {rtt} ms): connect {timed['seconds']['connect']:.2f} s,"
         f" cold {cold['seconds']:.3f} s for {sum(cold['calls'].values())} callbacks,"
         f" warm {warm['seconds']:.3f} s for {sum(warm['calls'].values())} callbacks"
     )

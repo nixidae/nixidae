@@ -13,7 +13,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from vivarium_runner import Machine, Machines
+from vivarium_runner import FileKind, Machine, Machines
 
 ROOT = "/root/warm"
 KEY = "/root/.ssh/id_ed25519"
@@ -52,11 +52,10 @@ async def test(vms: Machines) -> None:
     settings = vms.settings
 
     await server.units.wait("huggorm-server.service")
-    await server.wait_until_succeeds(f"test -S {settings['socket']}", poll=0.1)
-    await client.succeed(
-        f"cp -r --no-preserve=mode {settings['project']} {ROOT}"
-        f" && echo warm > {ROOT}/live.txt && echo unread > {ROOT}/unread.txt"
-    )
+    await server.files.wait(settings["socket"], FileKind.SOCKET)
+    await client.files.copy(settings["project"], ROOT)
+    await client.files.write_text(f"{ROOT}/live.txt", "warm\n")
+    await client.files.write_text(f"{ROOT}/unread.txt", "unread\n")
 
     first = await step(client, settings, "first")
     if first["value"] != 42 or first["files"] != ["/sub/x.nix"]:
@@ -77,7 +76,11 @@ async def test(vms: Machines) -> None:
     segment = vms.segment(LAN)
     await segment.cut("client")
     print("[test] the link drops while the server waits on the client's read")
-    await client.wait_until_succeeds(f"test -s {DROP}", timeout=DROP_BOUND_SECONDS + 30)
+
+    async def reported() -> bool | None:
+        return True if (await client.files.stat(DROP))["size"] else None
+
+    await client.until("the client's report", reported, DROP_BOUND_SECONDS + 30)
     await segment.restore("client")
     dropped: dict[str, Any] = json.loads(await client.files.read_text(DROP))
     print(f"[test] drop: {json.dumps(dropped)}")

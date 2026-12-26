@@ -34,19 +34,14 @@ async def unread(client: Machine, settings: dict[str, Any], *extra: str) -> dict
     return report
 
 
-async def connections(server: Machine, port: int) -> int:
-    result = await server.succeed(f"ss --no-header --numeric --tcp state established '( sport = :{port} )'")
-    return len(result.stdout.splitlines())
-
-
 async def test(vms: Machines) -> None:
     server, client = vms.server, vms.client
     settings = vms.settings
     port = settings["listenPort"]
 
     await client.succeed(f"mkdir -p /root/.ssh && ssh-keygen -q -t ed25519 -N '' -f {KEY}")
-    public = (await client.files.read_text(f"{KEY}.pub")).strip()
-    await server.succeed(f"mkdir -p /root/.ssh && echo '{public}' >> /root/.ssh/authorized_keys")
+    await server.files.make_directory("/root/.ssh", mode=0o700)
+    await server.files.append_text("/root/.ssh/authorized_keys", await client.files.read_text(f"{KEY}.pub"))
     await server.net.wait_listening(port)
     before = await server.units.main_pid("huggorm-server.service")
 
@@ -58,7 +53,7 @@ async def test(vms: Machines) -> None:
         "a peer that half-closed": "--calls 5000 --half-close",
     }.items():
         report = await unread(client, settings, arguments)
-        held = await connections(server, port)
+        held = await server.net.connections(port)
         print(f"[test] {case}: {json.dumps(report)}, connections left on the server: {held}")
         if not report["ended"]:
             pinned.append(case)

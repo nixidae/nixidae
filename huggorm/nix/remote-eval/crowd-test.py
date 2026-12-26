@@ -23,9 +23,9 @@ async def test(vms: Machines) -> None:
 
     for key in KEYS:
         await client.succeed(f"mkdir -p /root/.ssh && ssh-keygen -q -t ed25519 -N '' -f {key}")
-        public = (await client.succeed(f"cat {key}.pub")).stdout.strip()
-        await server.succeed(f"mkdir -p /root/.ssh && echo '{public}' >> /root/.ssh/authorized_keys")
-    await server.wait_for_port(port)
+        await server.files.make_directory("/root/.ssh", mode=0o700)
+        await server.files.append_text("/root/.ssh/authorized_keys", await client.files.read_text(f"{key}.pub"))
+    await server.net.wait_listening(port)
 
     async def crowd(sessions: int) -> dict[str, Any]:
         # Any: the peer's JSON report.

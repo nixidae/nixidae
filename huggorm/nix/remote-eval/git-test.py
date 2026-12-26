@@ -96,22 +96,22 @@ async def test(vms: Machines) -> None:
     await client.succeed("git daemon --reuseaddr --export-all --base-path=/root --detach")
 
     link = settings["linkName"]
-    await client.succeed(f"rm -rf {ROOT} && cp -r --no-preserve=mode {settings['project']} {ROOT}")
+    await client.files.remove(ROOT, recursive=True)
+    await client.files.copy(settings["project"], ROOT)
     await client.succeed(
         f"mkdir {ROOT}/unread && for i in $(seq {UNREAD_FILES}); do"
         f" head -c {UNREAD_BYTES} /dev/urandom > {ROOT}/unread/$i; done"
     )
-    await client.succeed(
-        f"cd {ROOT} && echo committed > live.txt && git init --quiet"
-        f" && git add . && {GIT} commit --quiet --message committed"
-        " && echo dirty > live.txt && echo 1 > untracked.txt"
-    )
+    await client.files.write_text(f"{ROOT}/live.txt", "committed\n")
+    await client.succeed(f"cd {ROOT} && git init --quiet && git add . && {GIT} commit --quiet --message committed")
+    await client.files.write_text(f"{ROOT}/live.txt", "dirty\n")
+    await client.files.write_text(f"{ROOT}/untracked.txt", "1\n")
     rows = []
     for send in (False, True):
         if send:
             # Another tree than the run before, which the server's new
             # state has not read.
-            await client.succeed(f"echo sent > {ROOT}/live.txt")
+            await client.files.write_text(f"{ROOT}/live.txt", "sent\n")
         report = await shown(client, settings, send=send)
         check(report, send=send)
         seconds = report["seconds"]

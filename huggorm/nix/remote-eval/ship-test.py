@@ -47,12 +47,13 @@ async def test(vms: Machines) -> None:
     venv = settings["venv"]
 
     await client.succeed(f"mkdir -p /root/.ssh && ssh-keygen -q -t ed25519 -N '' -f {KEY}")
-    public = (await client.files.read_text(f"{KEY}.pub")).strip()
+    public = await client.files.read_text(f"{KEY}.pub")
     for home in ("/root", f"/home/{UNTRUSTED}"):
-        await bare.succeed(f"mkdir -p {home}/.ssh && echo '{public}' >> {home}/.ssh/authorized_keys")
-    await bare.succeed(f"chown -R {UNTRUSTED} /home/{UNTRUSTED}/.ssh")
+        await bare.files.make_directory(f"{home}/.ssh", mode=0o700)
+        await bare.files.append_text(f"{home}/.ssh/authorized_keys", public)
+    await bare.files.set_owner(f"/home/{UNTRUSTED}/.ssh", UNTRUSTED, recursive=True)
     await bare.units.wait("sshd.service")
-    await client.succeed(f"cp -r --no-preserve=mode {settings['project']} {ROOT}")
+    await client.files.copy(settings["project"], ROOT)
 
     # The negative control: bare cannot pass by holding the closure already.
     await absent(bare, venv)
