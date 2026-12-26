@@ -38,6 +38,10 @@ leaves out a section that it does not need.
   `autosummary`. `nix/shared/nixidae_reference.py` shows how to call them. A hand-written list of flags goes stale with no error.
 - **A terminal session is a recording**, not a picture: `{recording}` plays an asciicast
   (`nix/shared/nixidae_recording.py`). pynix's `docs/recordings.md` shows how to make one.
+- **A name of another project's API links to its docs**, when the site lists that
+  project in `inventories` (`nix/docs.nix`). A role such as `` :class:`huggorm.AsyncStore` ``
+  and a type in a signature become links. In the text of a page, link the URL on
+  nixidae.org: it works on GitHub too, and the build of the whole site checks it.
 - **A design document that is not built is a proposal**, and its caption says
   so. When it is built, what a reader needs moves to Explanation.
 - **Records of an investigation** belong in the issue that they came from. A

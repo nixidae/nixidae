@@ -349,7 +349,7 @@ let
         pynixNonEditableDevEnv = final.callPackage ./nix/virtual-env.nix {
           inherit (final) pythonSet;
         };
-        pynix-docs = final.callPackage ./nix/docs.nix { };
+        pynix-docs = final.callPackage ./nix/docs.nix { huggormDocs = huggorm.docs.default; };
         # An attrset of derivations, not one derivation, so a failing
         # run names the gate. `flake.nix` puts it under `checks`; the
         # `packages` filter drops it, which is what we want.
