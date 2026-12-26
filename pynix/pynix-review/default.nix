@@ -8,10 +8,12 @@
     config = { };
     overlays = [ (import ../nix/shared/nix-master.nix sources.nix-master) ];
   },
+  # The Nix that pynix-review evaluates with: a huggorm lane, such as
+  # `determinate`. null is huggorm's default lane.
+  lane ? null,
 }:
 let
-  # huggorm's set for its default lane, so pynix-review links the Nix
-  # huggorm does.
+  # huggorm's set for the lane, so pynix-review links the Nix huggorm does.
   huggorm = import sources.huggorm { inherit pkgs sources system; };
   inherit ((import sources.nixvenv { inherit pkgs sources; }).lib) ps nixvenv;
 
@@ -45,7 +47,7 @@ let
     }) { };
   };
 
-  pythonSet = huggorm.lanes.${huggorm.lib.defaultLane}.pythonSetWith {
+  pythonSet = huggorm.lanes.${if lane == null then huggorm.lib.defaultLane else lane}.pythonSetWith {
     projectRoots = [ projectRoot ];
     inherit overlay;
   };

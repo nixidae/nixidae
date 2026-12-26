@@ -13,6 +13,8 @@
 {
   pkgs,
   sources,
+  # The huggorm lane to link; null is huggorm's default lane.
+  lane ? null,
 }:
 let
   inherit (pkgs) lib;
@@ -20,7 +22,7 @@ let
   # The umbrella's sources, handed on, as easykubenix does: from a store
   # path huggorm would otherwise find no umbrella and fetch its own.
   huggorm = import sources.huggorm { inherit pkgs sources; };
-  huggormLane = huggorm.lanes.${huggorm.lib.defaultLane};
+  huggormLane = huggorm.lanes.${if lane == null then huggorm.lib.defaultLane else lane};
   inherit ((import sources.nixvenv { inherit pkgs sources; }).lib) ps mkApp;
 
   projects = {

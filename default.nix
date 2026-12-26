@@ -107,6 +107,20 @@ rec {
       )
       havsorm
       ;
+    # `stable` and `latest` are pynix's names; huggorm has the lane itself.
+    inherit
+      ((import sources.vivarium {
+        inherit pkgs sources system;
+        lane = huggorm.lib.aliases.${name} or name;
+      }).packages
+      )
+      vivarium
+      ;
+    pynix-review =
+      (import (sources.pynix + "/pynix-review") {
+        inherit pkgs sources system;
+        lane = huggorm.lib.aliases.${name} or name;
+      }).packages.default;
   }) pynix.lanes;
 
   ghanix = import sources.ghanix { inherit pkgs sources; };

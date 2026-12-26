@@ -28,6 +28,9 @@
     inherit system;
     overlays = [ (import ./nix/shared/nix-master.nix sources.nix-master) ];
   },
+  # The Nix that the `vivarium` CLI evaluates with: a huggorm lane, such as
+  # `determinate`. null is huggorm's default lane. No test depends on it.
+  lane ? null,
 }:
 let
   inherit (pkgs) lib;
@@ -158,7 +161,7 @@ let
     and not a dependency of `nix build` or `nix run` of a test.
     `vivarium-eval.tests` holds its unit tests.
   */
-  vivarium-eval = import ./pkgs/vivarium-eval { inherit pkgs sources; };
+  vivarium-eval = import ./pkgs/vivarium-eval { inherit pkgs sources lane; };
 
   /*
     What a person or an agent installs: `vivarium` (the CLI, built on
