@@ -238,6 +238,22 @@ def test_docstrings() -> None:
     assert not missing, f"emitted objects without a docstring: {sorted(set(missing))}"
 
 
+def test_compiled_functions_say_more_than_their_signature() -> None:
+    """nanobind writes the signature lines, then a blank line and the
+    declaration's docstring (nixidae/nixidae#2070)."""
+    import huggorm_bindings
+
+    functions = {
+        name: fn.__doc__ or ""
+        for name in huggorm_bindings.__all__
+        if type(fn := getattr(huggorm_bindings, name)).__name__ == "nb_func"
+    }
+    assert "compress" in functions
+    bare = sorted(name for name, doc in functions.items() if not doc.partition("\n\n")[2].strip())
+    assert not bare, f"compiled functions with no docstring: {bare}"
+    assert "at its default level" in functions["compress"]
+
+
 def test_annotations_resolve() -> None:
     """PEP 649 defers annotation evaluation, so a missing import only
     explodes when something calls typing.get_type_hints - which every

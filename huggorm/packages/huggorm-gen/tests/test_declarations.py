@@ -2577,6 +2577,34 @@ def forget(paths: Vec[StorePath]) -> None:
         nbemit.Emitter(model, unit).free_function(fn)
 
 
+def test_a_free_function_keeps_its_docstring(tmp_path: pathlib.Path) -> None:
+    """As a method does: `help(huggorm.compress)` reads the compiled function (nixidae/nixidae#2070)."""
+    emitted = _bytes(
+        tmp_path,
+        '''
+@binds("nix::settle")
+def settle(count: U64) -> None:
+    """Settle *count* of them.
+
+    Says "done"."""
+
+
+@needs(Local("nix/util/types.hh"))
+def carried(data: Bytes) -> Bytes:
+    """Carry it."""
+    Cxx("return data;")
+
+
+@needs(Local("nix/util/types.hh"))
+def silent(data: Bytes) -> Bytes:
+    Cxx("return data;")
+''',
+    )
+    assert r'm.def("settle", &nix::settle, "count"_a, "Settle *count* of them. Says \"done\".");' in emitted, emitted
+    assert '}, "data"_a, "Carry it.");' in emitted, emitted
+    assert '}, "data"_a);' in emitted, emitted
+
+
 def test_an_absent_list_over_a_set_converts_what_it_opens(tmp_path: pathlib.Path) -> None:
     """The binding opens the optional to a vector, and `as_set` takes
     that vector (nixidae/nixidae#711)."""
@@ -2881,7 +2909,7 @@ def test_a_container_of_errors_names_the_errors_module() -> None:
 
 BYTES_STORE = '''"""A store that takes and answers bytes."""
 
-from huggorm_dsl.declare import Local, Map, Opt, Vec, Bytes, binding, binds, header
+from huggorm_dsl.declare import U64, Cxx, Local, Map, Opt, Vec, Bytes, binding, binds, header, needs
 
 
 @header(Local("nix/store/store-api.hh"))

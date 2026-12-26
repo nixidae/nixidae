@@ -2269,6 +2269,8 @@ class Emitter:
             if pr.cxx_default:
                 arg += f" = {pr.cxx_default}"
             extras.append(arg)
+        if doc := _doc(fn.doc):
+            extras.append(f'"{doc}"')
         tail = "".join(f", {x}" for x in extras)
         if fn.cxx_body is None:
             if _holds_bytes(fn.returns):
