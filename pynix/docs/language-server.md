@@ -4,6 +4,13 @@
 evaluates your real configuration with Nix. So completion offers the options that
 your configuration has, and hover shows the type and the default of each one.
 
+```{recording} recordings/language-server.cast
+:poster: 6
+
+Neovim shows the description, the type and the default of an option. Then it completes
+the options of nginx that start with `reco`.
+```
+
 ## What it does
 
 | feature | in any Nix file | with a configuration |

@@ -58,5 +58,17 @@ $ echo '{ greeting = "hi"; }' | pynix eval --file=-#greeting
 - [`task`](tasks.md) runs the tasks of a project.
 - [`build --namespaced`](namespaced.md) builds in a store of its own.
 - [`sbom`](sbom.md) lists what a package contains.
-- `build --nom` draws the progress as nix-output-monitor does.
+- `build --nom` draws the progress as nix-output-monitor does: [](#see-what-a-build-does).
 - `build --copy URI` copies the outputs to another store after the build.
+
+## See what a build does
+
+`pynix build --nom` draws the builds as a tree on stderr, with the time of each one. The
+result on stdout stays the same, so a pipe into `jq` works.
+
+```{recording} ../recordings/build.cast
+:poster: 20
+
+Four builds appear as a tree. Each one gets a check mark when it ends, and then `jq`
+prints the path of the output.
+```

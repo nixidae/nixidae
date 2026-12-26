@@ -45,6 +45,13 @@ filters as you type:
 $ pynix search --file '<nixpkgs>'
 ```
 
+```{recording} ../recordings/search.cast
+:poster: 14
+
+The query `ripgrep` goes in letter by letter, and the list below it gets shorter. The
+arrow keys move through the packages.
+```
+
 ## Use it in a script
 
 `--json-output` prints each match with all its fields:

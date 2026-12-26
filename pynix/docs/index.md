@@ -43,6 +43,13 @@ libpynix/index
 nix-misconceptions
 ```
 
+```{toctree}
+:maxdepth: 1
+:caption: Contributing
+
+recordings
+```
+
 ---
 
 *This project is made possible by*

@@ -6,6 +6,7 @@
 callPackage ./shared/sphinx-site.nix { } {
   name = "pynix";
   root = ../.;
+  recordings = true;
   # Built, not editable: this is a buildable artifact, so its inputs have to
   # come from the store. `pynix` here is the *library* out of the package set,
   # not the `mkApplication` wrapper of the same name in default.nix -- autodoc
