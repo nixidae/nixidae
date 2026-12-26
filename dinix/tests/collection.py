@@ -314,9 +314,9 @@ async def start_vm(node: Machine, settings: Settings) -> SimpleNamespace:
     # to make, in this mode as in the containers: a driver that made the data
     # directories first would hide the failure this test exists to catch, a
     # service whose directory dinix never declared.
-    await node.succeed(f"mkdir --parents {state}", timeout=60)
+    await node.files.make_directory(state)
     if as_user:
-        await node.succeed(f"chown {VM_USER} {state}", timeout=60)
+        await node.files.set_owner(state, VM_USER)
 
     if as_user:
         # dinit --user takes no container flags, and the wrapper bakes in
@@ -348,16 +348,16 @@ async def start_vm(node: Machine, settings: Settings) -> SimpleNamespace:
     # exists to poll for.
     if out.strip():
         print(f"[test] launch said:\n{out}", flush=True)
-    launched = await node.succeed(
-        f"for i in $(seq 1 50); do [ -s {pidfile} ] && break; sleep 0.1; done"
-        f" && cat {pidfile}",
-        timeout=60,
-    )
-    pid = launched.stdout.strip()
+
+    async def written() -> str | None:
+        # Empty between the shell's open and its write.
+        return (await node.files.read_text(pidfile)).strip() or None if await node.files.exists(pidfile) else None
+
+    pid = await node.until("dinit's pid file", written, 60, poll=0.1)
     print(f"[test] dinit runs as pid {pid}", flush=True)
 
     async def logs() -> str:
-        return (await node.succeed(f"cat {log}")).stdout
+        return (await node.files.read_bytes(log)).decode(errors="replace")
 
     async def stop_ms() -> int:
         stopped = await node.succeed(

@@ -89,17 +89,16 @@ async def test(vms: Machines) -> None:
 
     # reap: the orphan's sleep ends after a second; PID 1 must collect it.
     await node.succeed(f"podman run --detach {run_args(settings, 'orphan', 'orphan')}", timeout=300)
-    pid = (await node.succeed("podman inspect --format '{{.State.Pid}}' orphan")).stdout.strip()
+    pid = int((await node.succeed("podman inspect --format '{{.State.Pid}}' orphan")).stdout)
 
     async def reaped() -> tuple[bool, str]:
-        # PID 1's children, with the state of each. An unreaped orphan stays
-        # there as a zombie for good. ps, because the guest kernel has no
-        # /proc/<pid>/task/<tid>/children (CONFIG_PROC_CHILDREN).
-        done = await node.execute(f"ps -o pid=,stat=,comm= --ppid {pid}")
-        children = done.stdout.strip()
+        # An unreaped orphan stays among PID 1's children as a zombie for good.
+        children = {one["pid"]: one["name"] for one in await node.proc.find(parent=pid)}
+        zombies = [child for child in children if not await node.proc.alive(child)]
         ended = "orphan-ended" in await logs(node, "orphan")
-        alone = len(children.splitlines()) == 1 and " Z" not in children
-        return ended and alone, f"orphan ended: {ended}; children: {children or '(none)'}"
+        return ended and len(children) == 1 and not zombies, (
+            f"orphan ended: {ended}; children: {children}; zombies: {zombies}"
+        )
 
     await until("PID 1 to be left with the program alone", reaped, 30, node)
     print("[test] reap: the orphan was collected", flush=True)

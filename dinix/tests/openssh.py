@@ -325,9 +325,9 @@ async def test(vms: Machines) -> None:
     # It points at a directory that exists, which is the attack: a dangling
     # symlink stops create_dir_all at EEXIST, so dinix-init refuses that one
     # without ever reaching the check being tested here.
-    await node.succeed("rm -rf /tmp/planted && mkdir -p /tmp/planted")
-    await node.succeed("ln -s /run /tmp/planted/logs")
-    await node.succeed("chmod 0755 /tmp/planted")
+    await node.files.remove("/tmp/planted", recursive=True)
+    await node.files.make_directory("/tmp/planted", mode=0o755)
+    await node.files.link("/tmp/planted/logs", "/run")
     planted = (await node.execute(
         f"podman run --rm {run_args(settings, 'dinix-planted', without, ('/tmp/planted:/data',))}"
         f" {settings['imageRef']} 2>&1",
