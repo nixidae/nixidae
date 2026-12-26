@@ -291,8 +291,7 @@ whose Namespace is in this apply too. Barriers order by kind, not by
 dependency, so both are ordinary rather than exceptional.
 
 ``409`` is here rather than behind a ``force=True`` retry. :func:`~kappy.apply.ssa_apply` already
-forces every apply (``apply.py:153``, unchanged since 2026-08-10), so a
-server-side apply never conflicts on field ownership -- it takes the field.
+forces every apply, so a server-side apply never conflicts on field ownership -- it takes the field.
 A ``409`` that reaches this point therefore means something else, most often a
 Namespace that is terminating, and re-sending is the only useful answer to
 that.

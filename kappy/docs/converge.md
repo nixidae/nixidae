@@ -32,6 +32,9 @@ the object and create it again. kappy does this only when you allow it: with
 `kappy.dev/recreate: "true"` on one object. The annotation
 `kappy.dev/no-recreate` forbids it for one object.
 
+When the create fails after the delete, the object is gone from the cluster. kappy
+reports it and does not try again. Correct the object, then run the apply again.
+
 kappy never recreates a `PersistentVolumeClaim`, a `Secret`, a `Namespace` or a
 `CustomResourceDefinition`, because the delete loses data. It recreates a
 `StatefulSet` with `volumeClaimTemplates` only when the object sets

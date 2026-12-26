@@ -557,7 +557,8 @@ async def apply_and_prune(  # noqa: PLR0913 -- tracked complexity/arg-count debt
     ``prune=False`` (the default for ``ekn kubeapply`` against a real cluster,
     e.g. a narrow ``--target`` slice) avoids pruning objects that are simply
     outside the current apply's scope -- the same "two controllers fighting
-    over pruning" concern kluctl.nix's ``excludeGitopsTargets`` documents.
+    over pruning" concern easykubenix's ``kluctl.excludeDeploymentUnits``
+    documents.
     """
     resource_priority = resource_priority or {}
     protected = protect or set()
