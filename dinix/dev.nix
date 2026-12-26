@@ -694,6 +694,69 @@ let
     };
 
   /**
+    What `verifyConfig` refuses and accepts in a service that `boot` does not
+    reach. A service that reads `$1` builds, and a mistake in it is found
+    through the service that names it with an argument.
+  */
+  verifyConfigTest =
+    let
+      configDir =
+        services:
+        (import ./. {
+          inherit pkgs;
+          modules = [ { inherit services; } ];
+        }).config.configDir;
+      true' = lib.getExe' pkgs.coreutils "true";
+      refused = services: pkgs.testers.testBuildFailure (configDir services);
+    in
+    pkgs.runCommand "dinix-verify-config"
+      {
+        missingDependency = refused {
+          web = {
+            command = true';
+            depends-on = [ "nothere" ];
+          };
+        };
+        missingThroughTemplate = refused {
+          web = {
+            command = true';
+            depends-on = [ "worker@one" ];
+          };
+          worker = {
+            command = "${true'} $1";
+            depends-on = [ "nothere" ];
+          };
+        };
+        accepted = configDir {
+          web = {
+            command = true';
+            depends-on = [ "worker@one" ];
+          };
+          worker.command = "${true'} $1";
+          # A Nix sandbox has no /var/log.
+          logs = {
+            command = true';
+            logfile = "/var/log/logs.log";
+          };
+        };
+        # The same service, started by boot.
+        warningInBoot = refused {
+          logs = {
+            command = true';
+            logfile = "/var/log/logs.log";
+            dinix.critical = true;
+          };
+        };
+      }
+      ''
+        grep "could not access logfile directory" "$warningInBoot/testBuildFailure.log"
+        grep "Unable to load service 'nothere'" "$missingDependency/testBuildFailure.log"
+        grep "Unable to load service 'nothere'" "$missingThroughTemplate/testBuildFailure.log"
+        test -e "$accepted/services/worker"
+        touch "$out"
+      '';
+
+  /**
     Everything a change has to pass, under one name.
 
     `nix build --file ./dev.nix checks` builds every collection in every mode
@@ -738,6 +801,10 @@ let
       {
         name = "docs-site";
         path = docs.site;
+      }
+      {
+        name = "verify-config";
+        path = verifyConfigTest;
       }
       {
         name = "dinit-client-integration";
@@ -828,6 +895,7 @@ in
     test
     tui
     tuiIntegration
+    verifyConfigTest
     ;
 }
 // collections

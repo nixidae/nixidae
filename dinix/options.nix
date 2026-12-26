@@ -132,6 +132,24 @@ let
   # A `dirs` entry outside the state directory cannot be made: a Nix sandbox
   # refuses `mkdir /var`, measured. Those stay absent, and a service naming
   # one still warns — which is what every service did before this existed.
+  #
+  # The first run gets no name, so dinit-check reads `boot` and what `boot`
+  # needs, which is nothing whose `dinix.critical` is null. The second run names
+  # every service, and a warning does not fail it. dinit-check exits 1 for a
+  # warning as for an error, and a program that starts its services by hand can
+  # log to a `/var/log` that only the running system has.
+  #
+  # A service that reads its argument, `$1`, is not named: dinit-check refuses
+  # `$1` with no argument, and reads the service wherever another one names it
+  # as `name@argument`.
+  checkedServices = attrNames (
+    lib.filterAttrs (
+      _: service:
+      builtins.length (builtins.split "[$]/?[{]?1" (builtins.replaceStrings [ "$$" ] [ "" ] service.text))
+      == 1
+    ) config.services
+  );
+
   checkCommand =
     servicesSubdir:
     optionalString config.verifyConfig ''
@@ -140,7 +158,19 @@ let
         ${concatLines (
           map (dir: ''mkdir --parents "${dir.path}" 2>/dev/null || true'') (lib.attrValues config.dirs)
         )}
-        ${getExe' config.internal.dinitPackage "dinit-check"} --services-dir "$out/${servicesSubdir}"
+        check() {
+          ${getExe' config.internal.dinitPackage "dinit-check"} --services-dir "$out/${servicesSubdir}" "$@"
+        }
+        check
+        if ! check ${lib.escapeShellArgs checkedServices} 2> "$TMPDIR/dinit-check.log"; then
+          cat "$TMPDIR/dinit-check.log" >&2
+          # Every line that is not known to be harmless fails the build.
+          if grep --invert-match --quiet --extended-regexp \
+            "^Service '[^']*': warning: |^(dinit-check: w|W)arning: |^Secondary checks complete\.$" \
+            "$TMPDIR/dinit-check.log"; then
+            exit 1
+          fi
+        fi
       )
     '';
 
@@ -574,7 +604,14 @@ in
     verifyConfig = mkOption {
       type = types.bool;
       default = true;
-      description = "Whether to run dinit-check over the rendered services at build time.";
+      description = ''
+        Whether to run dinit-check over every rendered service at build time.
+
+        An error fails the build. A warning, such as a log directory that the
+        build does not have, fails it only for `boot` and the services that
+        `boot` needs. A service that uses its argument, `$1`, is checked where
+        another service names it with one, as `name@argument`.
+      '';
     };
 
     socketPath = mkOption {
