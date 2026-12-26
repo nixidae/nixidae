@@ -11,7 +11,7 @@ from collections import Counter
 from typing import Any
 
 import anyio
-from vivarium_runner import Machine, Machines
+from vivarium_runner import Machine, MachineError, Machines
 from vivarium_runner.control import CommandResult
 
 MINIONS = ("web1", "web2", "suse1", "lb")
@@ -63,22 +63,30 @@ async def orchestrate(master: Machine, pillar: dict[str, Any]) -> CommandResult:
 
 async def history(web: Machine) -> list[str]:
     """The systems the system profile's generations point at, oldest first."""
-    out = (await web.succeed("find /nix/var/nix/profiles -maxdepth 1 -name 'system-*-link' -printf '%f %l\\n'")).stdout
-    links = [line.split() for line in out.splitlines() if line.strip()]
-    return [target for _, target in sorted(links, key=lambda link: int(link[0].split("-")[1]))]
+    links = await web.files.find("/nix/var/nix/profiles", "system-*-link", depth=1)
+    return [await web.files.read_link(link) for link in sorted(links, key=lambda link: int(link.split("-")[-2]))]
+
+
+async def page(master: Machine, url: str) -> str:
+    """What *url* answers the master: its page, or the status of a refusal."""
+    answer = await master.net.http(url, timeout=5)
+    return answer["body"].decode().strip() if answer["status"] == 200 else f"status {answer['status']}"
 
 
 async def through_lb(master: Machine, requests: int = 12) -> Counter[str]:
     """Which backend answered each of `requests` requests to the load
     balancer, counted."""
-    out = (await master.succeed(f"for i in $(seq {requests}); do curl -sf --max-time 5 http://10.9.0.5/; done")).stdout
-    return Counter(out.split())
+    return Counter([await page(master, "http://10.9.0.5/") for _ in range(requests)])
 
 
 async def until_lb(master: Machine, backends: set[str], timeout: float = 120) -> None:
-    with anyio.fail_after(timeout):
-        while set(await through_lb(master)) != backends:
-            await anyio.sleep(1)
+    async def spread() -> bool | None:
+        try:
+            return True if set(await through_lb(master)) == backends else None
+        except MachineError:  # a new configuration restarts haproxy, and until it listens it refuses
+            return None
+
+    await master.until(f"the load balancer to use {sorted(backends)}", spread, timeout)
 
 
 async def bootstrap(vms: Machines) -> None:
@@ -263,8 +271,8 @@ async def service(vms: Machines) -> None:
         applied(web, name)
         machine = getattr(vms, name)
         assert await machine.units.state("havsorm-web.service") == "active", name
-        said = (await master.succeed(f"curl -sf --max-time 5 http://{WEBS[name]}:8080/")).stdout
-        assert said.strip() == name, (name, said)
+        said = await page(master, f"http://{WEBS[name]}:8080/")
+        assert said == name, (name, said)
     print("[test] havsorm.unit runs the same Nix-built web server on NixOS and openSUSE")
 
     await salt(master, "*", "mine.update")
