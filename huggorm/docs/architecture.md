@@ -123,7 +123,8 @@ package:
 | `huggorm/watch.py` | Finds the evaluations that a changed file makes old. |
 | `huggorm/warm.py` | Evaluates before a client asks. |
 
-The [API reference](api/index) lists the other modules.
+The [API reference](api/index) has what `import huggorm` exports. The docstring at the
+top of each other module says what it does.
 
 ## How to add a method
 

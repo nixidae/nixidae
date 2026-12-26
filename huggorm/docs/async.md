@@ -68,19 +68,31 @@ raises `huggorm.ConnectionExpired` rather than failing later as an
 unknown handle. Recovery is a fresh `connect()` and re-acquiring what
 you held.
 
+A client has at most 1024 calls open on one connection, and the next
+ones wait. A client with `experimental_callbacks=True` does not wait, and
+the server ends its connection at more than 4096.
+
 The server can also listen on SSH itself, for clients on other hosts.
 Every key in the file of keys may log in:
 
     python -m huggorm.server --ssh-listen 0.0.0.0:4000 \
         --ssh-host-key ./host_key --ssh-authorized-keys ./authorized_keys
 
-    client:  async with asyncssh.connect("host", port=4000) as link:
+    client:  import asyncssh
+             import huggorm.ssh
+
+             async with asyncssh.connect("host", port=4000) as link:
                  async with huggorm.connect(huggorm.ssh.sessions(link)) as client:
                      ...
 
-One key holds at most 128 connections open at the same time, so one
-client cannot use up the server that all of them share.
-`--ssh-connection-limit` sets the number. This needs the `ssh` extra,
+A key gives its owner the rights of the server's user: to read that
+user's files through an evaluation, and to use the store as that user.
+Add only the keys of people you trust with that.
+
+One key holds at most 128 SSH connections open at the same time, and at
+most 128 huggorm sessions over all of them, so one client cannot use up
+the server that all of them share. `--ssh-connection-limit` sets both
+numbers. This needs the `ssh` extra,
 and the same huggorm build on both hosts.
 
 ## Run it in a worker process
@@ -112,6 +124,7 @@ how the worker starts:
   to it.
 - `huggorm.ssh.Ssh("host")` starts the worker on another host. It
   needs the `ssh` extra and the same huggorm build on that host.
+  Import `huggorm.ssh` first: `import huggorm` does not load it.
 
 `ServerOptions(overlay=huggorm.TEMPORARY)` gives the worker overlay
 layers of its own, in the temporary directory of this host. With an

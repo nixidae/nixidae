@@ -1016,7 +1016,7 @@ def _parser() -> argparse.ArgumentParser:
         type=int,
         default=DEFAULT_CONNECTION_LIMIT,
         metavar="N",
-        help="the connections one SSH key holds open at once (default: %(default)s)",
+        help="the SSH connections, and the huggorm sessions, one key holds open at once (default: %(default)s)",
     )
     parser.add_argument(
         "--overlay",

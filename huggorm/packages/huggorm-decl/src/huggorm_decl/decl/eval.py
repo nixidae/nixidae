@@ -2468,6 +2468,8 @@ class EvalState:
         tells Python what it is doing, in the middle of work Python
         asked for.
 
+        *level* is from 0 (error) to 7 (vomit). Another number raises :exc:`ValueError`.
+
         The subscription belongs to the THREAD, because an :class:`EvalState`
         is affine and evaluates on one thread. So the thread that owns
         a state is the thread its records are raised on, and the queue
@@ -2979,7 +2981,9 @@ def set_thread_verbosity(level: I64) -> None:
     :func:`clear_thread_verbosity` gives that back.
 
     :meth:`EvalState.subscribe_logs` replaces this level, and
-    :meth:`EvalState.unsubscribe_logs` clears it: one thread holds one level."""
+    :meth:`EvalState.unsubscribe_logs` clears it: one thread holds one level.
+
+    *level* is from 0 (error) to 7 (vomit). Another number raises :exc:`ValueError`."""
     Cxx("""
         huggorm::thread_level().set(huggorm::checked_level(level));
     """)
@@ -3011,7 +3015,9 @@ def set_default_verbosity(level: I64) -> None:
 
     It raises the level a new daemon connection is told, like a
     subscription does. :func:`subscribe_process_logs` sets this too, and
-    :func:`unsubscribe_process_logs` puts nix's own ``lvlInfo`` back."""
+    :func:`unsubscribe_process_logs` puts nix's own ``lvlInfo`` back.
+
+    *level* is from 0 (error) to 7 (vomit). Another number raises :exc:`ValueError`."""
     Cxx("""
         huggorm::set_default_verbosity(huggorm::checked_level(level));
     """)
@@ -3022,7 +3028,9 @@ def log_message(level: I64, message: Str) -> None:
     """Write one message through Nix's logger, at *level*.
 
     The same call a Nix builtin makes, so a subscriber receives it as
-    a ``msg`` record, and the level filters it as it filters Nix's own."""
+    a ``msg`` record, and the level filters it as it filters Nix's own.
+
+    *level* is from 0 (error) to 7 (vomit). Another number raises :exc:`ValueError`."""
     Cxx("""
         nix::logger->log(huggorm::checked_level(level), message);
     """)
@@ -3540,6 +3548,8 @@ def boehm_gc() -> Bint:
 @subscription(Subscription.OPEN)
 def subscribe_process_logs(capacity: I64 = 1024, level: I64 = 3) -> LogStream:
     """Record what no subscribed thread claims.
+
+    *level* is from 0 (error) to 7 (vomit). Another number raises :exc:`ValueError`.
 
     A FREE function, because there is nothing to hang it on. Every
     other subscription belongs to a thread that an :class:`EvalState` owns;

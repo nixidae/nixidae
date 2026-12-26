@@ -89,6 +89,9 @@ as a unit.
     store.compute_fs_closure([path], flip_direction=True)
                                          # what would break if it went away
 
+A `dummy://` store does not know referrers, and raises
+`huggorm.errors.Unsupported`. Use a chroot store to try this.
+
 Store paths compare and hash, so these read the way you would write
 them:
 
