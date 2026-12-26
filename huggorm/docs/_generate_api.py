@@ -126,6 +126,10 @@ PAGES: Final = (
         ("huggorm_bindings.words",),
     ),
 )
+# Public submodules whose names `import huggorm` does not export. `spawned` is in
+# two of them, so each name keeps its module, and autodoc lists the members.
+SUBMODULES: Final = ("huggorm.ssh", "huggorm.spawn", "huggorm.transport")
+CONNECTIONS: Final = "connections"
 OTHER: Final = Page(
     "other", "Type aliases and constants", "Unions the signatures name, and the constants the package exports.", ()
 )
@@ -158,13 +162,29 @@ def _directive(name: str, obj: object) -> str:
     return f".. autodata:: {target}\n"
 
 
+def _connections() -> str:
+    title = "Servers and connections"
+    sections = "\n".join(
+        f"{module}\n{'-' * len(module)}\n\n"
+        f".. automodule:: {module}\n   :members:\n   :member-order: bysource\n   :show-inheritance:\n"
+        for module in SUBMODULES
+    )
+    return (
+        f"{title}\n{'=' * len(title)}\n\n"
+        "How a client starts a server and reaches it. "
+        "Each module is imported by its own name, such as ``import huggorm.ssh``.\n\n"
+        f"{sections}"
+    )
+
+
 def render() -> dict[str, str]:
     """Each page's name and reST text. Pure: it only reads the huggorm module."""
     placed: dict[Page, list[tuple[str, object]]] = {page: [] for page in (*PAGES, OTHER)}
     seen: set[int] = set()
     for name in sorted(n for n in dir(huggorm) if not n.startswith("_")):
         obj = getattr(huggorm, name)
-        # A submodule is an attribute of the package, not part of its API.
+        # A submodule is an attribute of the package once something imports it.
+        # The public ones have a page of their own: `SUBMODULES`.
         if inspect.ismodule(obj):
             continue
         # One object under two names is described once.
@@ -188,10 +208,12 @@ def render() -> dict[str, str]:
             f"{page.title}\n{'=' * len(page.title)}\n\n{page.intro}\n\n"
             f".. autosummary::\n   :nosignatures:\n\n{table}\n\n{entries}"
         )
+    pages[CONNECTIONS] = _connections()
     toc = "\n".join(f"   {name}" for name in pages)
     pages["index"] = (
         "API reference\n=============\n\n"
-        "Everything ``import huggorm`` exports, read from the module itself. "
+        "Everything ``import huggorm`` exports, and the submodules that start a server "
+        "or connect to one, read from the modules themselves. "
         "A class that can wait, such as ``Store``, has an async form, ``AsyncStore``, "
         "with the same methods as coroutines.\n\n"
         f".. toctree::\n   :maxdepth: 1\n\n{toc}\n"

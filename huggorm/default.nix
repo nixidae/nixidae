@@ -1040,7 +1040,9 @@ let
         huggorm-bindings
         huggorm-generated
         huggorm
-      ];
+      ]
+      # The API reference imports `huggorm.ssh`.
+      ++ huggorm.optional-dependencies.ssh;
     };
 
     shell = pkgs.mkShell {
