@@ -23,4 +23,5 @@ callPackage ./shared/sphinx-site.nix { } {
     ../examples/routeros-lab/topology.dot
   ];
   inherit optionsJson;
+  recordings = true;
 }

@@ -1,7 +1,14 @@
 # Debug a run
 
 Do not edit a phase and start a new run to try the edit. Pause the run,
-look inside, and send the edited file to the guests that are already up.
+look inside, and send the edited file to the guests that are already up:
+
+```{recording} ../recordings/debug.cast
+:poster: 53
+
+The check asks for port 80 and fails, and the run waits with the guest still up. `exec`
+shows that nginx listens on port 8080. The corrected check passes against the same guest.
+```
 
 ## Pause a run
 
