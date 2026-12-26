@@ -172,6 +172,17 @@ def test_a_store_names_its_directory_and_its_reference(tmp_path: pathlib.Path) -
     assert Store(store.reference()).reference() == store.reference()
 
 
+def test_the_reference_of_a_store_opened_by_its_path_opens_it_again(tmp_path: pathlib.Path) -> None:
+    """Nix's own reference is `local`, the host's store (nixidae/nixidae#2069)."""
+    root = tmp_path / "a root"
+    store = Store(str(root))
+    path = store.add_to_store("greeting", b"hello world\n", CA.TEXT, HashAlgorithm.SHA256)
+    again = Store(store.reference())
+    assert again.real_path(path) == store.real_path(path) == root / "nix/store" / path.to_string()
+    assert again.is_valid_path(path)
+    assert again.reference() == store.reference()
+
+
 def test_closing_a_store_with_no_connections_changes_nothing(store: Store) -> None:
     store.close()
     assert store.is_valid_path(StorePath(HELLO)) is False

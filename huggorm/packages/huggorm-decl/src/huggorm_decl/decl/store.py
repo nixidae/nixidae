@@ -215,13 +215,27 @@ class Store:
         # declaring the whole config type for one string.
         Cxx("return self.config.getHumanReadableURI();")
 
+    @needs(Local("nix/store/local-fs-store.hh"))
     @instant
     def reference(self) -> Str:
         """The store reference, with its parameters, as a URI.
 
         Unlike :meth:`get_uri`, this round-trips: ``Store(s.reference())``
         opens a store configured the same way."""
-        Cxx("return self.config.getReference().render();")
+        # `getReference` renders the settings a URI gave. A store opened by
+        # its path has that path as the default of `root`, so Nix leaves it
+        # out, and `local` alone names the host's store (nixidae/nixidae#2069).
+        # `local://?root=` is what Nix renders for a root that a URI gave.
+        Cxx("""
+            auto reference = self.config.getReference();
+            auto * fs = dynamic_cast<const nix::LocalFSStoreConfig *>(&self.config);
+            if (fs != nullptr && fs->rootDir.get()) {
+                reference.params.insert({"root", std::filesystem::path(*fs->rootDir.get()).string()});
+                if (std::holds_alternative<nix::StoreReference::Local>(reference.variant))
+                    reference.variant = nix::StoreReference::Specified{.scheme = "local"};
+            }
+            return reference.render();
+        """)
 
     @instant
     def store_dir(self) -> Str:
