@@ -422,22 +422,14 @@ jobs:
         name: hang-report-${{ matrix.version }}
         path: ${{ github.workspace }}/hang-report.log
     - if: ${{ !cancelled() }}
-      name: Upload coverage reports to Codecov
-      timeout-minutes: 10
-      uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32
+      name: Upload the coverage and JUnit reports
+      timeout-minutes: 15
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
       with:
-        files: ${{ github.workspace }}/coverage.xml
-        flags: ${{ matrix.version }}
-        token: ${{ secrets.CODECOV_TOKEN }}
-    - if: ${{ !cancelled() }}
-      name: Upload test results to Codecov
-      timeout-minutes: 10
-      uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32
-      with:
-        files: ${{ github.workspace }}/junit.xml
-        flags: ${{ matrix.version }}
-        report_type: test_results
-        token: ${{ secrets.CODECOV_TOKEN }}
+        name: test-reports-${{ matrix.version }}
+        path: |
+          ${{ github.workspace }}/coverage.xml
+          ${{ github.workspace }}/junit.xml
     - name: Verify test runner closure after tests
       run: nix store verify --recursive --no-trust "$(readlink -f result)"
       timeout-minutes: 15
@@ -445,7 +437,7 @@ jobs:
       fail-fast: false
       matrix:
         version: ${{ fromJson(needs.cases.outputs.cases)['regular'] }}
-    timeout-minutes: 215
+    timeout-minutes: 210
   test-tsan:
     env:
       CI_STEP: internal.ciSteps.${{ matrix.version }}

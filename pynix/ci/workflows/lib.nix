@@ -148,8 +148,6 @@ let
     sandbox = 10;
     # A fetch of one ref and a push of one ref. Issue #283.
     lastGreen = 5;
-    # An upload to Codecov of one XML file.
-    codecov = 10;
   };
 
   # The cap of a job, derived from the caps of its steps.
@@ -320,29 +318,14 @@ let
             artifactName = "hang-report-${version}";
             path = "\${{ github.workspace }}/hang-report.log";
           })
-          (withCond "\${{ !cancelled() }}" (
-            withTimeout caps.codecov {
-              name = "Upload coverage reports to Codecov";
-              uses = "codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32"; # main
-              "with" = {
-                token = "\${{ secrets.CODECOV_TOKEN }}";
-                files = "\${{ github.workspace }}/coverage.xml";
-                flags = version;
-              };
-            }
-          ))
-          (withCond "\${{ !cancelled() }}" (
-            withTimeout caps.codecov {
-              name = "Upload test results to Codecov";
-              uses = "codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32"; # main
-              "with" = {
-                token = "\${{ secrets.CODECOV_TOKEN }}";
-                files = "\${{ github.workspace }}/junit.xml";
-                flags = version;
-                report_type = "test_results";
-              };
-            }
-          ))
+          (steps.uploadArtifact {
+            name = "Upload the coverage and JUnit reports";
+            artifactName = "test-reports-${version}";
+            path = ''
+              ''${{ github.workspace }}/coverage.xml
+              ''${{ github.workspace }}/junit.xml
+            '';
+          })
           (steps.verifyClosure { name = "Verify test runner closure after tests"; })
         ];
       }
