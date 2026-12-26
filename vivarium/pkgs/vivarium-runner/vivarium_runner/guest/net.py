@@ -20,7 +20,7 @@ from .answer import answer
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from vivarium_agent.channel import AddressInfo, DeviceInfo, HttpAnswer
+    from vivarium_agent.channel import AddressInfo, DeviceInfo, HttpAnswer, UnixSocketInfo
 
     from ..control import CommandResult
     from ..machine import Machine
@@ -243,6 +243,17 @@ class Net:
 
         # The kernel gives no event for a socket that starts to listen.
         await self.vm.until(f"port {port} to listen", open_port, timeout, poll=0.1)
+
+    async def connections(self, port: int) -> int:
+        """How many TCP connections to the guest's own *port* are open: a server's clients, say."""
+        return await self.vm.ask(f"connections {port}", lambda agent: agent.connections(port), ANSWER)
+
+    async def unix_sockets(self, path: str) -> tuple[UnixSocketInfo, ...]:
+        """The sockets that have the name *path*: its listener, and the server's end of each connection.
+
+        Each with the processes that hold it. Two hold the listener of a socket unit: systemd, and its service.
+        """
+        return await self.vm.ask(f"unix_sockets {path}", lambda agent: agent.unix_sockets(path), ANSWER)
 
     async def lookup(self, name: str) -> tuple[str, ...]:
         """The addresses the guest's own resolver gives *name*; none when it knows none."""

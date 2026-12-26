@@ -178,6 +178,8 @@ class RemoteNet(_Remote):
     remove_route = _remote(Net.remove_route, "net")
     listening = _remote(Net.listening, "net")
     wait_listening = _remote(Net.wait_listening, "net")
+    connections = _remote(Net.connections, "net")
+    unix_sockets = _remote(Net.unix_sockets, "net")
     lookup = _remote(Net.lookup, "net")
     ping = _remote(Net.ping, "net")
     answers = _remote(Net.answers, "net")

@@ -144,6 +144,8 @@ await vm.net.wait_silent("10.0.0.1", 30)  # until it stops
   option raises.
 - `lookup` asks the guest's own resolver. `listening` gives the TCP ports that
   something listens on, and `wait_listening` waits for one.
+- `connections(5432)` counts the open TCP connections to a port of the guest.
+  `unix_sockets` gives who holds a Unix socket, and which one listens.
 
 A request goes out from the guest, with no `curl` in it:
 

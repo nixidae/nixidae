@@ -17,6 +17,7 @@ from vivarium_agent.channel import (
     ProcessInfo,
     SystemState,
     UnitInfo,
+    UnixSocketInfo,
 )
 from vivarium_agent.link import Direction, Link, LinkError
 
@@ -69,5 +70,6 @@ __all__ = [
     "Trust",
     "UnitInfo",
     "Units",
+    "UnixSocketInfo",
     "Unneeded",
 ]

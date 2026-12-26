@@ -15,10 +15,16 @@ from pathlib import Path
 import anyio
 import psutil
 
-from .channel import AddressInfo, DeviceInfo
+from .channel import AddressInfo, DeviceInfo, UnixSocketInfo
 
 IF_INET6 = Path("/proc/net/if_inet6")
 """Every IPv6 address with its flags, which psutil does not give."""
+
+UNIX_SOCKETS = Path("/proc/net/unix")
+"""Every Unix socket with its flags and inode. psutil gives neither, and so no way to tell a listener."""
+
+_ACCEPTS = 0x10000
+"""``__SO_ACCEPTCON``: the socket listens."""
 
 _DATAGRAM = 64 * 1024
 """The most one ``recv`` takes: no datagram is larger."""
@@ -75,6 +81,36 @@ def devices(table: Path) -> tuple[DeviceInfo, ...]:
             }
         )
     return tuple(found)
+
+
+def connections(port: int) -> int:
+    """How many TCP connections to the guest's own *port* are established."""
+    return sum(
+        1
+        for one in psutil.net_connections("tcp")
+        if one.status == psutil.CONN_ESTABLISHED and one.laddr and one.laddr.port == port
+    )
+
+
+def unix_sockets(path: str) -> tuple[UnixSocketInfo, ...]:
+    """The Unix sockets named *path*, the listener and each accepted connection, with who holds each."""
+    holders: dict[str, list[int]] = {}
+    listening: dict[str, bool] = {}
+    for line in UNIX_SOCKETS.read_text().splitlines()[1:]:
+        # Num RefCount Protocol Flags Type St Inode Path, and no path for a socket with no name.
+        _, _, _, flags, _, _, inode, *name = line.split(maxsplit=7)
+        if name == [path]:
+            listening[inode] = bool(int(flags, 16) & _ACCEPTS)
+            holders[inode] = []
+    for pid in sorted(psutil.pids()):
+        # A process or a descriptor that ends while it is read holds nothing.
+        with contextlib.suppress(OSError):
+            for descriptor in Path(f"/proc/{pid}/fd").iterdir():
+                with contextlib.suppress(OSError):
+                    inode = str(descriptor.readlink()).removeprefix("socket:[").removesuffix("]")
+                    if inode in holders and pid not in holders[inode]:
+                        holders[inode].append(pid)
+    return tuple({"listening": listening[inode], "pids": tuple(pids)} for inode, pids in holders.items())
 
 
 def exchange(address: str, port: int, data: bytes, *, udp: bool, device: str | None, timeout: float) -> bytes:

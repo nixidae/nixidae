@@ -91,6 +91,9 @@ hypervisor, so a phase parses no command output.
 .. autoclass:: vivarium_runner.PingInfo
    :members:
 
+.. autoclass:: vivarium_runner.UnixSocketInfo
+   :members:
+
 .. autoclass:: vivarium_runner.HttpAnswer
    :members:
 

@@ -90,6 +90,14 @@ async def test(vms: Machines) -> None:
         raise AssertionError("a port nobody listens on answered")
     print("[test] TCP and UDP peers answered, and a closed port is an error")
 
+    bus = "/run/dbus/system_bus_socket"
+    [listener] = [found for found in await one.net.unix_sockets(bus) if found["listening"]]
+    if 1 not in listener["pids"]:
+        raise AssertionError(f"systemd does not hold {bus}: {listener}")
+    if (clients := await one.net.connections(BANNER)) != 0:
+        raise AssertionError(f"{clients} connections to the banner are open")
+    print(f"[test] {bus} is held by {listener['pids']}")
+
     await one.files.write_text("/srv/www/page", "a page")
     await one.units.start("web")
     page = await two.net.wait_http(f"http://{one.ip}:{WEB}/page", timeout=30)

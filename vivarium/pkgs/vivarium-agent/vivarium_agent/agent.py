@@ -42,6 +42,7 @@ from .channel import (
     ProcessInfo,
     SystemState,
     UnitInfo,
+    UnixSocketInfo,
     Verb,
 )
 
@@ -346,6 +347,14 @@ class Agent(Service):
         listening for it.
         """
         return await anyio.to_thread.run_sync(_listening)
+
+    async def exposed_connections(self, port: int) -> int:
+        """How many TCP connections to the guest's own *port* are open."""
+        return await anyio.to_thread.run_sync(network.connections, port)
+
+    async def exposed_unix_sockets(self, path: str) -> tuple[UnixSocketInfo, ...]:
+        """The Unix sockets named *path*; see `network.unix_sockets`."""
+        return await anyio.to_thread.run_sync(network.unix_sockets, path)
 
     async def exposed_processes(self) -> list[ProcessInfo]:
         """Every process in this guest: pid, ppid, name and command line."""
