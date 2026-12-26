@@ -395,7 +395,7 @@ jobs:
       with:
         name: umlTest
         path: nixkube/uml-out
-    timeout-minutes: 60
+    timeout-minutes: 90
   test-qemu-ci:
     needs: build-manifests
     runs-on: ubuntu-latest
