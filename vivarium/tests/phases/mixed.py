@@ -22,4 +22,4 @@ async def test(vms: Machines) -> None:
     print("[test] each reaches the other across the segment")
 
     for name, vm in vms.items():
-        print(f"[test] {name}: host pays {vm.host_memory_kib() // 1024} MiB")
+        print(f"[test] {name}: host pays {vm.memory.host_kib() // 1024} MiB")

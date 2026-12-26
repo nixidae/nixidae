@@ -467,7 +467,7 @@ async def test_a_screenshot_comes_back_as_an_image(tmp_path: Path, monkeypatch: 
     assert not isinstance(result, dict)
     # 2.x returns a CallToolResult, 1.x the content blocks.
     blocks = list(result.content) if isinstance(result, CallToolResult) else list(result)
-    assert asked == ["print(await vms['desk'].screenshot(None))"]
+    assert asked == ["print(await vms['desk'].screen.screenshot(None))"]
     if ok:
         assert [block.type for block in blocks] == ["image", "text"]
         image, text = blocks

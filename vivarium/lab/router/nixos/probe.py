@@ -9,8 +9,8 @@ PEERS = {"plain": "10.9.0.2", "slimmer": "10.9.0.1"}
 
 async def test(vms: Machines) -> None:
     for vm in vms.values():
-        await vm.drop_caches()
-        print(f"[test] {vm.name} host_kib={vm.host_memory_kib()}")
+        await vm.memory.drop_caches()
+        print(f"[test] {vm.name} host_kib={vm.memory.host_kib()}")
         print(f"[test] {vm.name} analyze: {(await vm.succeed('systemd-analyze 2>&1 | head -1')).stdout}")
         print(
             f"[test] {vm.name} closure: {(await vm.succeed('du -shL /run/current-system/sw 2>/dev/null | cut -f1; nix-store -qR /run/current-system 2>/dev/null | wc -l')).stdout}"

@@ -871,10 +871,10 @@ def build(runs_holder: list[Runs]) -> ToolServer:
     async def screenshot(run: str, machine: str, name: str | None = None) -> list[Any]:
         """A guest's screen as an image, saved in its artifacts too. The
         guest needs `vivarium.display.enable`. To act on what you see, use
-        `exec`: `await m.click(x, y)`, `await m.send_chars("text\\n")`,
-        `await m.send_key("ctrl-alt-f2")`, `await m.click_text("OK")`,
-        `await m.wait_for_text("regex")`; pixels count from the top left."""
-        code = f"print(await vms[{machine!r}].screenshot({name!r}))"
+        `exec`: `await m.screen.click(x, y)`, `await m.screen.send_chars("text\\n")`,
+        `await m.screen.send_key("ctrl-alt-f2")`, `await m.screen.click_text("OK")`,
+        `await m.screen.wait("regex")`; pixels count from the top left."""
+        code = f"print(await vms[{machine!r}].screen.screenshot({name!r}))"
         found = await runs().get(run)
         reply = await ask(found, Op.EXEC, code)
         lines = (reply.output or "").strip().splitlines()

@@ -11,11 +11,13 @@ from vivarium.remote import (
     MachinesService,
     RemoteFiles,
     RemoteMachine,
+    RemoteMemory,
     RemoteNet,
     RemoteProc,
+    RemoteScreen,
     RemoteUnits,
 )
-from vivarium_runner import Files, Net, Proc, Units
+from vivarium_runner import Files, Memory, Net, Proc, Screen, Units
 from vivarium_runner.control import CommandResult
 from vivarium_runner.machine import Machine, MachineError
 
@@ -25,7 +27,12 @@ GROUPS: dict[str, tuple[type, type]] = {
     "files": (Files, RemoteFiles),
     "net": (Net, RemoteNet),
     "proc": (Proc, RemoteProc),
+    "memory": (Memory, RemoteMemory),
+    "screen": (Screen, RemoteScreen),
 }
+
+STAYS = {"screen.screenshot", "screen.read", "screen.find", "screen.wait", "screen.click_text"}
+"""What answers with a host path or OCR's boxes, which arpyc does not carry."""
 
 
 class FakeUnits:
@@ -33,9 +40,14 @@ class FakeUnits:
         return f"state of {unit}"
 
 
+class FakeScreen:
+    size = (1024, 768)
+
+
 class FakeMachine:
     uplink_ip = "10.0.2.15"
     units = FakeUnits()
+    screen = FakeScreen()
 
     async def succeed(
         self, command: str, timeout: float | None = None, env: dict[str, str] | None = None
@@ -80,11 +92,11 @@ def test_each_call_is_a_method_of_machine(name: str) -> None:
     assert inspect.signature(getattr(remote, method)) == inspect.signature(getattr(local, method))
 
 
-@pytest.mark.parametrize("group", ["units", "files", "net", "proc"])
+@pytest.mark.parametrize("group", sorted(GROUPS.keys() - {""}))
 def test_a_group_serves_every_method_of_the_machines(group: str) -> None:
     local, _ = GROUPS[group]
     public = {name for name, member in vars(local).items() if inspect.isfunction(member) and not name.startswith("_")}
-    assert {f"{group}.{name}" for name in public} == {name for name in CALLS if name.startswith(f"{group}.")}
+    assert {f"{group}.{name}" for name in public} - STAYS == {name for name in CALLS if name.startswith(f"{group}.")}
 
 
 @pytest.mark.anyio
@@ -93,7 +105,9 @@ async def test_a_groups_call_crosses() -> None:
 
 
 def test_every_readable_name_is_the_machines() -> None:
-    assert all(hasattr(Machine, name) for name in READABLE)
+    for name in READABLE:
+        group, _, attribute = name.rpartition(".")
+        assert hasattr(GROUPS[group][0], attribute)
     assert not READABLE & CALLS
 
 
@@ -113,6 +127,7 @@ async def test_a_command_result_crosses_as_plain_data() -> None:
 async def test_a_property_is_read_with_get() -> None:
     vm = proxy()
     assert await vm.get("uplink_ip") == "10.0.2.15"
+    assert await vm.get("screen.size") == (1024, 768)
     with pytest.raises(AttributeError, match=r"await vm\.get\('uplink_ip'\)"):
         _ = vm.uplink_ip  # type: ignore[attr-defined]  # the mistake under test
 

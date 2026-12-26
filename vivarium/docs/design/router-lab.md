@@ -390,7 +390,7 @@ is a default vivarium guest. `slim` drops the Nix database, Nix, oomd,
 timesyncd and audit. `slimmer` also drops sshd, resolved, nscd and the
 setuid wrappers. `plain` and `slimmer` share a segment and ping each
 other. Boot is to the agent's "ready"; host memory is
-`host_memory_kib()` after `drop_caches`. Host load 3-6.
+`memory.host_kib()` after `drop_caches`. Host load 3-6.
 
 | guest | boot | host memory | guest used | running units |
 | --- | --- | --- | --- | --- |

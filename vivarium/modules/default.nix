@@ -292,7 +292,7 @@ in
         A ceiling rather than a cost, under UML. The guest's memory is
         a sparse file and the guest punches holes in it as it frees
         pages, so the host pays for what a guest is using rather than
-        for what it has ever used. `vm.host_memory_kib()` is that number.
+        for what it has ever used. `vm.memory.host_kib()` is that number.
 
         Under UML, below about 192M the guest runs out of memory while
         systemd and Python are both resident.
@@ -565,9 +565,9 @@ in
           only.
 
           The host reads the screen with QMP's `screendump` and types and
-          points with QMP's input commands, so `Machine.screenshot`,
-          `wait_for_text`, `send_chars` and `click` work whatever runs in
-          the guest. A getty runs on tty1, so a guest with no compositor
+          points with QMP's input commands, so the functions of
+          `vm.screen` (`screenshot`, `wait`, `send_chars`, `click`) work whatever
+          runs in the guest. A getty runs on tty1, so a guest with no compositor
           shows a login prompt.
         '';
       };

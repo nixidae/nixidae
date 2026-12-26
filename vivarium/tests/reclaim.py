@@ -42,11 +42,11 @@ async def test(vms: Machines) -> None:
     vm = vms.node
     assert await damon(vm, "enabled") == "Y", "DAMON_RECLAIM is not enabled in the guest"
 
-    booted = vm.host_memory_kib()
-    before = (await vm.meminfo())["Cached"]
+    booted = vm.memory.host_kib()
+    before = (await vm.memory.info())["Cached"]
     await vm.succeed(FILL, timeout=300)
-    cached = (await vm.meminfo())["Cached"]
-    filled = vm.host_memory_kib()
+    cached = (await vm.memory.info())["Cached"]
+    filled = vm.memory.host_kib()
     print(
         f"[test] after filling: guest cached {before // 1024}M -> {cached // 1024}M, host {booted // 1024}M -> {filled // 1024}M"
     )
@@ -60,10 +60,10 @@ async def test(vms: Machines) -> None:
     paying = filled
     with vm.waiting("DAMON_RECLAIM to reclaim the cold cache"):
         with anyio.move_on_after(RECLAIM_TIMEOUT):
-            while (paying := vm.host_memory_kib()) > target:
+            while (paying := vm.memory.host_kib()) > target:
                 await anyio.sleep(1)
     elapsed = anyio.current_time() - started
-    left = (await vm.meminfo())["Cached"]
+    left = (await vm.memory.info())["Cached"]
     reclaimed = await damon(vm, "bytes_reclaimed_regions")
     print(
         f"[test] after {elapsed:.0f}s idle: guest cached {left // 1024}M, host {paying // 1024}M, "

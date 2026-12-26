@@ -99,20 +99,20 @@ closure and then dropping its page cache:
 | after the read | 553M | 782M |
 | after `drop_caches`, within seconds | 148M | 404M |
 
-Nothing was asked of the guest for that last row. `vm.host_memory_kib()`
+Nothing was asked of the guest for that last row. `vm.memory.host_kib()`
 is the number, and it is the only way to see it: no figure inside the
 guest can tell you what the host is still paying for.
 
 What a test still has a lever for is the guest's own memory:
 
 ```python
-await vm.drop_caches()  # free the page cache, which is most of it
-await vm.shrink("256M")  # take memory away from the guest, now
-await vm.grow("256M")  # and give it back, never past its mem=
+await vm.memory.drop_caches()  # free the page cache, which is most of it
+await vm.memory.shrink("256M")  # take memory away from the guest, now
+await vm.memory.grow("256M")  # and give it back, never past its mem=
 ```
 
 `shrink` takes pages that are already free, so `drop_caches` comes first
-and `vm.meminfo()` is how you see what moved. After reporting has run
+and `vm.memory.info()` is how you see what moved. After reporting has run
 there is little left for it to return to the host — what it still does is
 squeeze the guest, which is how a test makes one run short of memory on
 purpose. Measured of 256M asked for: UML gave up 256M and returned all of
@@ -130,7 +130,7 @@ host almost nothing. Measured by `memory.krun` at `memory = "1024M"`: 315M
 at boot, 362M after reading the closure, with the guest's `Cached` at 93M
 throughout. Three guests reading the same closure cost the host 980 MiB
 under `krun` and 2459 MiB under `qemu` (nixidae/nixidae#1077). Its RAM is
-anonymous memory, so `host_memory_kib()` there is the process's PSS, the
+anonymous memory, so `vm.memory.host_kib()` there is the process's PSS, the
 mapped store pages included.
 
 **A krun guest gives cold cache back unasked.** libkrun's balloon takes

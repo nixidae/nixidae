@@ -1,0 +1,203 @@
+"""``vm.screen``: the guest's screen, keyboard and pointer."""
+
+from __future__ import annotations
+
+import tempfile
+import time
+from dataclasses import dataclass
+from pathlib import Path, PurePath
+from typing import TYPE_CHECKING
+
+import anyio
+
+from .. import display, guestdir, ocr
+from ..capability import ControlError
+from ..errors import MachineError
+
+if TYPE_CHECKING:
+    import re
+    from collections.abc import Awaitable, Callable
+
+    from ..capability import Framebuffer, Screen as Device
+    from ..machine import Machine
+
+
+@dataclass(frozen=True, slots=True)
+class Screen:
+    """A guest's screen, keyboard and pointer: ``vm.screen``. A QEMU guest with ``vivarium.display.enable`` has them.
+
+    Through QEMU's monitor, so they work whatever the guest runs: a getty, X, a Wayland compositor, another operating
+    system. Coordinates are screen pixels, (0, 0) top left, the same ones :meth:`find` boxes.
+    """
+
+    vm: Machine
+
+    @property
+    def size(self) -> tuple[int, int]:
+        """Width and height of this guest's screen, in pixels."""
+        screen = self._screen()
+        return screen.width, screen.height
+
+    def _screen(self) -> Device:
+        if (screen := self.vm.controls.screen) is None:
+            raise MachineError(
+                f"[{self.vm.name}] has no screen: set `vivarium.display.enable = true`, "
+                f'which needs `vivarium.backend = "qemu"` (this guest is {self.vm.spec.backend})'
+            )
+        return screen
+
+    async def _on_screen[T](self, call: Callable[[Framebuffer], Awaitable[T]]) -> T:
+        device = self._screen().device
+        try:
+            return await call(device)
+        except ControlError as error:
+            raise MachineError(f"[{self.vm.name}] {error}") from error
+
+    async def screenshot(self, name: str | None = None) -> Path:
+        """Save the screen as PNG and return where.
+
+        Into this guest's artifacts, under ``screenshots/``, so it is kept
+        with the run's evidence. *name* without a suffix gets ``.png``;
+        none numbers them in order.
+        """
+        base = self.vm.artifacts or self.vm.rundir
+        if base is None or self.vm.rundir is None:
+            raise MachineError(f"[{self.vm.name}] is not running")
+        if name is None:
+            name = f"{len(list((base / 'screenshots').glob('*.png'))):03d}"
+        path = PurePath("screenshots", name if "." in name else f"{name}.png")
+        # Not QEMU's screendump into the artifacts: it follows a symlink the guest made there.
+        with tempfile.TemporaryDirectory(dir=self.vm.rundir) as scratch:
+            staged = Path(scratch) / "shot.png"
+            await self._on_screen(lambda device: device.screendump(staged))
+            try:
+                return guestdir.write_file(base, path, staged.read_bytes())
+            except guestdir.GuestPathError as error:
+                raise MachineError(f"[{self.vm.name}] {error}") from error
+
+    async def read(self) -> list[ocr.Screen]:
+        """The screen through OCR: one reading per variant, each word boxed.
+
+        The raw screenshot first, then nixos-test's two preprocessed ones.
+        Most callers want :meth:`text`, :meth:`find` or :meth:`wait` instead.
+        """
+        screen = self.vm.controls.screen
+        tools = None if screen is None else screen.ocr
+        if tools is None or self.vm.rundir is None:
+            raise MachineError(f"[{self.vm.name}] has no OCR: it has no `vivarium.display`")
+        with tempfile.TemporaryDirectory(dir=self.vm.rundir) as scratch:
+            ppm = Path(scratch) / "screen.ppm"
+            await self._on_screen(lambda device: device.screendump(ppm, png=False))
+            try:
+                return await ocr.read(ppm, *tools)
+            except ocr.OcrError as error:
+                raise MachineError(f"[{self.vm.name}] {error}") from error
+
+    async def text(self) -> str:
+        """What the screen says, as OCR reads the screenshot unprocessed."""
+        return (await self.read())[0].text
+
+    async def find(self, pattern: str | re.Pattern[str]) -> list[ocr.Text]:
+        """Where *pattern* is on the screen now, in the first reading that
+        has it. Empty if no reading does."""
+        for screen in await self.read():
+            if found := screen.find(pattern):
+                return found
+        return []
+
+    async def wait(self, pattern: str | re.Pattern[str], timeout: float = 60) -> ocr.Text:
+        """Wait until *pattern* is on the screen; return where it is.
+
+        On timeout the error carries every reading of the last screen and
+        a screenshot of it, because OCR misreads and the reason is usually
+        visible in what it read instead.
+        """
+        deadline = time.monotonic() + timeout
+        with self.vm.recorder.waiting(self.vm.name, f"text {pattern!s}"):
+            while True:
+                screens = await self.read()
+                for screen in screens:
+                    if found := screen.find(pattern):
+                        return found[0]
+                if time.monotonic() > deadline:
+                    shot = await self.screenshot()
+                    read = "\n---\n".join(screen.text for screen in screens)
+                    raise MachineError(
+                        f"[{self.vm.name}] timed out waiting for {pattern!s} on the screen ({shot}); OCR read:\n{read}"
+                    )
+                await anyio.sleep(0.5)
+
+    async def send_key(self, *keys: str, delay: float = 0.01) -> None:
+        """Press and release each of *keys* in turn.
+
+        QEMU's ``sendkey`` names, ``-`` joining a chord: ``"ret"``,
+        ``"ctrl-alt-f2"``, ``"shift-tab"``, ``"meta_l-d"``.
+        """
+        for key in keys:
+            await self._on_screen(lambda device, key=key: device.sendkey(key))
+            await anyio.sleep(delay)
+
+    async def send_chars(self, text: str, delay: float = 0.01) -> None:
+        r"""Type *text* on a US layout; ``"\n"`` is Enter."""
+        await self.send_key(*(display.key_for(char) for char in text), delay=delay)
+
+    async def move(self, x: int, y: int) -> None:
+        """Put the pointer on pixel (*x*, *y*)."""
+        width, height = self.size
+        events = display.move_events(x, y, width, height)
+        await self._on_screen(lambda device: device.input(events))
+
+    async def press(self, button: display.Button | str = display.Button.LEFT) -> None:
+        """Hold a pointer button down, where the pointer is."""
+        events = display.button_events(display.Button(button), True)
+        await self._on_screen(lambda device: device.input(events))
+
+    async def release(self, button: display.Button | str = display.Button.LEFT) -> None:
+        """Let a pointer button go."""
+        events = display.button_events(display.Button(button), False)
+        await self._on_screen(lambda device: device.input(events))
+
+    async def click(self, x: int, y: int, button: display.Button | str = display.Button.LEFT, count: int = 1) -> None:
+        """Click at (*x*, *y*); *count* 2 is a double click."""
+        await self.move(x, y)
+        for _ in range(count):
+            await self.press(button)
+            await self.release(button)
+            await anyio.sleep(0.05)
+
+    async def drag(
+        self,
+        start: tuple[int, int],
+        end: tuple[int, int],
+        button: display.Button | str = display.Button.LEFT,
+        steps: int = 10,
+    ) -> None:
+        """Press at *start*, move to *end* in *steps*, release."""
+        await self.move(*start)
+        await self.press(button)
+        for step in range(1, steps + 1):
+            await self.move(
+                round(start[0] + (end[0] - start[0]) * step / steps),
+                round(start[1] + (end[1] - start[1]) * step / steps),
+            )
+            await anyio.sleep(0.01)
+        await self.release(button)
+
+    async def scroll(self, x: int, y: int, clicks: int) -> None:
+        """Turn the wheel at (*x*, *y*): positive scrolls down."""
+        button = display.Button.WHEEL_DOWN if clicks > 0 else display.Button.WHEEL_UP
+        await self.move(x, y)
+        for _ in range(abs(clicks)):
+            await self.press(button)
+            await self.release(button)
+
+    async def click_text(
+        self,
+        pattern: str | re.Pattern[str],
+        timeout: float = 60,
+        button: display.Button | str = display.Button.LEFT,
+    ) -> ocr.Text:
+        """Wait for *pattern* on the screen and click its middle."""
+        found = await self.wait(pattern, timeout)
+        await self.click(*found.center, button=button)
+        return found

@@ -33,7 +33,7 @@ from typing import TYPE_CHECKING, Any, Concatenate, Final, Literal, get_args
 import anyio
 from anyio.abc import SocketAttribute
 from vivarium_agent.arpyc import AsyncConnection, Service, listen
-from vivarium_runner import Files, Net, Proc, Units
+from vivarium_runner import Files, Memory, Net, Proc, Screen, Units
 from vivarium_runner.control import CommandResult
 from vivarium_runner.machine import Machine, MachineError
 
@@ -48,8 +48,10 @@ if TYPE_CHECKING:
 
 SOCKET: Final = "machines.sock"
 
-type Readable = Literal["name", "ip", "uplink_ip", "control_kind", "can_resize", "screen_size"]
-"""The attributes and properties `RemoteMachine.get` reads."""
+type Readable = Literal[
+    "name", "ip", "uplink_ip", "control_kind", "memory.can_resize", "screen.size", "can_resize", "screen_size"
+]
+"""The attributes and properties `RemoteMachine.get` reads, a group's as ``screen.size``."""
 
 READABLE: Final = frozenset(get_args(Readable.__value__))
 
@@ -71,14 +73,14 @@ def _remote[G, **P, R](
     return call
 
 
-def _remote_plain[**P, R](
-    method: Callable[Concatenate[Machine, P], R],
-) -> Callable[Concatenate[RemoteMachine, P], Coroutine[Any, Any, R]]:
+def _remote_plain[G, **P, R](
+    method: Callable[Concatenate[G, P], R], group: str = ""
+) -> Callable[Concatenate[_Remote, P], Coroutine[Any, Any, R]]:
     """`_remote` for a method that is not a coroutine on the run's side."""
-    name = _listed(method)
+    name = _listed(method, group)
 
     @functools.wraps(method)
-    async def call(self: RemoteMachine, *args: P.args, **kwargs: P.kwargs) -> R:
+    async def call(self: _Remote, *args: P.args, **kwargs: P.kwargs) -> R:
         result: R = await self.conn.call("call", (self.name, name, args, kwargs), {})
         return result
 
@@ -198,6 +200,34 @@ class RemoteProc(_Remote):
     program = _remote(Proc.program, "proc")
 
 
+class RemoteMemory(_Remote):
+    """`vm.memory` of a guest of another process's run. `can_resize` is read with ``vm.get("memory.can_resize")``."""
+
+    info = _remote(Memory.info, "memory")
+    counters = _remote(Memory.counters, "memory")
+    host_kib = _remote_plain(Memory.host_kib, "memory")
+    drop_caches = _remote(Memory.drop_caches, "memory")
+    shrink = _remote(Memory.shrink, "memory")
+    grow = _remote(Memory.grow, "memory")
+
+
+class RemoteScreen(_Remote):
+    """`vm.screen` of a guest of another process's run, without what returns a path or OCR's boxes.
+
+    `size` is read with ``vm.get("screen.size")``.
+    """
+
+    text = _remote(Screen.text, "screen")
+    send_key = _remote(Screen.send_key, "screen")
+    send_chars = _remote(Screen.send_chars, "screen")
+    move = _remote(Screen.move, "screen")
+    press = _remote(Screen.press, "screen")
+    release = _remote(Screen.release, "screen")
+    click = _remote(Screen.click, "screen")
+    drag = _remote(Screen.drag, "screen")
+    scroll = _remote(Screen.scroll, "screen")
+
+
 class RemoteMachine(_Remote):
     """A guest of another process's run. The test side of `machines.sock`."""
 
@@ -220,6 +250,16 @@ class RemoteMachine(_Remote):
     def proc(self) -> RemoteProc:
         """The guest's processes."""
         return RemoteProc(self.conn, self.name)
+
+    @property
+    def memory(self) -> RemoteMemory:
+        """The guest's memory, and what it costs the host."""
+        return RemoteMemory(self.conn, self.name)
+
+    @property
+    def screen(self) -> RemoteScreen:
+        """The guest's screen, keyboard and pointer."""
+        return RemoteScreen(self.conn, self.name)
 
     execute = _remote_result(Machine.execute)
     succeed = _remote_result(Machine.succeed)
@@ -351,7 +391,7 @@ class MachinesService(Service):
             raise AttributeError(
                 f"{name} is not readable through machines.sock; these are: {', '.join(sorted(READABLE))}"
             )
-        return getattr(self.session.vms_up[machine], name)
+        return operator.attrgetter(name)(self.session.vms_up[machine])
 
     def exposed_artifacts(self, machine: str) -> str | None:
         """A `Path` does not cross the wire, so `get` cannot carry it."""

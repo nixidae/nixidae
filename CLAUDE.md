@@ -438,7 +438,7 @@ Commands run from `vivarium/`. `README.md` explains the pieces; `docs/guides/` i
 
 - Every test runs with plain Nix, in the sandbox and out of it: `nix build --file . <test>` and `nix run --file . <test>.driver`. The runner (`vivarium-runner`, in each spec) never evaluates. Anything else may use vivarium's own programs, as long as a Nix-compatible CLI wraps them.
 - The `vivarium` CLI is built on huggorm (`pkgs/vivarium-eval`). Impure runs evaluate in-process through it, so it can evaluate a run again, switch a guest and reload a live run. This is the base for agent troubleshooting workflows on impure runs. Prefer a huggorm solution over one that shells out to `nix`.
-- A guest function, not a command. A phase, recipe or helper does a common task through `vm.units`, `vm.files`, `vm.net` or `vm.proc` (`vivarium_runner/guest/`; `docs/python-api.md` lists them), not through `succeed("systemctl ...")`, `cat`, `test -e`, `curl`, `kill`, `ip ... | grep` or `ping`. On the host: a library (psutil, kr8s, anyio, pathlib, `socket`), not a subprocess whose output is parsed.
+- A guest function, not a command. A phase, recipe or helper does a common task through `vm.units`, `vm.files`, `vm.net`, `vm.proc`, `vm.memory` or `vm.screen` (`vivarium_runner/guest/`; `docs/python-api.md` lists them), not through `succeed("systemctl ...")`, `cat`, `test -e`, `curl`, `kill`, `ip ... | grep` or `ping`. On the host: a library (psutil, kr8s, anyio, pathlib, `socket`), not a subprocess whose output is parsed.
   - No function for it: add one when the output would be parsed, or when a second script wants it. It goes in the group it is about, answered by the agent (`vivarium_agent`) and typed in `channel.py`, with a case in `checks.guest-api`; a new subject is a new group. `Machine` itself holds the guest's life, `succeed`/`execute`/`fail` and `until`, no new task.
   - Still a command: the program is the thing under test (`swanctl`, `vtysh`, `nft`, `kubectl`, a login shell); or it runs once for its exit code and nobody else needs it. A function may run a program itself (`ping`, `ip -json`).
   - A library the agent imports costs every guest's boot. Measure first: pyroute2 was 185 ms of CPU against a 400 ms dinix boot (nixidae/nixidae#2044).
@@ -466,7 +466,7 @@ Commands run from `vivarium/`. `README.md` explains the pieces; `docs/guides/` i
 
 - Two `.mcp.json`: the root one (any session in nixidae) and `vivarium/.mcp.json`. Both `nix run` `packages.vivarium-mcp` from the working tree; `/mcp` reconnect picks up an edit. A user-scope `vivarium` server (croshome) loses to them by name.
 - `packages.vivarium`: `vivarium` (the huggorm CLI, `vivarium --help`; on PATH in the pynixd, nixkube and easykubenix dev shells), `vivarium-mcp`, the agent skill `vivarium/skill/vivarium/SKILL.md` at `share/skills/vivarium/vivarium`, and the Claude Code mod `vivarium/claude-plugin` (plugin `vivarium-runs`) at `share/claude-plugins/vivarium-runs` (a pane per run; `claude plugin test`/`validate` on the folder, `claude --plugin-dir` to try it). Keep the skill true when a command, flag or printed line changes, as `docs/guides/`.
-- `screenshot` returns image content (FastMCP `structured_output=False`). Acting on the screen: `exec` with `Machine`'s screen methods (`vivarium.display`, QEMU only; `checks.screen`).
+- `screenshot` returns image content (FastMCP `structured_output=False`). Acting on the screen: `exec` with `vm.screen` (`vivarium.display`, QEMU only; `checks.screen`).
 - `reload` runs `vivarium reload`: host eval and build of the session (`.driver`, so the type check, then `.spec`), then `Op.RELOAD` with the spec path. The paused run swaps its phases (`phases.reloaded`), refuses a changed `machines`, `templates` or `segments`.
 - `switch` runs `vivarium switch`: host eval of the session plus one module on one node, `Machine.add_closure`, `switch_to(<path>)`. A container guest takes late paths through `crun_launch attach`.
 - A run started by `start` is a child with `--break-on-failure`: MCP's stdio is the server's stdout.
@@ -516,6 +516,6 @@ Commands run from `vivarium/`. `README.md` explains the pieces; `docs/guides/` i
 
 - A guest agent failure surfaces as an exception from `vm.execute`; the traceback is in `await vm.units.journal("vivarium-agent")`.
 - `vivarium.memory` below ~192M runs the guest out of memory. The agent sets its OOM score to -1000 (a container guest refuses it) and starts each command at 0, so a command or a service dies instead.
-- `vivarium.memory` is a ceiling: guest RAM is a sparse file and freed blocks are punched out. `vm.host_memory_kib()` is the host cost. At 1024M, boot / after reading the closure / after `drop_caches`: UML 149M, 553M, 148M; QEMU 349M, 782M, 404M.
-- `vm.shrink("256M")` / `vm.grow(...)` squeeze the guest; `drop_caches` first and read `vm.meminfo()`.
+- `vivarium.memory` is a ceiling: guest RAM is a sparse file and freed blocks are punched out. `vm.memory.host_kib()` is the host cost. At 1024M, boot / after reading the closure / after `drop_caches`: UML 149M, 553M, 148M; QEMU 349M, 782M, 404M.
+- `vm.memory.shrink("256M")` / `.grow(...)` squeeze the guest; `drop_caches` first and read `.info()`.
 - Writes to `/nix/store` in a guest land in a tmpfs overlay and vanish at poweroff, by design.

@@ -13,7 +13,8 @@ and each guest in it is a `Machine`.
 | look at processes and signal them | `vm.proc`: {class}`~vivarium_runner.Proc` |
 | switch, reboot or stop the guest | {meth}`~vivarium_runner.Machine.switch_to`, {meth}`~vivarium_runner.Machine.reboot`, {meth}`~vivarium_runner.Machine.power_off`, {meth}`~vivarium_runner.Machine.crash`, {meth}`~vivarium_runner.Machine.exited` |
 | change the network | {meth}`~vivarium_runner.Machine.link`, {meth}`~vivarium_runner.Machines.segment`, {meth}`~vivarium_runner.Machine.open_inbound` |
-| use the screen | {meth}`~vivarium_runner.Machine.wait_for_text`, {meth}`~vivarium_runner.Machine.click_text`, {meth}`~vivarium_runner.Machine.screenshot` |
+| measure memory, drop caches, shrink the guest | `vm.memory`: {class}`~vivarium_runner.Memory` |
+| read the screen, type and point | `vm.screen`: {class}`~vivarium_runner.Screen` |
 | add a guest while the run goes | {meth}`~vivarium_runner.Machines.launch` |
 
 ## Machines
@@ -29,13 +30,13 @@ and each guest in it is a `Machine`.
 ```{eval-rst}
 .. autoclass:: vivarium_runner.Machine()
    :members:
-   :exclude-members: start, shutdown, resolve_forward, route_through, leave_router, switch_inbound, close_claims, relay, kept, claims, service, routed, behind, declared, egress_control, egress_relay, forward, on_inbound, lan_fds, ask, require_agent
+   :exclude-members: start, shutdown, resolve_forward, route_through, leave_router, switch_inbound, close_claims, relay, kept, claims, service, routed, behind, declared, egress_control, egress_relay, forward, on_inbound, lan_fds, ask, require_agent, controls, rundir, guest_pid
 ```
 
 ## Guest functions
 
-They are in groups, by what they are about. The guest's agent answers, so a
-phase parses no command output.
+They are in groups, by what they are about. The guest's agent answers, or the
+hypervisor, so a phase parses no command output.
 
 ```{eval-rst}
 .. autoclass:: vivarium_runner.Units()
@@ -51,6 +52,14 @@ phase parses no command output.
    :exclude-members: vm
 
 .. autoclass:: vivarium_runner.Proc()
+   :members:
+   :exclude-members: vm
+
+.. autoclass:: vivarium_runner.Memory()
+   :members:
+   :exclude-members: vm
+
+.. autoclass:: vivarium_runner.Screen()
    :members:
    :exclude-members: vm
 ```

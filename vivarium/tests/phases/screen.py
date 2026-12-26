@@ -36,19 +36,19 @@ async def evdev(vm: Machine, device: str, count: int) -> list[tuple[int, int, in
 
 async def test(vms: Machines) -> None:
     desk, blind = vms.desk, vms.blind
-    width, height = desk.screen_size
+    width, height = desk.screen.size
 
-    await desk.wait_for_text(r"root@desk", timeout=120)
-    shot = await desk.screenshot("prompt")
+    await desk.screen.wait(r"root@desk", timeout=120)
+    shot = await desk.screen.screenshot("prompt")
     data = shot.read_bytes()
     if data[:8] != b"\x89PNG\r\n\x1a\n" or struct.unpack(">II", data[16:24]) != (width, height):
         raise AssertionError(f"{shot} is not a {width}x{height} PNG")
     print(f"[test] {shot.name}: {width}x{height} PNG, the prompt on it read by OCR")
 
-    if await desk.find_text(TOKEN):
+    if await desk.screen.find(TOKEN):
         raise AssertionError(f"{TOKEN} is on the screen before anything was typed")
-    await desk.send_chars("echo answer $((40+2)) | tee /root/typed\n")
-    found = await desk.wait_for_text(TOKEN, timeout=60)
+    await desk.screen.send_chars("echo answer $((40+2)) | tee /root/typed\n")
+    found = await desk.screen.wait(TOKEN, timeout=60)
     typed = (await desk.files.read_text("/root/typed")).strip()
     if typed != "answer 42":
         raise AssertionError(f"the shell wrote {typed!r}")
@@ -57,7 +57,7 @@ async def test(vms: Machines) -> None:
     print(f"[test] typed a command; the shell ran it and OCR read {found.text!r} at {found.center}")
 
     try:
-        await desk.wait_for_text(r"NEVER-ON-SCREEN", timeout=2)
+        await desk.screen.wait(r"NEVER-ON-SCREEN", timeout=2)
     except MachineError as error:
         if "OCR read" not in str(error):
             raise
@@ -90,7 +90,7 @@ async def test(vms: Machines) -> None:
     async with anyio.create_task_group() as group:
         group.start_soon(read)
         await anyio.sleep(1)
-        await desk.click(width - 1, height - 1)
+        await desk.screen.click(width - 1, height - 1)
     events = captured[0]
     wanted = [(EV_ABS, 0, 0x7FFF), (EV_ABS, 1, 0x7FFF), (EV_KEY, BTN_LEFT, 1), (EV_KEY, BTN_LEFT, 0)]
     seen = [event for event in events if event[0] != 0]
@@ -104,7 +104,7 @@ async def test(vms: Machines) -> None:
     await desk.files.rename("/artifacts/screenshots", "/artifacts/kept")
     await desk.files.link("/artifacts/screenshots", str(elsewhere))
     try:
-        await desk.screenshot("planted")
+        await desk.screen.screenshot("planted")
     except MachineError as error:
         if "symlink" not in str(error):
             raise
@@ -112,11 +112,12 @@ async def test(vms: Machines) -> None:
         raise AssertionError("a screenshot went through the guest's symlink")
     if list(elsewhere.iterdir()):
         raise AssertionError(f"the guest's symlink took a screenshot to {elsewhere}")
-    await desk.succeed("rm /artifacts/screenshots && mv /artifacts/kept /artifacts/screenshots")
+    await desk.files.remove("/artifacts/screenshots")
+    await desk.files.rename("/artifacts/kept", "/artifacts/screenshots")
     print("[test] a screenshot refuses the directory the guest made a symlink")
 
     try:
-        await blind.screenshot()
+        await blind.screen.screenshot()
     except MachineError as error:
         if "vivarium.display.enable" not in str(error):
             raise

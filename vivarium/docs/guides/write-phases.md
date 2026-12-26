@@ -384,13 +384,13 @@ nodes.desk = {
 Then, in a phase or through `exec`:
 
 ```python
-await desk.wait_for_text(r"login:")  # OCR; returns where the text is
-await desk.send_chars("root\n")  # types on a US layout
-await desk.send_key("ctrl-alt-f2")  # QEMU's sendkey names
-await desk.click_text(r"^OK$")  # waits for it, clicks its middle
-await desk.click(512, 384, button="right")  # pixels from the top left
-await desk.drag((10, 10), (300, 200))
-path = await desk.screenshot("after-login")  # a PNG in artifacts/desk/screenshots/
+await desk.screen.wait(r"login:")  # OCR; returns where the text is
+await desk.screen.send_chars("root\n")  # types on a US layout
+await desk.screen.send_key("ctrl-alt-f2")  # QEMU's sendkey names
+await desk.screen.click_text(r"^OK$")  # waits for it, clicks its middle
+await desk.screen.click(512, 384, button="right")  # pixels from the top left
+await desk.screen.drag((10, 10), (300, 200))
+path = await desk.screen.screenshot("after-login")  # a PNG in artifacts/desk/screenshots/
 ```
 
 The MCP server's `screenshot(run, machine)` tool returns the image, so
@@ -402,11 +402,11 @@ error holds what OCR read and the path of a screenshot.
 
 `vivarium.display.enable` gives a QEMU guest a `virtio-gpu` screen, an
 absolute pointer (`virtio-tablet`) and a getty on tty1. Every method
-goes through QEMU's monitor, so it works whatever the guest runs:
+of `vm.screen` goes through QEMU's monitor, so it works whatever the guest runs:
 
 | method | through |
 | --- | --- |
-| `screenshot`, and the OCR in `read_screen`, `screen_text`, `find_text`, `wait_for_text`, `click_text` | `screendump`, then nixos-test's tesseract and magick preprocessing |
+| `screenshot`, and the OCR in `read`, `text`, `find`, `wait`, `click_text` | `screendump`, then nixos-test's tesseract and magick preprocessing |
 | `send_key`, `send_chars` | the human monitor's `sendkey`, on q35's PS/2 keyboard |
 | `move`, `click`, `press`, `release`, `drag`, `scroll` | `input-send-event` |
 

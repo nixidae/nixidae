@@ -232,22 +232,22 @@ class Machine:
     # sets for a test that uses one.
 
     def screenshot(self, filename: str) -> None:
-        print(f"[{self.name}] screenshot {self._call(self._guest.screenshot, filename)}", flush=True)
+        print(f"[{self.name}] screenshot {self._call(self._guest.screen.screenshot, filename)}", flush=True)
 
     def send_key(self, key: str, delay: Duration = 0.01, log: bool = True) -> None:
-        self._call(self._guest.send_key, display.CHAR_TO_KEY.get(key, key), delay=_delay(delay))
+        self._call(self._guest.screen.send_key, display.CHAR_TO_KEY.get(key, key), delay=_delay(delay))
 
     def send_chars(self, chars: str, delay: Duration = 0.01) -> None:
-        self._call(self._guest.send_chars, chars, delay=_delay(delay))
+        self._call(self._guest.screen.send_chars, chars, delay=_delay(delay))
 
     def get_screen_text_variants(self) -> list[str]:
-        return [screen.text for screen in self._call(self._guest.read_screen)]
+        return [screen.text for screen in self._call(self._guest.screen.read)]
 
     def get_screen_text(self) -> str:
-        return self._call(self._guest.screen_text)
+        return self._call(self._guest.screen.text)
 
     def wait_for_text(self, regex: str, timeout: Duration = DEFAULT_TIMEOUT) -> None:
-        # nixos-test searches the whole text, across lines; find_text
+        # nixos-test searches the whole text, across lines; `screen.find`
         # matches within one, for a box. So poll the text.
         pattern = re.compile(regex)
         deadline = time.monotonic() + _seconds(timeout)
@@ -256,7 +256,7 @@ class Machine:
             if any(pattern.search(text) for text in read):
                 return
             if time.monotonic() > deadline:
-                shot = self._call(self._guest.screenshot, None)
+                shot = self._call(self._guest.screen.screenshot, None)
                 raise Exception(
                     f"timed out waiting for {regex} on the screen of {self.name} ({shot}); OCR read:\n"
                     + "\n---\n".join(read)

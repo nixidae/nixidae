@@ -79,10 +79,10 @@ async def settle(vm: Machine, target: int) -> int:
     Polled from the host, because the guest is not told to do anything
     and has nothing to report when it has.
     """
-    paying = vm.host_memory_kib()
+    paying = vm.memory.host_kib()
     with vm.waiting("the host to stop paying for freed pages"):
         for _ in range(REPORT_TIMEOUT):
-            paying = vm.host_memory_kib()
+            paying = vm.memory.host_kib()
             if paying <= target:
                 return paying
             await anyio.sleep(1)
@@ -96,12 +96,12 @@ async def settle(vm: Machine, target: int) -> int:
 async def test(vms: Machines) -> None:
     vm = vms.node
 
-    booted = vm.host_memory_kib()
+    booted = vm.memory.host_kib()
     print(f"[test] at boot: host {booted // 1024}M")
 
     await vm.succeed(READ, timeout=300)
-    cached = (await vm.meminfo())["Cached"]
-    filled = vm.host_memory_kib()
+    cached = (await vm.memory.info())["Cached"]
+    filled = vm.memory.host_kib()
     print(f"[test] after reading: guest cached {cached // 1024}M, host {filled // 1024}M")
     if cached <= GREW_KIB:
         # The guest maps the store from the host's page cache (krun's DAX
@@ -109,8 +109,8 @@ async def test(vms: Machines) -> None:
         # still goes through its page cache.
         print("[test] the store read cached nothing: filling from the guest's disk")
         await vm.succeed(FILL, timeout=300)
-        cached = (await vm.meminfo())["Cached"]
-        filled = vm.host_memory_kib()
+        cached = (await vm.memory.info())["Cached"]
+        filled = vm.memory.host_kib()
         print(f"[test] after filling: guest cached {cached // 1024}M, host {filled // 1024}M")
     assert cached > GREW_KIB, (
         f"the guest cached {cached}kB, so the read did not land in its page "
@@ -120,8 +120,10 @@ async def test(vms: Machines) -> None:
         "the host did not start paying for that cache, so there is nothing for the rest of this test to give back"
     )
 
-    await vm.drop_caches()
-    dropped = (await vm.meminfo())["Cached"]
+    drops = (await vm.memory.counters())["drop_pagecache"]
+    await vm.memory.drop_caches()
+    assert (await vm.memory.counters())["drop_pagecache"] == drops + 1, "the kernel counted no drop"
+    dropped = (await vm.memory.info())["Cached"]
     assert dropped < cached // 2, "drop_caches freed nothing in the guest"
 
     settled = await settle(vm, filled - int((filled - booted) * SETTLED_SHARE))
@@ -130,23 +132,23 @@ async def test(vms: Machines) -> None:
         f"{settled // 1024}M, of {(filled - booted) // 1024}M the read cost it"
     )
 
-    if not vm.can_resize:
+    if not vm.memory.can_resize:
         print("[test] this guest has no memory control channel: no shrink or grow")
         return
 
     # The console, measured in the guest. Nothing is asked of the host
     # here: reporting has already taken those pages, and asking again
     # would be a race with it rather than a check of anything.
-    free_before = (await vm.meminfo())["MemFree"]
-    await vm.shrink(SHRINK)
-    ballooned = (await vm.meminfo())["MemFree"]
+    free_before = (await vm.memory.info())["MemFree"]
+    await vm.memory.shrink(SHRINK)
+    ballooned = (await vm.memory.info())["MemFree"]
     print(f"[test] after shrink {SHRINK}: guest free {free_before // 1024}M -> {ballooned // 1024}M")
     assert free_before - ballooned > SHRINK_KIB * SHRINK_SHARE, (
         f"asked the balloon for {SHRINK} and the guest only gave up {(free_before - ballooned) // 1024}M"
     )
 
-    await vm.grow(SHRINK)
-    returned = (await vm.meminfo())["MemFree"]
+    await vm.memory.grow(SHRINK)
+    returned = (await vm.memory.info())["MemFree"]
     print(f"[test] after grow {SHRINK}: guest free {returned // 1024}M")
     # Most of what `shrink` took, not all of it: some of what comes back
     # lands in page cache before this reads `MemFree`, and the balloon

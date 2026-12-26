@@ -12,7 +12,7 @@ than packaging it would be.
 version number is checked: a guest built against a different one answers
 "This driver only supports version N clients" rather than guessing.
 
-What this is for is ``config mem=``.  See :meth:`Machine.shrink`.
+What this is for is ``config mem=``.  See ``vm.memory``.
 """
 
 from __future__ import annotations

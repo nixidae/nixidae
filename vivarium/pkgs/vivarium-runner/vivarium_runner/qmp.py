@@ -6,7 +6,7 @@ difference between an event and a reply, and the errors. What is here is
 only the part that is ours. One client for everything: QEMU's ``-qmp``
 socket takes one connection at a time.
 
-See :meth:`Machine.shrink` and :meth:`Machine.screenshot`.
+See ``vm.memory`` and ``vm.screen``.
 """
 
 from __future__ import annotations

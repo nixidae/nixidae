@@ -67,7 +67,7 @@ async def test(vms: Machines) -> None:
 
     # What the host pays, as for the other backends: the processes' PSS,
     # since a container has no memory file.
-    kib = one.host_memory_kib()
+    kib = one.memory.host_kib()
     if kib <= 0:
         raise AssertionError(f"the host pays {kib} KiB for a running guest")
     print(f"[test] the host pays {kib // 1024} MiB for this guest")

@@ -26,7 +26,7 @@ import tempfile
 import time
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, replace
-from pathlib import Path, PurePath
+from pathlib import Path
 from typing import Literal, cast
 
 import anyio
@@ -34,10 +34,10 @@ from anyio.abc import TaskGroup, UNIXSocketStream
 from vivarium_agent.arpyc import AsyncConnection, ProtocolError, Service, connect
 from vivarium_agent.channel import AGENT_READY, AgentRpc, SystemState
 
-from . import backends, display, forward, guestdir, ocr, report, storeview
-from .backends.host import EGRESS_ANSWER, egress_exchange, memory_bytes
+from . import backends, forward, guestdir, report, storeview
+from .backends.host import EGRESS_ANSWER, egress_exchange
 from .boot import Boot, BootspecJson, parse_bootspec
-from .capability import ControlError, Controls, Framebuffer, Power, Screen
+from .capability import ControlError, Controls, Power
 from .consolelines import ConsoleLines, GuestExited
 from .control import (
     AGENT,
@@ -54,7 +54,7 @@ from .control import (
 )
 from .errors import GuestTimeout as GuestTimeout, MachineError as MachineError
 from .flat import FlatNames
-from .guest import Files, Net, Proc, Units
+from .guest import Files, Memory, Net, Proc, Screen, Units
 from .guestprocess import GuestProcess
 from .held import Held, hold
 from .link import UPLINK, LinkControl, LinkRouteError, route as link_route
@@ -295,6 +295,36 @@ class Machine(FlatNames):
     def proc(self) -> Proc:
         """The guest's processes."""
         return Proc(self)
+
+    @property
+    def memory(self) -> Memory:
+        """The guest's memory, and what it costs the host."""
+        return Memory(self)
+
+    @property
+    def screen(self) -> Screen:
+        """The guest's screen, keyboard and pointer."""
+        return Screen(self)
+
+    @property
+    def controls(self) -> Controls:
+        """What the host can do to this boot of the guest without its agent; empty when it is not running."""
+        return self._controls
+
+    @property
+    def rundir(self) -> Path | None:
+        """The guest's directory on the host for one run; None when it is not running."""
+        return self._rundir
+
+    def guest_pid(self) -> int:
+        """The host's pid of the guest itself, not of its launcher."""
+        if self._process is None:
+            raise MachineError(f"[{self.name}] is not running")
+        # A UML kernel writes its own pid, and the backend reads it there.
+        pid = self._process.guest_pid()
+        if pid is None:
+            raise MachineError(f"[{self.name}] no pid file: {self._process.pid_file}")
+        return pid
 
     def __repr__(self) -> str:
         return f"<Machine {self.name}>"
@@ -1350,288 +1380,6 @@ class Machine(FlatNames):
         Empty when nothing forwards it; :meth:`open_inbound` then does.
         """
         return forward.reachable(self.forward, guest_port, protocol)
-
-    # ── memory ─────────────────────────────────────────────────────
-
-    async def meminfo(self) -> dict[str, int]:
-        """``/proc/meminfo``, in kibibytes.
-
-        The way to see what :meth:`shrink` achieved: the balloon holds its
-        pages as ordinary allocations, so ``MemFree`` falls by what it
-        took and ``MemTotal`` does not move.
-        """
-        values: dict[str, int] = {}
-        for line in (await self.files.read_text("/proc/meminfo")).splitlines():
-            name, _, rest = line.partition(":")
-            fields = rest.split()
-            if fields and fields[0].isdigit():
-                values[name] = int(fields[0])
-        return values
-
-    def host_memory_kib(self) -> int:
-        """Kibibytes of host memory this guest's RAM costs right now.
-
-        Each backend counts its own way (``Backend.host_memory_kib``). Under
-        UML and QEMU a guest's memory is one sparse file, so the host pays
-        for the blocks that file has allocated and nothing else. A krun or
-        container guest costs what its processes map. A guest starts near
-        zero however large its memory is, grows
-        towards it as it touches pages, and falls again as it reports the
-        pages it has freed.
-
-        The measurement no guest-side number gives: the guest's own
-        ``MemFree`` counts a page it has freed, and the host may still be
-        paying for that page.
-        """
-        if self._process is None:
-            raise MachineError(f"[{self.name}] is not running")
-        # A UML kernel writes its own pid, and the backend reads it there.
-        pid = self._process.guest_pid()
-        if pid is None:
-            raise MachineError(f"[{self.name}] no pid file: {self._process.pid_file}")
-        try:
-            return self.backend.host_memory_kib(self.spec, pid)
-        except backends.BackendError as error:
-            raise MachineError(f"[{self.name}] {error}") from error
-
-    async def drop_caches(self) -> None:
-        """Free the guest's page cache.
-
-        Worth far more here than on a real machine, and worth it before
-        every :meth:`shrink`.  The guest's cache of the store is a second
-        copy of pages the host already holds, and a miss on it is a host
-        ``read()`` that hits the host's own cache -- measured at 1.3-1.5
-        GB/s against 5.1-6.5 GB/s for a hit, so dropping it costs a memcpy
-        and not a disk read.
-        """
-        await self._ask("drop_caches", self._agent.drop_caches(3), 60)
-
-    async def shrink(self, amount: str) -> None:
-        """Take *amount* of memory away from this guest.
-
-        ``amount`` is written the way ``vivarium.memory`` is: ``"256M"``.
-
-        A balloon, so **the pages come from what is already free**, and
-        how much it gets is worth measuring rather than assuming --
-        :meth:`meminfo` is where it shows, as ``MemFree`` falling. A guest
-        holding a page cache gives up almost nothing until
-        :meth:`drop_caches` has run.
-
-        UML and QEMU guests take it (:attr:`can_resize`), each with its own
-        limit. UML's console allocates ``GFP_ATOMIC``, which cannot reclaim, and
-        stops at the first page it cannot get while still reporting
-        success. QEMU's balloon asks the guest, which will reclaim to
-        answer and takes its time about it.
-
-        Not the way to make the *host* stop paying: free page reporting
-        already does that, within seconds and without being asked. This is
-        for squeezing a guest on purpose.
-        """
-        await self._balloon(-memory_bytes(amount))
-
-    async def grow(self, amount: str) -> None:
-        """Give this guest back up to *amount* of what :meth:`shrink` took.
-
-        Never past the memory it booted with. Both backends clamp there
-        rather than failing.
-        """
-        await self._balloon(memory_bytes(amount))
-
-    @property
-    def can_resize(self) -> bool:
-        """Whether :meth:`shrink` and :meth:`grow` work on this guest.
-
-        UML and QEMU have a control channel for it; krun and a container
-        do not.
-        """
-        return self._controls.balloon is not None
-
-    async def _balloon(self, delta: int) -> None:
-        balloon = self._controls.balloon
-        if balloon is None:
-            raise MachineError(f"[{self.name}] has no control channel for its memory, so it cannot be resized")
-        with self.recorder.waiting(self.name, f"balloon {delta // 1024 // 1024}M"):
-            try:
-                await balloon.balloon(delta)
-            except ControlError as error:
-                raise MachineError(f"[{self.name}] {error}") from error
-
-    # ── screen ─────────────────────────────────────────────────────
-    #
-    # Through QEMU's monitor, so they work whatever the guest runs: a
-    # getty, X, a Wayland compositor, another operating system. Coordinates
-    # are screen pixels, (0, 0) top left, the same ones `find_text` boxes.
-
-    @property
-    def screen_size(self) -> tuple[int, int]:
-        """Width and height of this guest's screen, in pixels."""
-        screen = self._screen()
-        return screen.width, screen.height
-
-    def _screen(self) -> Screen:
-        if (screen := self._controls.screen) is None:
-            raise MachineError(
-                f"[{self.name}] has no screen: set `vivarium.display.enable = true`, "
-                f'which needs `vivarium.backend = "qemu"` (this guest is {self.spec.backend})'
-            )
-        return screen
-
-    async def _on_screen[T](self, call: Callable[[Framebuffer], Awaitable[T]]) -> T:
-        device = self._screen().device
-        try:
-            return await call(device)
-        except ControlError as error:
-            raise MachineError(f"[{self.name}] {error}") from error
-
-    async def screenshot(self, name: str | None = None) -> Path:
-        """Save the screen as PNG and return where.
-
-        Into this guest's artifacts, under ``screenshots/``, so it is kept
-        with the run's evidence. *name* without a suffix gets ``.png``;
-        none numbers them in order.
-        """
-        base = self.artifacts or self._rundir
-        if base is None or self._rundir is None:
-            raise MachineError(f"[{self.name}] is not running")
-        if name is None:
-            name = f"{len(list((base / 'screenshots').glob('*.png'))):03d}"
-        path = PurePath("screenshots", name if "." in name else f"{name}.png")
-        # Not QEMU's screendump into the artifacts: it follows a symlink the guest made there.
-        with tempfile.TemporaryDirectory(dir=self._rundir) as scratch:
-            staged = Path(scratch) / "shot.png"
-            await self._on_screen(lambda device: device.screendump(staged))
-            try:
-                return guestdir.write_file(base, path, staged.read_bytes())
-            except guestdir.GuestPathError as error:
-                raise MachineError(f"[{self.name}] {error}") from error
-
-    async def read_screen(self) -> list[ocr.Screen]:
-        """The screen through OCR: one reading per variant, each word boxed.
-
-        The raw screenshot first, then nixos-test's two preprocessed ones.
-        Most callers want :meth:`screen_text`, :meth:`find_text` or
-        :meth:`wait_for_text` instead.
-        """
-        screen = self._controls.screen
-        tools = None if screen is None else screen.ocr
-        if tools is None or self._rundir is None:
-            raise MachineError(f"[{self.name}] has no OCR: it has no `vivarium.display`")
-        with tempfile.TemporaryDirectory(dir=self._rundir) as scratch:
-            ppm = Path(scratch) / "screen.ppm"
-            await self._on_screen(lambda device: device.screendump(ppm, png=False))
-            try:
-                return await ocr.read(ppm, *tools)
-            except ocr.OcrError as error:
-                raise MachineError(f"[{self.name}] {error}") from error
-
-    async def screen_text(self) -> str:
-        """What the screen says, as OCR reads the screenshot unprocessed."""
-        return (await self.read_screen())[0].text
-
-    async def find_text(self, pattern: str | re.Pattern[str]) -> list[ocr.Text]:
-        """Where *pattern* is on the screen now, in the first reading that
-        has it. Empty if no reading does."""
-        for screen in await self.read_screen():
-            if found := screen.find(pattern):
-                return found
-        return []
-
-    async def wait_for_text(self, pattern: str | re.Pattern[str], timeout: float = 60) -> ocr.Text:
-        """Wait until *pattern* is on the screen; return where it is.
-
-        On timeout the error carries every reading of the last screen and
-        a screenshot of it, because OCR misreads and the reason is usually
-        visible in what it read instead.
-        """
-        deadline = time.monotonic() + timeout
-        with self.recorder.waiting(self.name, f"text {pattern!s}"):
-            while True:
-                screens = await self.read_screen()
-                for screen in screens:
-                    if found := screen.find(pattern):
-                        return found[0]
-                if time.monotonic() > deadline:
-                    shot = await self.screenshot()
-                    read = "\n---\n".join(screen.text for screen in screens)
-                    raise MachineError(
-                        f"[{self.name}] timed out waiting for {pattern!s} on the screen ({shot}); OCR read:\n{read}"
-                    )
-                await anyio.sleep(0.5)
-
-    async def send_key(self, *keys: str, delay: float = 0.01) -> None:
-        """Press and release each of *keys* in turn.
-
-        QEMU's ``sendkey`` names, ``-`` joining a chord: ``"ret"``,
-        ``"ctrl-alt-f2"``, ``"shift-tab"``, ``"meta_l-d"``.
-        """
-        for key in keys:
-            await self._on_screen(lambda device, key=key: device.sendkey(key))
-            await anyio.sleep(delay)
-
-    async def send_chars(self, text: str, delay: float = 0.01) -> None:
-        r"""Type *text* on a US layout; ``"\n"`` is Enter."""
-        await self.send_key(*(display.key_for(char) for char in text), delay=delay)
-
-    async def move(self, x: int, y: int) -> None:
-        """Put the pointer on pixel (*x*, *y*)."""
-        width, height = self.screen_size
-        events = display.move_events(x, y, width, height)
-        await self._on_screen(lambda device: device.input(events))
-
-    async def press(self, button: display.Button | str = display.Button.LEFT) -> None:
-        """Hold a pointer button down, where the pointer is."""
-        events = display.button_events(display.Button(button), True)
-        await self._on_screen(lambda device: device.input(events))
-
-    async def release(self, button: display.Button | str = display.Button.LEFT) -> None:
-        """Let a pointer button go."""
-        events = display.button_events(display.Button(button), False)
-        await self._on_screen(lambda device: device.input(events))
-
-    async def click(self, x: int, y: int, button: display.Button | str = display.Button.LEFT, count: int = 1) -> None:
-        """Click at (*x*, *y*); *count* 2 is a double click."""
-        await self.move(x, y)
-        for _ in range(count):
-            await self.press(button)
-            await self.release(button)
-            await anyio.sleep(0.05)
-
-    async def drag(
-        self,
-        start: tuple[int, int],
-        end: tuple[int, int],
-        button: display.Button | str = display.Button.LEFT,
-        steps: int = 10,
-    ) -> None:
-        """Press at *start*, move to *end* in *steps*, release."""
-        await self.move(*start)
-        await self.press(button)
-        for step in range(1, steps + 1):
-            await self.move(
-                round(start[0] + (end[0] - start[0]) * step / steps),
-                round(start[1] + (end[1] - start[1]) * step / steps),
-            )
-            await anyio.sleep(0.01)
-        await self.release(button)
-
-    async def scroll(self, x: int, y: int, clicks: int) -> None:
-        """Turn the wheel at (*x*, *y*): positive scrolls down."""
-        button = display.Button.WHEEL_DOWN if clicks > 0 else display.Button.WHEEL_UP
-        await self.move(x, y)
-        for _ in range(abs(clicks)):
-            await self.press(button)
-            await self.release(button)
-
-    async def click_text(
-        self,
-        pattern: str | re.Pattern[str],
-        timeout: float = 60,
-        button: display.Button | str = display.Button.LEFT,
-    ) -> ocr.Text:
-        """Wait for *pattern* on the screen and click its middle."""
-        found = await self.wait_for_text(pattern, timeout)
-        await self.click(*found.center, button=button)
-        return found
 
     def waiting(self, what: str) -> contextlib.AbstractContextManager[None]:
         """Record a wait of the test's own as one step.

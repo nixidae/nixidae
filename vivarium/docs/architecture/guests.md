@@ -116,8 +116,9 @@ On a dinix guest the agent asks dinit for the end of the boot and for the
 poweroff, and refuses the unit calls.
 
 The functions are in groups, one module each in `vivarium_runner/guest/`:
-`vm.units`, `vm.files`, `vm.net` and `vm.proc`. Each function calls
-`Machine.ask`.
+`vm.units`, `vm.files`, `vm.net`, `vm.proc`, `vm.memory` and `vm.screen`. A function that
+needs the guest calls `Machine.ask`. `vm.screen` and the balloon of `vm.memory` go to the
+hypervisor instead, through `Machine.controls`.
 
 `Machine._ask` is the one place where a call to the agent is timed and
 recorded. `report.json` reads from it.
