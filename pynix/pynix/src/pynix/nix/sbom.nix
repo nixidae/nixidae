@@ -97,25 +97,47 @@ let
         license m.license
     );
 
+  # A license that `lib.licenses` did not make has no `licenseType`. `tryEval`
+  # does not catch a missing attribute, so each read of one has a default.
+  licenseTypeOf = l: if isAttrs l then l.licenseType or "simple" else "simple";
+
+  # A `LicenseRef` holds letters, digits, `.` and `-` only.
+  licenseRef =
+    l:
+    let
+      name = if isAttrs l then l.shortName or l.fullName or null else l;
+    in
+    if isString name then
+      "LicenseRef-nixos-"
+      + builtins.concatStringsSep "-" (filter isString (builtins.split "[^A-Za-z0-9.-]+" name))
+    else
+      throw "a license with no name";
+
   # nixpkgs `lib.licenses.toSPDX`, for a compound license (`AND`, `WITH`,
   # `+`). A plain license or a list stays in `license`.
   spdxExpression =
     l:
     let
+      type = licenseTypeOf l;
       bracket =
         x:
-        if x.licenseType == "compound" || x.licenseType == "exception" then
+        if
+          builtins.elem (licenseTypeOf x) [
+            "compound"
+            "exception"
+          ]
+        then
           "(${spdxExpression x})"
         else
           spdxExpression x;
     in
-    if l.licenseType == "simple" then
-      l.spdxId or "LicenseRef-nixos-${l.shortName}"
-    else if l.licenseType == "compound" then
+    if type == "simple" then
+      if isString (l.spdxId or null) then l.spdxId else licenseRef l
+    else if type == "compound" then
       builtins.concatStringsSep " ${l.operator} " (map bracket l.licenses)
-    else if l.licenseType == "exception" then
+    else if type == "exception" then
       "${bracket l.license} ${l.operator} ${bracket l.exception}"
-    else if l.licenseType == "plus" then
+    else if type == "plus" then
       "${bracket l.license}${l.operator}"
     else
       throw "unknown license type";

@@ -355,10 +355,17 @@ rec {
     # fetchgit's shape: a repository and a revision, no archive.
     passthru.src = { gitRepoUrl = "https://example.org/compound.git"; rev = "abc123"; };
   } "mkdir $out";
+  # Licenses that `lib.licenses` did not make, inside one that it did.
+  foreign = raw "pynix-sbom-foreign" "8.0" {
+    license = with lib.licenses; AND [ mit { fullName = "Example License, v2"; } "Own terms" ];
+  };
+  nameless = raw "pynix-sbom-nameless" "9.0" {
+    license = with lib.licenses; AND [ mit { free = true; } ];
+  };
   app = runCommand "pynix-sbom-app-1.0" {
     pname = "pynix-sbom-app";
     version = "1.0";
-    nativeBuildInputs = [ cc broken deep compound insecure ];
+    nativeBuildInputs = [ cc broken deep compound foreign nameless insecure ];
     buildInputs = [ libfoo ];
     meta.license = lib.licenses.gpl3Plus;
     meta.description = "The target";
@@ -547,6 +554,10 @@ def test_cyclonedx_buildtime_adds_build_inputs_and_survives_a_throwing_meta(
     assert "licenses" not in components["pynix-sbom-deep"]
     assert components["pynix-sbom-deep"]["description"] == "Its meta reaches the walk"
     assert components["pynix-sbom-compound"]["licenses"] == [{"expression": "MIT AND (Apache-2.0 WITH LLVM-exception)"}]
+    assert components["pynix-sbom-foreign"]["licenses"] == [
+        {"expression": "MIT AND LicenseRef-nixos-Example-License-v2 AND LicenseRef-nixos-Own-terms"}
+    ]
+    assert "expression" not in str(components["pynix-sbom-nameless"].get("licenses"))
     assert components["pynix-sbom-compound"]["externalReferences"] == [
         {"type": "vcs", "url": "https://example.org/compound.git", "comment": "revision abc123"}
     ]
