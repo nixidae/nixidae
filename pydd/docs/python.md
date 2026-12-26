@@ -60,7 +60,7 @@ time on another machine. Each one has an issue.
 | `.data/purelib`, `.data/platlib` | delegated | `pypa/installer` |
 | `.data/data` and `.data/headers` | covered, nixidae/nixidae#841 | `pypa/installer` writes them under the node's prefix (`share/`, `include/`), and `make-venv.py` merges the whole prefix. `projects/wheel-features` |
 | +x on a script that a Windows build wrote | covered | the spec has a Unix installer add it, and `pypa/installer` does not. `make-venv.py:link_script` adds it. `projects/wheel-features` |
-| Shebang rewrite into the environment | covered; wrong on PyPy, nixidae/nixidae#2080 | `make-venv.py:link_script`. It rewrites an interpreter whose name starts with `python`, and PyPy's is `pypy3.11`, so a program there cannot import the environment |
+| Shebang rewrite into the environment | covered | `make-venv.py:link_script`. It rewrites an interpreter whose name starts with `python` or `pypy`. `projects/abi-probe` runs a program on CPython and on PyPy |
 | The `/bin/sh` trampoline for a long interpreter path | missing | `is_python_shebang` reads the first line only, so a trampoline keeps the store interpreter. A store path is short, so this is a trap, not a fault today |
 | PEP 420 namespace packages across distributions | covered | `make-venv.py:link_tree` merges directories. `projects/wheel-features` |
 | `.pth` files | covered | linked into `site-packages`; `build-local.py` rewrites an editable one. `projects/wheel-features` runs an `import` line |
@@ -97,5 +97,4 @@ replaces a node with a package of nixpkgs. Two more keys change the resolution, 
 
 ## What is open
 
-One row is `wrong`: the shebang of a program on PyPy (nixidae/nixidae#2080).
-One is `missing`: the `/bin/sh` trampoline.
+One row is `missing`: the `/bin/sh` trampoline.

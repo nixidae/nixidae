@@ -12,6 +12,8 @@
   probe,
   expected,
   python ? pkgs.python313,
+  # A console script of the wheel, which must say the same.
+  program ? null,
 }:
 
 let
@@ -34,6 +36,10 @@ in
       }
       echo "${probe}  $said" > "$out"
       [ "$said" = "${expected}" ] || { echo "the environment took the $said wheel, not ${expected}" >&2; exit 1; }
+      ${pkgs.lib.optionalString (program != null) ''
+        said="$("${venv}/bin/${program}")" || { echo "bin/${program} does not run in the environment" >&2; exit 1; }
+        [ "$said" = "${expected}" ] || { echo "bin/${program} said $said, not ${expected}" >&2; exit 1; }
+      ''}
     ''
   ];
 })

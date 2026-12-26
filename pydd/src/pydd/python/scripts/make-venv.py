@@ -150,14 +150,14 @@ def is_python_shebang(line: bytes) -> bool:
     `installer` writes the shebang from `sys.executable`, and CPython reports
     that after it resolves the symlink, so an install through `python3` gives a
     shebang that names `python3.14`. A comparison against the path that the
-    derivation used would miss it.
+    derivation used would miss it. PyPy's name is `pypy3.11`.
     """
     if not line.startswith(b"#!"):
         return False
     words = line[2:].strip().split()
     if not words:
         return False
-    return Path(os.fsdecode(words[0])).name.startswith("python")
+    return Path(os.fsdecode(words[0])).name.startswith(("python", "pypy"))
 
 
 def link_script(source: Path, target: Path, venv_python: bytes) -> None:

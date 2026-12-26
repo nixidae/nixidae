@@ -121,17 +121,20 @@ let
     abi-gil = check ./check-probe.nix {
       project = ./abi-probe;
       probe = "abiprobe.ABI";
+      program = "abiprobe";
       expected = "gil";
     };
     abi-free-threaded = check ./check-probe.nix {
       project = ./abi-probe;
       probe = "abiprobe.ABI";
+      program = "abiprobe";
       python = pkgs.python313FreeThreading;
       expected = "free-threaded";
     };
     abi-pypy = check ./check-probe.nix {
       project = ./abi-probe;
       probe = "abiprobe.ABI";
+      program = "abiprobe";
       python = pkgs.pypy3;
       expected = "pypy";
     };
