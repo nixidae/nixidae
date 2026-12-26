@@ -44,7 +44,7 @@ Differences that bite:
   `{"outputs": {"out": "/nix/store/..."}, ...}`; `--print-out-paths` prints nix's lines instead.
 - `eval` prints indented JSON; `--json` prints nix's compact line; `--raw` prints the string.
 - `build --dry-run` prints `willBuild`, `willSubstitute`, `downloadSize` and `narSize` as JSON.
-- Store selection is `--store URI`, plus `--eval-store` on build and develop.
+- Store selection is `--store URI`, plus `--eval-store` on build, develop and print-dev-env.
 
 ## Output
 
@@ -83,6 +83,8 @@ EOF
   outputs go into the host store on success, unless `--no-copy-back`. Linux only.
 - `build --copy URI`: copy the output closure to another store after the build.
 - `search` with no query and a terminal opens a TUI; pass a query or `--no-tui`.
+- `sbom --file F --attr A [--format spdx] [--buildtime]`: builds the package, prints
+  CycloneDX 1.7 (or SPDX 2.3) JSON for its closure.
 - `task [NAME [ARGS...]]`: runs attribute NAME of the nearest `tasks.nix`
   (current directory up to the repository root), called with its argument
   defaults, in the current directory. Every argument after NAME goes to the

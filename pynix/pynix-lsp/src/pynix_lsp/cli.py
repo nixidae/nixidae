@@ -14,15 +14,10 @@ from pynix_lsp._handlers import create_server
 
 
 class PynixLsp(PynixCommand):
-    """Run pynix as a Nix language server (stdio transport).
+    """Run pynix as a Nix language server on standard input and output.
 
-    Files opt in to real hover/completion by naming a bound identifier and a
-    Nix expression to evaluate in a header comment near the top of the file::
-
-        # pynix-lsp: cfg = (import ./flake.nix).nixosConfigurations.myhost.config.services.foo
-
-    Any attribute path in the file rooted at that name (e.g. ``cfg.enable``)
-    is then resolved through the expression's evaluated value.
+    A file names the configuration to evaluate in a comment in its first five lines that are not empty, such as
+    "# pynix-lsp: moduleEntry = import ./default.nix". See https://nixidae.org/pynix/language-server.html.
     """
 
     @override

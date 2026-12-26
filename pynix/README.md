@@ -6,6 +6,9 @@
 language server (`pynix-lsp`). They run Nix through
 [huggorm](https://github.com/nixidae/huggorm)'s bindings.
 
+[pynix-review](https://nixidae.org/pynix-review/), in the same repository, shows what a
+nixpkgs change rebuilds.
+
     pynix build --file . --attr hello
     pynix eval --expr '1 + 1'
 
