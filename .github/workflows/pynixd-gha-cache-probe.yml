@@ -35,6 +35,7 @@ jobs:
       timeout-minutes: 10
       working-directory: /
     - name: Hand the GitHub Actions cache token to pynixd
+      timeout-minutes: 5
       uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
       with:
         script: |-
@@ -60,6 +61,7 @@ jobs:
       timeout-minutes: 10
       working-directory: /
     - name: Hand the GitHub Actions cache token to pynixd
+      timeout-minutes: 5
       uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
       with:
         script: |-
@@ -85,6 +87,7 @@ jobs:
       timeout-minutes: 10
       working-directory: /
     - name: Hand the GitHub Actions cache token to pynixd
+      timeout-minutes: 5
       uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
       with:
         script: |-

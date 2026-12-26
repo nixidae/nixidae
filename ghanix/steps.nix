@@ -349,6 +349,7 @@ rec {
     ghaCacheCredentials = {
       name = "Hand the GitHub Actions cache token to pynixd";
       uses = "actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3"; # main
+      timeout-minutes = 5;
       "with".script = lib.concatStringsSep "\n" [
         "const names = ['ACTIONS_RESULTS_URL', 'ACTIONS_RUNTIME_TOKEN', 'ACTIONS_CACHE_SERVICE_V2', 'ACTIONS_CACHE_MODE'];"
         "const env = Object.fromEntries(names.map((name) => [name, process.env[name] ?? '']));"

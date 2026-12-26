@@ -293,5 +293,8 @@ rec {
     pythonpath = pkgs.callPackage ./nix/pythonpath.nix { inherit sources; };
 
     mypyIni = pkgs.callPackage ./nix/mypy-ini.nix { inherit sources; };
+
+    # That a ghanix job with every option that adds a step has a cap on each one.
+    ghanixDeriveTimeout = ghanix.checks.deriveTimeout;
   };
 }

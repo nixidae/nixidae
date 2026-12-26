@@ -65,7 +65,46 @@ in
   lib = ghalib;
   nixosModules = { };
   easykubenixModules = { };
-  checks = { };
+  checks = lib.optionalAttrs (pkgs != null) {
+    # `deriveTimeout` throws on a step with no cap, and a caller cannot cap a
+    # step that a job option adds. So every option that adds a step is on here.
+    deriveTimeout =
+      let
+        job = install: {
+          ghanix = {
+            deriveTimeout.enable = true;
+            checkout.enable = true;
+            freeDiskSpace.enable = true;
+            nix.install = {
+              enable = true;
+            }
+            // install;
+            nix.cachix.enable = true;
+            remoteBuilder = {
+              enable = true;
+              uri = "ssh-ng://builder@example.org";
+              hostKey = "ssh-ed25519 AAAA";
+              secret = "BUILDER_KEY";
+            };
+            userNamespaces.enable = true;
+            openKvm.enable = true;
+            limits.enable = true;
+          };
+        };
+        workflow = ghalib.evalWorkflow {
+          on.push = { };
+          jobs = {
+            nix = job { };
+            pynixd = job {
+              daemon = "pynixd";
+              pynixdArtifact = "pynixd";
+              pynixdGhaCache = true;
+            };
+          };
+        };
+      in
+      pkgs.writeText "ghanix-derive-timeout.json" (builtins.toJSON workflow);
+  };
   docs = lib.optionalAttrs (pkgs != null && sources != null) {
     default = pkgs.python3Packages.callPackage ./nix/docs.nix {
       inherit ((import sources.nixvenv { inherit pkgs; }).lib) nixvenv;
