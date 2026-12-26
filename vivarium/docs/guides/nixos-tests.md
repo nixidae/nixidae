@@ -44,7 +44,8 @@ attribute of one. `testScript` runs as one phase, named `test`, after
 - **The guests boot before the script.** `start_all`, `start` and `join_all`
   do nothing.
 - **A guest has a different kernel.** A test with no screen boots under
-  User-Mode Linux: no KVM inside, no block device beside its root disk.
+  User-Mode Linux: no KVM inside, no block device beside its root disk, and
+  `reboot()` raises an error.
   `.qemu` runs the same test in virtual machines.
 - **A function `testScript` needs `enableOCR`** for a screen. vivarium reads a
   string for its screen calls, and cannot read a function.
@@ -78,6 +79,8 @@ Move a test when you want more than one phase, or async waits:
 | `stop_job("web")` | `units.stop("web", wait=60)` |
 | `get_unit_info("web")` | `units.info("web")` |
 | `wait_for_file(path)` | `files.wait(path)` |
+| `wait_for_unit("web")` | `units.wait("web")` |
+| `shutdown()` | `power_off()` |
 | `copy_from_host(source, target)` | `files.write_bytes(target, Path(source).read_bytes())`, for one file and not a directory |
 
 `succeed` and `fail` take one command. Their second argument is the timeout, so

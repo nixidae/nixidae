@@ -56,7 +56,7 @@ in
       Take one from `vivarium.images`, and give it a `config`.
 
       `execute` and `succeed` run RouterOS commands, not a shell. The
-      agent's calls (`unit_state`, `journal`, `add_closure`, ...) refuse.
+      agent's calls (`units`, `files`, `net`, `add_closure`, ...) refuse.
 
       The uplink is `ether1`, with RouterOS's default DHCP client. Each of
       `vivarium.interfaces` has its attribute name inside RouterOS, as on

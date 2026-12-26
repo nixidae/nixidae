@@ -1648,7 +1648,7 @@ class Machine(FlatNames):
     def waiting(self, what: str) -> contextlib.AbstractContextManager[None]:
         """Record a wait of the test's own as one step.
 
-        :meth:`wait_for_unit` and friends are timed already.  A loop a test
+        ``units.wait`` and the other waits are timed already.  A loop a test
         writes itself is not, and on a long test that is most of the run:
         measured on nixkube's nine scenarios, 632 of 786 seconds were in
         settle loops the runner could not see.  Wrap one and it appears::

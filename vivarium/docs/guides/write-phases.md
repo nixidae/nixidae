@@ -7,11 +7,11 @@ guests. This page shows what a phase does most often;
 ## Run a command in a guest
 
 ```python
-done = await vm.succeed("ip -json addr")  # raises unless it exits 0
-addresses = json.loads(done.stdout)
-done = await vm.execute("ping -c 1 10.0.0.9")  # an exit code never raises
-answered = done.returncode == 0
-await vm.fail("ping -c 1 10.0.0.9")  # raises if it exits 0
+done = await vm.succeed("nft --json list ruleset")  # raises unless it exits 0
+rules = json.loads(done.stdout)
+done = await vm.execute("nginx -t")  # an exit code never raises
+valid = done.returncode == 0
+await vm.fail("nft list table inet old")  # raises if it exits 0
 ```
 
 Each returns a `CommandResult`: `returncode`, `stdout` and `stderr`. Each
@@ -19,8 +19,8 @@ stream loses its trailing newlines. A warning on stderr does not break a
 parser of stdout. To read the two streams as one text, put `2>&1` in the
 command and read `stdout`.
 
-For files, units, processes and ports, use the methods below and not a
-command. They return data, so nothing parses text.
+For files, units, processes, ports, addresses, routes and pings, use the methods
+below and not a command. They return data, so nothing parses text.
 
 ## Read and write a guest's files
 
@@ -89,7 +89,9 @@ await vm.units.run("sink", ["socat", "-u", "TCP-LISTEN:7777,fork", "OPEN:/dev/nu
   property that `systemctl show` prints. `find("web*")` gives the loaded units
   that match, and `journal("web")` the end of a unit's log.
   `messages("web", "listening on")` returns the messages a regular
-  expression matches, and `wait_message` waits for one.
+  expression matches. `wait_message` returns the first one, and waits when there is
+  none yet. A message from before the call counts too: after a restart, give `since=`,
+  a Unix time on the guest's clock.
 - After `kill`, systemd applies the unit's `Restart=`.
 - A guest that does not run systemd refuses these calls: see
   [](other-systems.md#know-which-calls-a-guest-answers).

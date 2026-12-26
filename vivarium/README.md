@@ -32,7 +32,7 @@ from vivarium_runner import Machines
 
 
 async def test(vms: Machines) -> None:
-    await vms.client.succeed("ping -c 1 server")  # guests know each other by name
+    await vms.client.net.ping("server")  # guests know each other by name
 ```
 
 ```console

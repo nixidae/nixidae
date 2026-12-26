@@ -74,7 +74,8 @@ The `finally` block of `_sequence` runs in a shielded cancel scope, so a
 2. `Session.write_output`: `status`, `phases.json` and `report.json`,
    then the `run_finished` event.
 3. `Session.teardown`: each guest powers off. A run with no control
-   socket kills them, because nobody can reach them any more.
+   socket kills them, because nobody can reach them any more, except a guest
+   whose `vivarium.persist` store the next run gets.
 4. `Session.write_report`: `report.json` again, with the time of the
    teardown.
 5. `access.empty`: the run removes its access files, because a

@@ -272,8 +272,7 @@ in
 
       `execute` and `succeed` run `/bin/sh -c` with `packages` and
       `dinitctl` on PATH. `system_state` and the power-off at teardown ask
-      dinit; the agent's systemd calls (`unit_state`, `journal`, ...)
-      refuse.
+      dinit. The calls of `units`, and `reboot`, ask systemd and refuse.
     '';
     type = types.nullOr (
       types.submodule {

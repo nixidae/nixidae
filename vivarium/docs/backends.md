@@ -37,7 +37,7 @@ of several. A segment is a `SOCK_SEQPACKET` socketpair from `net.py`. UML
 takes the fd as `vec1:transport=fd` and QEMU takes it as
 `dgram,local.type=fd`. Both send and receive whole frames on the fd.
 
-Two things to know about the QEMU guest:
+Three things to know about the QEMU guest:
 
 - **`accel=kvm`, never `accel=kvm:tcg`.** The fallback is silent and about
   ten times slower, so a builder that lost KVM would look like a slow day

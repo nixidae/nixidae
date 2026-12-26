@@ -23,7 +23,7 @@ in
       `vivarium.images` (it carries the disk and its format).
 
       `execute` and `succeed` run a shell on the guest, through the serial
-      console. The agent's calls (`unit_state`, `journal`, `add_closure`,
+      console. The agent's calls (`units`, `files`, `net`, `add_closure`,
       ...) refuse.
     '';
     type = types.nullOr (

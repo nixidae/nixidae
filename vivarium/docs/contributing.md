@@ -36,8 +36,9 @@ $ nix build --file . packages.vivarium-eval.tests                   # the comman
 ```
 
 `checks.docs` reads these pages. It fails when a driver command does not parse,
-when a function of `lib` has no doc comment, when the table of exit statuses is
-not the code's, or when a graph names code that is gone.
+when a page names a function that `lib` does not have, when a function of `lib` has
+no doc comment, or when the table of exit statuses is not the code's.
+`checks.docGraphs` at the root of nixidae fails when a graph names code that is gone.
 
 A check that boots guests is a directory in `tests/`: `tests/<name>/default.nix`
 is a function that returns the test, and no list names it. `checks.ci-set` fails

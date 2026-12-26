@@ -41,6 +41,10 @@ Where to say what:
   segment: its `name`, `addresses` and `mac`;
 - the run prints each guest's interfaces once, at boot.
 
+The default route of the uplink has metric 2048, in IPv4 and IPv6. So a default route on
+a segment wins when its metric is lower, and the guest then reaches the outside through
+that segment.
+
 Two guests on a segment get the two ends of one socketpair, and the host
 stays out of the data path. Three or more get a hub in the runner.
 

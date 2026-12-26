@@ -11,7 +11,7 @@ and each guest in it is a `Machine`.
 | work with files, directories and mounts | `vm.files`: {class}`~vivarium_runner.Files` |
 | look at addresses, routes, ports and names, and ping | `vm.net`: {class}`~vivarium_runner.Net` |
 | see processes | {meth}`~vivarium_runner.Machine.processes`, {meth}`~vivarium_runner.Machine.count_processes` |
-| switch or stop the guest | {meth}`~vivarium_runner.Machine.switch_to`, {meth}`~vivarium_runner.Machine.crash`, {meth}`~vivarium_runner.Machine.exited` |
+| switch, reboot or stop the guest | {meth}`~vivarium_runner.Machine.switch_to`, {meth}`~vivarium_runner.Machine.reboot`, {meth}`~vivarium_runner.Machine.power_off`, {meth}`~vivarium_runner.Machine.crash`, {meth}`~vivarium_runner.Machine.exited` |
 | change the network | {meth}`~vivarium_runner.Machine.link`, {meth}`~vivarium_runner.Machines.segment`, {meth}`~vivarium_runner.Machine.open_inbound` |
 | use the screen | {meth}`~vivarium_runner.Machine.wait_for_text`, {meth}`~vivarium_runner.Machine.click_text`, {meth}`~vivarium_runner.Machine.screenshot` |
 | add a guest while the run goes | {meth}`~vivarium_runner.Machines.launch` |

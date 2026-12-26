@@ -19,7 +19,7 @@ vivarium_file = machines.nix
 @pytest.mark.vivarium("pair")              # scope="class" by default
 class TestPair:
     async def test_reach(self, vms):
-        await vms["a"].succeed("ping -c1 192.168.99.3")
+        await vms["a"].net.ping("192.168.99.3")
 
 @pytest.mark.vivarium("one", scope="function")
 async def test_fresh(vm):                  # the run's only guest
@@ -33,7 +33,9 @@ async def test_fresh(vm):                  # the run's only guest
   coroutine, and one round trip to the run's `machines.sock`, beside its control socket. It has
   the `Machine` methods for commands (`succeed`, `execute`), waits
   (`wait_until_succeeds`) and the screen input, and all of `units`, `files` and
-  `net`. `processes` and `system_state` are not there. A method that is not there raises
+  `net`. The calls that stop or reboot a guest (`reboot`, `power_off`, `crash`), change its
+  network (`link`, `open_inbound`) or read its screen (`screenshot`, `wait_for_text`,
+  `click_text`) are not there, and neither are `processes` and `system_state`. A method that is not there raises
   `AttributeError` and says so. A list arrives as a tuple. `await
   vm.get("uplink_ip")` reads an attribute or property, and `vm.uplink_ip`
   raises an error that says so. `until` and `never` run their check in the

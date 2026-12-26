@@ -28,6 +28,7 @@ guest cannot answer raises an error that says why. Only a command on an
 
 - `units.wait` asks systemd. On a dinix guest, wait with
   `wait_until_succeeds("dinitctl is-started web")`.
+- `reboot` asks systemd too, so a dinix guest refuses it. `power_off` works on it.
 - On a console guest, wait with `wait_until_succeeds` or `until`. `meminfo` and
   `drop_caches` need the agent too.
 - The agent brings what it needs from the store. A cloud image needs no Python
