@@ -8,6 +8,7 @@
 callPackage ./shared/sphinx-site.nix { } {
   name = "modiff";
   root = ../.;
+  recordings = true;
   pythonEnv = docsEnv;
   pages."keys.md" = runCommand "modiff-keys.md" { } ''
     ${docsEnv}/bin/python ${./keys_page.py} > $out
