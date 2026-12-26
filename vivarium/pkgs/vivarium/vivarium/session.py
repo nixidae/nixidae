@@ -34,6 +34,7 @@ import ipaddress
 import json
 import math
 import sys
+import threading
 import time
 import traceback
 from contextvars import ContextVar
@@ -140,12 +141,45 @@ class _Outcome(TypedDict, total=False):
     reason: str
 
 
-def _output(emit: Callable[..., None], text: str, machine: str | None = None) -> None:
-    """*text* as `OUTPUT` events of the phase that prints it, one per line,
-    and into the `exec` or `inject` reply that runs it."""
-    phase = _PRINTING.get()
+class _Unfinished:
+    """The end of what each thread has printed: a line with no newline yet.
+
+    `print` writes each argument, each separator and the newline on its own.
+    By thread, because a phase that prints from worker threads shares one of
+    these between them.
+    """
+
+    def __init__(self) -> None:
+        self._rest: dict[int, str] = {}
+
+    def finished(self, text: str) -> str:
+        """The whole lines that *text* completes. The rest waits here."""
+        thread = threading.get_ident()
+        whole, newline, rest = (self._rest.pop(thread, "") + text).rpartition("\n")
+        if rest:
+            self._rest[thread] = rest
+        return whole + newline
+
+    def drain(self) -> list[str]:
+        """What no newline ended, one text for each thread."""
+        rest = list(self._rest.values())
+        self._rest.clear()
+        return rest
+
+
+_UNFINISHED: ContextVar[_Unfinished | None] = ContextVar("vivarium_unfinished", default=None)
+"""The unfinished lines of the capture that a task prints into."""
+
+
+def _copied(text: str) -> None:
+    """*text* into the `exec` or `inject` reply of the task that prints it."""
     if (copy := _COPY.get()) is not None:
         copy.write(text)
+
+
+def _output(emit: Callable[..., None], text: str, machine: str | None = None) -> None:
+    """*text* as `OUTPUT` events of the phase that prints it, one per line."""
+    phase = _PRINTING.get()
     for line in text.splitlines():
         if line.strip():
             emit(Kind.OUTPUT, line, phase=phase, machine=machine)
@@ -156,9 +190,13 @@ class _Lines:
 
     def __init__(self, emit: Callable[..., None]) -> None:
         self.emit = emit
+        # For a task that started outside every capture.
+        self.stray = _Unfinished()
 
     def write(self, text: str) -> int:
-        _output(self.emit, text)
+        _copied(text)
+        unfinished = _UNFINISHED.get() or self.stray
+        _output(self.emit, unfinished.finished(text))
         return len(text)
 
     def flush(self) -> None:
@@ -309,6 +347,7 @@ class Session:
         self.running: dict[str, str] = {}
         self._captures = 0
         self._stdout: Any = None
+        self._lines = _Lines(self.emit)
         self.vms: Machines | None = None
         # Per session: a process may hold several, and their timings are
         # not one run's.
@@ -393,7 +432,8 @@ class Session:
         self.emit(Kind.CONSOLE, line, level=Level.CONSOLE, machine=machine)
 
     def _say(self, machine: str, text: str) -> None:
-        _output(self.emit, f"{text}\n", machine)
+        _copied(f"{text}\n")
+        _output(self.emit, text, machine)
 
     def _command(self, machine: str, what: str, seconds: float, outcome: dict[str, Any]) -> None:
         self.emit(
@@ -432,12 +472,17 @@ class Session:
         `copy` also receives the task's prints. Code sent through the
         control socket runs beside the phases, so its reply cannot take
         `sys.stdout` for itself either.
+
+        A line is an event when its newline comes. The end of the capture
+        emits a line that has none.
         """
         token = _PRINTING.set(phase)
         copying = _COPY.set(copy)
+        unfinished = _Unfinished()
+        holding = _UNFINISHED.set(unfinished)
         if self._captures == 0:
             self._stdout = sys.stdout
-            sys.stdout = _Lines(self.emit)
+            sys.stdout = self._lines
         self._captures += 1
         try:
             yield
@@ -445,8 +490,14 @@ class Session:
             self._captures -= 1
             if self._captures == 0:
                 sys.stdout = self._stdout
+            for rest in unfinished.drain():
+                _output(self.emit, rest)
+            _UNFINISHED.reset(holding)
             _COPY.reset(copying)
             _PRINTING.reset(token)
+            if self._captures == 0:
+                for rest in self._lines.stray.drain():
+                    _output(self.emit, rest)
 
     def replay(self, lines: int = 20, nodes: Collection[str] | None = None) -> None:
         """The end of each guest's console, at error level.

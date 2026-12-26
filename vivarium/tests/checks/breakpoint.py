@@ -34,7 +34,7 @@ from vivarium_runner import Machines
 
 async def test(vms: Machines) -> None:
     await vms.one.succeed("echo injected > /artifacts/injected")
-    print("[scratch] wrote it")
+    print("[scratch]", "wrote it")
 """
 
 USES_LAB = """\
@@ -108,8 +108,9 @@ def by_hand(vivarium: str, driver: str, work: Path) -> None:
     if not (run.out / "artifacts" / "one" / "injected").is_file():
         run.fail("the injected write is not on the host")
     events = run.events()
-    if not any(e["kind"] == "output" and e.get("phase") == "inject:scratch.py" for e in events):
-        run.fail("what the injected file printed is not in the events")
+    printed = [e["text"] for e in events if e["kind"] == "output" and e.get("phase") == "inject:scratch.py"]
+    if printed != ["[scratch] wrote it"]:
+        run.fail(f"what the injected file printed is not one event: {printed}")
     if not any(e["kind"] == "note" and data(e).get("op") == "exec" for e in events):
         run.fail("the exec is not recorded in the events")
     print("ok: and events.jsonl records what was done by hand")
