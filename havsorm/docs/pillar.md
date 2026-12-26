@@ -8,7 +8,8 @@ ext_pillar:
 ```
 
 The file is an attribute set, or a function that takes
-`{ id, grains, pillar, ... }`:
+`{ id, grains, pillar, salt, ... }`. `salt` calls a function of the master, as
+[in an SLS](sls.md):
 
 ```nix
 { id, grains, pillar, ... }:

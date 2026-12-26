@@ -28,5 +28,5 @@ havsorm:
 : The store that the states change.
 
 `nix_settings`
-: Settings of nix.conf for the process of the job. A value may be a YAML
-  boolean or a list.
+: Settings of nix.conf for the states and functions that open `store`. A render, a
+  pillar and `havsorm.eval` do not apply them. A value may be a YAML boolean or a list.
