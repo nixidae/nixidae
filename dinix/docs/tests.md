@@ -14,7 +14,8 @@ nix run   --file ./dev.nix containerTest.driver         # outside it
 name, which is what CI builds. A collection added under `tests/collections`
 joins it by existing. The container modes of a collection that takes over a
 minute are in `checksExtended`, which CI builds on a schedule: `dev.nix` lists
-them in `extendedCollections`.
+them in `extendedCollections`. `checksExtended` also runs four of the tests on krun and on
+QEMU, which need KVM: `backendChecks` in `dev.nix` lists them.
 
 The test boots a guest with
 [vivarium](https://github.com/nixidae/vivarium), runs podman in

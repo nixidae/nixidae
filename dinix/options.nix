@@ -510,14 +510,11 @@ in
         does not substitute it and a service description has no way to ask at
         startup whether it is root.
 
-        An earlier version called this `mode` and offered `rootContainer`,
-        `nobodyContainer` and `noContainer`. That conflated two independent
-        questions — containerised or not, privileged or not — and answered only
-        the first for uncontained runs. So a postgres under systemd as root got
-        no `run-as`, ran as root, and refused to start, which is what found it.
-        Whether there is a container decides which wrapper you run
-        ({option}`containerWrapper` or {option}`userWrapper`) and nothing in
-        the service descriptions, so it needs no option here.
+        A container or no container is a different question. It decides which
+        wrapper you run ({option}`containerWrapper` or {option}`userWrapper`)
+        and nothing in the service descriptions, so it needs no option here. A
+        postgres under systemd as root has no container and still needs
+        `run-as`.
 
         dinix reads this nowhere itself. A service module reads it to decide
         `run-as`, which is a deployment question and so the consumer's.
