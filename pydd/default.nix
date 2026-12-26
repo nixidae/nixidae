@@ -121,22 +121,24 @@ let
   libraryOf = lib.mapAttrs (_: callLib) modeArgs;
 
   # The modes of the test sets: those of `modeArgs`, and variants that no
-  # consumer names.
-  testModes = modeArgs // {
-    # Stock 2.35 with recursive-nix: the planner writes through the build's
-    # daemon socket, with the release's own `nix`, and its root to `$out`.
-    recursive = modeArgs.recursive // {
-      writer = "cli";
-    };
+  # consumer names. A variant with the name of a mode would keep the mode of
+  # the consumers out of every test set.
+  testModes =
+    assert lib.assertMsg (lib.intersectAttrs modeArgs testVariants == { })
+      "a test variant has the name of a mode: ${toString (lib.attrNames (lib.intersectAttrs modeArgs testVariants))}";
+    modeArgs // testVariants;
+  testVariants = {
     # recursive-nix with EnsurePath used: a stock `nix eval` evaluates
     # graph.nix in the planner, with `builtins.storePath` and
-    # `builtins.appendContext`. No huggorm, and no renderer.
-    recursive-eval = testModes.recursive // {
+    # `builtins.appendContext`. No huggorm, and no renderer. The planner
+    # writes with the release's own `nix`, which it carries for the evaluation.
+    recursive-eval = modeArgs.recursive // {
+      writer = "cli";
       plannerRender = "nix-cli";
     };
     # recursive-eval, with nixpkgs in the planner: a source build is a
     # `stdenv.mkDerivation`. Its environments differ from every other mode's.
-    recursive-nixpkgs = testModes.recursive-eval // {
+    recursive-nixpkgs = testVariants.recursive-eval // {
       plannerNixpkgs = pkgs.path;
     };
     # stdenv as data on builder-rpc-v0: the host evaluates

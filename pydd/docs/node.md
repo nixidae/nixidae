@@ -251,7 +251,7 @@ and each other one in four, without `out`:
 | `cli` | master, `builder-rpc-v0` | `nix derivation add` |
 | `huggorm` | master, `builder-rpc-v0` | huggorm |
 | `drv` | master, `builder-rpc-v0` | `pydd-drv` |
-| `recursive` | 2.35, recursive-nix | `nix derivation add`, root to `$out`; `lib.recursive` uses `pydd-drv` |
+| `recursive` | 2.35, recursive-nix | `pydd-drv`, root to `$out` |
 | `out` | 2.35, no socket | the host makes every node; the planner writes the root to `$out` |
 
 ## `out`: the host makes the graph

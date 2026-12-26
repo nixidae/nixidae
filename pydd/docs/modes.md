@@ -88,15 +88,13 @@ every other node before the planner runs.
 | `huggorm` | master, `builder-rpc-v0` | huggorm | `graph.nix`, in huggorm's evaluator | pydd's scripts |
 | `drv` | master, `builder-rpc-v0` | `pydd-drv` | `pydd.modes.render`, in Python | pydd's scripts |
 | `stdenv` | master, `builder-rpc-v0` | `nix` | `pydd.modes.render`, in Python | stdenv, as data |
-| `recursive` | 2.35, recursive-nix | `nix` | `pydd.modes.render`, in Python | pydd's scripts |
+| `recursive` | 2.35, recursive-nix | `pydd-drv` | `pydd.modes.render`, in Python | pydd's scripts |
 | `recursive-eval` | 2.35, recursive-nix | `nix` | `graph.nix`, in `nix eval` | pydd's scripts |
 | `recursive-nixpkgs` | 2.35, recursive-nix | `nix` | `graph.nix`, in `nix eval` | stdenv, from nixpkgs in the planner |
 | `out` | 2.35, `$out` | huggorm | `pydd.modes.render`, in Python | pydd's scripts |
 | `out-stdenv` | 2.35, `$out` | huggorm | `pydd.modes.render`, in Python | stdenv, as data |
 
-The table gives the modes as the tests build them. **`lib.recursive` writes
-through `pydd-drv`**, and not through `nix`. Both write the same derivations,
-and the planner carries less.
+The tests build the five modes of `lib` with the arguments that `lib` has.
 
 **`recursive-eval` is what EnsurePath buys.** A stock `nix eval` in the
 planner evaluates `graph.nix` over `lib/modes/nix-eval.nix`, which attaches
@@ -210,6 +208,9 @@ the same `.drv` for every node kind.
 
 ```{include} _generated/measurements.md
 ```
+
+The planner of `recursive` in this measurement writes through `nix`, and not
+through `pydd-drv`.
 
 `tools/measure-modes.py` measures this, after `test-projects` built every
 node. It gives every planner a nonce, so Nix runs each planner of an

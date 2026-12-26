@@ -47,7 +47,7 @@ MODE_FILES = {
     "cli": ["src/pydd/modes/render"],
     "huggorm": ["src/pydd/modes/evaluate", "lib/modes/evaluate.nix"],
     "drv": ["src/pydd/modes/render", "tools/pydd-drv/main.cc"],
-    "recursive": ["src/pydd/modes/render"],
+    "recursive": ["src/pydd/modes/render", "tools/pydd-drv/main.cc"],
     "recursive-eval": ["src/pydd/modes/nix_cli", "lib/modes/nix-eval.nix"],
     "recursive-nixpkgs": ["src/pydd/modes/nix_cli", "lib/modes/nix-eval.nix"],
     "out": ["src/pydd/modes/out", "lib/modes/out.nix", "src/pydd/modes/render"],

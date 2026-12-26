@@ -222,7 +222,7 @@ Each project of `tests/rust` gives one binary and one root in four modes:
 | `cli` | master, `builder-rpc-v0` | `nix derivation add` |
 | `huggorm` | master, `builder-rpc-v0` | huggorm |
 | `drv` | master, `builder-rpc-v0` | `pydd-drv` |
-| `recursive` | 2.35, recursive-nix | `nix derivation add`, root to `$out`; `lib.recursive` uses `pydd-drv` |
+| `recursive` | 2.35, recursive-nix | `pydd-drv`, root to `$out` |
 
 **`out` cannot build a Cargo project.** In `out`, the host makes every
 node, and the planner writes only its root. Only cargo, in a build, knows
