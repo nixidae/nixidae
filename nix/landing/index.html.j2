@@ -17,6 +17,17 @@
 <ellipse cx="{{ ex }}" cy="52" rx="9" ry="11" fill="#fff" stroke="#1a1a1a" stroke-width="2.5"/>
 <ellipse cx="{{ ex + 24 }}" cy="53" rx="8" ry="10" fill="#fff" stroke="#1a1a1a" stroke-width="2.5"/>
 {%- endmacro -%}
+{%- macro top() -%}
+<nav class="top">
+    <a class="brand" href="{{ root }}"><img src="{{ root }}nixidae.svg" alt="" width="28" height="28">nixidae</a>
+    <span class="links">
+      <a href="{{ root }}#projects">Projects</a>
+      <a href="{{ root }}demos.html">Demos</a>
+      <a href="{{ root }}repo/">Repository</a>
+      <a href="https://github.com/nixidae/nixidae">GitHub</a>
+    </span>
+  </nav>
+{%- endmacro -%}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -24,9 +35,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 {%- set site = "https://nixidae.org/" %}
 {%- set summary = "The Nix evaluator and store, inside Python: no subprocess, no CLI output to parse. On top of them, open source: a Nix CLI and daemon, dynamic derivations, NixOS tests without KVM, and Kubernetes from Nix modules." %}
-<title>nixidae: Python speaks Nix</title>
+<title>{% block title %}nixidae: Python speaks Nix{% endblock %}</title>
 <meta name="description" content="{{ summary }}">
-<link rel="canonical" href="{{ site }}">
+<link rel="canonical" href="{{ site }}{% block page %}{% endblock %}">
 <meta name="theme-color" content="#306998">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="nixidae">
@@ -41,19 +52,13 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="{{ root }}nixidae.svg" type="image/svg+xml">
 <link rel="stylesheet" href="{{ root }}style.css">
+{% block head %}{% endblock %}
 </head>
 <body>
 {% block body %}
 {%- set count = groups | map(attribute='projects') | map('length') | sum %}
 <header class="hero">
-  <nav class="top">
-    <a class="brand" href="{{ root }}"><img src="{{ root }}nixidae.svg" alt="" width="28" height="28">nixidae</a>
-    <span class="links">
-      <a href="{{ root }}#projects">Projects</a>
-      <a href="{{ root }}repo/">Repository</a>
-      <a href="https://github.com/nixidae/nixidae">GitHub</a>
-    </span>
-  </nav>
+  {{ top() }}
   <div class="hero-body">
     <img class="mark" src="{{ root }}nixidae.svg" alt="The nixidae mark: the Python snakes inside the Nix snowflake" width="200" height="200">
     <div>
@@ -87,6 +92,7 @@
   <section id="see">
     <p class="eyebrow">See it</p>
     <h2>Four ways in</h2>
+    <p class="intro">Or watch them run: <a href="{{ root }}demos.html">the demos of the projects →</a></p>
     <div class="tabs">
       <input type="radio" name="demo" id="t-py" checked>
       <label for="t-py">Python</label>

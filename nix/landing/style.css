@@ -66,6 +66,8 @@ code {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.4rem;
   padding: 1.1rem 0;
 }
 .top a { color: #fff; }
@@ -143,6 +145,13 @@ h3 { font-size: 1.15rem; margin: 2rem 0 0.2rem; }
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
+
+/* The recordings of the projects: demos.html. */
+.demos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 1.5rem 2rem; }
+.demo { margin: 0; min-width: 0; }
+.demo h4 { margin: 0 0 0.5rem; font-size: 1rem; }
+.demo figcaption { color: var(--muted); font-size: 0.92rem; }
+.demo figcaption p { margin: 0.5rem 0 0; }
 
 /* Why: rhetorical questions, after htmx's motivation section. */
 .questions { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.5rem; }

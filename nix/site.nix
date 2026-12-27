@@ -104,6 +104,7 @@ stdenvNoCC.mkDerivation {
         cp -r --no-preserve=mode ${site} "$out/${name}"
       '') sites
     )}
+    python nix/landing/demos.py "$projectsPath" "$out"
     ${lib.getExe markdown} write "$out" "$projectsPath"
     runHook postInstall
   '';

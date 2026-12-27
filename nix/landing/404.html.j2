@@ -1,13 +1,7 @@
 {% extends "index.html.j2" %}
 {% block body %}
 <header class="hero small">
-  <nav class="top">
-    <a class="brand" href="{{ root }}"><img src="{{ root }}nixidae.svg" alt="" width="28" height="28">nixidae</a>
-    <span class="links">
-      <a href="{{ root }}#projects">Projects</a>
-      <a href="https://github.com/nixidae/nixidae">GitHub</a>
-    </span>
-  </nav>
+  {{ top() }}
 </header>
 <main>
   <section>

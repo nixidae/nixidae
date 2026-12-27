@@ -1,0 +1,38 @@
+{% extends "index.html.j2" %}
+{% block title %}Demos of the nixidae projects{% endblock %}
+{% block page %}demos.html{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ player }}/asciinema-player.css">
+<script src="{{ player }}/asciinema-player.min.js" defer></script>
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  for (const box of document.querySelectorAll(".demo [data-cast]"))
+    AsciinemaPlayer.create(box.dataset.cast, box, { poster: box.dataset.poster, controls: true });
+});
+</script>
+{% endblock %}
+{% block body %}
+<header class="hero small">
+  {{ top() }}
+</header>
+<main>
+  <section>
+    <p class="eyebrow">See it</p>
+    <h2>Demos</h2>
+    <p class="intro">Each recording is a real terminal session. Start one here, or open its guide to do the same.</p>
+{%- for project in projects %}
+    <h3 id="{{ project.name }}"><a href="{{ project.name }}/">{{ project.name }}</a></h3>
+    <p class="intro">{{ project.tagline }}</p>
+    <div class="demos">
+{%- for demo in project.demos %}
+      <figure class="demo">
+        <h4>{{ demo.title }}</h4>
+        <div data-cast="{{ demo.cast }}" data-poster="{{ demo.poster }}"></div>
+        <figcaption>{{ demo.text }}</figcaption>
+      </figure>
+{%- endfor %}
+    </div>
+{%- endfor %}
+  </section>
+</main>
+{% endblock %}

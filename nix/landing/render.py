@@ -18,13 +18,17 @@ from jinja2 import Environment, FileSystemLoader, StrictUndefined, select_autoes
 HERE = Path(__file__).resolve().parent
 
 
-def main() -> None:
-    projects, out = Path(sys.argv[1]), Path(sys.argv[2])
-    env = Environment(
+def environment() -> Environment:
+    return Environment(
         loader=FileSystemLoader(HERE),
         autoescape=select_autoescape(["j2"]),
         undefined=StrictUndefined,
     )
+
+
+def main() -> None:
+    projects, out = Path(sys.argv[1]), Path(sys.argv[2])
+    env = environment()
     data = json.loads(projects.read_text())
     out.mkdir(parents=True, exist_ok=True)
     # Relative on the landing page, so it works at any base URL. Absolute on
