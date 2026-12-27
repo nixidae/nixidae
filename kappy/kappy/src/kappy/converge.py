@@ -572,6 +572,18 @@ def may_recreate(spec: Manifest) -> bool:
     return _why_not_recreated(spec) is None
 
 
+_RECREATE_NOT_ALLOWED = (
+    f'immutable; pass --allow-recreate, or set {RECREATE_ANNOTATION}: "true" on the object, to delete and re-apply'
+)
+
+
+def recreate_refusal(spec: Manifest, *, allow_recreate: bool = False) -> str | None:
+    """Why an apply leaves this object as it is after an immutable-field error; ``None`` when it recreates it."""
+    if not (allow_recreate or _opts_in(spec)):
+        return _RECREATE_NOT_ALLOWED
+    return _why_not_recreated(spec)
+
+
 @dataclass(frozen=True)
 class AfterRef:
     """One object another one is ``after`` (see :data:`AFTER_ANNOTATION`)."""
@@ -1312,13 +1324,8 @@ async def _recreate(  # noqa: PLR0913 -- one caller, and every argument is state
     :data:`RECREATE_DENY_KINDS` allows, and only when the object does not carry
     the opt-out annotation.
     """
-    if not (allow_recreate or _opts_in(spec)) or delete is None:
-        last_error[key] = (
-            f"{last_error[key]} (immutable; pass --allow-recreate, or set {RECREATE_ANNOTATION}: "
-            '"true" on the object, to delete and re-apply)'
-        )
-        return Disposition.TERMINAL
-    if (refusal := _why_not_recreated(spec)) is not None:
+    refusal = _RECREATE_NOT_ALLOWED if delete is None else recreate_refusal(spec, allow_recreate=allow_recreate)
+    if delete is None or refusal is not None:
         last_error[key] = f"{last_error[key]} ({refusal})"
         return Disposition.TERMINAL
     try:
@@ -1371,10 +1378,12 @@ __all__ = [
     "converge_barrier",
     "converge_objects",
     "describe",
+    "diagnose",
     "holder",
     "may_recreate",
     "object_key",
     "priority_of",
     "probed_objects",
+    "recreate_refusal",
     "settled",
 ]
