@@ -69,6 +69,10 @@ jobs:
       timeout-minutes: 5
     - name: Run the checks
       run: nix build --file . --no-link --print-build-logs --keep-going checks.pytest checks.lint checks.format checks.types
+    - if: failure() || cancelled()
+      name: What pynixd did
+      run: timeout 60 pynixd state --socket /nix/var/nix/daemon-socket/socket || true; if [ "$RUNNER_OS" = macOS ]; then sudo tail -n 2000 /var/log/pynixd.log; else sudo journalctl -u pynixd.service --no-pager -n 2000; fi
+      timeout-minutes: 5
     - if: always()
       name: Wait for pynixd's GitHub Actions cache uploads
       run: pynixd gha-cache wait --socket /nix/var/nix/daemon-socket/socket

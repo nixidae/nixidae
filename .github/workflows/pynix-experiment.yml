@@ -113,6 +113,10 @@ jobs:
         path: |
           /tmp/core.*
           pynix/.pytest-agent/
+    - if: failure() || cancelled()
+      name: What pynixd did
+      run: timeout 60 pynixd state --socket /nix/var/nix/daemon-socket/socket || true; if [ "$RUNNER_OS" = macOS ]; then sudo tail -n 2000 /var/log/pynixd.log; else sudo journalctl -u pynixd.service --no-pager -n 2000; fi
+      timeout-minutes: 5
     - env:
         CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
       if: always()
@@ -126,7 +130,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(inputs.matrix) }}
-    timeout-minutes: 210
+    timeout-minutes: 215
 name: 'pynix: Experiment'
 'on':
   workflow_dispatch:

@@ -76,6 +76,11 @@ jobs:
       id: cases
       name: Evaluate the cases
       run: 'cases=$(nix eval --json --impure --file . internal.ciCases --apply ''f: f (builtins.getEnv "SELECT")''); echo "cases=$cases" >> "$GITHUB_OUTPUT"'
+    - &what-pynixd-did
+      if: failure() || cancelled()
+      name: What pynixd did
+      run: timeout 60 pynixd state --socket /nix/var/nix/daemon-socket/socket || true; if [ "$RUNNER_OS" = macOS ]; then sudo tail -n 2000 /var/log/pynixd.log; else sudo journalctl -u pynixd.service --no-pager -n 2000; fi
+      timeout-minutes: 5
     - &wait-for-pynixd-s-github-actions-cache-u
       if: always()
       name: Wait for pynixd's GitHub Actions cache uploads
@@ -159,6 +164,7 @@ jobs:
     - name: Run the gates (completion-spike, completions, format, libpynix, lint, lint-strict, manpages, pynix-isolated, shell, test-support, types)
       run: nix build --file . --no-link --print-build-logs --keep-going checks.completion-spike checks.completions checks.format checks.libpynix checks.lint checks.lint-strict checks.manpages checks.pynix-isolated checks.shell checks.test-support checks.types
       timeout-minutes: 20
+    - *what-pynixd-did
     - &push-what-the-job-built-to-nixidae-cachi
       env:
         CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
@@ -167,7 +173,7 @@ jobs:
       run: /nix/.pynixd/push nixidae
       timeout-minutes: 15
     - *wait-for-pynixd-s-github-actions-cache-u
-    timeout-minutes: 125
+    timeout-minutes: 130
   test-asan:
     env:
       CI_STEP: internal.ciSteps.${{ matrix.version }}
@@ -198,13 +204,14 @@ jobs:
       with:
         name: asan-report-${{ matrix.version }}
         path: ${{ github.workspace }}/asan-output-${{ matrix.version }}.log
+    - *what-pynixd-did
     - *push-what-the-job-built-to-nixidae-cachi
     - *wait-for-pynixd-s-github-actions-cache-u
     strategy:
       fail-fast: false
       matrix:
         version: ${{ fromJson(needs.cases.outputs.cases)['asan'] }}
-    timeout-minutes: 250
+    timeout-minutes: 255
   test-nogc:
     env:
       CI_STEP: internal.ciSteps.${{ matrix.version }}
@@ -225,13 +232,14 @@ jobs:
     - name: Run the suite without a collector (${{ matrix.version }})
       run: ./result/bin/pynix-ci suite
       timeout-minutes: 30
+    - *what-pynixd-did
     - *push-what-the-job-built-to-nixidae-cachi
     - *wait-for-pynixd-s-github-actions-cache-u
     strategy:
       fail-fast: false
       matrix:
         version: ${{ fromJson(needs.cases.outputs.cases)['nogc'] }}
-    timeout-minutes: 175
+    timeout-minutes: 180
   test-regular:
     env:
       CI_STEP: internal.ciSteps.${{ matrix.version }}
@@ -281,13 +289,14 @@ jobs:
     - name: Verify test runner closure after tests
       run: nix store verify --recursive --no-trust "$(readlink -f result)"
       timeout-minutes: 15
+    - *what-pynixd-did
     - *push-what-the-job-built-to-nixidae-cachi
     - *wait-for-pynixd-s-github-actions-cache-u
     strategy:
       fail-fast: false
       matrix:
         version: ${{ fromJson(needs.cases.outputs.cases)['regular'] }}
-    timeout-minutes: 250
+    timeout-minutes: 255
   test-tsan:
     env:
       CI_STEP: internal.ciSteps.${{ matrix.version }}
@@ -315,13 +324,14 @@ jobs:
       with:
         name: tsan-race-report-${{ matrix.version }}
         path: ${{ github.workspace }}/tsan-output-${{ matrix.version }}.log
+    - *what-pynixd-did
     - *push-what-the-job-built-to-nixidae-cachi
     - *wait-for-pynixd-s-github-actions-cache-u
     strategy:
       fail-fast: false
       matrix:
         version: ${{ fromJson(needs.cases.outputs.cases)['tsan'] }}
-    timeout-minutes: 220
+    timeout-minutes: 225
   test-ubsan:
     env:
       CI_STEP: internal.ciSteps.${{ matrix.version }}
@@ -349,13 +359,14 @@ jobs:
       with:
         name: ubsan-report-${{ matrix.version }}
         path: ${{ github.workspace }}/ubsan-output-${{ matrix.version }}.log
+    - *what-pynixd-did
     - *push-what-the-job-built-to-nixidae-cachi
     - *wait-for-pynixd-s-github-actions-cache-u
     strategy:
       fail-fast: false
       matrix:
         version: ${{ fromJson(needs.cases.outputs.cases)['ubsan'] }}
-    timeout-minutes: 220
+    timeout-minutes: 225
 name: 'pynix: On schedule'
 'on':
   schedule:

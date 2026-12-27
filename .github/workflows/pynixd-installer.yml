@@ -78,6 +78,11 @@ jobs:
       if: ${{ !cancelled() }}
       name: pynixd's journal
       run: sudo journalctl -u pynixd.service --no-pager
+    - &what-pynixd-did
+      if: failure() || cancelled()
+      name: What pynixd did
+      run: timeout 60 pynixd state --socket /nix/var/nix/daemon-socket/socket || true; if [ "$RUNNER_OS" = macOS ]; then sudo tail -n 2000 /var/log/pynixd.log; else sudo journalctl -u pynixd.service --no-pager -n 2000; fi
+      timeout-minutes: 5
     - &wait-for-pynixd-s-github-actions-cache-u
       if: always()
       name: Wait for pynixd's GitHub Actions cache uploads
@@ -98,6 +103,7 @@ jobs:
     - name: Build a path of this run
       run: nix build --impure --print-out-paths --no-link --expr '(import ./. { }).internal.pkgs.runCommand "pynixd-gha-cache-probe" { run = builtins.getEnv "RUN"; } "echo $run > $out"' > probe
     - *pynixd-s-journal
+    - *what-pynixd-did
     - *wait-for-pynixd-s-github-actions-cache-u
     timeout-minutes: 30
   delete-scratch-branch:
@@ -231,6 +237,7 @@ jobs:
       if: ${{ !cancelled() }}
       name: pynixd's journal
       run: if [ "$RUNNER_OS" = macOS ]; then sudo cat /var/log/pynixd.log; else sudo journalctl -u pynixd.service --no-pager; fi
+    - *what-pynixd-did
     strategy:
       fail-fast: false
       matrix:
@@ -252,6 +259,7 @@ jobs:
     - *nix-is-the-volume-asked-for-and-use-case
     - *build-the-tarball-through-pynixd
     - *pynixd-s-journal-2
+    - *what-pynixd-did
     strategy:
       fail-fast: false
       matrix:

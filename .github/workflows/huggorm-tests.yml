@@ -77,6 +77,11 @@ jobs:
       id: cases
       name: Evaluate the cases
       run: 'cases=$(nix eval --json --impure --file . ciCases --apply ''f: f (builtins.getEnv "SELECT")''); echo "cases=$cases" >> "$GITHUB_OUTPUT"'
+    - &what-pynixd-did
+      if: failure() || cancelled()
+      name: What pynixd did
+      run: timeout 60 pynixd state --socket /nix/var/nix/daemon-socket/socket || true; if [ "$RUNNER_OS" = macOS ]; then sudo tail -n 2000 /var/log/pynixd.log; else sudo journalctl -u pynixd.service --no-pager -n 2000; fi
+      timeout-minutes: 5
     - &wait-for-pynixd-s-github-actions-cache-u
       if: always()
       name: Wait for pynixd's GitHub Actions cache uploads
@@ -129,6 +134,7 @@ jobs:
     - *build-and-substitute-on-ssh-ng-gha
     - name: Lint, typecheck, clang -Werror
       run: nix build --file . checks.lint-types --no-link --print-build-logs
+    - *what-pynixd-did
     - &push-what-the-job-built-to-nixidae-cachi
       env:
         CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
@@ -169,6 +175,7 @@ jobs:
     - *build-and-substitute-on-ssh-ng-gha
     - name: Build the lane's suite
       run: nix build --file . "freeThreadedLanes.\"$LANE\".suite" --no-link --print-build-logs
+    - *what-pynixd-did
     - *push-what-the-job-built-to-nixidae-cachi
     - *wait-for-pynixd-s-github-actions-cache-u
     strategy:
@@ -190,6 +197,7 @@ jobs:
     - *build-and-substitute-on-ssh-ng-gha
     - name: Build the lane's suite
       run: nix build --file . "lanes.\"$LANE\".suite" --no-link --print-build-logs
+    - *what-pynixd-did
     - *push-what-the-job-built-to-nixidae-cachi
     - *wait-for-pynixd-s-github-actions-cache-u
     strategy:

@@ -96,6 +96,11 @@ jobs:
     - if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/nixkube/v')
       name: Push amd64 nix image
       run: ./nix-nix/bin/push-nix-x86_64-linux
+    - &what-pynixd-did
+      if: failure() || cancelled()
+      name: What pynixd did
+      run: timeout 60 pynixd state --socket /nix/var/nix/daemon-socket/socket || true; if [ "$RUNNER_OS" = macOS ]; then sudo tail -n 2000 /var/log/pynixd.log; else sudo journalctl -u pynixd.service --no-pager -n 2000; fi
+      timeout-minutes: 5
     - &wait-for-pynixd-s-github-actions-cache-u
       if: always()
       name: Wait for pynixd's GitHub Actions cache uploads
@@ -122,6 +127,7 @@ jobs:
     - if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/nixkube/v')
       name: Push arm64 nix image
       run: ./nix-nix/bin/push-nix-aarch64-linux
+    - *what-pynixd-did
     - *wait-for-pynixd-s-github-actions-cache-u
     timeout-minutes: 90
   build-manifests:
@@ -151,6 +157,7 @@ jobs:
     - if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/nixkube/v')
       name: Push scratch image
       run: ./nix-scratches/bin/push
+    - *what-pynixd-did
     - *wait-for-pynixd-s-github-actions-cache-u
     timeout-minutes: 30
   check:
@@ -180,6 +187,7 @@ jobs:
       run: |
         nix run --file . internal.treefmt
         git diff --exit-code -- .
+    - *what-pynixd-did
     - *wait-for-pynixd-s-github-actions-cache-u
     timeout-minutes: 30
   delete-scratch-branch:
@@ -257,6 +265,7 @@ jobs:
         tag_name: ${{ steps.exported.outputs.tag }}
         target_commitish: ${{ steps.exported.outputs.commit }}
         token: ${{ secrets.JOSH_EXPORT_TOKEN }}
+    - *what-pynixd-did
     - *wait-for-pynixd-s-github-actions-cache-u
     timeout-minutes: 30
   test-qemu:
@@ -288,6 +297,7 @@ jobs:
       with:
         name: umlTest
         path: nixkube/uml-out
+    - *what-pynixd-did
     - *wait-for-pynixd-s-github-actions-cache-u
     timeout-minutes: 90
   test-qemu-ci:
@@ -311,6 +321,7 @@ jobs:
       with:
         name: ciTest
         path: nixkube/out
+    - *what-pynixd-did
     - *wait-for-pynixd-s-github-actions-cache-u
     timeout-minutes: 60
   test-qemu-ci-cache:
@@ -334,6 +345,7 @@ jobs:
       with:
         name: ciTestCache
         path: nixkube/out
+    - *what-pynixd-did
     - *wait-for-pynixd-s-github-actions-cache-u
     timeout-minutes: 60
   test-qemu-ci-pynixd-daemonless:
@@ -357,6 +369,7 @@ jobs:
       with:
         name: ciStoreServer.pynixd-daemonless
         path: nixkube/out
+    - *what-pynixd-did
     - *wait-for-pynixd-s-github-actions-cache-u
     timeout-minutes: 60
   test-qemu-ci-pynixd-daemonless-hoststore:
@@ -380,6 +393,7 @@ jobs:
       with:
         name: ciStoreServer.pynixd-daemonless-hoststore
         path: nixkube/out
+    - *what-pynixd-did
     - *wait-for-pynixd-s-github-actions-cache-u
     timeout-minutes: 60
   test-qemu-ci-pynixd-daemonless-hoststore-cache:
@@ -403,6 +417,7 @@ jobs:
       with:
         name: ciStoreServer.pynixd-daemonless-hoststore-cache
         path: nixkube/out
+    - *what-pynixd-did
     - *wait-for-pynixd-s-github-actions-cache-u
     timeout-minutes: 60
   test-qemu-migrate-hoststore:
@@ -427,6 +442,7 @@ jobs:
       with:
         name: migrate-hoststore
         path: nixkube/out
+    - *what-pynixd-did
     - *wait-for-pynixd-s-github-actions-cache-u
     timeout-minutes: 60
   tested:
@@ -461,6 +477,7 @@ jobs:
         else
           gh api --method POST repos/nixidae/nixkube/git/refs -f ref=refs/heads/tested -f sha="$COMMIT"
         fi
+    - *what-pynixd-did
     - *wait-for-pynixd-s-github-actions-cache-u
     timeout-minutes: 30
 name: 'nixkube: tests'

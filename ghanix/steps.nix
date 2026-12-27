@@ -401,6 +401,20 @@ rec {
     };
 
     /**
+      Print what pynixd did, after a step that failed or a job that was cancelled:
+      its state, then the end of its log. This is a step, not a function.
+
+      A job that reaches its `timeout-minutes` counts as cancelled, so a build that
+      hangs leaves this behind.
+    */
+    pynixdLog = {
+      name = "What pynixd did";
+      "if" = "failure() || cancelled()";
+      timeout-minutes = 5;
+      run = "timeout 60 pynixd state --socket /nix/var/nix/daemon-socket/socket || true; if [ \"$RUNNER_OS\" = macOS ]; then sudo tail -n 2000 /var/log/pynixd.log; else sudo journalctl -u pynixd.service --no-pager -n 2000; fi";
+    };
+
+    /**
       Wait until pynixd has uploaded every output that the job built to the GitHub
       Actions cache, and print what each cache did as JSON. This is a step, not a
       function.

@@ -5,5 +5,5 @@ a default can be left out: `steps.checkout { }`.
 
 ```{nix-functions} ../steps.nix
 :prefix: steps.
-:names: checkout installNix installPynixd pushBuilt cachix remoteBuilder freeDiskSpace userNamespaces openKvm limits verifyClosure uploadArtifact downloadArtifact preparePages uploadPages deployPages ghaCacheCredentials ghaCacheWait
+:names: checkout installNix installPynixd pushBuilt cachix remoteBuilder freeDiskSpace userNamespaces openKvm limits verifyClosure uploadArtifact downloadArtifact preparePages uploadPages deployPages ghaCacheCredentials ghaCacheWait pynixdLog
 ```

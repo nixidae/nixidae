@@ -48,7 +48,8 @@ let
     remoteBuilder = 350;
     cachix = 400;
     limits = 650;
-    # After the job's own steps, at the default order 1000: these two upload what the steps built.
+    # After the job's own steps, at the default order 1000. The last two upload what the steps built.
+    pynixdLog = 1850;
     pushBuilt = 1900;
     ghaCacheWait = 2000;
   };
@@ -876,6 +877,7 @@ let
           (lib.mkOrder orders.limits (
             lib.optional cfg.limits.enable (steps.limits { inherit (cfg.limits) values timeoutMinutes; })
           ))
+          (lib.mkOrder orders.pynixdLog (lib.optional pynixd steps.pynixdLog))
           (lib.mkOrder orders.pushBuilt (
             lib.optional pushes (steps.pushBuilt { inherit (cachix) name pushFilter timeoutMinutes; })
           ))
