@@ -81,13 +81,14 @@ def attrs_option(*, complete: Completer | None = None) -> list[str]:
 def impure_option() -> bool:
     """Declare the common ``--impure`` option.
 
-    ``nix`` evaluates a flake in pure mode, and ``--impure`` turns that off
-    (``common-eval-args.cc``). A ``--file`` or an expression is impure with or
+    ``nix`` evaluates a flake and an ``--expr`` in pure mode, and ``--impure``
+    turns that off (``common-eval-args.cc``). A ``--file`` is impure with or
     without it.
     """
     value: bool = opt(
         False,
-        help="Evaluate a flake impurely: allow the environment, mutable paths and builtins.currentSystem.",
+        help="Evaluate a flake or an --expr impurely: allow the environment, <nixpkgs>, mutable paths and "
+        "builtins.currentSystem. A --file is always impure.",
     )
     return value
 

@@ -51,6 +51,22 @@ shows as one row with `+N inputs`.
 modiff lists what Nix must build. It does not look in a binary cache, so some of
 these may be downloads.
 
+## When an edit changes nothing
+
+The option of the edit then stands in the cascade with a label, and the pane on the right
+gives the reason:
+
+| Label | Why |
+| --- | --- |
+| `dropped` | The module system does not use your definition. Another one has a higher priority, or the condition of a `lib.mkIf` is false. |
+| `nothing reads it` | No module that the configuration evaluated reads the option. Something must turn it into a file or a unit first, often an `enable` option. |
+| `same value` | The option had this value before. |
+| `evaluated parts same` | The parts that something read are the same. What differs reaches nothing. |
+| `no change here` | The edit can act through another option, as a renamed one does. Turn edits off one at a time to see what each one changes. |
+
+For `dropped`, the lower number wins: `lib.mkForce` is 50, a plain definition 100 and
+`lib.mkDefault` 1000. Write the value as `lib.mkForce VALUE` to win over a plain definition.
+
 ## When an edit fails
 
 An edit that does not evaluate shows a red `!` under the option that the error

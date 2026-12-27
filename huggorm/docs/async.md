@@ -20,8 +20,8 @@ So two calls to one evaluator run one after the other. For two evaluations at th
 time, make two evaluators.
 
 A value works only with the evaluator that made it. The async classes refuse a value
-from another one. The sync classes do not check, and then a wrong answer comes back with
-no error. Data does not have this rule: a string, a number, the result of `to_json`, a
+from another one with a `TypeError`: `AsyncValue belongs to another EvalState`. The sync
+classes do not check, and then a wrong answer comes back with no error. Data does not have this rule: a string, a number, the result of `to_json`, a
 `StorePath` and a `PathInfo` go anywhere.
 
 `huggorm.set_pool_size(16)` allows more store calls at once. Call it before the first

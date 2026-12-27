@@ -8,6 +8,9 @@ $ nix build --file services.nix config.userWrapper
 $ ./result/bin/dinit --user
 ```
 
+dinit starts the services with `dinix.critical` set to `true` or `false`, and what they
+depend on. [](services.md#start-a-service) has the rule.
+
 Do not set `run-as` on a service: dinit cannot change the user without root. A
 configuration that also runs as root reads the option `privileged`, which changes
 nothing by itself:

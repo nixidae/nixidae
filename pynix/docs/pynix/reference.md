@@ -24,7 +24,7 @@ Build a Nix derivation value
 | `--args-json` | `str or None` | Pass each key of the JSON object JSON as an argument to the function that --file names. '@FILE' reads the object from FILE. (default: `None`) |
 | `--attr`, `-A` | `list[str]` | Dot-separated attribute path within the evaluation result. Repeatable: each one is a target. (default: `None`) |
 | `--flake` | `str or None` | Evaluate FLAKE, optionally with a '#'-separated attribute path. (default: `None`) |
-| `--impure` | `bool` | Evaluate a flake impurely: allow the environment, mutable paths and builtins.currentSystem. (default: `False`) |
+| `--impure` | `bool` | Evaluate a flake or an --expr impurely: allow the environment, \<nixpkgs>, mutable paths and builtins.currentSystem. A --file is always impure. (default: `False`) |
 | `--store` | `str` | Store URI to build with. (default: `'auto'`) |
 | `--eval-store` | `str or None` | Store URI to evaluate with. Defaults to --store. (default: `None`) |
 | `--substituters` | `str or None` | Space-separated substituter URLs. (default: `None`) |
@@ -95,7 +95,7 @@ Copy the closure of a store path from one store to another
 | `--args-json` | `str or None` | Pass each key of the JSON object JSON as an argument to the function that --file names. '@FILE' reads the object from FILE. (default: `None`) |
 | `--attr`, `-A` | `str or None` | Dot-separated attribute path within the evaluation result. (default: `None`) |
 | `--flake` | `str or None` | Evaluate FLAKE, optionally with a '#'-separated attribute path. (default: `None`) |
-| `--impure` | `bool` | Evaluate a flake impurely: allow the environment, mutable paths and builtins.currentSystem. (default: `False`) |
+| `--impure` | `bool` | Evaluate a flake or an --expr impurely: allow the environment, \<nixpkgs>, mutable paths and builtins.currentSystem. A --file is always impure. (default: `False`) |
 | `--to` | `str or None` | Store URI to copy into. --store is the other side. (default: `None`) |
 | `--from` | `str or None` | Store URI to copy out of. --store is the other side. (default: `None`) |
 | `--check-sigs` | `bool` | Refuse a path that the destination store cannot verify a signature for. (default: `True`) |
@@ -121,7 +121,7 @@ Evaluate a Nix expression and print the result as JSON
 | `--apply` | `str or None` | Apply the function EXPR to the result before it is printed. (default: `None`) |
 | `--raw` | `bool` | Print the result as a string, with no quotes and no newline. A value that does not coerce to a string is an error. (default: `False`) |
 | `--json` | `bool` | Print the result as nix eval --json prints it: compact JSON on one line, in place of indented JSON. (default: `False`) |
-| `--impure` | `bool` | Evaluate a flake impurely: allow the environment, mutable paths and builtins.currentSystem. (default: `False`) |
+| `--impure` | `bool` | Evaluate a flake or an --expr impurely: allow the environment, \<nixpkgs>, mutable paths and builtins.currentSystem. A --file is always impure. (default: `False`) |
 | `--read-only` | `bool` | Do not instantiate each evaluated derivation. This improves performance, but can cause errors when accessing store paths of derivations during evaluation. (default: `False`) |
 
 ### `pynix derivation`
@@ -151,7 +151,7 @@ $ pynix derivation show --flake nixpkgs#python3Packages.requests
 | `--args-json` | `str or None` | Pass each key of the JSON object JSON as an argument to the function that --file names. '@FILE' reads the object from FILE. (default: `None`) |
 | `--attr`, `-A` | `str or None` | Dot-separated attribute path within the evaluation result. (default: `None`) |
 | `--flake` | `str or None` | Evaluate FLAKE, optionally with a '#'-separated attribute path. (default: `None`) |
-| `--impure` | `bool` | Evaluate a flake impurely: allow the environment, mutable paths and builtins.currentSystem. (default: `False`) |
+| `--impure` | `bool` | Evaluate a flake or an --expr impurely: allow the environment, \<nixpkgs>, mutable paths and builtins.currentSystem. A --file is always impure. (default: `False`) |
 | `--store` | `str` | Store URI to use. (default: `'auto'`) |
 
 ### `pynix develop`
@@ -180,7 +180,7 @@ $ pynix develop --flake .# -- bash -c 'make | less'
 | `--args-json` | `str or None` | Pass each key of the JSON object JSON as an argument to the function that --file names. '@FILE' reads the object from FILE. (default: `None`) |
 | `--attr`, `-A` | `str or None` | Dot-separated attribute path within the evaluation result. (default: `None`) |
 | `--flake` | `str or None` | Evaluate FLAKE, optionally with a '#'-separated attribute path. (default: `None`) |
-| `--impure` | `bool` | Evaluate a flake impurely: allow the environment, mutable paths and builtins.currentSystem. (default: `False`) |
+| `--impure` | `bool` | Evaluate a flake or an --expr impurely: allow the environment, \<nixpkgs>, mutable paths and builtins.currentSystem. A --file is always impure. (default: `False`) |
 | `--store` | `str` | Store URI to build with. (default: `'auto'`) |
 | `--eval-store` | `str or None` | Store URI to evaluate with. Defaults to --store. (default: `None`) |
 | `--print-build-logs` | `bool` | Print build log lines to stderr. (default: `False`) |
@@ -211,7 +211,7 @@ $ pynix edit --file '<nixpkgs>' --attr hello
 | `--args-json` | `str or None` | Pass each key of the JSON object JSON as an argument to the function that --file names. '@FILE' reads the object from FILE. (default: `None`) |
 | `--attr`, `-A` | `str or None` | Dot-separated attribute path within the evaluation result. (default: `None`) |
 | `--flake` | `str or None` | Evaluate FLAKE, optionally with a '#'-separated attribute path. (default: `None`) |
-| `--impure` | `bool` | Evaluate a flake impurely: allow the environment, mutable paths and builtins.currentSystem. (default: `False`) |
+| `--impure` | `bool` | Evaluate a flake or an --expr impurely: allow the environment, \<nixpkgs>, mutable paths and builtins.currentSystem. A --file is always impure. (default: `False`) |
 | `--store` | `str` | Store URI to use. (default: `'auto'`) |
 
 ### `pynix env`
@@ -240,7 +240,7 @@ $ pynix env shell --file '<nixpkgs>' jq --command jq --version
 | `--verbosity` | `str or None` | Nix log verbosity: error, warn, notice, info, talkative, chatty, debug, vomit, or 0-7. (default: `None`) |
 | `installables` | `list[str]` | Flake references, or attribute paths of --file. (default: `[]`) |
 | `--file`, `-f` | `str or None` | Evaluate FILE as a Nix expression. FILE is a path, a lookup path, a URL, or a flake reference, and it may end with '#' and an attribute path. (default: `None`) |
-| `--impure` | `bool` | Evaluate a flake impurely: allow the environment, mutable paths and builtins.currentSystem. (default: `False`) |
+| `--impure` | `bool` | Evaluate a flake or an --expr impurely: allow the environment, \<nixpkgs>, mutable paths and builtins.currentSystem. A --file is always impure. (default: `False`) |
 | `--arg` | `list[tuple[str, str]]` | Pass the value of the Nix expression EXPR as the argument NAME to the function that --file names. Repeatable. (default: `None`) |
 | `--argstr` | `list[tuple[str, str]]` | Pass the string STRING as the argument NAME to the function that --file names. Repeatable. (default: `None`) |
 | `--argjson` | `list[tuple[str, str]]` | Pass the JSON value JSON as the argument NAME to the function that --file names. Repeatable. (default: `None`) |
@@ -377,7 +377,7 @@ $ pynix fmt -- --check .
 | --- | --- | --- |
 | `--option` | `list[tuple[str, str]]` | Set the Nix configuration setting NAME to VALUE (overriding nix.conf). Repeatable. (default: `None`) |
 | `--verbosity` | `str or None` | Nix log verbosity: error, warn, notice, info, talkative, chatty, debug, vomit, or 0-7. (default: `None`) |
-| `--impure` | `bool` | Evaluate a flake impurely: allow the environment, mutable paths and builtins.currentSystem. (default: `False`) |
+| `--impure` | `bool` | Evaluate a flake or an --expr impurely: allow the environment, \<nixpkgs>, mutable paths and builtins.currentSystem. A --file is always impure. (default: `False`) |
 | `--store` | `str` | Store URI to build with. (default: `'auto'`) |
 | `--print-build-logs` | `bool` | Print build log lines to stderr. (default: `False`) |
 | `args` | `list[str]` | Arguments for the formatter, after --. (default: `[]`) |
@@ -612,7 +612,7 @@ $ pynix print-dev-env --flake .#hello --json
 | `--args-json` | `str or None` | Pass each key of the JSON object JSON as an argument to the function that --file names. '@FILE' reads the object from FILE. (default: `None`) |
 | `--attr`, `-A` | `str or None` | Dot-separated attribute path within the evaluation result. (default: `None`) |
 | `--flake` | `str or None` | Evaluate FLAKE, optionally with a '#'-separated attribute path. (default: `None`) |
-| `--impure` | `bool` | Evaluate a flake impurely: allow the environment, mutable paths and builtins.currentSystem. (default: `False`) |
+| `--impure` | `bool` | Evaluate a flake or an --expr impurely: allow the environment, \<nixpkgs>, mutable paths and builtins.currentSystem. A --file is always impure. (default: `False`) |
 | `--store` | `str` | Store URI to build with. (default: `'auto'`) |
 | `--eval-store` | `str or None` | Store URI to evaluate with. Defaults to --store. (default: `None`) |
 | `--print-build-logs` | `bool` | Print build log lines to stderr. (default: `False`) |
@@ -714,7 +714,7 @@ $ pynix run --file '<nixpkgs>' --attr coreutils --bin ls -- -l
 | `--args-json` | `str or None` | Pass each key of the JSON object JSON as an argument to the function that --file names. '@FILE' reads the object from FILE. (default: `None`) |
 | `--attr`, `-A` | `str or None` | Dot-separated attribute path within the evaluation result. (default: `None`) |
 | `--flake` | `str or None` | Evaluate FLAKE, optionally with a '#'-separated attribute path. (default: `None`) |
-| `--impure` | `bool` | Evaluate a flake impurely: allow the environment, mutable paths and builtins.currentSystem. (default: `False`) |
+| `--impure` | `bool` | Evaluate a flake or an --expr impurely: allow the environment, \<nixpkgs>, mutable paths and builtins.currentSystem. A --file is always impure. (default: `False`) |
 | `--store` | `str` | Store URI to build with. (default: `'auto'`) |
 | `--print-build-logs` | `bool` | Print build log lines to stderr. (default: `False`) |
 | `--bin` | `str or None` | Run this program from the directory of the resolved program, instead of the resolved program. A name that is not there fails with the names that are. (default: `None`) |
@@ -751,7 +751,7 @@ $ pynix sbom --flake nixpkgs#hello --cpe-dictionary cpes.csv
 | `--args-json` | `str or None` | Pass each key of the JSON object JSON as an argument to the function that --file names. '@FILE' reads the object from FILE. (default: `None`) |
 | `--attr`, `-A` | `str or None` | Dot-separated attribute path within the evaluation result. (default: `None`) |
 | `--flake` | `str or None` | Evaluate FLAKE, optionally with a '#'-separated attribute path. (default: `None`) |
-| `--impure` | `bool` | Evaluate a flake impurely: allow the environment, mutable paths and builtins.currentSystem. (default: `False`) |
+| `--impure` | `bool` | Evaluate a flake or an --expr impurely: allow the environment, \<nixpkgs>, mutable paths and builtins.currentSystem. A --file is always impure. (default: `False`) |
 | `--store` | `str` | Store URI to build with. (default: `'auto'`) |
 | `--print-build-logs` | `bool` | Print build log lines to stderr. (default: `False`) |
 | `--format` | `Literal[cyclonedx, spdx]` | CycloneDX 1.7 JSON, or SPDX 2.3 JSON. SPDX takes its creation time from SOURCE_DATE_EPOCH when it is set. (default: `'cyclonedx'`) |
@@ -774,7 +774,7 @@ Search the NixOS options and the packages of one target.
 | `--args-json` | `str or None` | Pass each key of the JSON object JSON as an argument to the function that --file names. '@FILE' reads the object from FILE. (default: `None`) |
 | `--attr`, `-A` | `str or None` | Dot-separated attribute path within the evaluation result. (default: `None`) |
 | `--flake` | `str or None` | Evaluate FLAKE, optionally with a '#'-separated attribute path. (default: `None`) |
-| `--impure` | `bool` | Evaluate a flake impurely: allow the environment, mutable paths and builtins.currentSystem. (default: `False`) |
+| `--impure` | `bool` | Evaluate a flake or an --expr impurely: allow the environment, \<nixpkgs>, mutable paths and builtins.currentSystem. A --file is always impure. (default: `False`) |
 | `--options`, `-o` | `bool` | Search the NixOS module options only. Without this and --packages, the search reads whichever of the two the target offers. (default: `False`) |
 | `--packages`, `-p` | `bool` | Search the packages only. Without this and --options, the search reads whichever of the two the target offers. (default: `False`) |
 | `--options-attr` | `str or None` | Attribute path to the options tree, relative to the target. The default tries 'options'. (default: `None`) |
@@ -810,7 +810,7 @@ $ pynix env shell --file '<nixpkgs>' jq --command jq --version
 | `--verbosity` | `str or None` | Nix log verbosity: error, warn, notice, info, talkative, chatty, debug, vomit, or 0-7. (default: `None`) |
 | `installables` | `list[str]` | Flake references, or attribute paths of --file. (default: `[]`) |
 | `--file`, `-f` | `str or None` | Evaluate FILE as a Nix expression. FILE is a path, a lookup path, a URL, or a flake reference, and it may end with '#' and an attribute path. (default: `None`) |
-| `--impure` | `bool` | Evaluate a flake impurely: allow the environment, mutable paths and builtins.currentSystem. (default: `False`) |
+| `--impure` | `bool` | Evaluate a flake or an --expr impurely: allow the environment, \<nixpkgs>, mutable paths and builtins.currentSystem. A --file is always impure. (default: `False`) |
 | `--arg` | `list[tuple[str, str]]` | Pass the value of the Nix expression EXPR as the argument NAME to the function that --file names. Repeatable. (default: `None`) |
 | `--argstr` | `list[tuple[str, str]]` | Pass the string STRING as the argument NAME to the function that --file names. Repeatable. (default: `None`) |
 | `--argjson` | `list[tuple[str, str]]` | Pass the JSON value JSON as the argument NAME to the function that --file names. Repeatable. (default: `None`) |
@@ -1156,7 +1156,7 @@ Delete paths from the Nix store, when no garbage collector root reaches them
 | `--args-json` | `str or None` | Pass each key of the JSON object JSON as an argument to the function that --file names. '@FILE' reads the object from FILE. (default: `None`) |
 | `--attr`, `-A` | `str or None` | Dot-separated attribute path within the evaluation result. (default: `None`) |
 | `--flake` | `str or None` | Evaluate FLAKE, optionally with a '#'-separated attribute path. (default: `None`) |
-| `--impure` | `bool` | Evaluate a flake impurely: allow the environment, mutable paths and builtins.currentSystem. (default: `False`) |
+| `--impure` | `bool` | Evaluate a flake or an --expr impurely: allow the environment, \<nixpkgs>, mutable paths and builtins.currentSystem. A --file is always impure. (default: `False`) |
 | `--recursive`, `-r` | `bool` | Apply operation to closure of the specified paths. (default: `False`) |
 | `--all` | `bool` | Apply the operation to every store path. (default: `False`) |
 | `--store` | `str` | Store URI to operate on. (default: `'auto'`) |
@@ -1180,7 +1180,7 @@ Verify the integrity of store paths
 | `--args-json` | `str or None` | Pass each key of the JSON object JSON as an argument to the function that --file names. '@FILE' reads the object from FILE. (default: `None`) |
 | `--attr`, `-A` | `str or None` | Dot-separated attribute path within the evaluation result. (default: `None`) |
 | `--flake` | `str or None` | Evaluate FLAKE, optionally with a '#'-separated attribute path. (default: `None`) |
-| `--impure` | `bool` | Evaluate a flake impurely: allow the environment, mutable paths and builtins.currentSystem. (default: `False`) |
+| `--impure` | `bool` | Evaluate a flake or an --expr impurely: allow the environment, \<nixpkgs>, mutable paths and builtins.currentSystem. A --file is always impure. (default: `False`) |
 | `--recursive`, `-r` | `bool` | Apply operation to closure of the specified paths. (default: `False`) |
 | `--all` | `bool` | Apply the operation to every store path. (default: `False`) |
 | `--store` | `str` | Store URI to operate on. (default: `'auto'`) |
@@ -1205,7 +1205,7 @@ Sign store paths with a local key
 | `--args-json` | `str or None` | Pass each key of the JSON object JSON as an argument to the function that --file names. '@FILE' reads the object from FILE. (default: `None`) |
 | `--attr`, `-A` | `str or None` | Dot-separated attribute path within the evaluation result. (default: `None`) |
 | `--flake` | `str or None` | Evaluate FLAKE, optionally with a '#'-separated attribute path. (default: `None`) |
-| `--impure` | `bool` | Evaluate a flake impurely: allow the environment, mutable paths and builtins.currentSystem. (default: `False`) |
+| `--impure` | `bool` | Evaluate a flake or an --expr impurely: allow the environment, \<nixpkgs>, mutable paths and builtins.currentSystem. A --file is always impure. (default: `False`) |
 | `--recursive`, `-r` | `bool` | Apply operation to closure of the specified paths. (default: `False`) |
 | `--all` | `bool` | Apply the operation to every store path. (default: `False`) |
 | `--store` | `str` | Store URI to operate on. (default: `'auto'`) |
@@ -1227,7 +1227,7 @@ Copy store path signatures from substituters
 | `--args-json` | `str or None` | Pass each key of the JSON object JSON as an argument to the function that --file names. '@FILE' reads the object from FILE. (default: `None`) |
 | `--attr`, `-A` | `str or None` | Dot-separated attribute path within the evaluation result. (default: `None`) |
 | `--flake` | `str or None` | Evaluate FLAKE, optionally with a '#'-separated attribute path. (default: `None`) |
-| `--impure` | `bool` | Evaluate a flake impurely: allow the environment, mutable paths and builtins.currentSystem. (default: `False`) |
+| `--impure` | `bool` | Evaluate a flake or an --expr impurely: allow the environment, \<nixpkgs>, mutable paths and builtins.currentSystem. A --file is always impure. (default: `False`) |
 | `--recursive`, `-r` | `bool` | Apply operation to closure of the specified paths. (default: `False`) |
 | `--all` | `bool` | Apply the operation to every store path. (default: `False`) |
 | `--store` | `str` | Store URI to operate on. (default: `'auto'`) |

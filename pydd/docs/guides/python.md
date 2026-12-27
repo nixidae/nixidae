@@ -72,6 +72,24 @@ resolved. pyproject.toml adds ['rich']. Run `uv lock` and build again.
 
 An edit of a marker passes this check. `uvCheck = true` also asks uv.
 
+## A build system that no lock names
+
+A package without a wheel needs its build system, such as `hatchling`, and `uv.lock` does
+not record it. pydd brings the common ones itself. For another one the build stops:
+
+```text
+the lock file does not hold the build system ['NAME']. uv.lock records no build system, so
+a backend reaches it only as an ordinary package. Pin each one in a dependency group, with
+`uv add --group build <name>`, and lock the project again.
+```
+
+```console
+$ uv add --group build NAME
+```
+
+The command also writes `uv.lock`. The group stays out of the result, unless `groups` names
+it.
+
 ## Choose what to install
 
 | You want | Argument |

@@ -95,8 +95,11 @@ class BuiltTarget:
     """One derivation that a build built, and the attribute path that named it."""
 
     attr: str
+    """The attribute path of the target."""
     drv_path: str
+    """The store path of the ``.drv``."""
     outputs: dict[str, str]
+    """The store path of each output, by its name: ``outputs["out"]``."""
 
 
 def output_report(built: Sequence[BuiltTarget]) -> dict[str, str] | dict[str, dict[str, str]]:

@@ -23,6 +23,22 @@ services.nginx = {
 };
 ```
 
+(start-a-service)=
+## Start a service
+
+dinit starts one service, `boot`, and everything that `boot` needs. A service that you
+only declare is not part of that, so it stays stopped. `dinix.critical` attaches it:
+
+| `dinix.critical` | dinit starts it | when it stops |
+| --- | --- | --- |
+| `true` | yes | every service stops, and dinit exits |
+| `false` | yes | the other services go on |
+| `null`, the default | no | |
+
+A service that another one names in `depends-on` or `waits-for` starts with that one, and
+needs no `dinix.critical`. `dinitctl start NAME` starts any service by hand. The rule is
+the same in a container, in a virtual machine and with `dinit --user`.
+
 ## Use a service module
 
 [Modular Services](https://nixos.org/manual/nixos/unstable/#modular-services)
@@ -46,6 +62,10 @@ system.services.tunnel = {
 
 An upstream module can do more under systemd than here. This one passes its own
 `cert` and `key` options to systemd only, so `extraArguments` names the files.
+
+A module in `system.services` starts by the same rule. Inside the entry the option is
+`dinit.service.dinix.critical`, as above. `services.tunnel.dinix.critical` sets the same
+one from outside.
 
 Each entry becomes a dinit service of the same name, and a sub-service becomes
 `<parent>-<child>`. A module carries a file through `configData`, and reads

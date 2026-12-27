@@ -13,6 +13,8 @@ Put this in `hello.nix`:
 
 `services.<name>` is one dinit service. `prepare` runs once. `web` starts when
 `prepare` has finished, because `depends-on` names it.
+dinit starts `web` because `dinix.critical` is set. [](services.md#start-a-service)
+says what happens without it.
 
 ## Run it
 

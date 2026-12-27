@@ -59,6 +59,17 @@ value as `timeoutMinutes`. `lib.withTimeout` puts a limit on a step of your own:
 (ghalib.withTimeout 20 { run = "nix build --file . thing"; })
 ```
 
+`ghanix.deriveTimeout = true` on a job sets the limit of the whole job to the sum of its
+steps. Every step then needs a `timeout-minutes`. The evaluation stops when one has none:
+
+```text
+ghanix: a step of this job declares no timeout-minutes, so `ghanix.deriveTimeout` cannot
+sum the job's cap. Give the step one, or set the job's timeout-minutes itself.
+```
+
+The step is one of your own, because the functions of `lib.steps` set theirs. Wrap it in
+`lib.withTimeout`. A `timeout-minutes` on the job wins over the sum.
+
 ## What the schema checks
 
 A workflow accepts only the keys that the schema declares. Another key is an

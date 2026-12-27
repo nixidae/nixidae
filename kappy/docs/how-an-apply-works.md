@@ -35,8 +35,10 @@ deletes nothing.
 
 An object in the scope stays when one of these is true:
 
-- It has the annotation `kappy.dev/no-prune`. Use it on an object whose deletion
-  destroys data elsewhere, such as a bucket claim.
+- It has the annotation `kappy.dev/no-prune`, with any value. Use it on an object
+  whose deletion destroys data elsewhere, such as a bucket claim. kappy reads the
+  annotation from the object in the cluster, so apply it before you remove the object
+  from your set.
 - It has an owner. The owner would create it again, or its data would be lost.
 - No manager that delivers configuration ever applied it. Somebody copied the
   label by hand, or a controller did.

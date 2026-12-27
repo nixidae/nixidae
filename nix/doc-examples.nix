@@ -98,6 +98,7 @@ let
       reverse-builder = [ "reverse-builder" ];
       cloud-builders = [ "cloud-builders" ];
       binary-cache = [ "binary-cache" ];
+      ssh-clients = [ "ssh-clients" ];
       no-daemon = [ "no-daemon" ];
       garbage-collection = [
         "no-daemon"

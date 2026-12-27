@@ -1,12 +1,12 @@
 # Configuration
 
-The minion or master configuration takes these keys. The values are the defaults,
-apart from `warm` and `nix_settings`, which are not set:
+The minion or master configuration takes these keys. `eval_store` and `store` show their
+defaults. `warm` and `nix_settings` have none, and show an example:
 
 ```yaml
 havsorm:
   eval_store: dummy://
-  warm: false
+  warm: true
   store: auto
   nix_settings:
     substituters: https://cache.nixos.org
@@ -20,9 +20,9 @@ havsorm:
 `warm`
 : `true` keeps the evaluator, and what it evaluated, in every process that
   renders `#!nix` or reads the Nix pillar. On a master those are the workers that
-  compile pillar. A minion runs each job in its own process, so it gains
-  nothing. `false` makes a new evaluator for each render. With no value, only the
-  reactor is warm.
+  compile pillar. A minion runs each job in its own process: the `#!nix` files of one
+  highstate share the evaluator, and the next highstate starts a new one. `false` makes
+  a new evaluator for each render. With no value, only the reactor is warm.
 
 `store`
 : The store that the states change.

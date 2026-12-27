@@ -240,8 +240,8 @@ phases.evidence = {
 };
 ```
 
-A failure does not pass on through such a phase: a phase after it still
-runs.
+The phase also runs when `check` was skipped, because `boot` failed for example. A
+failure does not pass on through such a phase: a phase after it still runs.
 
 ## Limit a phase's time
 

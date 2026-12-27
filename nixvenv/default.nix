@@ -6,7 +6,7 @@
 # is what Python itself means by "these packages", so every tool agrees.
 #
 # Usage:
-#   inherit (import sources.nixvenv { inherit pkgs; }) nixvenv;
+#   inherit ((import sources.nixvenv { inherit pkgs; }).lib) nixvenv;
 #   nixvenv { python = pkgs.python3; packages = ps: [ ps.anyio ]; }
 #
 # `ps` builds pyproject.nix package sets from nixpkgs (python-set.nix), and

@@ -58,5 +58,20 @@ nixpkgsRoots = ps.nixpkgsRootsFor {
 };
 ```
 
-To patch a package that nixpkgs has, patch the nixpkgs package and lift it:
-[`ps.liftNixpkgsPackage`](reference.md) says how.
+## Patch a package that nixpkgs has
+
+Change the nixpkgs package, and put it in the overlay with `ps.liftNixpkgsPackage`:
+
+```nix
+overlay = final: _prev: {
+  hello = final.callPackage build { };
+  idna = ps.liftNixpkgsPackage python (
+    python.pkgs.idna.overridePythonAttrs (old: {
+      patches = (old.patches or [ ]) ++ [ ./idna.patch ];
+    })
+  );
+};
+```
+
+`overrideAttrs` on the package in the set does not work: that package is only a copy of
+what nixpkgs built, so the patch reaches no build.
