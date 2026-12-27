@@ -18,7 +18,7 @@ mkTest {
     vivarium.backend = "qemu";
     vivarium.memory = "1536M";
     imports = [ vivarium.kinds.appliance ];
-    vivarium.appliance = vivarium.images.vyos-2026_10_26 ''
+    vivarium.appliance = vivarium.images.vyos-rolling-appliance ''
       firewall {
           ipv4 {
               input {

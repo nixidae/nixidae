@@ -11,8 +11,15 @@
   Needs impure evaluation: `builtins.fetchurl` without a hash is refused
   under `--pure-eval`. A run that crosses a new openSUSE build fails the
   hash once, and the next evaluation picks the new one up.
+
+  VyOS floats too: it keeps about 40 days of nightly releases. Evaluation
+  asks the GitHub API for the newest release, which carries the ISO's
+  checksum (nixidae/nixidae#2218). The API allows 60 requests an hour from
+  one address without a token, and Nix sends none. Nix keeps the answer
+  for `tarball-ttl`, an hour by default.
 */
 {
+  lib,
   fetchurl,
   fetchzip,
   runCommand,
@@ -45,8 +52,8 @@ let
     image's own component versions. Without it VyOS runs every migration
     at boot: 57 s, measured.
   */
-  vyos =
-    { version, hash }:
+  vyosAppliance =
+    { version, iso }:
     let
       parts =
         runCommand "vyos-${version}-parts"
@@ -56,10 +63,7 @@ let
               squashfsTools
               python3
             ];
-            iso = fetchurl {
-              url = "https://github.com/vyos/vyos-nightly-build/releases/download/${version}/vyos-${version}-generic-amd64.iso";
-              inherit hash;
-            };
+            inherit iso;
           }
           ''
             mkdir $out
@@ -118,6 +122,27 @@ let
       inherit url;
       hash = "sha256:${hex}";
     };
+
+  vyosNewest =
+    let
+      release = builtins.fromJSON (
+        builtins.readFile (
+          builtins.fetchurl "https://api.github.com/repos/vyos/vyos-nightly-build/releases/latest"
+        )
+      );
+      version = release.tag_name;
+      name = "vyos-${version}-generic-amd64.iso";
+      asset = lib.findFirst (
+        asset: asset.name == name
+      ) (throw "VyOS release ${version} has no ${name}") release.assets;
+    in
+    {
+      inherit version;
+      iso = fetchurl {
+        url = asset.browser_download_url;
+        hash = asset.digest;
+      };
+    };
 in
 {
   /**
@@ -165,43 +190,29 @@ in
   };
 
   /**
-    VyOS rolling 2026.10.26, for `vivarium.appliance`: a function of the
-    `config.boot` text to boot with. Log in as `vyos`, with the password
-    the config sets. Give each ethernet its `hw-id`, the MAC in
-    `vivarium.nics`: VyOS leaves an interface without one unbound. VyOS
-    publishes nightly ISOs on GitHub and prunes old releases, so this pin
-    may stop downloading; the store keeps it.
+    The newest VyOS rolling release, for `vivarium.appliance`: a function
+    of the `config.boot` text to boot with. Log in as `vyos`, with the
+    password the config sets. Give each ethernet its `hw-id`, the MAC in
+    `vivarium.nics`: VyOS leaves an interface without one unbound.
   */
-  vyos-2026_10_26 = vyos {
-    version = "2026.10.26-0027-rolling";
-    hash = "sha256-u5H/DWC/LK6BzLG/Izo6vP4Qe9Qv2b24fCQHVlVg/5Y=";
-  };
+  vyos-rolling-appliance = vyosAppliance vyosNewest;
 
   /**
-    VyOS rolling, for `vivarium.vyos`: the root squashfs of the ISO.
-
-    Pinned, not floating: VyOS publishes no checksum beside a fixed name.
-    The nightly releases on GitHub are deleted after some weeks, so a
-    pin goes stale and needs a bump.
+    The newest VyOS rolling release, for `vivarium.vyos`: the root
+    squashfs of the ISO.
   */
   vyos-rolling = {
     squashfs =
-      let
-        iso = fetchurl {
-          url = "https://github.com/vyos/vyos-nightly-build/releases/download/2026.10.21-0025-rolling/vyos-2026.10.21-0025-rolling-generic-amd64.iso";
-          hash = "sha256-xlLFEH7JyaGTrfKc3ZWdubhqJNVlfPpzQykeo1DDarQ=";
-        };
-      in
       # Local: on a remote builder the ISO goes out and the squashfs
       # comes back, 1.2 GB for a copy.
-      runCommand "vyos-2026.10.21-0025-rolling.squashfs"
+      runCommand "vyos-${vyosNewest.version}.squashfs"
         {
           nativeBuildInputs = [ libarchive ];
           preferLocalBuild = true;
           allowSubstitutes = false;
         }
         ''
-          bsdtar -xOf ${iso} live/filesystem.squashfs > $out
+          bsdtar -xOf ${vyosNewest.iso} live/filesystem.squashfs > $out
         '';
   };
 
