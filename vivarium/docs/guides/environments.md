@@ -312,7 +312,8 @@ stdout is the paths new to each guest, the list of the closure among them.
 those guests only; the default is every guest with a Nix database. It
 reads the host's store through the Nix daemon, so it runs on the host,
 not in a build (`internal.give`). The paths stay until the guest stops:
-the next boot sees its system's closure again.
+the next boot sees its system's closure again. Until then a garbage
+collection on the host keeps them, as it keeps everything the run uses.
 
 ## Trust a CA of your own
 

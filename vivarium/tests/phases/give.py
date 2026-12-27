@@ -1,5 +1,6 @@
 """`vivarium give` against this run: a store path the host has and the
-guest was not booted with becomes valid in the guest, with no switch.
+guest was not booted with becomes valid in the guest, with no switch,
+and the host's store refuses to delete it while the guest is up.
 
 Run by hand, not in the sandbox: `give` reads the host's store through
 its daemon, which a build has none of. See `internal.give`.
@@ -8,6 +9,7 @@ its daemon, which a build has none of. See `internal.give`.
 from __future__ import annotations
 
 import json
+import uuid
 
 import anyio
 from vivarium_runner import MachineError, Machines
@@ -49,3 +51,18 @@ async def test(vms: Machines) -> None:
     if refused.returncode == 0:
         raise MachineError(f"give accepted {absent}: {refused.stdout.decode()}")
     one.say("a path the host lacks is refused")
+
+    # A path of this run alone, deleted together with the closureInfo that
+    # refers to it: only what the run holds open can keep the two.
+    source = vms.artifacts / "given"
+    source.write_text(uuid.uuid4().hex)
+    nix_store = f"{vms.settings['nix']}/bin/nix-store"
+    only = (await anyio.run_process([nix_store, "--add", str(source)])).stdout.decode().strip()
+    both = (await give(only))["one"]
+    deleted = await anyio.run_process([nix_store, "--delete", *both], check=False)
+    if deleted.returncode == 0:
+        raise MachineError(f"the host's store deleted {only} under the guest")
+    said = deleted.stderr.decode(errors="replace").strip()
+    if await one.files.read_text(only) != source.read_text():
+        raise MachineError(f"{only} is damaged in the guest: {said}")
+    one.say(f"the host keeps it while the guest is up: {said}")

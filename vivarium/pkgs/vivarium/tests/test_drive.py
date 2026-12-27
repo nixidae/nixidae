@@ -24,10 +24,10 @@ from vivarium.events import Event, Kind, Level
 from vivarium.exits import Exit
 from vivarium.monitor import LIVE
 from vivarium.phases import Move, PhaseState, Stop, transition
-from vivarium.roots import Roots
 from vivarium.session import Session
 from vivarium.spec import PhaseSpec, SegmentSpec, Spec
 from vivarium_runner import MachineError, Machines, RunContext
+from vivarium_runner.roots import Roots
 from vivarium_runner.testing import machine_json
 
 if TYPE_CHECKING:

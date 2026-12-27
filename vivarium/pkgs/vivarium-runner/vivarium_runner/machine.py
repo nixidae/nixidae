@@ -59,6 +59,7 @@ from .guestprocess import GuestProcess
 from .held import Held, hold
 from .link import UPLINK, LinkControl, LinkRouteError, route as link_route
 from .machine_spec import Interface, MachineSpec, Systems
+from .roots import Roots
 from .store import Store, StoreError
 
 POWEROFF_GRACE = 20
@@ -241,6 +242,9 @@ class Machine(FlatNames):
         self._transcript: anyio.AsyncFile[bytes] | None = None
         self._store: Store | None = None
         """What the guest sees of the host's store, when its spec names ``storePaths``."""
+        self.roots = Roots()
+        """The host's store paths added while the guest runs, kept from a
+        garbage collection until it is down. The run holds the spec's own."""
 
     @property
     def name(self) -> str:
@@ -886,6 +890,7 @@ class Machine(FlatNames):
             if self._store is not None:
                 self._store.remove()
                 self._store = None
+            self.roots.close()
             if self._rundir is not None:
                 if not os.environ.get(KEEP):
                     shutil.rmtree(self._rundir, ignore_errors=True)
@@ -1315,8 +1320,12 @@ class Machine(FlatNames):
         A guest with no Nix database (a cloud image guest without
         ``writableStore``) sees the paths under its /nix, and that is all,
         which is enough to run a tool the host built.
+
+        A garbage collection on the host keeps the closure until the guest
+        is down: *info* refers to each path of it.
         """
-        added = await self.add_paths([*storeview.read_paths(Path(info) / "store-paths"), info])
+        self._hold([info])
+        added = await self._show([*storeview.read_paths(Path(info) / "store-paths"), info])
         await self._load_registration(info)
         return added
 
@@ -1324,7 +1333,21 @@ class Machine(FlatNames):
         """Put store paths the host has into the guest's store view, and
         nothing into its Nix database: enough to run a program, such as
         the host's Python for a test in the guest. *paths* is a whole
-        closure. Returns the paths that were new to the view."""
+        closure. Returns the paths that were new to the view.
+
+        A garbage collection on the host keeps *paths* until the guest is
+        down."""
+        self._hold(paths)
+        return await self._show(paths)
+
+    def _hold(self, paths: list[str]) -> None:
+        """Before the guest sees them, and also for a guest that sees the whole host store."""
+        try:
+            self.roots.hold_paths(paths)
+        except OSError as error:
+            raise MachineError(f"[{self.name}] cannot hold {error.filename} in the host's store: {error}") from error
+
+    async def _show(self, paths: list[str]) -> list[str]:
         if self.control_kind != AGENT:
             raise MachineError(f"[{self.name}] a {self.control_kind} guest has no store")
         if self._store is None:

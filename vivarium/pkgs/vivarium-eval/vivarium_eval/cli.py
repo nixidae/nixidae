@@ -63,6 +63,7 @@ from vivarium import (
 from vivarium.exits import Exit, describe
 from vivarium.phases import VERDICT, Verdict
 from vivarium_runner.forward import InboundJson
+from vivarium_runner.roots import Roots
 
 from . import daemon, shell
 from .build_log import FILE as BUILD_LOG, SHOWN, Recorder
@@ -355,7 +356,7 @@ def parse(argv: list[str]) -> Request:
     )
 
 
-async def resolve(file: Path, attr: list[str], command: str, recorder: Recorder) -> str:
+async def resolve(file: Path, attr: list[str], command: str, recorder: Recorder, roots: Roots) -> str:
     """Evaluate, build the attribute's `.driver` or `.phases`, and return
     the program in it.
 
@@ -363,6 +364,10 @@ async def resolve(file: Path, attr: list[str], command: str, recorder: Recorder)
     the `vivarium` of the library that was evaluated, which knows every field
     of the spec. Building `.driver` also runs the type check of every phase
     script, exactly as `nix run --file . <attr>.driver` does.
+
+    `roots` holds what was built before the store connection closes, which
+    ends the connection's own temporary roots. The functions below that build
+    for a live run do the same.
     """
     async with evaluator(recorder) as (state, store):
         target = await session_of(state, file, attr)
@@ -376,6 +381,7 @@ async def resolve(file: Path, attr: list[str], command: str, recorder: Recorder)
                 [str(path) for path in missing.will_build()], [str(path) for path in missing.will_substitute()]
             )
         built = Path(await member.realise_string())
+        roots.hold(built)
     [program] = sorted((built / "bin").iterdir())
     return str(program)
 
@@ -435,7 +441,9 @@ EXTENDED: Final = """session: node: module:
 """
 
 
-async def build_extended(file: Path, attr: list[str], node: str, module: Path) -> tuple[str, str, list[InboundJson]]:
+async def build_extended(
+    file: Path, attr: list[str], node: str, module: Path, roots: Roots
+) -> tuple[str, str, list[InboundJson]]:
     """The node's system with *module* added, its closure's registration,
     and its `vivarium.inbound`."""
     async with evaluator(Recorder(None, sys.stderr)) as (state, _):
@@ -446,6 +454,7 @@ async def build_extended(file: Path, attr: list[str], node: str, module: Path) -
         )
         system = await (await select_attr_path(state, extended, ["system"])).realise_string()
         registration = await (await select_attr_path(state, extended, ["registration"])).realise_string()
+        roots.hold_paths([system, registration])
         inbound: list[InboundJson] = json.loads(
             await (await select_attr_path(state, extended, ["inbound"])).realise_string()
         )
@@ -488,14 +497,16 @@ def add_reload(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None
     reloading.set_defaults(handler=reload)
 
 
-async def build_spec(file: Path, attr: list[str]) -> Path:
+async def build_spec(file: Path, attr: list[str], roots: Roots) -> Path:
     """The session's spec, built as `run` builds it: `.driver` runs the
     phases' type check, and a reload of a phase that does not type check
     fails here, not in the run."""
     async with evaluator(Recorder(None, sys.stderr)) as (state, _):
         target = await session_of(state, file, attr)
         await (await select_attr_path(state, target, ["driver"])).realise_string()
-        return Path(await (await select_attr_path(state, target, ["spec"])).realise_string())
+        spec = Path(await (await select_attr_path(state, target, ["spec"])).realise_string())
+        roots.hold(spec)
+        return spec
 
 
 def reload(args: argparse.Namespace) -> Exit:
@@ -505,15 +516,17 @@ def reload(args: argparse.Namespace) -> Exit:
     except ValueError as error:
         say(str(error))
         return Exit.USAGE
+    roots = Roots()
     started = time.monotonic()
     say(f"evaluating {origin.attr}")
     try:
-        spec = anyio.run(build_spec, origin.file, attr)
+        spec = anyio.run(build_spec, origin.file, attr, roots)
     except (NixError, AttrPathError) as error:
         say(f"evaluation failed: {explain(str(error))}")
         return Exit.FAILED
     say(f"built {spec} in {time.monotonic() - started:.1f}s")
     reply = anyio.run(control.request, places.socket(args.out, control.SOCKET), control.Op.RELOAD, str(spec), (), None)
+    roots.close()
     if reply.result is not None:
         print(reply.result)
     if reply.error:
@@ -550,10 +563,11 @@ def switch(args: argparse.Namespace) -> Exit:
     except ValueError as error:
         say(str(error))
         return Exit.USAGE
+    roots = Roots()
     started = time.monotonic()
     say(f"evaluating {origin.attr} with {args.module} on {args.node}")
     try:
-        system, registration, inbound = anyio.run(build_extended, origin.file, attr, args.node, args.module)
+        system, registration, inbound = anyio.run(build_extended, origin.file, attr, args.node, args.module, roots)
     except (NixError, AttrPathError) as error:
         say(f"evaluation failed: {explain(str(error))}")
         return Exit.FAILED
@@ -561,6 +575,7 @@ def switch(args: argparse.Namespace) -> Exit:
     asked = control.SwitchRequest(args.node, system, registration, args.action, inbound).encode()
     # Every argument given: zuban's TypeVarTuple does not count a defaulted parameter.
     reply = anyio.run(control.request, places.socket(args.out, control.SOCKET), control.Op.SWITCH, asked, (), None)
+    roots.close()
     if reply.output:
         print(reply.output, end="" if reply.output.endswith("\n") else "\n")
     if reply.error:
@@ -626,10 +641,11 @@ def main(argv: list[str] | None = None) -> None:
     if log is not None and request.out is not None:
         announce(request.out, origin)
     recorder = Recorder(log, sys.stderr)
+    roots = Roots()
     started = time.monotonic()
     say(f"evaluating {'.'.join(request.attr)} from {entry(request.file)}")
     try:
-        program = anyio.run(resolve, request.file, request.attr, request.command, recorder)
+        program = anyio.run(resolve, request.file, request.attr, request.command, recorder, roots)
     except (NixError, AttrPathError) as error:
         explained = explain(str(error))
         recorder.failed(explained)
@@ -645,6 +661,7 @@ def main(argv: list[str] | None = None) -> None:
     if request.command == "run":
         # So the run prints a `switch` line: only this CLI can evaluate it again.
         os.environ[control.ORIGIN] = origin.to_json()
+    roots.outlive_exec()
     os.execv(program, [program, *request.rest])
 
 
@@ -755,7 +772,7 @@ async def closure(paths: list[str]) -> int:
     return 0
 
 
-async def registration(paths: list[str]) -> str:
+async def registration(paths: list[str], held: Roots) -> str:
     """A closureInfo of *paths*, made from the host's store with no
     evaluation: `store-paths` and `registration`, as `Machine.add_closure`
     reads them. It references the closure, so it keeps it alive as long as
@@ -776,7 +793,9 @@ async def registration(paths: list[str]) -> str:
             (info / "store-paths").write_text("".join(f"{path}\n" for path in printed))
             (info / "registration").write_text(text)
             added = await store.add_path_to_store("vivarium-closure", str(info), references=closure)
-        return await store.print_store_path(added)
+        printed_info = await store.print_store_path(added)
+        held.hold_paths([printed_info])
+        return printed_info
 
 
 def give(args: argparse.Namespace) -> int:
@@ -793,8 +812,9 @@ def give(args: argparse.Namespace) -> int:
     if not paths:
         print("vivarium give: no store paths", file=sys.stderr)
         return Exit.USAGE
+    held = Roots()
     try:
-        info = anyio.run(registration, paths)
+        info = anyio.run(registration, paths, held)
     except (NixError, ValueError) as error:
         print(f"vivarium give: {error}", file=sys.stderr)
         return Exit.FAILED
@@ -810,6 +830,7 @@ def give(args: argparse.Namespace) -> int:
         f"print({LOADED!r} + _json.dumps(_added))\n"
     )
     result = in_run("give", out, code, "add_closure")
+    held.close()
     if result is None:
         return Exit.FAILED
     print(json.dumps(result, indent=2, sort_keys=True))

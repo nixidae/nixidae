@@ -432,6 +432,7 @@ let
     name = "give";
     nodes.one = { };
     settings.path = "${hostPkgs.hello}";
+    settings.nix = "${hostPkgs.nix}";
     phases.give = {
       script = ./phases/give.py;
       after = [ "boot" ];

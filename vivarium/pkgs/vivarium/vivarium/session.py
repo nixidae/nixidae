@@ -62,6 +62,7 @@ from vivarium_runner.backends import BackendError
 from vivarium_runner.instances import seed
 from vivarium_runner.machine_spec import Socks
 from vivarium_runner.report import Report
+from vivarium_runner.roots import Roots
 from vivarium_runner.run import Run, RunError, Segment, shut_down
 
 from . import access, exports, journal, junit_in, kept, places, trust
@@ -87,7 +88,6 @@ from .phases import (
     unskipped,
 )
 from .pytest_plugin import Plugin, arguments, machine_fixtures
-from .roots import Roots
 from .sinks import Broadcast
 
 if TYPE_CHECKING:

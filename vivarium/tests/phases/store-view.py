@@ -58,6 +58,17 @@ def virtiofsd_is_confined(host_path: Path, qemu_guests: int) -> None:
     print(f"[test] {len(servers)} virtiofsd see nothing of the host but what they serve")
 
 
+def held_open() -> set[str]:
+    """The paths this process, the run's, holds open: the roots a collection on the host finds."""
+    found = set()
+    for fd in os.listdir("/proc/self/fd"):
+        try:
+            found.add(os.readlink(f"/proc/self/fd/{fd}"))
+        except OSError:
+            continue  # The listing's own, closed by now.
+    return found
+
+
 async def test(vms: Machines) -> None:
     virtiofsd_is_confined(vms.artifacts, sum(vm.backend.name == "qemu" for vm in vms.values()))
     systems = {name: await vm.files.resolve("/run/current-system") for name, vm in vms.items()}
@@ -91,4 +102,6 @@ async def test(vms: Machines) -> None:
             closure = await vm.add_closure(str(peer.spec.store_paths.parent))
             assert await vm.files.exists(f"{system}/init"), f"{system}/init is not there"
             await vm.succeed(f"nix-store --verify-path {system}")
+            lost = {system, str(peer.spec.store_paths.parent)} - held_open()
+            assert not lost, f"a collection on the host deletes {lost} under {name}"
             print(f"[test] {name} took {other}'s closure while running: {len(closure)} paths")
