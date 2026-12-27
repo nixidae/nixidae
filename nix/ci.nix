@@ -20,6 +20,45 @@
   cachix,
 }:
 let
+  # `.github/actions/nix`: pynixd as the daemon of a workflow written by hand, with
+  # nixidae.cachix.org and the job's GitHub Actions cache. A local action, so that
+  # those workflows do not each hold a copy of ghanix's install step.
+  rootAction = {
+    name = "Install pynixd";
+    description = "pynixd as the Nix daemon, with nixidae.cachix.org and the GitHub Actions cache";
+    runs = {
+      using = "composite";
+      steps =
+        map
+          (
+            step:
+            # GitHub refuses a cap on a step of a composite action, and wants a shell on each `run`.
+            removeAttrs step [ "timeout-minutes" ]
+            // lib.optionalAttrs (step ? run) { shell = step.shell or "bash"; }
+          )
+          (
+            with ghanix.lib.steps;
+            [
+              ghaCacheCredentials
+              (installPynixd {
+                tarball = "https://github.com/nixidae/nixidae/releases/download/pynixd-installer";
+                ghaCache = true;
+                # What a source's package may need. An experimental feature that no build asks for does nothing.
+                experimentalFeatures = [
+                  "nix-command"
+                  "flakes"
+                  "ca-derivations"
+                  "dynamic-derivations"
+                ];
+                settings = ghanix.lib.withCachixCaches {
+                  nixidae = "nixidae.cachix.org-1:uCaVnitr9gF6HEQsBCFO7nAFaTpKMq9kiIFFvmh1tuA=";
+                } { };
+              })
+            ]
+          );
+    };
+  };
+
   relative = p: p != "" && !(lib.hasPrefix "/" p) && !(lib.hasPrefix "~" p) && !(lib.hasPrefix "$" p);
 
   placePaths =
@@ -140,8 +179,8 @@ let
     ) set.ciTestWorkflows
   ) sets;
 
-  files = lib.mapAttrs (
-    name: workflow:
+  render =
+    name: comment: value:
     pkgs.runCommand "${name}.yml"
       {
         nativeBuildInputs = [
@@ -151,17 +190,19 @@ let
             executables = [ "python3" ];
           })
         ];
-        value = builtins.toJSON workflow;
+        value = builtins.toJSON value;
         passAsFile = [ "value" ];
       }
       ''
         {
           echo "# GENERATED FILE -- do not edit by hand."
-          echo "# Edit the source's ciTestWorkflows, then run: nix run --file . ci-workflow-update"
+          echo "# ${comment}, then run: nix run --file . ci-workflow-update"
           python3 ${ghanix.lib.toYamlScript} "$valuePath"
         } > $out
-      ''
-  ) workflows;
+      '';
+
+  files = lib.mapAttrs (name: render name "Edit the source's ciTestWorkflows") workflows;
+  rootActionFile = render "action" "Edit rootAction in nix/ci.nix" rootAction;
 
   sources = lib.attrNames sets;
 in
@@ -188,6 +229,8 @@ in
         name: file: "${pkgs.coreutils}/bin/cp --no-preserve=mode ${file} ${name}.yml\n"
       ) files
     )}
+    mkdir -p ../actions/nix
+    ${pkgs.coreutils}/bin/cp --no-preserve=mode ${rootActionFile} ../actions/nix/action.yml
   '';
 
   # Does every committed file still say what its source says? Parsed, so key
@@ -201,6 +244,7 @@ in
           pkgs.jq
         ];
         committed = ../.github/workflows;
+        committedAction = ../.github/actions/nix/action.yml;
       }
       (
         ''
@@ -229,18 +273,39 @@ in
           '') workflows
         )
         + ''
+          yq --output-format=json '.' "$committedAction" | jq --sort-keys . > committed.json
+          jq --sort-keys . < ${pkgs.writeText "action.json" (builtins.toJSON rootAction)} > rendered.json
+          if ! diff --unified committed.json rendered.json; then
+            echo ".github/actions/nix/action.yml disagrees with nix/ci.nix. Run: nix run --file . ci-workflow-update" >&2
+            exit 1
+          fi
+
           # The workflows written by hand too.
           for file in "$committed"/*.yml; do
             yq --output-format=json '.' "$file" | jq --raw-output '
               def runs($action): any(.steps[]?; (.uses // "") | startswith($action + "@"));
               .jobs | to_entries[]
-              | select(.value | runs("cachix/install-nix-action"))
-              | select(.value | any(.steps[]; ((.uses // "") | startswith("cachix/cachix-action@")) and .with.name == "nixidae") | not)
+              | select(.value |
+                  (runs("cachix/install-nix-action")
+                    and (any(.steps[]; ((.uses // "") | startswith("cachix/cachix-action@")) and .with.name == "nixidae") | not))
+                  or any(.steps[]?; (.env.PYNIXD_NIX_CONF // "nixidae.cachix.org") | contains("nixidae.cachix.org") | not))
               | .key
             ' > without-cache
             if [ -s without-cache ]; then
               echo "$(basename "$file"): these jobs install Nix and do not use nixidae.cachix.org:" >&2
               cat without-cache >&2
+              exit 1
+            fi
+            # The upload queue goes away with the runner.
+            yq --output-format=json '.' "$file" | jq --raw-output '
+              .jobs | to_entries[]
+              | select(.value | any(.steps[]?; .uses == "./.github/actions/nix"))
+              | select(.value.steps[-1] | (.if == "always()" and ((.run // "") | startswith("pynixd gha-cache wait"))) | not)
+              | .key
+            ' > without-wait
+            if [ -s without-wait ]; then
+              echo "$(basename "$file"): the last step of these jobs is not an always() \`pynixd gha-cache wait\`:" >&2
+              cat without-wait >&2
               exit 1
             fi
           done

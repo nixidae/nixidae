@@ -23,20 +23,16 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 10
-      - uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989 # master
-        with:
-          extra_nix_config: |
-            access-tokens = github.com=${{ github.token }}
-        timeout-minutes: 15
-      - uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a # master
-        with:
-          name: nixidae
-          skipPush: true
+      - uses: ./.github/actions/nix
         timeout-minutes: 15
       - id: names
         name: List the projects
         run: names=$(nix eval --json --file . published --apply builtins.attrNames) && echo "names=$names" >> "$GITHUB_OUTPUT"
         timeout-minutes: 15
+      - name: Wait for the uploads to the GitHub Actions cache
+        if: always()
+        run: pynixd gha-cache wait --socket /nix/var/nix/daemon-socket/socket
+        timeout-minutes: 30
 
   push:
     needs: projects
@@ -49,17 +45,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 10
-      - uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989 # master
-        with:
-          extra_nix_config: |
-            access-tokens = github.com=${{ github.token }}
-        timeout-minutes: 15
-      # `skipPush`: the action itself would also push what only a build read.
-      - uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a # master
-        with:
-          name: nixidae
-          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
-          skipPush: true
+      - uses: ./.github/actions/nix
         timeout-minutes: 15
       - name: Build the packages of ${{ matrix.project }}
         run: nix build --file . "published.$PROJECT" --out-link result --print-build-logs
@@ -67,5 +53,12 @@ jobs:
           PROJECT: ${{ matrix.project }}
         timeout-minutes: 150
       - name: Push them
-        run: cachix push nixidae ./result
+        # By name: a package from the GitHub Actions cache was not built here.
+        run: /nix/.pynixd/push nixidae ./result
+        env:
+          CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
+        timeout-minutes: 30
+      - name: Wait for the uploads to the GitHub Actions cache
+        if: always()
+        run: pynixd gha-cache wait --socket /nix/var/nix/daemon-socket/socket
         timeout-minutes: 30

@@ -17,17 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989 # master
-        with:
-          extra_nix_config: |
-            access-tokens = github.com=${{ github.token }}
-            experimental-features = nix-command flakes ca-derivations dynamic-derivations
-        timeout-minutes: 15
-
-      - uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a # master
-        with:
-          name: nixidae
-          skipPush: true
+      - uses: ./.github/actions/nix
         timeout-minutes: 15
 
       - name: Build the site
@@ -44,6 +34,11 @@ jobs:
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         with:
           path: public
+
+      - name: Wait for the uploads to the GitHub Actions cache
+        if: always()
+        run: pynixd gha-cache wait --socket /nix/var/nix/daemon-socket/socket
+        timeout-minutes: 30
 
   deploy:
     needs: build

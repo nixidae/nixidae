@@ -14,16 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989 # master
-        with:
-          extra_nix_config: |
-            access-tokens = github.com=${{ github.token }}
-        timeout-minutes: 15
-
-      - uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a # master
-        with:
-          name: nixidae
-          skipPush: true
+      - uses: ./.github/actions/nix
         timeout-minutes: 15
 
       - name: Build the site
@@ -31,3 +22,8 @@ jobs:
 
       - name: Read the links
         run: nix run --file . docs.default.links -- result --external --tree .
+
+      - name: Wait for the uploads to the GitHub Actions cache
+        if: always()
+        run: pynixd gha-cache wait --socket /nix/var/nix/daemon-socket/socket
+        timeout-minutes: 30
