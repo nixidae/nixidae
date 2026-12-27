@@ -81,9 +81,9 @@ evidence = [
   '''pynix/pynix/src/pynix/target.py:305: file: str | None
     attr: str | None
     flake: str | None''',
-  '''pynix/pynix/src/pynix/_impl/build.py:97: attr: str
-    drv_path: str
-    outputs: dict[str, str]''',
+  '''pynix/pynix/src/pynix/_impl/build.py:97: attr: str''',
+  '''pynix/pynix/src/pynix/_impl/build.py:99: drv_path: str''',
+  '''pynix/pynix/src/pynix/_impl/build.py:101: outputs: dict[str, str]''',
   '''pynix/pynix/src/pynix/api.py:28: "BuiltTarget",
     "EvaluationTarget",''',
 ]

@@ -108,7 +108,7 @@ must = [
 evidence = [
   '''pynixd/nix/common.nix:57: Root is the exception in both modes. Nix's `auto` store opens the''',
   '''pynixd/nix/common.nix:59: reaches neither daemon unless it passes `--store daemon`. When the''',
-  '''pynixd/nix/nixos/default.nix:163: nix.settings.store = lib.mkIf onServer "daemon";''',
+  '''pynixd/nix/nixos/default.nix:166: nix.extraOptions = lib.mkIf onServer "store = daemon";''',
 ]
 
 [[task]]
