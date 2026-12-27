@@ -105,7 +105,7 @@ let
   inherit (tests) k8sConfig;
 
   # The GitHub Actions workflows, as values. nixidae renders them.
-  ci = import ./ci { inherit lib sources; };
+  ci = import ./ci { inherit lib; };
 
   # The options the docs pages render.
   docsOptions = {

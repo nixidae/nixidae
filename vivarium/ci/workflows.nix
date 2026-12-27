@@ -1,7 +1,7 @@
 # The workflows, as data. nixidae turns each attribute here into
 # .github/workflows/vivarium-<name>.yml, and its check fails when the two
 # have drifted.
-{ lib, ghalib }:
+{ lib }:
 let
   ci = import ./lib.nix { inherit lib; };
   inherit (ci)
@@ -1059,10 +1059,9 @@ in
     uml-speed = "it builds a second, patched UML kernel for one check; a person runs it when the patch moves";
   };
 
-  # Through ghanix's schema rather than straight to YAML. That is what
-  # turns each job's `ghanix` attribute into steps, drops the options a job
-  # left unset, and refuses a job with no steps at all.
-  workflows.ci = ghalib.evalWorkflow {
+  # A value for ghanix's `evalWorkflow`, which nixidae's nix/ci.nix calls: it
+  # turns each job's `ghanix` attribute into steps, and refuses a job with none.
+  workflows.ci = {
     name = "CI";
     on = {
       push = { };

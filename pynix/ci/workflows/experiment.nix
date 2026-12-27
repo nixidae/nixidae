@@ -40,7 +40,7 @@ let
     mkJob
     ;
 in
-workflow.evalWorkflow {
+{
   name = "Experiment";
   on = {
     workflow_dispatch = {
@@ -84,6 +84,11 @@ workflow.evalWorkflow {
         fail-fast = false;
         matrix = "\${{ fromJSON(inputs.matrix) }}";
       };
+      ghanix = {
+        checkout.enable = true;
+        nix.install.enable = true;
+        nix.cachix.skipPush = false;
+      };
       steps = [
         # **Two checkouts, and the first one is the guard.**
         #
@@ -95,12 +100,10 @@ workflow.evalWorkflow {
         # 30-job measurement once.
         #
         # The guard is a package now, so it needs the tree that holds it. This
-        # first checkout takes the ref the workflow was dispatched from, which
+        # job's own checkout takes the ref the workflow was dispatched from, which
         # always exists, and the second takes the requested one. A checkout
         # costs seconds, and the guard still fires before the retry it exists
         # to prevent.
-        (steps.checkout { })
-        (steps.installNix { })
         (workflow.mkNixRunStep {
           name = "Check the ref";
           attr = "check-dispatch-ref";
@@ -110,7 +113,6 @@ workflow.evalWorkflow {
           };
         })
         (steps.checkout { ref = "\${{ inputs.ref }}"; })
-        (steps.cachix { extraPullNames = [ "lillecarl" ]; })
         # Every experiment here drives the Nix test suite, which needs the
         # sandbox namespaces and a core pattern that a later step can collect.
         (workflow.mkSandboxStep { })

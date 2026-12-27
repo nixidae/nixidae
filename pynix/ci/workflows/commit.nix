@@ -17,7 +17,7 @@ let
     static-checks = cases.forGroup "static-checks" (workflow.mkStaticChecksJob { });
   };
 in
-workflow.evalWorkflow {
+{
   name = "On commit";
   run-name = cases.runName;
   on = {

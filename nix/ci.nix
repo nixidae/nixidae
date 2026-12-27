@@ -6,6 +6,9 @@
 # directory of every `run:` step. An action does not read that default, so a
 # relative `path` or `files` it takes gets the source's directory in front.
 #
+# A source writes what ghanix's `evalWorkflow` takes, and this file evaluates it:
+# `nixDefaults` can then reach the `ghanix` options of each job.
+#
 # Tests run only here. A source's own repository has no workflow.
 # nixidae/nixidae#4.
 {
@@ -14,10 +17,8 @@
   ghanix,
   nixvenv,
   sets,
-  # Two steps that follow every Nix install: nix/remote-builder.nix, and
-  # nixidae.cachix.org, which a job reads. `cache.yml` pushes the packages.
+  # nix/remote-builder.nix.
   remoteBuilder,
-  cachix,
 }:
 let
   # `.github/actions/nix`: pynixd as the daemon of a workflow written by hand, with
@@ -89,19 +90,39 @@ let
     else
       step;
 
-  runsAction = action: step: lib.hasPrefix "${action}@" (step.uses or "");
+  # What a job that installs Nix gets here, and not in each source: tests run only in this
+  # repository. A job that says otherwise wins, and says why. `cache.yml` pushes the packages, so a
+  # job only reads nixidae.cachix.org until it sets `nix.cachix.skipPush = false`.
+  nixDefaults =
+    { config, ... }:
+    let
+      default = lib.mkIf config.nix.install.enable;
+    in
+    {
+      nix.install.daemon = default (lib.mkDefault "pynixd");
+      nix.install.pynixdGhaCache = default (lib.mkDefault true);
+      nix.cachix.enable = default (lib.mkDefault true);
+      nix.cachix.skipPush = default (lib.mkDefault true);
+      remoteBuilder = default (lib.mapAttrs (_: lib.mkDefault) ({ enable = true; } // remoteBuilder));
+    };
 
-  # Both go in here, and not in each source: tests run only in this
-  # repository. A source with a cachix step of its own keeps that one.
-  afterNixInstall =
-    steps:
-    lib.concatMap (
-      step:
-      [ step ]
-      ++ lib.optionals (runsAction "cachix/install-nix-action" step) (
-        [ remoteBuilder ] ++ lib.optional (!lib.any (runsAction "cachix/cachix-action") steps) cachix
-      )
-    ) steps;
+  evaluate =
+    workflow:
+    ghanix.lib.evalWorkflow (
+      workflow
+      // {
+        jobs = lib.mapAttrs (
+          _: job:
+          job
+          // {
+            ghanix = lib.mkMerge [
+              nixDefaults
+              (job.ghanix or { })
+            ];
+          }
+        ) workflow.jobs;
+      }
+    );
 
   # A push or a pull request starts no source's tests: main moves about 27
   # times a day, and every source ran on each push. A workflow that asked for
@@ -155,18 +176,18 @@ let
   };
 
   place =
-    source: workflow:
+    source: written:
+    let
+      workflow = evaluate written;
+      name = "${source}: ${workflow.name or "CI"}";
+    in
     workflow
     // {
-      name = "${source}: ${workflow.name or "CI"}";
-      on = triggers "${source}: ${workflow.name or "CI"}" workflow.on;
-      defaults = lib.recursiveUpdate (workflow.defaults or { }) { run.working-directory = source; };
+      inherit name;
+      on = triggers name workflow.on;
+      defaults.run.working-directory = source;
       jobs =
-        lib.mapAttrs (
-          _: job:
-          job
-          // lib.optionalAttrs (job ? steps) { steps = afterNixInstall (map (placeStep source) job.steps); }
-        ) workflow.jobs
+        lib.mapAttrs (_: job: job // { steps = map (placeStep source) job.steps; }) workflow.jobs
         // {
           delete-scratch-branch = deleteScratchBranch workflow.jobs;
         };
@@ -282,6 +303,11 @@ in
 
           # The workflows written by hand too.
           for file in "$committed"/*.yml; do
+            # GitHub answers a larger file with a run that has no job and no message.
+            if [ "$(stat --dereference --format=%s "$file")" -gt 512000 ]; then
+              echo "$(basename "$file") is over GitHub's limit of 512,000 bytes" >&2
+              exit 1
+            fi
             yq --output-format=json '.' "$file" | jq --raw-output '
               def runs($action): any(.steps[]?; (.uses // "") | startswith($action + "@"));
               .jobs | to_entries[]

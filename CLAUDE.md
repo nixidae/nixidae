@@ -23,7 +23,8 @@ This is the only shared instruction file. Shared rules first, then one section p
 - CI and its caches (maintainer, 2026-12-27):
   - pynixd is CI's Nix daemon, also where it is slower than nix-daemon: we run our own software. No `install-nix-action` and no `cachix-action` in a job on pynixd: ghanix (`nix.install.daemon = "pynixd"`) configures pynixd, the caches and the shared builder itself, and pushes with nixpkgs' `cachix`.
   - A workflow written by hand uses `./.github/actions/nix` after its checkout, and ends with an `if: always()` step `pynixd gha-cache wait`. The action is rendered: edit `rootAction` in `nix/ci.nix`, then `nix run --file . ci-workflow-update`.
-  - The source workflows are still on nix-daemon and move one by one (nixidae/nixidae#2277). A job that needs a named Nix version, builds pynixd's tarball or compares pynixd with nix-daemon stays there.
+  - A source's job says `ghanix.nix.install.enable = true`; `nixDefaults` in `nix/ci.nix` adds pynixd, nixidae.cachix.org (read only), the GitHub Actions cache and the shared builder. A job that pushes what it builds sets `nix.cachix.skipPush = false`.
+  - `daemon = "nix"` only for a job that needs a named Nix version, builds pynixd's tarball or compares pynixd with nix-daemon, and for pynix's macOS job (nixidae/nixidae#2277).
   - Every job that installs Nix reads `nixidae.cachix.org`; `checks.ciWorkflows` fails on one that does not. Another cache (`nixkube`) comes beside it, not in its place. pynixd asks the GitHub Actions cache last.
   - A runner syncs nothing to disk (`fsync-metadata = false`).
   - Final artifacts go to cachix: `.github/workflows/cache.yml` pushes `published` (`default.nix`), each project's `packages`, once a day.

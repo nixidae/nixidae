@@ -989,7 +989,7 @@ let
 
     ghalib = (import sources.ghanix { inherit lib; }).lib;
 
-    ciTestWorkflows.tests = import ./ci/workflows/tests.nix { inherit ghalib; };
+    ciTestWorkflows.tests = import ./ci/workflows/tests.nix { inherit lib ghalib; };
 
     # What `tests` runs, by job: the workflow evaluates this when it runs.
     ciCases = ghalib.selectCases {

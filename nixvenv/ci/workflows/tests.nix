@@ -11,16 +11,13 @@
 
   jobs.checks = {
     runs-on = "ubuntu-24.04";
+    ghanix = {
+      checkout.enable = true;
+      # The closure is small.
+      freeDiskSpace.enable = false;
+      nix.install.enable = true;
+    };
     steps = [
-      { uses = "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"; } # v7.0.1
-      {
-        uses = "cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989"; # master
-        "with".extra_nix_config = ''
-          access-tokens = github.com=''${{ github.token }}
-          experimental-features = nix-command flakes
-          trusted-users = root runner
-        '';
-      }
       # nixvenv takes `pkgs` and pins none, so the umbrella gives it one.
       {
         name = "Build checks";

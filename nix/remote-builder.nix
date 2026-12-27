@@ -1,6 +1,6 @@
 # The remote store that nixidae's CI builds on and substitutes from: pynixd on
-# dynhetz, croshome `hosts/dynhetz/pynixd.nix`. The arguments of ghanix's
-# `steps.remoteBuilder`; nix/ci.nix puts that step into every source workflow.
+# dynhetz, croshome `hosts/dynhetz/pynixd.nix`. The values of ghanix's job option
+# `remoteBuilder`; nix/ci.nix gives them to every job that installs Nix.
 #
 # A run by anyone else, or with no secret, builds on the runner alone.
 # `github-actions[bot]` is the actor of a run that `pins` dispatches with

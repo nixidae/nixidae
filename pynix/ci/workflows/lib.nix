@@ -34,17 +34,15 @@ let
     withTimeout
     ;
 
-  # Every workflow of this repository. nixidae renders them.
-  inherit (ghalib) evalWorkflow;
-
   # The `cases` job, which evaluates `internal.ciCases` when a workflow runs,
   # and how the other jobs read it. `default.nix` says why at run time.
   cases = ghalib.dynamicMatrix {
     cases = "internal.ciCases";
-    setup = [
-      (steps.checkout { })
-      (steps.installNix { })
-    ];
+    setup = [ ];
+    ghanix = {
+      checkout.enable = true;
+      nix.install.enable = true;
+    };
   };
 
   # Every gate of nix/checks.nix, so a new one cannot be forgotten by the job
@@ -205,18 +203,24 @@ let
     "recursive-nix"
   ];
 
+  # nixidae's `cache.yml` publishes the default lane alone, so these jobs push what
+  # they build.
   mkTestSetup =
     {
       ref ? null,
-      experimentalFeatures ? null,
+      install ? { },
     }:
-    [ (steps.checkout { inherit ref; }) ]
-    ++ [
-      (steps.installNix (
-        lib.optionalAttrs (experimentalFeatures != null) { inherit experimentalFeatures; }
-      ))
-      (steps.cachix { extraPullNames = [ "lillecarl" ]; })
-    ];
+    {
+      checkout = {
+        enable = true;
+        inherit ref;
+      };
+      nix.install = {
+        enable = true;
+      }
+      // install;
+      nix.cachix.skipPush = false;
+    };
 
   # `nix run --file .`, for a step that needs no out-link. The attribute path
   # is the whole interface, and `ci/steps.nix` holds the body.
@@ -288,7 +292,8 @@ let
       lib.optionalAttrs (needs != [ ]) { inherit needs; }
       // {
         env = testJobEnv { inherit version; };
-        steps = mkTestSetup { inherit ref; } ++ [
+        ghanix = mkTestSetup { inherit ref; };
+        steps = [
           (mkBuildStep {
             name = "Build the CI step package for Nix ${version}";
             cap = caps.build;
@@ -398,33 +403,37 @@ let
         # `storeDir != realStoreDir` and the platform is not Linux.
         #
         env = testJobEnv { inherit version; };
-        steps =
-          mkTestSetup {
-            inherit ref;
+        ghanix = mkTestSetup {
+          inherit ref;
+          install = {
+            # pynixd's macOS tarball has no `--record-built` yet, so a job on it
+            # cannot push what it built (nixidae/nixidae#2277).
+            daemon = "nix";
             experimentalFeatures = suiteExperimentalFeatures;
-          }
-          ++ [
-            (mkBuildStep {
-              name = "Build the CI step package for Nix ${version}";
-              cap = caps.build;
-            })
-            (steps.verifyClosure { name = "Verify test runner closure after build"; })
-            (mkRunStep {
-              name = "Test pynix against Nix ${version} (full suite)";
-              subcommand = "suite";
-              cap = caps.darwinSuite;
-            })
-            (steps.uploadArtifact {
-              name = "Upload test output";
-              artifactName = "test-output-darwin-${version}";
-              path = "\${{ github.workspace }}/test-gdb-output.log";
-            })
-            (steps.uploadArtifact {
-              name = "Upload the JUnit report";
-              artifactName = "junit-darwin-${version}";
-              path = "\${{ github.workspace }}/junit.xml";
-            })
-          ];
+          };
+        };
+        steps = [
+          (mkBuildStep {
+            name = "Build the CI step package for Nix ${version}";
+            cap = caps.build;
+          })
+          (steps.verifyClosure { name = "Verify test runner closure after build"; })
+          (mkRunStep {
+            name = "Test pynix against Nix ${version} (full suite)";
+            subcommand = "suite";
+            cap = caps.darwinSuite;
+          })
+          (steps.uploadArtifact {
+            name = "Upload test output";
+            artifactName = "test-output-darwin-${version}";
+            path = "\${{ github.workspace }}/test-gdb-output.log";
+          })
+          (steps.uploadArtifact {
+            name = "Upload the JUnit report";
+            artifactName = "junit-darwin-${version}";
+            path = "\${{ github.workspace }}/junit.xml";
+          })
+        ];
       }
     );
 
@@ -443,7 +452,8 @@ let
       lib.optionalAttrs (needs != [ ]) { inherit needs; }
       // {
         env = testJobEnv { inherit version; };
-        steps = mkTestSetup { inherit ref; } ++ [
+        ghanix = mkTestSetup { inherit ref; };
+        steps = [
           (mkBuildStep {
             name = "Build the TSAN CI step package (${bareVersion})";
             cap = caps.tsanBuild;
@@ -485,7 +495,8 @@ let
       lib.optionalAttrs (needs != [ ]) { inherit needs; }
       // {
         env = testJobEnv { inherit version; };
-        steps = mkTestSetup { inherit ref; } ++ [
+        ghanix = mkTestSetup { inherit ref; };
+        steps = [
           (mkBuildStep {
             name = "Build the UBSAN CI step package (${bareVersion})";
             cap = caps.ubsanBuild;
@@ -538,7 +549,8 @@ let
       lib.optionalAttrs (needs != [ ]) { inherit needs; }
       // {
         env = testJobEnv { inherit version; };
-        steps = mkTestSetup { inherit ref; } ++ [
+        ghanix = mkTestSetup { inherit ref; };
+        steps = [
           (mkBuildStep {
             name = "Build the no-collector CI step package (${bareVersion})";
             # The plain cap, not a sanitizer one. `-Dgc=disabled` rebuilds
@@ -593,7 +605,8 @@ let
       lib.optionalAttrs (needs != [ ]) { inherit needs; }
       // {
         env = testJobEnv { inherit version; };
-        steps = mkTestSetup { inherit ref; } ++ [
+        ghanix = mkTestSetup { inherit ref; };
+        steps = [
           (mkBuildStep {
             name = "Build the ASAN CI step package (${bareVersion})";
             cap = caps.asanBuild;
@@ -636,12 +649,8 @@ let
     mkJob (
       lib.optionalAttrs (needs != [ ]) { inherit needs; }
       // {
+        ghanix = mkTestSetup { inherit ref; };
         steps = [
-          (steps.checkout { inherit ref; })
-        ]
-        ++ [
-          (steps.installNix { })
-          (steps.cachix { extraPullNames = [ "lillecarl" ]; })
           {
             name = "Run the gates (${builtins.concatStringsSep ", " checkAttrs})";
             timeout-minutes = caps.staticChecks;
@@ -723,7 +732,6 @@ let
 in
 {
   inherit
-    evalWorkflow
     steps
     withCond
     withTimeout

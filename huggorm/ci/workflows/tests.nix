@@ -10,31 +10,23 @@
 # The lanes come from `ciCases` when the workflow runs: which Nix minors have
 # a lane depends on the nixpkgs pin, and a rendered list goes stale when the
 # pin moves (nixidae/nixidae#1871). A dispatch narrows the run with `select`.
-{ ghalib }:
+{ lib, ghalib }:
 let
-  setup = [
-    { uses = "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"; } # v7.0.1
-    {
-      uses = "cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989"; # master
-      "with".extra_nix_config = ''
-        access-tokens = github.com=''${{ github.token }}
-        experimental-features = nix-command flakes
-      '';
-    }
-  ];
-  cachix = {
-    uses = "cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a"; # master
-    "with" = {
-      authToken = "\${{ secrets.CACHIX_AUTH_TOKEN }}";
-      name = "nixidae";
-      extraPullNames = "lillecarl";
-      useDaemon = false;
-    };
-  };
   cases = ghalib.dynamicMatrix {
     cases = "ciCases";
-    inherit setup;
+    setup = [ ];
+    ghanix = nix;
   };
+  nix = {
+    checkout.enable = true;
+    freeDiskSpace.enable = false;
+    nix.install.enable = true;
+  };
+  # `cache.yml` publishes the default lane alone, so these jobs push theirs.
+  builds = lib.mkMerge [
+    nix
+    { nix.cachix.skipPush = false; }
+  ];
   # One job per case of `group`, each building `<attr>."<lane>".suite`.
   perLane =
     group: attr:
@@ -46,8 +38,8 @@ let
         matrix.lane = cases.matrix group;
       };
       env.LANE = "\${{ matrix.lane }}";
-      steps = setup ++ [
-        cachix
+      ghanix = builds;
+      steps = [
         {
           name = "Build the lane's suite";
           run = ''nix build --file . "${attr}.\"$LANE\".suite" --no-link --print-build-logs'';
@@ -55,7 +47,7 @@ let
       ];
     };
 in
-ghalib.evalWorkflow {
+{
   name = "tests";
   run-name = cases.runName;
 
@@ -71,8 +63,8 @@ ghalib.evalWorkflow {
     check = cases.forGroup "check" {
       runs-on = "ubuntu-24.04";
       timeout-minutes = 120;
-      steps = setup ++ [
-        cachix
+      ghanix = builds;
+      steps = [
         {
           name = "Lint, typecheck, clang -Werror";
           run = "nix build --file . checks.lint-types --no-link --print-build-logs";

@@ -137,8 +137,7 @@ rec {
     inherit (pkgs) lib;
     inherit pkgs ghanix;
     inherit (nixvenv.lib) nixvenv;
-    remoteBuilder = ghanix.lib.steps.remoteBuilder (import ./nix/remote-builder.nix);
-    cachix = ghanix.lib.steps.cachix { skipPush = true; };
+    remoteBuilder = import ./nix/remote-builder.nix;
     sets = {
       inherit
         dinix

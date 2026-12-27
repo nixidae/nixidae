@@ -17,7 +17,7 @@ let
   # test does not have.
   ref = "\${{ github.ref_name }}";
 in
-workflow.evalWorkflow {
+{
   name = "On schedule";
   run-name = cases.runName;
   on = {
