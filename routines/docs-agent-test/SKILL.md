@@ -66,8 +66,10 @@ for everyone who has that problem.
 
 ## 5. Ask again
 
-A new agent gets the questions that failed, with the repaired docs. Then write new
-questions for what changed: a question that always passes shows nothing.
+New agents get every question again, with the repaired docs. Two agents read the same page
+differently, so a question that passed can fail now, and a repair can hold a new error. Ask
+only the misses of that round a third time. Then write new questions for what changed: a
+question that always passes shows nothing.
 
 ## Write a task
 
