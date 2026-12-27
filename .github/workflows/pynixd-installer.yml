@@ -402,6 +402,13 @@ jobs:
         # As root, the user the daemon dials the remote as: the key is root's alone.
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
+    - timeout-minutes: 15
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
+      with:
+        authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+        name: nixidae
+        skipPush: true
+        useDaemon: false
     - name: Build the tarball
       run: nix build --file . internal.installer --print-out-paths --out-link tarball > out-path
     - name: Collect the tarball
@@ -459,6 +466,13 @@ jobs:
         # As root, the user the daemon dials the remote as: the key is root's alone.
         sudo "$(command -v nix)" store info --store 'ssh-ng://gha@37.27.129.237:2234?ssh-key=/etc/nix/remote-builder-key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUF0R0xKdjVSanpVdU9HV25zYVRSRXNuQWo2eFZwcEFuZWdhWFdma0pISGw='
       timeout-minutes: 5
+    - timeout-minutes: 15
+      uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a
+      with:
+        authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+        name: nixidae
+        skipPush: true
+        useDaemon: false
     - name: Build the tarball
       run: nix build --file . internal.installer --print-out-paths --out-link tarball > out-path
     - name: Collect the tarball

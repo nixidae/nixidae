@@ -14,8 +14,10 @@
   ghanix,
   nixvenv,
   sets,
-  # A step that follows every Nix install, nix/remote-builder.nix.
+  # Two steps that follow every Nix install: nix/remote-builder.nix, and
+  # nixidae.cachix.org, which a job reads. `cache.yml` pushes the packages.
   remoteBuilder,
+  cachix,
 }:
 let
   relative = p: p != "" && !(lib.hasPrefix "/" p) && !(lib.hasPrefix "~" p) && !(lib.hasPrefix "$" p);
@@ -48,14 +50,18 @@ let
     else
       step;
 
-  # The remote builder goes in here, and not in each source: tests run only in
-  # this repository.
+  runsAction = action: step: lib.hasPrefix "${action}@" (step.uses or "");
+
+  # Both go in here, and not in each source: tests run only in this
+  # repository. A source with a cachix step of its own keeps that one.
   afterNixInstall =
     steps:
     lib.concatMap (
       step:
       [ step ]
-      ++ lib.optional (lib.hasPrefix "cachix/install-nix-action@" (step.uses or "")) remoteBuilder
+      ++ lib.optionals (runsAction "cachix/install-nix-action" step) (
+        [ remoteBuilder ] ++ lib.optional (!lib.any (runsAction "cachix/cachix-action") steps) cachix
+      )
     ) steps;
 
   # A push or a pull request starts no source's tests: main moves about 27
@@ -222,6 +228,23 @@ in
             fi
           '') workflows
         )
-        + "touch $out\n"
+        + ''
+          # The workflows written by hand too.
+          for file in "$committed"/*.yml; do
+            yq --output-format=json '.' "$file" | jq --raw-output '
+              def runs($action): any(.steps[]?; (.uses // "") | startswith($action + "@"));
+              .jobs | to_entries[]
+              | select(.value | runs("cachix/install-nix-action"))
+              | select(.value | any(.steps[]; ((.uses // "") | startswith("cachix/cachix-action@")) and .with.name == "nixidae") | not)
+              | .key
+            ' > without-cache
+            if [ -s without-cache ]; then
+              echo "$(basename "$file"): these jobs install Nix and do not use nixidae.cachix.org:" >&2
+              cat without-cache >&2
+              exit 1
+            fi
+          done
+          touch $out
+        ''
       );
 }

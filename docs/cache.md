@@ -41,13 +41,10 @@ import (builtins.fetchTarball "https://github.com/nixidae/vivarium/archive/main.
 With `inherit pkgs;` the project uses your package set. Your system then has one
 nixpkgs, and your machine builds the project itself.
 
-The jobs of huggorm, pynix, easykubenix, modiff and vivarium push what they
-build, mostly for `x86_64-linux`. No other job does, so your machine builds
-pynixd and pydd, for example. nixkube has a cache of its own,
-`https://nixkube.cachix.org`, and its manifests name it.
+CI pushes the packages of every project once a day, for `x86_64-linux`. nixkube has
+a cache of its own, `https://nixkube.cachix.org`, and its manifests name it.
 
-CI runs once a day. A package that changed since the last run is not in the
-cache yet.
+A package that changed since the last run is not in the cache yet.
 
 ## See that it works
 

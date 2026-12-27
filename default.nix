@@ -138,6 +138,7 @@ rec {
     inherit pkgs ghanix;
     inherit (nixvenv.lib) nixvenv;
     remoteBuilder = ghanix.lib.steps.remoteBuilder (import ./nix/remote-builder.nix);
+    cachix = ghanix.lib.steps.cachix { skipPush = true; };
     sets = {
       inherit
         dinix
@@ -157,6 +158,33 @@ rec {
     };
   };
   ci-workflow-update = ci.update;
+
+  # What `.github/workflows/cache.yml` pushes to nixidae.cachix.org: the
+  # packages of each project, in one derivation, so a push takes their runtime
+  # closures and nothing that only a build read. nixkube's CI pushes its own,
+  # to nixkube.cachix.org.
+  published =
+    pkgs.lib.mapAttrs
+      (
+        name: set:
+        pkgs.linkFarm "${name}-packages" (
+          pkgs.lib.filterAttrs (_: pkgs.lib.isDerivation) (removeAttrs set.packages [ "default" ])
+        )
+      )
+      {
+        inherit
+          easykubenix
+          havsorm
+          huggorm
+          kappy
+          modiff
+          pydd
+          pynix
+          pynixd
+          pytest-agent
+          vivarium
+          ;
+      };
   # The workflows that run once a day: `pins` runs each of them on the moved
   # pins before it lands them.
   ciDailyWorkflows = map (name: "${name}.yml") (

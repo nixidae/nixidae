@@ -55,6 +55,11 @@ jobs:
           extra_nix_config: |
             access-tokens = github.com=${{ github.token }}
         timeout-minutes: 15
+      - uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a # master
+        with:
+          name: nixidae
+          skipPush: true
+        timeout-minutes: 15
       - name: Commit as the Actions bot
         run: git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
       - name: pins ${{ env.COMMAND }}

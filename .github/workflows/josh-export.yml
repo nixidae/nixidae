@@ -41,6 +41,11 @@ jobs:
           extra_nix_config: |
             access-tokens = github.com=${{ github.token }}
         timeout-minutes: 15
+      - uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a # master
+        with:
+          name: nixidae
+          skipPush: true
+        timeout-minutes: 15
       - name: Check the locks of the sources
         run: nix run --file . lock-subtrees -- --check "$GITHUB_SHA"
         timeout-minutes: 20

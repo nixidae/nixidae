@@ -1,0 +1,71 @@
+# Pushes the packages of every project to nixidae.cachix.org, once a day. Every
+# other job reads that cache. `published` in default.nix says what goes in.
+name: cache
+
+on:
+  schedule:
+    - cron: "41 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cache
+  cancel-in-progress: false
+
+jobs:
+  projects:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      names: ${{ steps.names.outputs.names }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 10
+      - uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989 # master
+        with:
+          extra_nix_config: |
+            access-tokens = github.com=${{ github.token }}
+        timeout-minutes: 15
+      - uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a # master
+        with:
+          name: nixidae
+          skipPush: true
+        timeout-minutes: 15
+      - id: names
+        name: List the projects
+        run: names=$(nix eval --json --file . published --apply builtins.attrNames) && echo "names=$names" >> "$GITHUB_OUTPUT"
+        timeout-minutes: 15
+
+  push:
+    needs: projects
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        project: ${{ fromJSON(needs.projects.outputs.names) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 10
+      - uses: cachix/install-nix-action@6318fe6cd5deb648d66c8525c509e1bf68284989 # master
+        with:
+          extra_nix_config: |
+            access-tokens = github.com=${{ github.token }}
+        timeout-minutes: 15
+      # `skipPush`: the action itself would also push what only a build read.
+      - uses: cachix/cachix-action@db925c3132f7fabf33e4c53b1da69595cfb2405a # master
+        with:
+          name: nixidae
+          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+          skipPush: true
+        timeout-minutes: 15
+      - name: Build the packages of ${{ matrix.project }}
+        run: nix build --file . "published.$PROJECT" --out-link result --print-build-logs
+        env:
+          PROJECT: ${{ matrix.project }}
+        timeout-minutes: 150
+      - name: Push them
+        run: cachix push nixidae ./result
+        timeout-minutes: 30
