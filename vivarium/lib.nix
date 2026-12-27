@@ -486,6 +486,8 @@ rec {
             requiredSystemFeatures = lib.unique (
               lib.concatMap (run: run.attempt.requiredSystemFeatures or [ ]) (lib.attrValues runs)
             );
+            # As for a session's attempt: a failure must not come from a cache.
+            allowSubstitutes = false;
             passthru = { inherit programs; };
           }
           ''
@@ -1135,6 +1137,11 @@ rec {
               # times that machine. A UML run asks for no feature, and without
               # this a remote builder takes it.
               preferLocalBuild = true;
+              # A failed run is a successful build. From a cache, its failure
+              # would answer for every later run of the same inputs. The check
+              # below has an output only after a pass, so a pass still comes
+              # from a cache.
+              allowSubstitutes = false;
               passthru = { inherit spec probe; };
             }
             # A forward binds 127.0.0.1, which the darwin sandbox refuses.
