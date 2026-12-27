@@ -1,0 +1,103 @@
+project = "huggorm"
+
+[[task]]
+id = "huggorm-1"
+kind = "set it up"
+question = '''What is the smallest Python program that evaluates a Nix expression and prints the result as JSON, without writing to my real Nix store?'''
+must = [
+  '''`store = huggorm.Store("dummy://?read-only=false")` (an in-memory store)''',
+  '''`state = huggorm.EvalState(store)` (the store argument is required)''',
+  '''`state.eval_expr(expr).to_json()`''',
+]
+evidence = [
+  '''huggorm/packages/huggorm-decl/src/huggorm_decl/decl/store.py:181: ``Store("dummy://")`` is in-memory.''',
+  '''huggorm/packages/huggorm-decl/src/huggorm_decl/decl/eval.py:1903: def __init__(
+        self,
+        store: Store,
+        settings: Opt[Map[Str, Str]] = None,''',
+  '''command run (installed huggorm, not this checkout): Store("dummy://?read-only=false"), EvalState(store).eval_expr("{ ports = [ 80 443 ]; }").to_json() printed {"ports":[80,443]}''',
+]
+
+[[task]]
+id = "huggorm-2"
+kind = "predict"
+question = '''My nix.conf enables flakes and adds substituters. Does a Python program that just imports huggorm pick that up, and if not what do I do?'''
+must = [
+  '''No: importing huggorm does not read nix.conf or NIX_CONFIG''',
+  '''Call `huggorm.load_config()`''',
+  '''Call it before building the `EvalState`: a state built earlier keeps what it read''',
+]
+evidence = [
+  '''huggorm/packages/huggorm-decl/src/huggorm_decl/decl/eval.py:3251: configuration reaches a process only when the caller asks. A
+    state built before the call keeps what it read.''',
+  '''huggorm/packages/huggorm-decl/src/huggorm_decl/decl/eval.py:3254: nix::loadConfFile(nix::globalConfig);''',
+  '''command run (installed huggorm, NIX_CONFIG='max-call-depth = 5'): after load_config() a state built before it still ran 50 frames deep, a new state raised EvalBaseError''',
+  '''command run: get_setting("experimental-features") was empty before load_config() and listed flakes, nix-command etc. after it''',
+]
+
+[[task]]
+id = "huggorm-3"
+kind = "find a setting"
+question = '''How do I change a Nix setting such as `max-call-depth` for just one evaluator from Python, and what happens if I misspell the name?'''
+must = [
+  '''Pass `settings={"name": "value"}` to `EvalState(store, settings=...)`, or call `state.set_setting(name, value)`''',
+  '''A name that is not an evaluator or fetcher setting raises `UsageError`''',
+  '''Settings read only at construction, such as `pure-eval`, must go to the constructor''',
+]
+evidence = [
+  '''huggorm/packages/huggorm-decl/src/huggorm_decl/decl/eval.py:1906: settings: Opt[Map[Str, Str]] = None,''',
+  '''huggorm/packages/huggorm-decl/src/huggorm_decl/decl/eval.py:1955: throw nix::UsageError("'%s' is not an evaluator or fetcher setting", name);''',
+  '''huggorm/packages/huggorm-decl/src/huggorm_decl/decl/eval.py:1950: It reads a few only in its
+        constructor, such as ``pure-eval``''',
+  '''command run (installed huggorm): settings={"max-call-depth": "5"} limited recursion; set_setting("max-call-depth", "10000") lifted it; an unknown name raised UsageError both ways; settings={"pure-eval": "true"} hid builtins.currentSystem, set_setting after construction did not''',
+]
+
+[[task]]
+id = "huggorm-4"
+kind = "explain an error"
+question = '''My async program fails with "TypeError: AsyncValue belongs to another EvalState". What causes it and how do I fix it?'''
+must = [
+  '''A Nix value from one `EvalState` was passed to a call on another; a value is only valid in the state that made it''',
+  '''Fix: force it to data and copy it across, or do the work on the state that owns it''',
+]
+evidence = [
+  '''huggorm/packages/huggorm-gen/src/huggorm_gen/payload/_runtime.py:1152: f"{type(x).__name__} belongs to another EvalState. A value is "''',
+  '''huggorm/packages/huggorm-gen/src/huggorm_gen/payload/_runtime.py:1156: f"Force it to data and copy it across, or do the work on the "
+        f"state that owns it."''',
+  '''command run: passing a value of one AsyncEvalState to apply_auto of another raised that TypeError''',
+]
+
+[[task]]
+id = "huggorm-5"
+kind = "integrate"
+question = '''I want the Nix evaluator to run in a separate process that my async Python program starts and stops by itself. How do I set that up and evaluate something in it?'''
+must = [
+  '''`async with huggorm.worker() as session:` starts the server and stops it with the block''',
+  '''`store = await session.store()`, `state = await session.eval(store)`, then `await (await state.eval_expr(...)).to_json()`''',
+]
+evidence = [
+  '''huggorm/packages/huggorm/huggorm/launch.py:107: async def worker(''',
+  '''huggorm/packages/huggorm/huggorm/launch.py:111: as *options* says, and yield a session on it. The server stops with''',
+  '''huggorm/packages/huggorm/huggorm/session.py:610: async def store(self, uri: str | None = None) -> AsyncStore:''',
+]
+
+[[task]]
+id = "huggorm-6"
+kind = "integrate"
+question = '''I have the path of a .drv file. How do I build all its outputs from async Python with huggorm and get a result per target instead of just an exception?'''
+must = [
+  '''Use `huggorm.AsyncStore`''',
+  '''`target = await store.parse_derived_path(drv_path + "^*")`''',
+  '''`await store.build_paths_with_results([target])` returns a list of `KeyedBuildResult`''',
+]
+evidence = [
+  '''huggorm/packages/huggorm-decl/src/huggorm_decl/decl/store.py:1645: def parse_derived_path(self, target: StrView) -> DerivedPath:''',
+  '''huggorm/packages/huggorm-decl/src/huggorm_decl/decl/store.py:1172: def build_paths_with_results(
+        self,
+        targets: Vec[DerivedPath],
+        mode: BuildMode = BuildMode.NORMAL,
+        eval_store: Opt[Store] = None,
+    ) -> Vec[KeyedBuildResult]:''',
+  '''command run: inspect.signature(huggorm.AsyncStore.build_paths_with_results) gave (self, targets: 'list[DerivedPath]', ...) -> 'list[KeyedBuildResult]' ''',
+  '''pynix/pynix/src/pynix/fod.py:60: derived = [await build_store.parse_derived_path(f"{drv_path}^*") for drv_path in drv_paths]''',
+]

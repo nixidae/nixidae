@@ -1,0 +1,94 @@
+project = "nixkube"
+
+[[task]]
+id = "nixkube-1"
+kind = "set it up"
+question = '''nixkube runs on my cluster. What is the smallest pod spec that gets a package from a Nix store path into a container through a volume, on x86_64 nodes?'''
+must = [
+  '''A CSI ephemeral volume with `driver: nixkube`''',
+  '''`volumeAttributes` is keyed by the node's system, `x86_64-linux`, with the store path as the value''',
+  '''The volume mounts at `/nix` with `subPath: nix`''',
+  '''The package is linked at `/nix/var/result` (programs in `/nix/var/result/bin`)''',
+]
+evidence = [
+  '''nixkube/demo/pod.nix:80: driver = "nixkube";''',
+  '''nixkube/pkgs/nixkube/src/csi/server.py:556: store_path = request.volume_context.get(self.system)''',
+  '''nixkube/demo/pod.nix:70: mountPath = "/nix";''',
+  '''nixkube/demo/pod.nix:71: subPath = "nix";''',
+  '''nixkube/pkgs/nixkube/src/nix/gc.py:85: await _root(store, package_path, volume_root / "nix/var/result")''',
+]
+
+[[task]]
+id = "nixkube-2"
+kind = "explain an error"
+question = '''Rendering my manifests fails with "nixkube.hostSystem: 2 architectures are enabled, so there is no host architecture to infer". Why, and what do I set? My nodes really are both x86_64 and aarch64.'''
+must = [
+  '''Set `nixkube.hostSystem`, for example `"x86_64-linux"`, to the architecture that renders the manifest''',
+  '''`nixkube.systems` stays as it is (it names the node architectures; both are enabled by default)''',
+]
+evidence = [
+  '''nixkube/kubenix/options.nix:707: nixkube.hostSystem = "x86_64-linux";''',
+  '''nixkube/kubenix/options.nix:709: It is not a node architecture -- `nixkube.systems` stays as it is.''',
+  '''nixkube/kubenix/options.nix:670-672: default = { "x86_64-linux" = true; "aarch64-linux" = true;''',
+]
+
+[[task]]
+id = "nixkube-3"
+kind = "predict"
+question = '''A container's command is a /nix/store/... path. The pod has no nixkube volume and no nixkube annotation. Does nixkube do anything for it?'''
+must = [
+  '''Yes: the NRI plugin takes store paths from the container's args and env (and from annotations)''',
+  '''It fetches them on the node and mounts a `/nix` with them into the container''',
+]
+evidence = [
+  '''nixkube/pkgs/nixkube/src/nri/annotations.py:99: return extract_store_paths([*req.container.env, *req.container.args, *annotation_values])''',
+  '''nixkube/pkgs/nixkube/src/nri/server.py:379: wanted = set() if sandbox_binds else extract_container_store_paths(req, system)''',
+  '''nixkube/pkgs/nixkube/src/nri/server.py:505: # Enable NRI build if we have storepaths to inject''',
+  '''nixkube/pkgs/nixkube/src/nri/server.py:506: if store_paths:''',
+]
+
+[[task]]
+id = "nixkube-4"
+kind = "find a setting"
+question = '''The /nix that nixkube injects through annotations is read-only. How do I let one container write to it, and is there a requirement on the node?'''
+must = [
+  '''Pod annotation `nixkube/<container-name>-rw: "true"` (or `nixkube/pod-rw: "true"` for all containers)''',
+  '''The node's kernel must be Linux 6.5 or later''',
+]
+evidence = [
+  '''nixkube/pkgs/nixkube/src/nri/annotations.py:190: nixkube/pod-rw: "true"''',
+  '''nixkube/pkgs/nixkube/src/nri/annotations.py:191: nixkube/{container-name}-rw: "true"''',
+  '''nixkube/pkgs/nixkube/src/nri/server.py:485: raise RuntimeError("RW overlay mounts not supported on this kernel (requires Linux 6.5+)")''',
+]
+
+[[task]]
+id = "nixkube-5"
+kind = "predict"
+question = '''Twenty pods in one namespace land on one node, each with a CSI volume that names a different flakeRef. How many of those builds run at once with default settings, what happens to the others, and which setting changes it?'''
+must = [
+  '''4 per namespace by default (half of 8, the node's total)''',
+  '''The others wait for a slot; after 60 seconds without one the mount fails with "no free build slot"''',
+  '''The settings are `nixkube.nodeBuilds.perNamespace` and `nixkube.nodeBuilds.total`''',
+]
+evidence = [
+  '''nixkube/kubenix/options.nix:541: default = 8;''',
+  '''nixkube/kubenix/options.nix:549: default = (cfg.nodeBuilds.total + 1) / 2;''',
+  '''nixkube/pkgs/nixkube/src/constants.py:94: NODE_CLI_BUILD_WAIT: float = _parse_float_env("NODE_CLI_BUILD_WAIT", "60")''',
+  '''nixkube/pkgs/nixkube/src/nix/build.py:120: raise BuildError(f"{waiting_for}: no free build slot after {wait}s, {limit}") from e''',
+]
+
+[[task]]
+id = "nixkube-6"
+kind = "integrate"
+question = '''I build paths on my laptop and want to copy them, unsigned, into the cache that nixkube runs in the cluster, over SSH. Which nixkube option takes my public key, and on which port does the cache answer from outside by default?'''
+must = [
+  '''`nixkube.pynixd.adminKeys` (trusted clients)''',
+  '''`nixkube.pynixd.authorizedKeys` is not enough: those keys stay untrusted and may only add signed paths''',
+  '''The LoadBalancer SSH port is 2222 (`nixkube.pynixd.loadBalancerPort`)''',
+]
+evidence = [
+  '''nixkube/kubenix/pynixd.nix:153: adminKeys = lib.mkOption {''',
+  '''nixkube/kubenix/pynixd.nix:157: itself needs one: an untrusted client may only add signed paths.''',
+  '''nixkube/kubenix/pynixd.nix:158: Keys in `authorizedKeys` stay untrusted.''',
+  '''nixkube/kubenix/pynixd.nix:282: default = 2222;''',
+]

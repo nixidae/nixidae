@@ -1,0 +1,94 @@
+project = "pynix-review"
+
+[[task]]
+id = "pynix-review-1"
+kind = "set it up"
+question = '''How do I review a nixpkgs pull request from the command line so that I get a report of what it rebuilds and whether it builds? What do I need besides the PR number?'''
+must = [
+  '''`pynix-review pr <number> --out DIR`''',
+  '''A GitHub token in `GITHUB_TOKEN`''',
+  '''The report is `DIR/built/built.md`''',
+]
+evidence = [
+  '''pynix/pynix-review/pynix-review/src/pynix_review/cli.py:251: pr = await pull_request(args.number, token=os.environ[TOKEN_ENV], system=args.system, repo=args.repo)''',
+  '''pynix/pynix-review/pynix-review/src/pynix_review/cli.py:281: parser.error(f"pr needs a GitHub token in {TOKEN_ENV}: GitHub serves CI's artifacts only with one")''',
+  '''pynix/pynix-review/pynix-review/src/pynix_review/share.py:24: TOKEN_ENV: Final = "GITHUB_TOKEN"''',
+  '''pynix/pynix-review/pynix-review/src/pynix_review/cli.py:269: answer["built"] = await _built(args, made, DAEMON, Path(args.out) / BUILT_DIR)''',
+  '''pynix/pynix-review/pynix-review/src/pynix_review/build.py:289: COMMENT_FILE: comment(made, source, link),''',
+  '''pynix/pynix-review/pynix-review/src/pynix_review/comment.py:20: COMMENT_FILE: Final = "built.md"''',
+]
+
+[[task]]
+id = "pynix-review-2"
+kind = "predict"
+question = '''What does pynix-review do if I point it at a pull request that rebuilds several thousand derivations, and can I change that?'''
+must = [
+  '''`pr` builds nothing and says why under `skipped` (the diff bundle is still written)''',
+  '''The limit is `--max-derivations`, default 1000''',
+]
+evidence = [
+  '''pynix/pynix-review/pynix-review/src/pynix_review/cli.py:43: MAX_DERIVATIONS = 1000''',
+  '''pynix/pynix-review/pynix-review/src/pynix_review/cli.py:243: if made is not None and len(made.derivations) > max_derivations:
+        return f"{len(made.derivations)} changed derivations, more than {max_derivations}"''',
+  '''pynix/pynix-review/pynix-review/src/pynix_review/cli.py:266: answer["bundle"] = _files(await bundle.write(made, out / BUNDLE_DIR, view), view)
+    answer["skipped"] = skipped(pr, made, args.max_derivations)
+    if answer["skipped"] is None:''',
+]
+
+[[task]]
+id = "pynix-review-3"
+kind = "predict"
+question = '''In my bot, if one of the packages fails to build, does `pynix-review build` exit non-zero? Where do I find out what failed?'''
+must = [
+  '''No: a failed build is a result and the exit status is 0''',
+  '''With `--out DIR`, read `built.json` (per-derivation status; the report is also in `built.md`); without `--out` the result JSON is on stdout''',
+]
+evidence = [
+  '''pynix/pynix-review/pynix-review/src/pynix_review/cli.py:289: sys.stdout.write(anyio.run(_build if args.command == "build" else _pr, args) + "\n")''',
+  '''pynix/pynix-review/tests/test_build.py:196: assert [o.status for o in found] == ["built", "built", "permanent-failure", DEPENDENCY_FAILED]''',
+  '''pynix/pynix-review/pynix-review/src/pynix_review/cli.py:176: if out is None:
+        return result.model_dump(mode="json")''',
+  '''pynix/pynix-review/pynix-review/src/pynix_review/build.py:285: REPORT_FILE: made.model_dump_json(indent=2) + "\n",''',
+  '''pynix/pynix-review/pynix-review/src/pynix_review/build.py:55: REPORT_FILE: Final = "built.json"''',
+]
+
+[[task]]
+id = "pynix-review-4"
+kind = "find a setting"
+question = '''My CI job has a hard time limit. How do I control how long pynix-review keeps building, including builds that are already running?'''
+must = [
+  '''`--wall` seconds: no new build starts after it (default 3600)''',
+  '''`--kill-after` seconds: running builds are cancelled (default 5400)''',
+  '''`--kill-after` must be at least `--wall`''',
+]
+evidence = [
+  '''pynix/pynix-review/pynix-review/src/pynix_review/build.py:52: WALL_SECONDS: Final = 3600''',
+  '''pynix/pynix-review/pynix-review/src/pynix_review/build.py:53: KILL_AFTER_SECONDS: Final = 5400''',
+  '''pynix/pynix-review/pynix-review/src/pynix_review/build.py:213: if anyio.current_time() >= deadline:
+                        outcome = Outcome(d.drv, OUT_OF_BUDGET, False, 0, 0, f"not started within {wall:g} s")''',
+  '''pynix/pynix-review/pynix-review/src/pynix_review/build.py:217: with anyio.move_on_after(None if kill is None else kill - anyio.current_time()):''',
+  '''pynix/pynix-review/tests/test_build.py:222: assert stopped[0].message == "still running at 0.3 s"''',
+  '''pynix/pynix-review/pynix-review/src/pynix_review/cli.py:278: if args.command in {"build", "pr"} and args.kill_after < args.wall:
+        parser.error("--kill-after must be at least --wall")''',
+]
+
+[[task]]
+id = "pynix-review-5"
+kind = "integrate"
+question = '''I already have a `bundle.json` and want my own Python code to pick what fits in 20 minutes of build time and get the installables. How do I call that?'''
+must = [
+  '''`Bundle.model_validate_json(text)` from `pynix_review.bundle`''',
+  '''`plan(bundle, budget=1200)` from `pynix_review.plan` (budget in seconds, default 3600)''',
+  '''The result's `installables` holds `/nix/store/<drv>^*` entries''',
+]
+evidence = [
+  '''pynix/pynix-review/pynix-review/src/pynix_review/bundle.py:120: class Bundle(_Model):''',
+  '''pynix/pynix-review/pynix-review/src/pynix_review/cli.py:189: made = bundle.Bundle.model_validate_json(await anyio.Path(args.bundle).read_text())''',
+  '''pynix/pynix-review/pynix-review/src/pynix_review/plan.py:54: def plan(
+    bundle: Bundle,
+    *,
+    budget: int = BUDGET_SECONDS,''',
+  '''pynix/pynix-review/pynix-review/src/pynix_review/plan.py:19: BUDGET_SECONDS: Final = 3600''',
+  '''pynix/pynix-review/pynix-review/src/pynix_review/plan.py:79: installables=[f"{store_dir}/{d.drv}^*" for d in builds],''',
+  '''pynix/pynix-review/tests/test_plan.py:60: assert plan(font_bundle(), budget=40).installables == [f"/nix/store/{LIBPNG}^*"]''',
+]

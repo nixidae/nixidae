@@ -1,0 +1,127 @@
+project = "pynixd"
+
+[[task]]
+id = "pynixd-1"
+kind = "set it up"
+question = '''With the pynixd NixOS module imported, what is the smallest configuration that makes every `nix build` a user runs on this machine, and `ssh-ng://` clients of its Nix daemon, go through pynixd?'''
+must = [
+  '''`services.pynixd.enable = true`''',
+  '''`services.pynixd.mode = "replace"` (the default is `"beside"`)''',
+  '''`services.pynixd.package` must be set (it has no default), to pynixd's package''',
+]
+evidence = [
+  '''pynixd/nix/common.nix:35: mode = lib.mkOption {''',
+  '''pynixd/nix/common.nix:40: default = "beside";''',
+  '''pynixd/nix/common.nix:74: package = lib.mkOption {''',
+  '''pynixd/nix/common.nix:48: `replace`: pynixd takes nix-daemon's socket,''',
+  '''pynixd/nix/nixos/default.nix:66: config = lib.mkIf cfg.enable {''',
+]
+
+[[task]]
+id = "pynixd-2"
+kind = "set it up"
+question = '''How do I give pynixd on NixOS a second machine, reachable over SSH, to run builds on?'''
+must = [
+  '''Add an entry under `services.pynixd.settings.stores.<name>` with `type = "ssh-subprocess"` (or `"ssh-socket"`)''',
+  '''Give the machine with `host`''',
+  '''The builder's `systems` are listed there, or left unset so pynixd finds them by probe builds at startup''',
+]
+evidence = [
+  '''pynixd/nix/common.nix:144: stores.builder1 = {''',
+  '''pynixd/pynixd/config.py:2109: host: str''',
+  '''pynixd/pynixd/config.py:2187: type: Literal["ssh-subprocess"] = "ssh-subprocess"''',
+  '''pynixd/pynixd/config.py:495: """The systems the store builds, such as ``x86_64-linux``. ``None`` asks the store at startup with probe builds."""''',
+]
+
+[[task]]
+id = "pynixd-3"
+kind = "explain an error"
+question = '''`pynixd gc --execute` answers "this store does not permit pynixd to delete its garbage". Why, how do I allow it, and is there anything else that changes when I do?'''
+must = [
+  '''The local store's `gc_allow_execute` is `false` by default (a plain `pynixd gc` is still a dry run that works)''',
+  '''Set `gc_allow_execute = true` on the local store (`stores.local`)''',
+  '''pynixd then also deletes by itself: each `gc_interval` and over `gc_high_watermark`''',
+]
+evidence = [
+  '''pynixd/pynixd/config.py:604: gc_allow_execute: bool = False''',
+  '''pynixd/pynixd/gc.py:254: if action == PynixdGCAction.EXECUTE and not getattr(self.ctx.local_store, "gc_allow_execute", False):''',
+  '''pynixd/pynixd/gc.py:257: "this store does not permit pynixd to delete its garbage: set gc_allow_execute on the local store. "''',
+  '''pynixd/pynixd/gc.py:258: "pynixd then also deletes by itself, each gc_interval and over gc_high_watermark"''',
+]
+
+[[task]]
+id = "pynixd-4"
+kind = "explain an error"
+question = '''My `nixos-rebuild` now fails while building `pynixd.json` with "unknown setting '...'" for one of my stores. What is happening and what are my options?'''
+must = [
+  '''The settings hold a key this pynixd version does not know (for example a misspelt one), and pynixd refuses such a file''',
+  '''Correct or remove the key''',
+  '''Or set `allow_unknown_store_settings = true` to skip it with a warning''',
+]
+evidence = [
+  '''pynixd/pynixd/config.py:2583: "unknown setting '{name}'. Correct or remove it, or set allow_unknown_store_settings = true to skip it",''',
+  '''pynixd/pynixd/config.py:2603: allow_unknown_store_settings: bool = False''',
+  '''pynixd/nix/common.nix:235: ${lib.getExe package} check-settings ${file} > /dev/null''',
+]
+
+[[task]]
+id = "pynixd-5"
+kind = "find a setting"
+question = '''I configured pynixd with the NixOS module and want another computer to use it over `ssh-ng://` as a trusted user. Which settings do I need?'''
+must = [
+  '''Set `ssh_port` (the NixOS module sets it to null, so no SSH listener; 2234 is pynixd's own default)''',
+  '''Put the client's key in an `authorized_keys` file listed in `ssh_admin_keys` (`ssh_user_keys` gives untrusted access)''',
+  '''`ssh_host` defaults to `127.0.0.1`, so set it (empty means every interface) for another computer to reach it''',
+]
+evidence = [
+  '''pynixd/pynixd/config.py:2619: ssh_host: str = "127.0.0.1"''',
+  '''pynixd/pynixd/config.py:2621: ssh_port: int | None = 2234''',
+  '''pynixd/pynixd/config.py:2637: ssh_admin_keys: list[Path] = Field(default_factory=list)''',
+  '''command: nix eval of nix/common.nix settingsDefaultsFor { mode = "beside"; metrics.enable = false; } -> {"http_port":null,"ssh_port":null,"unix_path":"/run/pynixd/pynixd.sock"}''',
+]
+
+[[task]]
+id = "pynixd-6"
+kind = "integrate"
+question = '''A script of mine wants to know how many paths and bytes pynixd would delete right now, without deleting anything. What command does it run and what does it parse?'''
+must = [
+  '''Run `pynixd gc --json` (without `--execute` it is a dry run)''',
+  '''The object `execute` has `permitted`, `paths` and `bytes`: what an execute takes now''',
+  '''The top-level `paths` and `bytes` are the whole plan''',
+]
+evidence = [
+  '''pynixd/pynixd/cli/gc.py:29: help="Actually run GC (default is dry-run)",''',
+  '''pynixd/pynixd/cli/gc.py:136: def as_json(resp: PynixdCollectGarbageResponse, *, dry: bool, paths: bool) -> dict[str, JsonValue]:''',
+  '''pynixd/pynixd/cli/gc.py:140: "paths": len(resp.store_paths),''',
+  '''pynixd/pynixd/cli/gc.py:141: "bytes": resp.bytes,''',
+  '''pynixd/pynixd/cli/gc.py:145: "execute": {"permitted": resp.may_execute, "paths": resp.would_take, "bytes": resp.would_free},''',
+]
+
+[[task]]
+id = "pynixd-7"
+kind = "predict"
+question = '''I set pynixd to `mode = "replace"` on NixOS, but when root runs `nix build` I see nothing happen in pynixd. Is that expected, and how do I make root use it?'''
+must = [
+  '''Yes: Nix's `auto` store opens the store directly for a user who can write it, so root's Nix reaches no daemon (the exception is a store database on PostgreSQL, where the module sets `store = daemon`)''',
+  '''Pass `--store daemon`''',
+]
+evidence = [
+  '''pynixd/nix/common.nix:57: Root is the exception in both modes. Nix's `auto` store opens the''',
+  '''pynixd/nix/common.nix:59: reaches neither daemon unless it passes `--store daemon`. When the''',
+  '''pynixd/nix/nixos/default.nix:163: nix.settings.store = lib.mkIf onServer "daemon";''',
+]
+
+[[task]]
+id = "pynixd-8"
+kind = "predict"
+question = '''A long build is running through pynixd and I switch to a new NixOS configuration that changes pynixd's settings. What happens to the running build?'''
+must = [
+  '''The unit reloads instead of restarting: a new pynixd starts beside the old one and takes over its listeners (`pynixd handover`)''',
+  '''The old process keeps serving its sessions and builds until they finish (drains)''',
+  '''The drain is limited by `drain_limit`, 86400 seconds by default''',
+]
+evidence = [
+  '''pynixd/nix/nixos/default.nix:209: reloadIfChanged = true;''',
+  '''pynixd/nix/nixos/default.nix:219: ExecReload = "${lib.getExe cfg.package} handover --unit %n -- ${lib.getExe cfg.package} daemon";''',
+  '''pynixd/pynixd/config.py:2668: drain_limit: float = 86400.0''',
+]

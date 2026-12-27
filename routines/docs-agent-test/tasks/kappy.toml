@@ -1,0 +1,85 @@
+project = "kappy"
+
+[[task]]
+id = "kappy-1"
+kind = "set it up"
+question = '''From Python, what is the smallest call that applies a list of manifest dicts to my cluster with server-side apply and then deletes what an earlier run made and this one no longer has? Which arguments are required?'''
+must = [
+  '''Await `apply_and_prune(objects, ...)` from `kappy.apply`''',
+  '''Required keyword arguments: `api` (a kr8s asyncio api, `await kr8s.asyncio.api()`), `environment`, `environment_label`, `unit_label` and `field_manager`''',
+  '''`prune` defaults to `True`''',
+]
+evidence = [
+  '''kappy/kappy/src/kappy/apply.py:478: async def apply_and_prune(''',
+  '''kappy/kappy/src/kappy/apply.py:481: api: Api,''',
+  '''kappy/kappy/src/kappy/apply.py:482: environment: str,''',
+  '''kappy/kappy/src/kappy/apply.py:484: environment_label: str,''',
+  '''kappy/kappy/src/kappy/apply.py:485: unit_label: str,''',
+  '''kappy/kappy/src/kappy/apply.py:487: field_manager: str,''',
+  '''kappy/kappy/src/kappy/apply.py:491: prune: bool = True,''',
+  '''kappy/README.md:11: api=await kr8s.asyncio.api(),''',
+]
+
+[[task]]
+id = "kappy-2"
+kind = "find a setting"
+question = '''One object that kappy applies must survive even after I remove it from my manifests, for example a claim whose deletion destroys data. How do I stop the prune from deleting it?'''
+must = [
+  '''Set the annotation `kappy.dev/no-prune` on the object''',
+  '''The presence of the annotation is enough (its value is not read), and it must be on the live object, so it has to be applied before the object is removed''',
+]
+evidence = [
+  '''kappy/kappy/src/kappy/apply.py:831: PRUNE_OPT_OUT_ANNOTATION: Final = "kappy.dev/no-prune"''',
+  '''kappy/kappy/src/kappy/apply.py:842: return isinstance(annotations, dict) and PRUNE_OPT_OUT_ANNOTATION in annotations''',
+  '''kappy/kappy/src/kappy/apply.py:1134: if _opts_out_of_prune(metadata):''',
+]
+
+[[task]]
+id = "kappy-3"
+kind = "predict"
+question = '''I removed the only ConfigMap from my manifest list and ran `apply_and_prune` again with prune on. No other ConfigMap is in the list. Will the old one be deleted from the cluster? If not, what do I pass?'''
+must = [
+  '''No: by default the prune scans only the kinds present in this apply''',
+  '''Pass `prune_kinds`, a mapping of kind to apiVersion (for example `{"ConfigMap": "v1"}`), and each entry is scanned too''',
+]
+evidence = [
+  '''kappy/kappy/src/kappy/apply.py:673: classes = {key[1]: cls for key, cls in desired.items()}''',
+  '''kappy/kappy/src/kappy/apply.py:674: classes |= await _extra_classes(api, prune_kinds or {}, already=set(classes))''',
+  '''kappy/kappy/src/kappy/apply.py:516: present in *this* apply, so removing the last object of some kind from''',
+]
+
+[[task]]
+id = "kappy-4"
+kind = "predict"
+question = '''With the converging apply, a Job fails because its template is immutable. What happens by default, how can I let kappy delete and re-create it, and will that also work for a Secret?'''
+must = [
+  '''By default it is not recreated: the failure is reported (terminal)''',
+  '''Pass `allow_recreate=True`, or set the annotation `kappy.dev/recreate: "true"` on the object''',
+  '''A Secret is never recreated (nor a PersistentVolumeClaim, Namespace or CustomResourceDefinition)''',
+]
+evidence = [
+  '''kappy/kappy/src/kappy/directapply.py:241: allow_recreate: bool = False,''',
+  '''kappy/kappy/src/kappy/converge.py:582: if not (allow_recreate or _opts_in(spec)):''',
+  '''kappy/kappy/src/kappy/converge.py:96: RECREATE_ANNOTATION = "kappy.dev/recreate"''',
+  '''kappy/kappy/src/kappy/converge.py:77: RECREATE_DENY_KINDS = frozenset(''',
+  '''kappy/kappy/src/kappy/converge.py:79: "PersistentVolumeClaim",''',
+  '''kappy/kappy/src/kappy/converge.py:80: "Secret",''',
+  '''kappy/kappy/src/kappy/converge.py:81: "Namespace",''',
+  '''kappy/kappy/src/kappy/converge.py:82: "CustomResourceDefinition",''',
+]
+
+[[task]]
+id = "kappy-5"
+kind = "integrate"
+question = '''I want to unit test my code that calls kappy's apply-and-prune without a Kubernetes cluster. Does kappy ship a fake API, how do I pass it in, and how do I check what was deleted?'''
+must = [
+  '''Use `kappy.testing.FakeApi`''',
+  '''Pass `fake.as_api()` as the `api` argument''',
+  '''Deleted objects are recorded in `fake.deleted` (applied ones in `fake.patched`)''',
+]
+evidence = [
+  '''kappy/kappy/src/kappy/testing.py:62: class FakeApi:''',
+  '''kappy/kappy/src/kappy/testing.py:217: def as_api(self) -> Api:''',
+  '''kappy/kappy/src/kappy/testing.py:130: self.deleted: list[ObjectKey] = []''',
+  '''kappy/kappy/src/kappy/testing.py:133: self.patched: list[ObjectKey] = []''',
+]

@@ -1,0 +1,105 @@
+project = "easykubenix"
+
+[[task]]
+id = "easykubenix-1"
+kind = "set it up"
+question = '''I want to try easykubenix without a cluster: what is the smallest Nix file that declares one ConfigMap, and which command prints it as YAML?'''
+must = [
+  '''The file calls `lib.easykubenix { modules = [ ... ]; }` of the easykubenix import''',
+  '''The object is set as `kubernetes.resources.<namespace>.ConfigMap.<name>` (or `kubernetes.objects...`)''',
+  '''`ekn render -f <file>` prints the YAML''',
+]
+evidence = [
+  '''easykubenix/default.nix:53: lib = {''',
+  '''easykubenix/default.nix:54: inherit easykubenix;''',
+  '''easykubenix/demo/resources.nix:3: config.kubernetes.resources = {''',
+  '''easykubenix/easykubenix/kubernetes.nix:627: (lib.mkAliasOptionModule [ "kubernetes" "resources" ] [ "kubernetes" "objects" ])''',
+  '''easykubenix/ekn/src/ekn/cli.py:212: """Render Kubernetes manifests as YAML on stdout."""''',
+]
+
+[[task]]
+id = "easykubenix-2"
+kind = "explain an error"
+question = '''`ekn kubeapply` stops with "refusing to act: environment ... does not say which cluster it is for, and the kubeconfig points at ...". What does it want, and where does the value come from?'''
+must = [
+  '''Set `ekn.clusterUid` in the configuration (the error prints the line to paste)''',
+  '''The value is the uid of the cluster's `kube-system` Namespace''',
+  '''`--i-dont-know-which-cluster-this-is` runs anyway''',
+]
+evidence = [
+  '''easykubenix/ekn/src/ekn/clusterfence.py:37: return f'Add this to the configuration:\n\n    ekn.clusterUid = "{uid}";\n'''',
+  '''easykubenix/easykubenix/ekn.nix:221: The cluster this configuration is allowed to reach: the `uid` of the''',
+  '''easykubenix/ekn/src/ekn/clusterfence.py:100: f"Or pass {OVERRIDE_FLAG} to run against it anyway."''',
+]
+
+[[task]]
+id = "easykubenix-3"
+kind = "predict"
+question = '''I set `namespace` on a Helm release, and one template in the chart writes no `metadata.namespace`. Which namespace does that object get in the rendered manifests?'''
+must = [
+  '''None: easykubenix does not add the release namespace to it (it is treated as cluster-scoped)''',
+  '''Add it with a `transformers` entry on the release''',
+  '''The Namespace object itself is created from `namespace`''',
+]
+evidence = [
+  '''easykubenix/easykubenix/lib/importHelm.nix:77: # This does NOT put a namespace on an object whose template omits one --''',
+  '''easykubenix/easykubenix/lib/importHelm.nix:80: such an object is treated as cluster-scoped. Pass a `transformers` entry''',
+  '''easykubenix/easykubenix/pkgs/chart2yaml.nix:36: ${optionalString (namespace != null) "--namespace ${namespace}"} \''',
+  '''easykubenix/easykubenix/lib/importHelm.nix:142: transformers = transformers ++ lib.optional (namespace != null) appendNamespace;''',
+]
+
+[[task]]
+id = "easykubenix-4"
+kind = "predict"
+question = '''A chart I render has a `helm.sh/hook: test` Pod and a `pre-install` migration Job. There is no Helm release, so what happens to these two when easykubenix renders and applies them?'''
+must = [
+  '''The test hook is dropped''',
+  '''The pre-install Job is kept and renamed with an 8-hex hash of its spec''',
+  '''Hook order is lost: it runs beside the workloads, not before them''',
+]
+evidence = [
+  '''easykubenix/easykubenix/kubernetes.nix:184: (lib.filter isKeptHook)''',
+  '''easykubenix/easykubenix/kubernetes.nix:1090: "pre-upgrade"''',
+  '''easykubenix/easykubenix/kubernetes.nix:131: renameHookJob =''',
+  '''easykubenix/easykubenix/kubernetes.nix:139: builtins.hashString "sha256" (''',
+  '''easykubenix/easykubenix/kubernetes.nix:1077: order is lost: a `pre-*` hook runs beside the workloads, not before''',
+]
+
+[[task]]
+id = "easykubenix-5"
+kind = "integrate"
+question = '''I want my own Python program to render an easykubenix configuration to YAML, like `ekn render` does, without running the CLI. What do I call?'''
+must = [
+  '''There is no public Python interface: the environment that has ekn's modules is under `internal` ("Not public: the names may change without notice")''',
+  '''Run `ekn --file FILE render` as a process and read the YAML from its stdout (messages go to stderr)''',
+]
+evidence = [
+  '''easykubenix/default.nix:69: # Not public: the names may change without notice.''',
+  '''easykubenix/default.nix:70: internal = outputs // {''',
+  '''easykubenix/default.nix:73: eknDevEnv''',
+  '''easykubenix/ekn/src/ekn/cli.py:125: file: _Path | None = opt(None, short="f", help="Nix file to evaluate.")''',
+  '''easykubenix/ekn/src/ekn/cli.py:240: sys.stdout.write(yaml_stream(documents))''',
+  '''easykubenix/ekn/src/ekn/program.py:26: logger_factory=structlog.PrintLoggerFactory(sys.stderr),''',
+]
+
+[[task]]
+id = "easykubenix-6"
+kind = "find a setting"
+question = '''A new release changes a Job's pod template, which is immutable, so the apply fails. Can ekn delete and create it again by itself?'''
+must = [
+  '''Yes: `ekn kubeapply --converge --allow-recreate` (off by default)''',
+  '''Or the annotation `kappy.dev/recreate: "true"` on the object''',
+  '''It never recreates a PersistentVolumeClaim, Secret, Namespace or CustomResourceDefinition''',
+  '''`--allow-recreate` and the annotation act only with `--converge`''',
+]
+evidence = [
+  '''easykubenix/ekn/src/ekn/cli.py:567: allow_recreate: bool = opt(''',
+  '''kappy/kappy/src/kappy/converge.py:96: RECREATE_ANNOTATION = "kappy.dev/recreate"''',
+  '''easykubenix/ekn/src/ekn/kubeapply.py:559: if converge is not None and converge.enabled:''',
+  '''easykubenix/ekn/src/ekn/kubeapply.py:233: allow_recreate=options.allow_recreate,''',
+  '''kappy/kappy/src/kappy/converge.py:582: if not (allow_recreate or _opts_in(spec)):''',
+  '''kappy/kappy/src/kappy/converge.py:79: "PersistentVolumeClaim",''',
+  '''kappy/kappy/src/kappy/converge.py:80: "Secret",''',
+  '''kappy/kappy/src/kappy/converge.py:81: "Namespace",''',
+  '''kappy/kappy/src/kappy/converge.py:82: "CustomResourceDefinition",''',
+]

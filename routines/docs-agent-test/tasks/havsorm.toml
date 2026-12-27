@@ -1,0 +1,74 @@
+project = "havsorm"
+
+[[task]]
+id = "havsorm-1"
+kind = "set it up"
+question = '''I run Salt on NixOS with nixpkgs' `services.salt.master` and `services.salt.minion`. What do I add to my NixOS configuration so that those services can render `#!nix` SLS files?'''
+must = [
+  '''Import havsorm's NixOS module, `nixosModules.default`''',
+  '''Set `services.havsorm.package` to havsorm's `packages.saltEnv`''',
+]
+evidence = [
+  '''havsorm/default.nix:251: nixosModules.default = ./nix/nixos.nix;''',
+  '''havsorm/nix/nixos.nix:20: options.services.havsorm.package = lib.mkOption {''',
+  '''havsorm/nix/nixos.nix:5: Import it beside the nixpkgs modules and set `services.havsorm.package`''',
+  '''havsorm/nix/nixos.nix:38: serviceConfig.ExecStart = lib.mkForce "${cfg.package}/bin/salt-minion";''',
+]
+
+[[task]]
+id = "havsorm-2"
+kind = "explain an error"
+question = '''Rendering my SLS fails with "a Nix function names its arguments, as in `{ grains, pillar, ... }:`". What is wrong with my file?'''
+must = [
+  '''The file evaluates to a function that takes one plain argument (such as `args: ...`) instead of naming its arguments''',
+  '''Write it as a set pattern, for example `{ grains, pillar, ... }: ...` (or make the file evaluate to the data itself, with no function)''',
+]
+evidence = [
+  '''havsorm/src/havsorm/nixeval.py:223: value = value.apply_auto(given)''',
+  '''havsorm/src/havsorm/nixeval.py:225: raise error(f"{what}: a Nix function names its arguments, as in `{{ grains, pillar, ... }}:`") from e''',
+  '''havsorm/src/havsorm/renderers/nix.py:3: The file evaluates to the highstate data, or to a function that takes''',
+]
+
+[[task]]
+id = "havsorm-3"
+kind = "find a setting"
+question = '''Every highstate re-evaluates my big `import <nixpkgs>` from scratch. Is there a setting that makes the minion keep the Nix evaluator between renders, and what is its default?'''
+must = [
+  '''Set `warm: true` under the `havsorm:` section of the minion (or master) config''',
+  '''Unset by default: each render gets a fresh evaluator, except reactor renders, which stay warm''',
+  '''On a minion it lasts for one job: the files of one highstate share the evaluator, and the next highstate starts a new one''',
+]
+evidence = [
+  '''havsorm/src/havsorm/loader.py:67: warm = section.get("warm")''',
+  '''havsorm/src/havsorm/loader.py:60: warm: bool | None = None''',
+  '''havsorm/src/havsorm/renderers/nix.py:92: keep = config.warm if config.warm is not None else "tag" in kws''',
+]
+
+[[task]]
+id = "havsorm-4"
+kind = "predict"
+question = '''I use `havsorm.rolled_back` without a `generation` argument in a state that runs on failure. What happens if that state is applied twice in a row?'''
+must = [
+  '''It steps back one generation on every run (to the newest generation older than the current one), so the second run goes back a further generation''',
+  '''It is not idempotent without `generation`; pass `generation` to pin the target''',
+]
+evidence = [
+  '''havsorm/src/havsorm/states/havsorm.py:248: Every run of it steps back one generation, so it is not idempotent''',
+  '''havsorm/src/havsorm/modules/havsorm.py:196: if (g["number"] == generation if generation is not None else current is not None and g["number"] < current)''',
+  '''havsorm/src/havsorm/modules/havsorm.py:201: dst = older[-1]''',
+]
+
+[[task]]
+id = "havsorm-5"
+kind = "integrate"
+question = '''Inside a `#!nix` state file, how do I call a Salt execution function such as `mine.get`, the way Jinja's `salt['mine.get'](...)` does?'''
+must = [
+  '''Name `salt` among the file's function arguments, as in `{ salt, ... }:`''',
+  '''Call `salt "mine.get" { tgt = "web*"; fun = "..."; }`: the function name, then the arguments''',
+  '''A set is passed as keyword arguments and a list as positional arguments''',
+]
+evidence = [
+  '''havsorm/src/havsorm/nixeval.py:221: given = state.eval_expr("a: s: a // { salt = s; }")(given)(evaluator.salt(functions))''',
+  '''havsorm/src/havsorm/nixeval.py:165: ret = found[name](*args) if isinstance(args, list) else found[name](**args)''',
+  '''havsorm/src/havsorm/renderers/nix.py:5: calls an execution function: ``salt "mine.get" { tgt = "web*"; ... }``. A reactor SLS''',
+]

@@ -1,0 +1,80 @@
+project = "ghanix"
+
+[[task]]
+id = "ghanix-1"
+kind = "set it up"
+question = '''How do I write a one-job GitHub Actions workflow in Nix that checks out the repository and runs a command, and turn it into a YAML file?'''
+must = [
+  '''Call `lib.evalWorkflow` with `on` and `jobs.<id>.steps`; it returns an attribute set, not text''',
+  '''Check out with `ghanix.checkout.enable` on the job (or the `lib.steps.checkout` step)''',
+  '''Write the file yourself: `builtins.toJSON`, or the `lib.toYamlScript` Python script (needs PyYAML)''',
+]
+evidence = [
+  '''ghanix/schema.nix:1020: evalWorkflow =''',
+  '''ghanix/default.nix:60: toYamlScript = ./to_yaml.py;''',
+  '''ghanix/default.nix:44: PyYAML.''',
+  '''ghanix/default.nix:17: # `evalWorkflow` returns an attrset, not text. Writing the file is still the''',
+  '''ghanix/default.nix:21: # YAML is a superset of JSON, so `builtins.toJSON` into a `.yml` file also''',
+  '''ghanix/schema.nix:74: description = "Check the repository out before anything else runs.";''',
+]
+
+[[task]]
+id = "ghanix-2"
+kind = "explain an error"
+question = '''Evaluation throws "ghanix: a step of this job declares no timeout-minutes, so `ghanix.deriveTimeout` cannot sum the job's cap." How do I fix it?'''
+must = [
+  '''Give the step named in the error a `timeout-minutes`''',
+  '''Or set the job's own `timeout-minutes`''',
+]
+evidence = [
+  '''ghanix/schema.nix:713-716: ghanix: a step of this job declares no timeout-minutes, so `ghanix.deriveTimeout` cannot sum the job's cap. Give the step one, or set the job's timeout-minutes itself.''',
+  '''ghanix/schema.nix:696: # `mkDefault`, so a job that states its own cap keeps it.''',
+  '''ghanix/schema.nix:698: lib.mkDefault (''',
+]
+
+[[task]]
+id = "ghanix-3"
+kind = "predict"
+question = '''I declare a job with only my own `run` steps and set no ghanix options. Does the rendered job contain any step I did not write?'''
+must = [
+  '''Yes: a step that frees disk space (deletes preinstalled toolchains and browsers), before your steps''',
+  '''`ghanix.freeDiskSpace.enable` defaults to `true`; set it to `false` to drop the step''',
+]
+evidence = [
+  '''ghanix/schema.nix:96-99: freeDiskSpace = { enable = mkOption { type = types.bool; default = true;''',
+  '''ghanix/schema.nix:43: freeDiskSpace = 200;''',
+  '''ghanix/schema.nix:31: caller wrote -- 1000 is what a plain list definition gets.''',
+]
+
+[[task]]
+id = "ghanix-4"
+kind = "predict"
+question = '''I enable ghanix's remote builder. What does the job do when somebody who is not on my list, such as an outside contributor, triggers the run?'''
+must = [
+  '''The remote builder step is skipped; the job builds on the runner alone''',
+  '''The list is `ghanix.remoteBuilder.actors` (GitHub logins)''',
+  '''It also skips the set-up when the secret is empty''',
+]
+evidence = [
+  '''ghanix/steps.nix:539: "if" = "runner.os == 'Linux' && contains(fromJSON('${builtins.toJSON actors}'), github.actor)";''',
+  '''ghanix/steps.nix:543: if [ -z "$REMOTE_BUILDER_KEY" ]; then echo "no ${secret}: building on the runner"; exit 0; fi''',
+  '''ghanix/schema.nix:364: actors = mkOption {''',
+]
+
+[[task]]
+id = "ghanix-5"
+kind = "integrate"
+question = '''My test matrix depends on what my Nix code contains, and the committed YAML goes stale. How do I have ghanix compute the matrix when the workflow runs, and let me narrow a manual run to some cases?'''
+must = [
+  '''Use `lib.dynamicMatrix { cases = "<attribute path>"; setup = [ ... ]; }` and merge its `jobs` into the workflow''',
+  '''`cases` names a function of the selection string, for example `selectCases groups`''',
+  '''A consuming job uses `matrix "<group>"` for its axis and is wrapped in `forGroup "<group>"`''',
+  '''Its `inputs` declares the `workflow_dispatch` input `select`''',
+]
+evidence = [
+  '''ghanix/matrix.nix:97: dynamicMatrix =''',
+  '''ghanix/matrix.nix:60: selection string (`selectCases groups` fits)''',
+  '''ghanix/matrix.nix:140: matrix = group: "\${{ ${groupExpr group} }}";''',
+  '''ghanix/matrix.nix:142: forGroup =''',
+  '''ghanix/matrix.nix:132: description = "Groups or cases to run, comma-separated; empty runs everything";''',
+]

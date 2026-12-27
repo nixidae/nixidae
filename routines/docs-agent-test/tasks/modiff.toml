@@ -1,0 +1,83 @@
+project = "modiff"
+
+[[task]]
+id = "modiff-1"
+kind = "set it up"
+question = '''What command do I run to see what turning on SSH would change in my own NixOS configuration file?'''
+must = [
+  '''`modiff --nixos /path/to/configuration.nix` (run with `nix run` of the package, or `modiff` itself)''',
+  '''`--set services.openssh.enable=true` starts with that edit (form `OPTION=EXPR`); or press `a` to add it''',
+]
+evidence = [
+  '''modiff/modiff/src/modiff/cli.py:54: nixos = None if args.nixos is None else str(args.nixos.resolve())''',
+  '''modiff/modiff/src/modiff/cli.py:62: path, sep, expr = item.partition("=")''',
+  '''modiff/modiff/src/modiff/cli.py:65: edits.append(Edit(parse_option_path(path.strip()), expr.strip()))''',
+  '''modiff/modiff/src/modiff/app.py:912: Binding("a", "add_edit", "Add edit",''',
+  '''modiff/modiff/src/modiff/app.py:1306: self.open_editor(EditRequest("", ""))''',
+]
+
+[[task]]
+id = "modiff-2"
+kind = "find a setting"
+question = '''My configuration is not NixOS, it is some other `evalModules` result. How do I point modiff at it, and how do I tell it what to evaluate so that I see rebuilt derivations?'''
+must = [
+  '''`--expr EXPR`, an expression that evaluates to an `evalModules` result''',
+  '''`--force PATH` (repeatable) names a path under that result to evaluate first, e.g. `config.system.build.toplevel.drvPath`''',
+]
+evidence = [
+  '''modiff/modiff/src/modiff/cli.py:53: return Source(args.expr, tuple(parse_option_path(p) for p in args.force), base_dir=str(Path.cwd()))''',
+  '''modiff/modiff/src/modiff/engine.py:75: EXTEND: Final = "{ base, modules }: base.extendModules { inherit modules; }"''',
+  '''modiff/modiff/src/modiff/engine.py:192: for forcing in self.source.force:
+                self._sel(base, forcing)''',
+  '''modiff/tests/test_cli.py:89: source = cli.source_of(parse_args(["--expr", "{ }", "--force", "a.b", "--force", "c"]))
+    assert source.force == (("a", "b"), ("c",))''',
+]
+
+[[task]]
+id = "modiff-3"
+kind = "explain an error"
+question = '''I added an edit in modiff and it just says "nothing reads it", with no changes. What does that mean?'''
+must = [
+  '''Nothing the configuration evaluated reads that option: Nix is lazy, so an unneeded value is never computed''',
+  '''Something must read the option (such as a module that turns it into a file or unit) for the edit to show''',
+]
+evidence = [
+  '''modiff/modiff/src/modiff/app.py:126: Quiet.UNREAD: "nothing reads it",''',
+  '''modiff/modiff/src/modiff/engine.py:530: elif v is None or v.type_name() in UNEVALUATED:
+                reason = Quiet.UNREAD''',
+  '''modiff/tests/test_engine.py:642: """The toy never forces `c`."""
+    assert quiet(cascade(engine, Edit(("c",), '"x"'))) == {"c": Quiet.UNREAD}''',
+]
+
+[[task]]
+id = "modiff-4"
+kind = "predict"
+question = '''My configuration sets an option with `lib.mkForce`. In modiff I add an edit that sets the same option to another value, plainly. What happens?'''
+must = [
+  '''The edit changes nothing and is shown as `dropped`: the module system discards a definition that a higher priority outranks''',
+  '''A lower priority number wins: `lib.mkForce` is 50, a plain definition is 100''',
+]
+evidence = [
+  '''modiff/modiff/src/modiff/app.py:124: Quiet.DROPPED: "dropped",''',
+  '''modiff/modiff/src/modiff/engine.py:524: if option and not self._defines(edit, option):
+                reason = Quiet.DROPPED''',
+  '''modiff/tests/test_engine.py:652: assert quiet(cascade(engine, Edit(("b",), "lib.mkDefault 3"))) == {"b": Quiet.DROPPED}''',
+  '''modiff/tests/test_engine.py:708: assert (plain.prio_old, plain.prio_new) == (1500, 100)''',
+  '''modiff/tests/test_engine.py:710: assert forced.prio_new == 50''',
+]
+
+[[task]]
+id = "modiff-5"
+kind = "find a setting"
+question = '''I tried some edits in modiff and want to keep them in my configuration. Can it save them, and in what form?'''
+must = [
+  '''Press `w` (Write module): it writes the edits that are on to a file you choose''',
+  '''The file is a NixOS-style module that you import''',
+]
+evidence = [
+  '''modiff/modiff/src/modiff/app.py:922: "w", "write_module", "Write module",''',
+  '''modiff/modiff/src/modiff/app.py:1281: module = edits_module(self.edits)''',
+  '''modiff/modiff/src/modiff/app.py:1287: path.write_text(module)''',
+  '''modiff/modiff/src/modiff/model.py:324: on = [e for e in edits if e.enabled]''',
+  '''modiff/tests/test_engine.py:826: module.write_text(edits_module(edits))''',
+]

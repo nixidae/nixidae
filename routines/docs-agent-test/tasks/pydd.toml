@@ -1,0 +1,80 @@
+project = "pydd"
+
+[[task]]
+id = "pydd-1"
+kind = "set it up"
+question = '''I have a Python project with pyproject.toml and uv.lock, and a stock released Nix that has recursive-nix. What is the smallest Nix expression that builds its environment with pydd, and which experimental features must be on?'''
+must = [
+  '''Take the library in `recursive` mode: `(import <pydd> { }).lib.recursive`''',
+  '''Call `pydd.python.uv { project = ./.; }`, where the directory holds pyproject.toml and uv.lock''',
+  '''Enable the experimental features `ca-derivations`, `dynamic-derivations` and `recursive-nix`''',
+]
+evidence = [
+  '''pydd/default.nix:452: lib = libraryOf;''',
+  '''pydd/default.nix:115: # `ca-derivations`, `dynamic-derivations` and `recursive-nix`.''',
+  '''pydd/default.nix:116: recursive = modeArgs.out // {''',
+  '''pydd/lib/python/default.nix:44: uv = pkgs.lib.makeOverridable (args: import ./uv.nix ({ inherit pkgs pydd; } // args));''',
+  '''pydd/lib/python/uv.nix:164: absent = lib.filter (name: !builtins.pathExists (project + "/${name}")) [''',
+  '''pydd/lib/core/planner.nix:230: ++ lib.optional (protocol == "recursive") "recursive-nix";''',
+  '''pydd/lib/core/planner.nix:266: extra-experimental-features = nix-command ca-derivations dynamic-derivations''',
+]
+
+[[task]]
+id = "pydd-2"
+kind = "explain an error"
+question = '''pydd's planner fails with "the lock file does not hold the build system ['...']. uv.lock records no build system". What is the cause and how do I fix it?'''
+must = [
+  '''uv.lock records no build system, so a source build finds its backend only if the lock holds it as an ordinary package (pydd's own lock supplies only the common ones)''',
+  '''Pin it in a dependency group with `uv add --group build <name>` and lock the project again''',
+]
+evidence = [
+  '''pydd/src/pydd/python/_uvlock.py:727: f"the lock file does not hold the build system {sorted(wanted)}. **uv.lock records no "''',
+  '''pydd/src/pydd/python/_uvlock.py:729: "a dependency group, with `uv add --group build <name>`, and lock the project again. "''',
+  '''pydd/lib/python/uv.nix:123: Whether pydd's own lock supplies the installer and the common build''',
+]
+
+[[task]]
+id = "pydd-3"
+kind = "explain an error"
+question = '''Building my npm project with pydd stops with "pydd.node.npm: ... comes from git+... Give its hash as `outputHashes."..."`". What do I pass, where, and how do I get the value?'''
+must = [
+  '''Pass the `outputHashes` argument to `pydd.node.npm`''',
+  '''The key is `<package name>-<version>`''',
+  '''The value is the hash of the unpacked commit archive, printed by `nix store prefetch-file --unpack <url>` with the URL from the error''',
+]
+evidence = [
+  '''pydd/src/pydd/node/_npm.py:486: key = f"{name_of(path, entry)}-{entry.get('version', '0')}"''',
+  '''pydd/src/pydd/node/_npm.py:490: f'`outputHashes."{key}"`. `nix store prefetch-file --unpack {url}` prints it.''',
+  '''pydd/lib/node/default.nix:91: outputHashes ? { },''',
+]
+
+[[task]]
+id = "pydd-4"
+kind = "integrate"
+question = '''I want a dev shell for my uv project built by pydd, where edits to my own source take effect without rebuilding. How do I get it from the result of `pydd.python.uv`, and what decides which checkout it imports?'''
+must = [
+  '''Use the `shell` attribute of the result's passthru (`(pydd.python.uv { project = ./.; }).shell`)''',
+  '''Local members are editable installs that point at `$PYDD_EDITABLE_ROOT` (the default of the `editableRoot` argument)''',
+  '''The shell sets `PYDD_EDITABLE_ROOT` to the project directory''',
+]
+evidence = [
+  '''pydd/lib/python/uv.nix:57: editableRoot ? "$PYDD_EDITABLE_ROOT",''',
+  '''pydd/lib/python/uv.nix:386: shell = developmentShell;''',
+  '''pydd/lib/python/uv.nix:411: developmentShell = pkgs.mkShellNoCC {''',
+  '''pydd/lib/python/uv.nix:414: PYDD_EDITABLE_ROOT = toString project;''',
+]
+
+[[task]]
+id = "pydd-5"
+kind = "predict"
+question = '''My Nix has neither recursive-nix nor the builder RPC, so I use pydd's `out` mode. Can I build a Cargo project that way? What happens?'''
+must = [
+  '''No: evaluation fails for `pydd.rust.cargo` when the protocol is `out`''',
+  '''The reason: out mode needs the host to make every node, and only cargo, inside a build, knows the units''',
+  '''Use a mode with a planner socket instead (`rpc` modes on Nix master, or `recursive`)''',
+]
+evidence = [
+  '''pydd/lib/rust/default.nix:126: assert lib.assertMsg (pydd.protocol != "out") (''',
+  '''pydd/lib/rust/default.nix:127: "pydd.rust.cargo: plannerProtocol = \"out\" needs the host to make every node, "''',
+  '''pydd/lib/rust/default.nix:128: + "and only cargo, in a build, knows the units. Use \"rpc\" or \"recursive\"."''',
+]

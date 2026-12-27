@@ -1,0 +1,79 @@
+project = "nixvenv"
+
+[[task]]
+id = "nixvenv-1"
+kind = "set it up"
+question = '''I built a venv with `packages = ps: [ ps.pytest ]`, but the result's bin/ only has `python`. How do I get the `pytest` command there too, under the name `venv-pytest`?'''
+must = [
+  '''Set the `executables` argument, an attribute set from the name in the venv's bin/ to the name in $out/bin, for example `executables = { python = null; pytest = "venv-pytest"; }`''',
+  '''`null` keeps the same name''',
+  '''The default is `{ python = null; }`, so only python is exposed (and giving `executables` replaces it, so list python again to keep it)''',
+]
+evidence = [
+  '''nixvenv/nixvenv.nix:56: executables ? {''',
+  '''nixvenv/nixvenv.nix:57: python = null;''',
+  '''nixvenv/nixvenv.nix:91: exposed = lib.mapAttrs (from: to: if to == null then from else to) (''',
+  '''nixvenv/checks.nix:19: executables = {''',
+]
+
+[[task]]
+id = "nixvenv-2"
+kind = "find a setting"
+question = '''I want my venv to import my project's source straight from my checkout, so an edit takes effect without a rebuild. Which argument of the venv function does that, and what kind of value must I give it?'''
+must = [
+  '''The argument is `editable`, a list of source directories (default `[ ]`)''',
+  '''Each entry is a path or an absolute string outside the Nix store (a store path or a relative string is refused)''',
+  '''It works through a `.pth` file, so the directory is the one Python imports from in place''',
+]
+evidence = [
+  '''nixvenv/nixvenv.nix:59: editable ? [ ],''',
+  '''nixvenv/nixvenv.nix:70: inStore = lib.filter (d: lib.hasPrefix builtins.storeDir d || !lib.hasPrefix "/" d) editableDirs;''',
+  '''nixvenv/nixvenv.nix:76: writeTextDir "${python.sitePackages}/nixvenv-editable.pth" (lib.concatLines editableDirs)''',
+  '''nixvenv/nixvenv.nix:122: "nixvenv: editable takes absolute paths outside the store, not''',
+]
+
+[[task]]
+id = "nixvenv-3"
+kind = "explain an error"
+question = '''Evaluation fails with "nixvenv: `ps` and `mkApp` need `sources`, for pyproject.nix". What causes this and how do I fix it?'''
+must = [
+  '''nixvenv was imported without the `sources` argument, which `ps` and `mkApp` need to get pyproject.nix (the plain `nixvenv` function does not need it)''',
+  '''Import it as `import <nixvenv> { inherit pkgs sources; }`, where `sources.pyproject-nix` is the pyproject.nix source''',
+]
+evidence = [
+  '''nixvenv/default.nix:18: sources ? null,''',
+  '''nixvenv/default.nix:24: throw "nixvenv: `ps` and `mkApp` need `sources`, for pyproject.nix"''',
+  '''nixvenv/default.nix:26: import sources.pyproject-nix { inherit (pkgs) lib; };''',
+]
+
+[[task]]
+id = "nixvenv-4"
+kind = "predict"
+question = '''I use a nixvenv Python package set and added a `patches` entry to one nixpkgs dependency with `overrideAttrs` in my overlay. Will the patched code be what runs? If not, what should I do?'''
+must = [
+  '''No: `overrideAttrs` on a lifted package changes only the copy step, so the patches never reach the build''',
+  '''Patch the nixpkgs package itself and lift the result with `ps.liftNixpkgsPackage python <package>`''',
+]
+evidence = [
+  '''nixvenv/python-set.nix:116: from = pkg;''',
+  '''nixvenv/python-set.nix:199: a patched build. `overrideAttrs` on the lifted package changes only the''',
+  '''nixvenv/python-set.nix:210: liftNixpkgsPackage =''',
+  '''nixvenv/python-set.nix:211: python:''',
+]
+
+[[task]]
+id = "nixvenv-5"
+kind = "integrate"
+question = '''I have an argparse+argcomplete command line program in a nixvenv package set. Which function and arguments build an installable package of it that ships bash, zsh and fish completions and has `git` on its PATH?'''
+must = [
+  '''Call `mkApp` (from nixvenv's `lib`) with `name` (the project's name in the set) and `pythonSet` (from `ps.mkPythonSet`)''',
+  '''`completions = true` installs bash, zsh and fish completions (default `false`)''',
+  '''`pathInputs = [ pkgs.git ]` puts the tool on the program's PATH (default `[ ]`)''',
+]
+evidence = [
+  '''nixvenv/mk-app.nix:82: completions ? false,''',
+  '''nixvenv/mk-app.nix:85: pathInputs ? [ ],''',
+  '''nixvenv/mk-app.nix:149: (lib.makeBinPath pathInputs)''',
+  '''nixvenv/mk-app.nix:177: ++ lib.optional completions generatedCompletions''',
+  '''nixvenv/default.nix:35: inherit nixvenv ps mkApp;''',
+]

@@ -1,0 +1,76 @@
+project = "pytest-agent"
+
+[[task]]
+id = "pytest-agent-1"
+kind = "set it up"
+question = '''pytest-agent is installed, but my agent harness is not detected and I still get normal pytest output. How do I switch the quiet mode on, and where does the detail of each test go?'''
+must = [
+  '''Pass `--agent` or set `PYTEST_AGENT=1` (or run the `pytest-agent` command)''',
+  '''Detail is written under `.pytest-agent/runs-NNNN/` in the rootdir (`--agent-dir` / `PYTEST_AGENT_DIR` changes it)''',
+]
+evidence = [
+  '''pytest-agent/src/pytest_agent/plugin.py:68: if _env_flag("PYTEST_AGENT"):''',
+  '''pytest-agent/src/pytest_agent/cli.py:62: return int(pytest.main(["--agent", *args], plugins=extra_plugins))''',
+  '''pytest-agent/src/pytest_agent/plugin.py:93: default=os.environ.get("PYTEST_AGENT_DIR", ".pytest-agent"),''',
+  '''pytest-agent/src/pytest_agent/_history.py:247: ((n, top_root / f"runs-{n:04d}") for n in existing_run_numbers(top_root)),''',
+]
+
+[[task]]
+id = "pytest-agent-2"
+kind = "explain an error"
+question = '''`pytest | tail` exits with "pytest-agent: refusing to run -- stdout is piped directly into 'tail'". I set PYTEST_AGENT_NO_AUTODETECT=1 and it still refuses. Why, and what should I do instead?'''
+must = [
+  '''The pipe guard is independent of agent mode, so `PYTEST_AGENT_NO_AUTODETECT=1` does not turn it off''',
+  '''Run without the pipe (or through `tee`)''',
+  '''Read results with `pytest-agent last-failures`, `show` or `digest`''',
+]
+evidence = [
+  '''pytest-agent/src/pytest_agent/plugin.py:206: "This guard is independent of agent mode: it applies to every pytest run in "''',
+  '''pytest-agent/src/pytest_agent/plugin.py:207: "this environment, and PYTEST_AGENT_NO_AUTODETECT=1 does not turn it off.\n"''',
+  '''pytest-agent/src/pytest_agent/plugin.py:209: "`pytest-agent last-failures|show|digest` answer the question you were "''',
+  '''pytest-agent/src/pytest_agent/_pipe_guard.py:58: _BANNED_READERS = frozenset(''',
+  '''pytest-agent/src/pytest_agent/_pipe_guard.py:60: "head",''',
+]
+
+[[task]]
+id = "pytest-agent-3"
+kind = "predict"
+question = '''I start a long suite in the background and then do 30 short runs while I wait. Is the long run's detail still there afterwards, and what can I do to make sure?'''
+must = [
+  '''Only the newest 20 run directories are kept by default (`--agent-keep-runs` / `PYTEST_AGENT_KEEP_RUNS`), so an old unlabeled run is deleted (a run still in progress is not)''',
+  '''Name it with `--agent-label NAME` (or `PYTEST_AGENT_LABEL`): labeled runs have their own budget of the same size''',
+]
+evidence = [
+  '''pytest-agent/src/pytest_agent/plugin.py:161: default=int(os.environ.get("PYTEST_AGENT_KEEP_RUNS", "20")),''',
+  '''pytest-agent/src/pytest_agent/_history.py:253: survivors.update(labeled[-effective_keep:])''',
+  '''pytest-agent/src/pytest_agent/_history.py:258: if run_dir not in survivors and not run_is_locked(run_dir, now):''',
+]
+
+[[task]]
+id = "pytest-agent-4"
+kind = "integrate"
+question = '''While debugging I want to record a few values from deep inside the library under test, without passing a fixture through the call chain. How, and where do the values end up?'''
+must = [
+  '''`from pytest_agent import note` and call `note(key=value, ...)`''',
+  '''In agent mode they go to the run's `notes.jsonl`, the test's `.log` and record, and the end-of-run summary''',
+  '''With agent mode off they are printed''',
+]
+evidence = [
+  '''pytest-agent/src/pytest_agent/__init__.py:3: from pytest_agent._notes import attach as attach, attachment_dir as attachment_dir, note as note''',
+  '''pytest-agent/src/pytest_agent/_capture.py:53: _NOTES_FILE = "notes.jsonl"''',
+  '''pytest-agent/src/pytest_agent/_notes.py:145: print(f"[pytest-agent] note {Note.of(key, value).line()}")''',
+]
+
+[[task]]
+id = "pytest-agent-5"
+kind = "predict"
+question = '''A test hangs under `pytest -n 4` in agent mode. Will pytest-agent dump the stuck test's stack after a while, as it does without -n?'''
+must = [
+  '''No: the stack dump is turned off when xdist distributes the tests''',
+  '''Without `-n` it is written to a `.stuck.txt` file after 300 seconds by default (`--agent-stuck-after` / `PYTEST_AGENT_STUCK_AFTER`)''',
+]
+evidence = [
+  '''pytest-agent/src/pytest_agent/plugin.py:304-305: if distributed: stuck_after = 0.0''',
+  '''pytest-agent/src/pytest_agent/plugin.py:138: default=float(os.environ.get("PYTEST_AGENT_STUCK_AFTER", "300")),''',
+  '''pytest-agent/src/pytest_agent/_capture.py:253: return root / rel.parent / f"{rel.name}.stuck.txt"''',
+]

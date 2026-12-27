@@ -1,0 +1,110 @@
+project = "vivarium"
+
+[[task]]
+id = "vivarium-1"
+kind = "set it up"
+question = '''What is the smallest test I can write that boots one machine and runs my own Python check against it, and how do I run it by hand so I can read the output directory?'''
+must = [
+  '''Define it with `vivarium.lib.mkTest { name = ...; nodes.<host> = { }; phases.<phase>.script = ./check.py; }` (the library's `mkTest`)''',
+  '''The script exports `async def test(vms)` (guests by name in `vms`)''',
+  '''By hand: `nix run --file <file> <test>.driver -- --out DIR` (`--out` is required)''',
+]
+evidence = [
+  '''vivarium/lib.nix:568: mkTest =''',
+  '''vivarium/default.nix:191: lib = exported;''',
+  '''vivarium/modules/run.nix:219: A Python module exporting `async def test(vms: Machines)`.''',
+  '''vivarium/pkgs/vivarium/vivarium/session.py:249: raise SessionError(f"{script} exports no `test`")''',
+  '''vivarium/pkgs/vivarium/vivarium/session.py:1125: await test(vms)''',
+  '''vivarium/lib.nix:1075: driver = wrap "vivarium-driver-${name}" "run" "";''',
+  '''vivarium/pkgs/vivarium/vivarium/cli.py:159: "--out",
+        type=_absolute,
+        required=True,''',
+]
+
+[[task]]
+id = "vivarium-2"
+kind = "find a setting"
+question = '''A web server listens on port 80 in my test machine. How do I reach it from my host, and what host address and port do I get if I do not pick any?'''
+must = [
+  '''Add `vivarium.inbound = [ { guest = 80; } ];` to the guest (`host = 8080;` fixes the port)''',
+  '''`host` defaults to null: any free port, named in `<out>/access.json`''',
+  '''`address` defaults to null, which means 127.0.0.1''',
+]
+evidence = [
+  '''vivarium/modules/default.nix:665: inbound = lib.mkOption {''',
+  '''vivarium/modules/default.nix:30: host = lib.mkOption {
+        type = lib.types.nullOr lib.types.port;
+        default = null;''',
+  '''vivarium/pkgs/vivarium-runner/vivarium_runner/forward.py:161: chosen = port or 0''',
+  '''vivarium/pkgs/vivarium/vivarium/session.py:631: where = access.write(self._access_guests(), self.out)''',
+  '''vivarium/pkgs/vivarium/vivarium/access.py:53: ports = [{"host": p.host, "guest": p.guest} for p in each.ports]''',
+  '''vivarium/pkgs/vivarium-runner/vivarium_runner/forward.py:218: return [replace(rule, address=LOOPBACK) if rule.address is None else rule for rule in rules]''',
+  '''vivarium/pkgs/vivarium-runner/vivarium_runner/forward.py:27: LOOPBACK: Final = "127.0.0.1"''',
+]
+
+[[task]]
+id = "vivarium-3"
+kind = "predict"
+question = '''My test has a step that collects logs after the real test step. When the test step fails, does the log step still run, and if not, how do I make it run?'''
+must = [
+  '''A phase that names a failed phase in `after` is skipped''',
+  '''Set `always = true` on the log phase (default false) to run it anyway''',
+]
+evidence = [
+  '''vivarium/pkgs/vivarium/vivarium/phases.py:161: if not phase.always and found & set(phase.after)''',
+  '''vivarium/modules/run.nix:305: always = mkOption {
+                type = types.bool;
+                default = false;''',
+]
+
+[[task]]
+id = "vivarium-4"
+kind = "integrate"
+question = '''In a test script, how do I wait until a systemd service on a machine is up and something listens on its TCP port, and how long does it wait before giving up?'''
+must = [
+  '''`await vm.units.wait("name.service")`''',
+  '''`await vm.net.wait_listening(port)`''',
+  '''Both take `timeout` in seconds, default 120''',
+]
+evidence = [
+  '''vivarium/pkgs/vivarium-runner/vivarium_runner/guest/units.py:135: async def wait(self, unit: str, timeout: float = 120) -> None:''',
+  '''vivarium/pkgs/vivarium-runner/vivarium_runner/guest/net.py:260: async def wait_listening(self, port: int, timeout: float = 120) -> None:''',
+  '''vivarium/pkgs/vivarium-runner/vivarium_runner/machine.py:286: return Units(self)''',
+  '''vivarium/pkgs/vivarium-runner/vivarium_runner/machine.py:296: return Net(self)''',
+]
+
+[[task]]
+id = "vivarium-5"
+kind = "explain an error"
+question = '''My run stops before any machine boots with "this host cannot run the guests; nothing booted:" and then "kvm (/dev/kvm does not exist)". What causes it and what can I do?'''
+must = [
+  '''The `qemu` and `krun` backends need `/dev/kvm` on the host''',
+  '''Fix: load `kvm_intel` or `kvm_amd` on the host (or run on the `uml` backend, which needs no KVM)''',
+]
+evidence = [
+  '''vivarium/pkgs/vivarium/vivarium/session.py:577: "this host cannot run the guests; nothing booted:\n"''',
+  '''vivarium/modules/needs.nix:29: lib.elem cfg.backend [
+            "qemu"
+            "krun"
+          ]''',
+  '''vivarium/modules/needs.nix:39: path = "/dev/kvm";''',
+  '''vivarium/modules/needs.nix:41: remedy = "load kvm_intel or kvm_amd on the host;''',
+  '''vivarium/modules/run.nix:189: default = "uml";''',
+]
+
+[[task]]
+id = "vivarium-6"
+kind = "find a setting"
+question = '''How do I make a test machine's network connection slow, for example 50 ms of delay and a 20 Mbit/s limit?'''
+must = [
+  '''Set `delay = "50ms"` and `rate = "20mbit"` on `vivarium.uplink.link` or on `vivarium.interfaces.<name>.link`''',
+  '''The values apply in each direction; `send` and `receive` override them for one direction''',
+]
+evidence = [
+  '''vivarium/modules/netdevs.nix:79: inherit (cfg.interfaces.${nic.name}) link;''',
+  '''vivarium/modules/netdevs.nix:90: link = lib.mkIf (cfg.uplink.proxy != "router") cfg.uplink.link;''',
+  '''vivarium/modules/link.nix:39: shaped = lib.filter (dev: shapes dev.link) (lib.attrValues cfg.netdevs);''',
+  '''vivarium/modules/link-type.nix:18: delay = mkOption {''',
+  '''vivarium/modules/link-type.nix:36: rate = mkOption {''',
+  '''vivarium/pkgs/vivarium-agent/vivarium_agent/link.py:124: **{name: value if (value := getattr(own, name)) is not None else getattr(self, name) for name in CONDITIONS}''',
+]

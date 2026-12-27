@@ -6,6 +6,7 @@ agent can start it by name.
 | Routine | Does | Run it when |
 | --- | --- | --- |
 | [docs-catchup](docs-catchup/SKILL.md) | corrects the pages that recent commits made wrong, and writes what they left out | many commits landed |
+| [docs-agent-test](docs-agent-test/SKILL.md) | asks an agent that has only the docs to do real tasks, and repairs the pages where it fails | the docs of a project changed a lot |
 | [deduplicate](deduplicate/SKILL.md) | merges copied code that must change together | the code index is a month old |
 | [backlog-triage](backlog-triage/SKILL.md) | checks old open issues against the code of today | the list of open issues says little |
 

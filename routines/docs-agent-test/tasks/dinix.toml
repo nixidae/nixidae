@@ -1,0 +1,76 @@
+project = "dinix"
+
+[[task]]
+id = "dinix-1"
+kind = "set it up"
+question = '''I want dinix to keep one long-running program up under my own user account, no container and no root. What is the smallest Nix file and the command to run it?'''
+must = [
+  '''Import dinix with `modules` that set `services.<name>.command` (type `process` is the default)''',
+  '''Wire the service to boot: `services.<name>.dinix.critical` (or `services.boot` dependencies); the default `null` wires nothing''',
+  '''Run `config.userWrapper` with `--user`, e.g. `nix run --file ./x.nix config.userWrapper -- --user`''',
+]
+evidence = [
+  '''dinix/options.nix:253: type = mkDinitOption { default = "process";''',
+  '''dinix/options.nix:294: critical = mkOption {''',
+  '''dinix/options.nix:307: `null`, the default, wires nothing.''',
+  '''dinix/options.nix:1126: depends-on = critical ++ lib.optional needsInit "dinix-init";''',
+  '''dinix/options.nix:1127: waits-for = named false;''',
+  '''dinix/examples/hello.nix:6: #   nix run --file ./examples/hello.nix config.userWrapper -- --user''',
+]
+
+[[task]]
+id = "dinix-2"
+kind = "find a setting"
+question = '''In my container, when the main server dies the whole container should exit so the runtime restarts it, but a crashing metrics exporter must not take it down. How do I say that?'''
+must = [
+  '''`services.<server>.dinix.critical = true`''',
+  '''`services.<exporter>.dinix.critical = false`''',
+  '''The default is `null`, which wires nothing''',
+]
+evidence = [
+  '''dinix/options.nix:294: critical = mkOption {''',
+  '''dinix/options.nix:1119: critical = named true;''',
+  '''dinix/options.nix:1126-1127: depends-on = critical ++ lib.optional needsInit "dinix-init"; waits-for = named false;''',
+]
+
+[[task]]
+id = "dinix-3"
+kind = "explain an error"
+question = '''My build fails with "program runs one program in place of dinit, so these services would never start: nginx." What did I do, and what are my choices?'''
+must = [
+  '''`program` is set together with `services`; with `program`, the container runs that one program and no dinit''',
+  '''Remove `program` to run the services under dinit, or remove the services and keep the one program''',
+]
+evidence = [
+  '''dinix/options.nix:1275: assertion = services == [ ];''',
+  '''dinix/options.nix:1276: message = "program runs one program in place of dinit, so these services would never start: ${lib.concatStringsSep ", " services}.";''',
+]
+
+[[task]]
+id = "dinix-4"
+kind = "integrate"
+question = '''I have a NixOS Modular Service that a package ships. How do I run it in a dinix configuration, and does it start by itself once declared?'''
+must = [
+  '''Declare it as `system.services.<name>` and put the module in its `imports`''',
+  '''It becomes the dinit service `<name>`, but nothing attaches it to `boot`''',
+  '''Set `services.<name>.dinix.critical` (true or false) to have it started''',
+]
+evidence = [
+  '''dinix/modular.nix:228: options.system.services = mkOption {''',
+  '''dinix/modular.nix:248-249: Nothing here attaches them to `boot`: set {option}`services.<name>.dinix.critical`, as for any other service.''',
+  '''dinix/modular.nix:263: services = lib.concatMapAttrs renderService config.system.services;''',
+]
+
+[[task]]
+id = "dinix-5"
+kind = "predict"
+question = '''I set `logfile` on a dinix service. Do its lines still appear in the container's output, and does anything keep the file from growing forever?'''
+must = [
+  '''No: `dinix.log` becomes `file`, so the output goes to the file and not the console''',
+  '''dinit does not rotate; the file grows without bound, so the owner of the volume must rotate it''',
+]
+evidence = [
+  '''dinix/options.nix:442-444: dinix.log = mkDefault ( if config.logfile != null then "file"''',
+  '''dinix/options.nix:339: `file` writes to {option}`logfile`. **dinit does not rotate,''',
+  '''dinix/options.nix:340: and the file grows without bound**''',
+]

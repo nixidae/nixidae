@@ -1,0 +1,105 @@
+project = "pynix"
+
+[[task]]
+id = "pynix-1"
+kind = "explain an error"
+question = '''`pynix build --expr 'import <nixpkgs> {}' --attr hello` fails with "cannot look up '<nixpkgs>' in pure evaluation mode (use '--impure' to override)". Why, and how do I fix it?'''
+must = [
+  '''`--expr` (like `--flake`) is evaluated in pure mode''',
+  '''Add `--impure` (a `--file` target is always impure)''',
+]
+evidence = [
+  '''pynix/pynix/src/pynix/target.py:341: return (self.flake is not None or self.expr is not None) and not impure''',
+  '''command run (installed pynix-0.1.0+nix2.36.0, not this checkout): `pynix build --expr 'import <nixpkgs> {}' --attr hello --dry-run` printed "error: cannot look up '<nixpkgs>' in pure evaluation mode (use '--impure' to override)"''',
+]
+
+[[task]]
+id = "pynix-2"
+kind = "find a setting"
+question = '''I am tired of typing `--store daemon` and my extra substituters on every pynix command. Where can I set these once, and which wins if I also pass a flag?'''
+must = [
+  '''The file `$XDG_CONFIG_HOME/pynix/config.toml` (~/.config/pynix/config.toml): `store` in `[defaults]`, `substituters` in `[nix]` (or the variables `PYNIX_STORE` and `PYNIX_NIX_SUBSTITUTERS`)''',
+  '''Precedence: command-line flag, then environment, then the file, then the built-in default''',
+]
+evidence = [
+  '''pynix/pynix/src/pynix/_impl/settings.py:100: return Path(config_home) / "pynix" / "config.toml"''',
+  '''pynix/pynix/src/pynix/_impl/settings.py:65: DEFAULTS_PREFIX: Final = "PYNIX_"''',
+  '''pynix/pynix/src/pynix/_impl/settings.py:68: NIX_PREFIX: Final = "PYNIX_NIX_"''',
+  '''pynix/pynix/src/pynix/_impl/settings.py:201: for key, value in _read_table(NIX_TABLE).items():''',
+  '''pynix/pynix/src/pynix/_impl/settings.py:205: if variable.startswith(NIX_PREFIX):''',
+  '''pynix/pynix/src/pynix/_impl/settings.py:163: if name in named:
+            resolved[name] = named[name]
+        elif variable in os.environ:''',
+  '''pynix/pynix/src/pynix/_impl/settings.py:170: elif key in table:''',
+]
+
+[[task]]
+id = "pynix-3"
+kind = "set it up"
+question = '''I want short project commands in my repository that pynix can run by name, with arguments passed through. What do I write, and how do I list and run them?'''
+must = [
+  '''Write a `tasks.nix` that evaluates to an attribute set of derivations (`meta.description` describes each)''',
+  '''`pynix task` lists them''',
+  '''`pynix task NAME [args...]` runs one; every argument after NAME goes to the program''',
+]
+evidence = [
+  '''pynix/pynix/src/pynix/_tasks_file.py:11: TASKS_FILE: Final = "tasks.nix"''',
+  '''pynix/pynix/src/pynix/_impl/task.py:35: elif await member.type_name() == "attrs":''',
+  '''pynix/pynix/src/pynix/_impl/task.py:65: exec_program(await resolve_program(request), command.args)''',
+  '''command run (installed pynix-0.1.0+nix2.36.0): in a directory with a tasks.nix, `pynix task` printed {"hi": "say hi"}''',
+]
+
+[[task]]
+id = "pynix-4"
+kind = "predict"
+question = '''After `pynix build` succeeds, will there be a `./result` symlink, what does it print on stdout, and how do I get just the output paths?'''
+must = [
+  '''No symlink by default; pass `--out-link PATH` (`-o`)''',
+  '''stdout is a JSON report with `outputs` (also `updatedFods`, `dryRun`)''',
+  '''`--print-out-paths` prints the output paths, one per line, in place of the JSON''',
+]
+evidence = [
+  '''pynix/pynix/src/pynix/_impl/build.py:527: if command.out_link is not None and built:''',
+  '''pynix/pynix/src/pynix/_impl/build.py:564: report: dict[str, Any] = {"outputs": output_report(built), "updatedFods": updates, "dryRun": command.dry_run}''',
+  '''pynix/pynix/src/pynix/build.py:156: print_out_paths: bool = opt(''',
+  '''pynix/pynix/src/pynix/_impl/build.py:561: sys.stdout.write(f"{target.outputs[output]}\n")''',
+]
+
+[[task]]
+id = "pynix-5"
+kind = "integrate"
+question = '''I want to build an attribute of a Nix file from my own Python program with pynix, without spawning the CLI. What do I import and call, and what do I get back?'''
+must = [
+  '''`from pynix.api import build, EvaluationTarget`''',
+  '''`EvaluationTarget(file=..., attr=..., flake=None)`''',
+  '''`await build([target])` (async) returns a list of `BuiltTarget` with `attr`, `drv_path` and `outputs`''',
+]
+evidence = [
+  '''pynix/pynix/src/pynix/api.py:100: async def build(''',
+  '''pynix/pynix/src/pynix/api.py:101: targets: Sequence[EvaluationTarget],''',
+  '''pynix/pynix/src/pynix/api.py:111: ) -> list[BuiltTarget]:''',
+  '''pynix/pynix/src/pynix/target.py:305: file: str | None
+    attr: str | None
+    flake: str | None''',
+  '''pynix/pynix/src/pynix/_impl/build.py:97: attr: str
+    drv_path: str
+    outputs: dict[str, str]''',
+  '''pynix/pynix/src/pynix/api.py:28: "BuiltTarget",
+    "EvaluationTarget",''',
+]
+
+[[task]]
+id = "pynix-6"
+kind = "find a setting"
+question = '''My fetcher's hash is out of date and the build fails with a hash mismatch. Can pynix write the new hash into my source for me, and can I preview the change first?'''
+must = [
+  '''`pynix build --update-fod` updates plain fixed-output hash literals''',
+  '''It requires `--file` naming a local file''',
+  '''Add `--dry-run` to show the hash changes without writing them''',
+]
+evidence = [
+  '''pynix/pynix/src/pynix/build.py:83: update_fod: bool = opt(False, help="Update plain fixed-output hash literals after a hash mismatch.")''',
+  '''pynix/pynix/src/pynix/_impl/build.py:142: error_exit("--update-fod requires --file to name a local file")''',
+  '''pynix/pynix/src/pynix/_impl/build.py:327: if dry_run:
+            return [], updates''',
+]
