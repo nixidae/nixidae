@@ -183,7 +183,7 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         "--agent-allow-pipe",
         action="store_true",
         default=_env_flag("PYTEST_AGENT_ALLOW_PIPE"),
-        help="Skip the head/tail/grep/sed/awk piped-stdout guard.",
+        help="Skip the guard that refuses a stdout piped into head, tail, cut, sed, awk or any grep (rg, ag, ack).",
     )
 
 
