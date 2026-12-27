@@ -200,6 +200,8 @@ class RemoteProc(_Remote):
     signal = _remote(Proc.signal, "proc")
     environment = _remote(Proc.environment, "proc")
     program = _remote(Proc.program, "proc")
+    cpus = _remote(Proc.cpus, "proc")
+    pressure = _remote(Proc.pressure, "proc")
 
 
 class RemoteMemory(_Remote):

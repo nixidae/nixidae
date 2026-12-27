@@ -121,6 +121,10 @@ await vm.proc.wait_gone(server["pid"], 30)
 - `alive` is `False` for a process that exited and waits for its parent.
 - `signal` raises when the process is gone. For every process of a service, use
   `units.kill`.
+- `cpus` gives the number of processors. `pressure("cpu")` tells how long
+  processes wait for one: `(await vm.proc.pressure("cpu"))["some"]["avg10"]` is the
+  percentage of the last 10 seconds. `"io"` and `"memory"` work too. A container
+  guest gives the figures of its host.
 
 ## Look at a guest's network
 

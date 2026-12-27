@@ -16,6 +16,10 @@ from .net import (
     PingInfo as PingInfo,
     RouteInfo as RouteInfo,
 )
-from .proc import Proc as Proc
+from .proc import (
+    Pressure as Pressure,
+    Proc as Proc,
+    Stall as Stall,
+)
 from .screen import Screen as Screen
 from .units import Units as Units

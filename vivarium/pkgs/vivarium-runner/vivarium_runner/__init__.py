@@ -24,7 +24,7 @@ from vivarium_agent.link import Direction, Link, LinkError
 from .display import Button
 from .errors import GuestTimeout, MachineError
 from .forward import ForwardError
-from .guest import Files, Memory, Net, Nexthop, PingInfo, Proc, RouteInfo, Screen, Units
+from .guest import Files, Memory, Net, Nexthop, PingInfo, Pressure, Proc, RouteInfo, Screen, Stall, Units
 from .link import LinkControl
 from .machine import Machine
 from .machine_spec import Interface, LaunchSpec, MachineSpec, Systems
@@ -59,12 +59,14 @@ __all__ = [
     "Net",
     "Nexthop",
     "PingInfo",
+    "Pressure",
     "Proc",
     "ProcessInfo",
     "RouteInfo",
     "RunContext",
     "Screen",
     "SegmentError",
+    "Stall",
     "SystemState",
     "Systems",
     "Trust",

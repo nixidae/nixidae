@@ -48,3 +48,20 @@ async def test(vms: Machines) -> None:
     else:
         raise AssertionError("a process that is gone took a signal")
     print("[test] napper stopped, went on, and died; a signal to a dead process is an error")
+
+    cpus = await one.proc.cpus()
+    if str(cpus) != (nproc := (await one.succeed("nproc")).stdout.strip()):
+        raise AssertionError(f"{cpus} processors, and nproc says {nproc}")
+    before = (await one.proc.pressure("cpu"))["some"]["total"]
+    loops = [f"loop-{n}" for n in range(2 * cpus)]
+    for loop in loops:
+        await one.units.run(loop, ["sh", "-c", "while :; do :; done"])
+
+    async def busy() -> float | None:
+        some = (await one.proc.pressure("cpu"))["some"]
+        return some["avg10"] if some["avg10"] > 10 and some["total"] > before else None
+
+    pressure = await one.until("the processors to be busy", busy, 60)
+    for loop in loops:
+        await one.units.stop(loop, wait=30)
+    print(f"[test] {len(loops)} loops on {cpus} processors: a CPU pressure of {pressure} %")

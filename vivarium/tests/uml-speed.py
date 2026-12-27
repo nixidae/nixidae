@@ -2,7 +2,7 @@
 """The guest runs the patched SMP kernel with two processors.
 
 UML takes its own switches (`ncpus=`, `seccomp_spin=`) off the command
-line before Linux sees it, so `nproc` is the proof of `ncpus=`. The
+line before Linux sees it, so the count of processors is the proof of `ncpus=`. The
 patch's `prefault=` is a Linux parameter: a kernel without the patch
 would name it unknown and hand it to init.
 """
@@ -14,9 +14,8 @@ from vivarium_runner import Machines
 
 async def test(vms: Machines) -> None:
     one = vms["one"]
-    processors = (await one.succeed("nproc")).stdout.strip()
-    if processors != "2":
-        raise AssertionError(f"nproc says {processors}, not 2")
+    if (processors := await one.proc.cpus()) != 2:
+        raise AssertionError(f"the guest has {processors} processors, not 2")
     version = (await one.succeed("uname -v")).stdout
     if "SMP" not in version:
         raise AssertionError(f"the kernel is not SMP: {version}")

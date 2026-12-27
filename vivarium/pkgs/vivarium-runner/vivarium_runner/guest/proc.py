@@ -1,9 +1,9 @@
-"""``vm.proc``: the guest's processes."""
+"""``vm.proc``: the guest's processes, and how busy they keep it."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING, Final, Literal, TypedDict
 
 from .answer import answer
 
@@ -16,6 +16,39 @@ if TYPE_CHECKING:
 
 ANSWER: Final = 60
 """Seconds for one round trip to the agent."""
+
+
+class Stall(TypedDict):
+    """How long processes waited for a resource: percent of the last 10, 60 and 300 s, and microseconds since boot."""
+
+    avg10: float
+    avg60: float
+    avg300: float
+    total: int
+
+
+class Pressure(TypedDict):
+    """The kernel's pressure figures for one resource.
+
+    *some* is the time in which at least one process waited, and *full* the time in which every one did.
+    """
+
+    some: Stall
+    full: Stall
+
+
+def _pressure(text: str) -> Pressure:
+    stalls: dict[str, Stall] = {}
+    for line in text.splitlines():
+        kind, *fields = line.split()
+        values = dict(field.split("=", 1) for field in fields)
+        stalls[kind] = Stall(
+            avg10=float(values["avg10"]),
+            avg60=float(values["avg60"]),
+            avg300=float(values["avg300"]),
+            total=int(values["total"]),
+        )
+    return Pressure(some=stalls["some"], full=stalls["full"])
 
 
 @dataclass(frozen=True, slots=True)
@@ -74,3 +107,12 @@ class Proc:
     async def program(self, pid: int) -> str:
         """The file *pid* executes, as ``readlink /proc/PID/exe``."""
         return await answer(self.vm, f"program {pid}", lambda agent: agent.process_program(pid), ANSWER)
+
+    async def cpus(self) -> int:
+        """How many processors the kernel runs. A container guest answers with its host's."""
+        lines = (await self.vm.files.read_text("/proc/stat")).splitlines()
+        return sum(1 for line in lines if line.startswith("cpu") and line[3].isdigit())
+
+    async def pressure(self, resource: Literal["cpu", "io", "memory"]) -> Pressure:
+        """How long processes wait for *resource*, from ``/proc/pressure``. A container guest answers with its host's."""
+        return _pressure(await self.vm.files.read_text(f"/proc/pressure/{resource}"))
