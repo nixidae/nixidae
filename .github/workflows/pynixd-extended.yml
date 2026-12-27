@@ -203,6 +203,13 @@ jobs:
       run: nix develop --impure --file . internal.laneShells.determinate --command pytest tests/client -m extended
     - name: Extended functional tests
       run: nix develop --impure --file shell.nix --command pytest tests/functional -m extended
+    - if: failure()
+      name: Keep the per-test logs of a red run
+      timeout-minutes: 15
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      with:
+        name: pynixd-logs-extended
+        path: /tmp/pynixd-logs
     strategy:
       matrix:
         nix: ${{ fromJson(needs.cases.outputs.cases)['nix'] }}
@@ -222,6 +229,13 @@ jobs:
     - *generate-ssh-key-for-ssh-ng-tests
     - name: Functional tests on PostgreSQL with a lease
       run: nix develop --impure --file shell.nix --command env PYNIXD_STORE_DATABASE=postgres-lease pytest tests/functional
+    - if: failure()
+      name: Keep the per-test logs of a red run
+      timeout-minutes: 15
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      with:
+        name: pynixd-logs-postgres-lease
+        path: /tmp/pynixd-logs
     strategy:
       matrix:
         nix: ${{ fromJson(needs.cases.outputs.cases)['nix'] }}
