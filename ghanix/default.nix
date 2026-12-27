@@ -44,8 +44,10 @@ let
         PyYAML.
 
         A string of more than one line becomes a literal block, the key `on` is
-        quoted, and no line is wrapped. It is a path and not a derivation,
-        because ghanix has no nixpkgs to build one with.
+        quoted, and no line is wrapped. A step that is in several jobs is written
+        once, with a YAML anchor: GitHub refuses a workflow over 512,000 bytes. It
+        is a path and not a derivation, because ghanix has no nixpkgs to build one
+        with.
 
         # Example
 
