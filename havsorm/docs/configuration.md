@@ -18,11 +18,14 @@ havsorm:
   read this key: it takes [its own `store`](pillar.md).
 
 `warm`
-: `true` keeps the evaluator, and what it evaluated, in every process that
-  renders `#!nix` or reads the Nix pillar. On a master those are the workers that
-  compile pillar. A minion runs each job in its own process: the `#!nix` files of one
-  highstate share the evaluator, and the next highstate starts a new one. `false` makes
-  a new evaluator for each render. With no value, only the reactor is warm.
+: `true` keeps the evaluator, and what it evaluated, until the process ends that
+  renders `#!nix` or reads the Nix pillar. How much that saves depends on the process:
+
+  - On a minion, each job is a process. All `#!nix` files of one highstate share the
+    evaluator. Nothing is left for the next highstate.
+  - On a master, the workers that compile pillar go on, so every later pillar is faster.
+
+  `false` makes a new evaluator for each file. With no value, only the reactor is warm.
 
 `store`
 : The store that the states change.

@@ -22,7 +22,7 @@ program must read `report.ok`.
 | Nothing: the connection fails | tries again |
 | `403` because the namespace is being deleted | tries again |
 | Another `403`, or an object that is not valid | reports it at once |
-| A field that cannot change | reports it, or recreates the object |
+| A field that cannot change | reports it at once, unless you allow it to recreate the object |
 
 ## Recreate an object
 

@@ -59,8 +59,8 @@ value as `timeoutMinutes`. `lib.withTimeout` puts a limit on a step of your own:
 (ghalib.withTimeout 20 { run = "nix build --file . thing"; })
 ```
 
-`ghanix.deriveTimeout = true` on a job sets the limit of the whole job to the sum of its
-steps. Every step then needs a `timeout-minutes`. The evaluation stops when one has none:
+`ghanix.deriveTimeout.enable = true` on a job sets the limit of the whole job to the sum of
+its steps, plus `ghanix.deriveTimeout.slack`. Every step then needs a `timeout-minutes`. The evaluation stops when one has none:
 
 ```text
 ghanix: a step of this job declares no timeout-minutes, so `ghanix.deriveTimeout` cannot

@@ -11,7 +11,8 @@ It reads the HTML and not the sources: there an option table, a command's flags
 and an API page are directives that only Sphinx expands.
 
 ``check`` reads the written files alone. stdout: JSON, each page that no
-``llms.txt`` leads to and each link with no file. Exit 1 when there is one.
+``llms.txt`` leads to, each link with no file and each link that shows no text.
+Exit 1 when there is one.
 """
 
 from __future__ import annotations
@@ -469,6 +470,16 @@ def local_links(text: str) -> set[str]:
     return {unquote(urlsplit(url.rstrip(".,:")).path).lstrip("/") for url in LINK.findall(prose)}
 
 
+def empty_links(html: str) -> list[str]:
+    """The links of a page that show nothing: MyST writes one for ``[](page.md#label)``."""
+    main = LexborHTMLParser(html).css_first("[role=main], main, article")
+    return [
+        link.attributes["href"] or ""
+        for link in (main.css("a[href]") if main else [])
+        if not link.text(strip=True) and not link.css("img, svg") and not classes(link) & CHROME
+    ]
+
+
 def check(root: Path) -> list[dict[str, str]]:
     """What is wrong with the written files. It walks from the root ``llms.txt`` as a reader does."""
     report: list[dict[str, str]] = []
@@ -490,8 +501,12 @@ def check(root: Path) -> list[dict[str, str]]:
                 waiting.append(link)
     for html in root.glob("*/**/*.html"):
         path = html.relative_to(root)
-        if is_page(PurePosixPath(path)) and markdown_name(path.as_posix()) not in seen:
+        if not is_page(PurePosixPath(path)):
+            continue
+        if markdown_name(path.as_posix()) not in seen:
             report.append({"in": path.as_posix(), "link": "", "why": "no llms.txt leads to its Markdown"})
+        for link in empty_links(html.read_text()):
+            report.append({"in": path.as_posix(), "link": link, "why": "the link shows no text"})
     return report
 
 

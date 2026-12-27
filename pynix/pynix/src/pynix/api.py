@@ -112,8 +112,10 @@ async def build(  # noqa: PLR0913 -- keyword-only, one per flag of pynix build t
     """Build the derivations that *targets* name, as ``pynix build`` builds them.
 
     Every target builds in one request, so a derivation that two targets name
-    builds once. Each :class:`BuiltTarget` holds the attribute path, the
-    ``.drv`` and the output paths. A failed build raises Nix's error::
+    builds once. The list has one ``BuiltTarget`` for each target, with
+    ``attr``, the attribute path; ``drv_path``, the ``.drv``; and
+    ``outputs``, the path of each output by its name. A failed build raises
+    Nix's error::
 
         target = EvaluationTarget(file="<nixpkgs>", attr="hello", flake=None)
         [hello] = await build([target])

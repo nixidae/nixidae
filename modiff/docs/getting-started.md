@@ -78,5 +78,6 @@ reads `url`. The derivation `hello.service` builds again.
 
 ## Keep the edits
 
-Press `w`. modiff writes the edits that are on to a file, as one module. Add the
-file to the `imports` of your configuration.
+Press `w`, and give a file name: `modiff-edits.nix` in the current directory is the
+proposal. modiff writes the edits that are on to it, as one module. Add the file to
+the `imports` of your configuration.

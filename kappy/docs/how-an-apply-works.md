@@ -26,7 +26,8 @@ cluster has.
 
 ## What a prune deletes
 
-The prune lists the kinds of this apply, and the kinds that `prune_kinds` names.
+The prune lists the kinds of this apply, and the kinds that `prune_kinds` names with
+their `apiVersion`, such as `prune_kinds={"ConfigMap": "v1"}`.
 Without `prune_kinds`, the last object of a kind stays when you remove it,
 because no other object names the kind.
 

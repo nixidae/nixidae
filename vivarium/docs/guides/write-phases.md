@@ -439,8 +439,11 @@ how to give it.
 ```console
 [vivarium] this host cannot run the guests; nothing booted:
   kvm (/dev/kvm does not exist): QEMU and libkrun run the guest on KVM (guests: one)
-    fix: load kvm_intel or kvm_amd on the host; ...
+    fix: load kvm_intel or kvm_amd on the host; in a Nix build, the daemon binds /dev/kvm into the sandbox of a derivation that asks for kvm
 ```
+
+A host that has no KVM can still run the test on the `uml` backend, which needs none:
+[Backends](../backends.md) compares them.
 
 A QEMU or krun guest needs `/dev/kvm`, and a container guest needs what
 `container.probe()` checks: user namespaces, subordinate ids, a cgroup.

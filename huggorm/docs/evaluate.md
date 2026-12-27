@@ -54,6 +54,38 @@ output:
 This store is a directory of its own, so the file is under that directory.
 `real_path` finds it. With `Store("auto")`, the two paths are the same.
 
+## Build a `.drv` that you have
+
+`parse_derived_path` reads the notation of `nix build`: the path of the `.drv`, then `^*`
+for every output or `^out,dev` for some:
+
+```python
+store = huggorm.AsyncStore("auto")
+target = await store.parse_derived_path("/nix/store/...-hello.drv^*")
+for result in await store.build_paths_with_results([target]):
+    if error := result.error():
+        print("failed:", result.path(), error)
+```
+
+`build_paths_with_results` gives one result for each target and does not raise for a failed
+build. `build_paths` raises. A path without `^` is not built: Nix only looks for it in a
+cache. `huggorm.Store` has the same methods without `await`.
+
+## Use the settings of nix.conf
+
+Importing huggorm reads no nix.conf and no `NIX_CONFIG`. Call `load_config` first, before
+you open a store or make an evaluator:
+
+```python
+huggorm.load_config()
+store = huggorm.Store("auto")
+```
+
+Everything in the file then applies: the substituters, and also the features in
+`experimental-features`, such as flakes. An evaluator that you made earlier keeps the
+settings that it had. `huggorm.enable_experimental_feature` turns on a feature that the file
+does not name.
+
 ## Evaluate a flake
 
 ```{literalinclude} evaluate/flake.py

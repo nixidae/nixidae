@@ -70,5 +70,5 @@ The key `skipped` of the output says why. It is `null` when the builds ran:
   commit, or GitHub deleted its files. Try again later.
 - `CI lists no rebuild`: the change rebuilds nothing on this system.
 - `4213 changed derivations, more than 1000`: the change is over `--max-derivations`.
-  `bundle/` is there, with everything that changed. Run `pr` again with a higher number, or
-  give `bundle/bundle.json` to `plan` and `build`.
+  `bundle/` is there, with everything that changed. Run `pr` again with a higher
+  `--max-derivations`, or give `bundle/bundle.json` to `plan` and `build`.

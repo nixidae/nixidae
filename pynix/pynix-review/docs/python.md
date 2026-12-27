@@ -15,7 +15,8 @@ for derivation in bundle.derivations:
 ```
 
 `time` of a derivation is `None` when nothing recorded how long it takes. `time.estimate` is
-the number of seconds to use, and `time.source` says where it came from.
+the number of seconds to use, and `time.source` says where it came from. `plan` counts a
+derivation without a time as 60 seconds, or as `untimed_seconds`.
 
 ## Choose what to build
 
@@ -31,7 +32,8 @@ print(chosen.installables)
 
 `installables` holds `/nix/store/....drv^*` for each of them, as `nix build` takes it.
 `skipped` holds the rest. The `.drv` files must be in the store: `pr` puts them there, and
-`diff` does with `--after-store daemon`.
+`diff` does with `--after-store daemon`. To build them, give the list to `nix build`, or let
+`pynix-review build` do it: it plans for itself, and writes a result for each derivation.
 
 ## Read the result of a build
 
