@@ -26,9 +26,21 @@ $ nix run --file . mine.driver -- --out ./out      # by hand, output in ./out
 $ nix run --file . mine.driverDebug -- --out ./out # by hand, pause at the first failure
 ```
 
-A sandboxed verdict is a store path. For the same inputs, Nix reuses it
-from the store or from a cache, whether the test passed or failed. To
-boot the guests again, rebuild the attempt and keep the new run:
+A sandboxed verdict is a store path, and Nix reuses it for the same
+inputs. A pass can come from the store or from a cache. A failure comes
+from the store of this machine only: on another machine, the guests boot
+again. To take failures from a cache too:
+
+- for one test, set `cacheFailures = true` in the test;
+- for every test of one command, set `VIVARIUM_CACHE_FAILURES=1`. `0`
+  turns it off for every test. Both change the test's store paths, so a
+  cache answers, for a pass too, only if the machine that filled it used
+  the same value;
+- for a failure that is in the cache already, give Nix
+  `--option always-allow-substitutes true`. It changes no store path.
+
+To boot the guests again on this machine, rebuild the attempt and keep
+the new run:
 
 ```console
 $ nix build --rebuild --keep-failed --file . mine.attempt

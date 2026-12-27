@@ -25,6 +25,22 @@
 }:
 let
   inherit ((import sources.nixvenv { inherit pkgs; }).lib) nixvenv;
+  # Whether a failed attempt may come from a cache: `VIVARIUM_CACHE_FAILURES`,
+  # or the test's own `cacheFailures`.
+  cachesFailures =
+    declared:
+    let
+      fromEnv = builtins.getEnv "VIVARIUM_CACHE_FAILURES";
+    in
+    if fromEnv == "" then
+      declared
+    else if fromEnv == "1" then
+      true
+    else if fromEnv == "0" then
+      false
+    else
+      throw "vivarium: VIVARIUM_CACHE_FAILURES is '${fromEnv}'; it takes 1 or 0";
+
   # A check's builder: fails on its attempt's `status`, or links each
   # `name=what` entry of the attempt into `$out`.
   readVerdict =
@@ -471,6 +487,8 @@ rec {
       pythonPackages ? [ ],
       # More pytest arguments.
       args ? [ ],
+      # As the option `cacheFailures` of a `mkTest`.
+      cacheFailures ? false,
     }:
     let
       python = nixvenv {
@@ -486,8 +504,7 @@ rec {
             requiredSystemFeatures = lib.unique (
               lib.concatMap (run: run.attempt.requiredSystemFeatures or [ ]) (lib.attrValues runs)
             );
-            # As for a session's attempt: a failure must not come from a cache.
-            allowSubstitutes = false;
+            allowSubstitutes = cachesFailures cacheFailures;
             passthru = { inherit programs; };
           }
           ''
@@ -1137,11 +1154,10 @@ rec {
               # times that machine. A UML run asks for no feature, and without
               # this a remote builder takes it.
               preferLocalBuild = true;
-              # A failed run is a successful build. From a cache, its failure
-              # would answer for every later run of the same inputs. The check
-              # below has an output only after a pass, so a pass still comes
-              # from a cache.
-              allowSubstitutes = false;
+              # A failed run is a successful build, so a cache serves its failure
+              # as any other output. The check below has an output only after a
+              # pass, so a pass comes from a cache either way.
+              allowSubstitutes = cachesFailures checkedConfig.cacheFailures;
               passthru = { inherit spec probe; };
             }
             # A forward binds 127.0.0.1, which the darwin sandbox refuses.

@@ -452,6 +452,27 @@ in
       '';
     };
 
+    cacheFailures = mkOption {
+      type = types.bool;
+      default = false;
+      example = true;
+      description = ''
+        Whether a failed sandboxed run may come from a binary cache.
+
+        Off, a machine that does not have the run boots the guests again. The
+        reason can be outside the inputs that Nix hashes: a limit of the host,
+        its kernel, or its speed. Turn it on for a test whose result depends on
+        its inputs alone, so that a known failure costs no second run. A pass
+        comes from a cache either way.
+
+        The environment variable `VIVARIUM_CACHE_FAILURES`, `1` or `0`,
+        replaces this for every test of an evaluation that is not pure. The
+        value is part of the test's derivations: a test with it on and one
+        with it off have different store paths, and neither answers for the
+        other, not for a pass either.
+      '';
+    };
+
     typeCheck = {
       enable = mkOption {
         type = types.bool;
