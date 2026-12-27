@@ -366,7 +366,8 @@ let
             The runner keeps its memory for what runs on it -- a guest, a
             test driver -- and the remote store does the compiling. A run
             whose actor is not in `actors`, or that has no `secret`, skips
-            the step and builds on the runner alone.
+            the step and builds on the runner alone. So does a run that the
+            store does not answer, with a warning.
           '';
         };
         uri = mkOption {

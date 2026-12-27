@@ -558,7 +558,8 @@ rec {
 
       It comes after `installNix`, because it restarts the daemon. A run without the
       secret, such as a pull request from a fork, skips the step and builds on the
-      runner alone.
+      runner alone. So does a run that the store does not answer in a minute, with a
+      warning on the run.
 
       # Inputs
 
@@ -677,11 +678,12 @@ rec {
         run = ''
           if [ -z "$REMOTE_BUILDER_KEY" ]; then echo "no ${secret}: building on the runner"; exit 0; fi
           printf '%s\n' "$REMOTE_BUILDER_KEY" | sudo install -m 0600 /dev/stdin ${key}
-          ${
-            if daemon == "pynixd" then forPynixd else forNixDaemon
-          }# As root, the user the daemon dials the remote as: the key is root's alone.
-          sudo "$(command -v nix)" store info --store '${uri}?${storeParams}'
-        '';
+          # As root, the user the daemon dials the remote as: the key is root's alone.
+          if ! sudo timeout 60 "$(command -v nix)" store info --store '${uri}?${storeParams}'; then
+            echo "::warning title=No remote builder::${uri} did not answer: building on the runner"
+            exit 0
+          fi
+          ${if daemon == "pynixd" then forPynixd else forNixDaemon}'';
       };
 
     # A backend that asks for `accel=kvm` and never `accel=kvm:tcg` would fall
