@@ -26,11 +26,41 @@ jobs.test = {
 
 These steps come before the steps that the job writes for itself, in a fixed
 order: checkout, disk space, Nix, remote builder, cachix, user namespaces, KVM,
-limits. `nix.install.pynixdGhaCache` also adds a last step, which waits for the uploads.
+limits.
 `freeDiskSpace` is on by default. Set `freeDiskSpace.enable = false` in
 a job that needs no room.
 
 [Workflow options](options.md) describes each option, under `jobs.<name>.ghanix`.
+
+## Run a job on pynixd
+
+[pynixd](https://nixidae.org/pynixd/) can be the Nix daemon of the job:
+
+```nix
+ghanix.nix = {
+  install = {
+    enable = true;
+    daemon = "pynixd";
+    pynixdGhaCache = true;
+  };
+  cachix = {
+    enable = true;
+    name = "my-cache";
+    publicKeys.my-cache = "my-cache.cachix.org-1:...";
+  };
+};
+```
+
+The options mean the same as with Nix's own daemon, but ghanix does the work itself:
+
+- pynixd comes from a tarball, with the Nix that it was built with. There is no
+  `install-nix-action`, and `nix.install.version` is an error.
+- nix.conf names each cachix cache and its key. There is no `cachix-action`.
+- A step at the end pushes the paths that pynixd built. A path that came from a cache is
+  not one of them. A run without the secret `CACHIX_AUTH_TOKEN` pushes nothing, and
+  `skipPush = true` leaves the step out.
+- `pynixdGhaCache` uses the GitHub Actions cache of the repository too. pynixd asks it only
+  for a path that no other cache has. The last step of the job waits for the uploads.
 
 ## Put a step in another place
 

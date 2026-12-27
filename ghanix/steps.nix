@@ -103,6 +103,9 @@ rec {
             "cgroups"
           ];
         access-tokens = "github.com=\${{ github.token }}";
+        # The disk goes away with the job. pynixd syncs each path it adds while this is on, and an
+        # evaluation adds thousands: 5033 took 34 s with it and 19 s without (nixidae/nixidae#2277).
+        fsync-metadata = false;
       }
       // lib.optionalAttrs uidRange {
         auto-allocate-uids = true;
@@ -114,6 +117,42 @@ rec {
       }
       // settings
     );
+
+  /**
+    nix.conf settings that read from cachix caches: `settings` for `installPynixd` and `installNix`.
+
+    A Nix client sends its substituters to the daemon, and they replace the daemon's own list. So
+    one nix.conf names every cache.
+
+    # Inputs
+
+    `keys`
+    : The public key of each cache, by its cachix name
+
+    `settings`
+    : The other settings. Its own `extra-substituters` and `extra-trusted-public-keys` stay.
+
+    # Example
+
+    ```nix
+    withCachixCaches { my-cache = "my-cache.cachix.org-1:..."; } { max-jobs = 4; }
+    => {
+      extra-substituters = [ "https://my-cache.cachix.org" ];
+      extra-trusted-public-keys = [ "my-cache.cachix.org-1:..." ];
+      max-jobs = 4;
+    }
+    ```
+  */
+  withCachixCaches =
+    keys: settings:
+    settings
+    // {
+      extra-substituters =
+        lib.toList (settings.extra-substituters or [ ])
+        ++ map (name: "https://${name}.cachix.org") (lib.attrNames keys);
+      extra-trusted-public-keys =
+        lib.toList (settings.extra-trusted-public-keys or [ ]) ++ lib.attrValues keys;
+    };
 
   # Each constructor below carries a default cap, because each one wraps a
   # known action whose work does not change with the project that calls it: a
@@ -260,6 +299,9 @@ rec {
       : Use the GitHub Actions cache as a store (default `false`). The step
         `ghaCacheCredentials` comes before this one.
 
+      `recordBuilt`
+      : Note each path that pynixd builds (default `false`), for the step `pushBuilt`
+
       `macosVolume`
       : Format of the volume for `/nix` on macOS: `"case-insensitive"` (default) or
         `"case-sensitive"`
@@ -279,6 +321,7 @@ rec {
         uidRange ? false,
         devNet ? false,
         ghaCache ? false,
+        recordBuilt ? false,
         # `nix.install.macosVolume`.
         macosVolume ? "case-insensitive",
       }:
@@ -330,7 +373,7 @@ rec {
           fi
           # bsdtar finds the compression in a pipe; GNU tar finds it only in a regular file.
           curl --fail --silent --show-error --location "$PYNIXD_TARBALL/$tarball" | sudo $unpack -C /
-          printf '%s' "$PYNIXD_NIX_CONF" | sudo /nix/.pynixd/install --trusted-user "$USER" --extra-conf /dev/stdin${lib.optionalString ghaCache " --gha-cache \"$RUNNER_TEMP/pynixd-gha-cache.json\""}
+          printf '%s' "$PYNIXD_NIX_CONF" | sudo /nix/.pynixd/install --trusted-user "$USER" --extra-conf /dev/stdin${lib.optionalString recordBuilt " --record-built"}${lib.optionalString ghaCache " --gha-cache \"$RUNNER_TEMP/pynixd-gha-cache.json\""}
           echo /nix/var/nix/profiles/default/bin >> "$GITHUB_PATH"
         ''
         + lib.optionalString ghaCache ''
@@ -373,8 +416,57 @@ rec {
     };
 
     /**
-      Use a cachix cache, and push what the job builds to it. The token is the
-      secret `CACHIX_AUTH_TOKEN`.
+      Push each path that pynixd built in this job to a cachix cache. The token is the
+      secret `CACHIX_AUTH_TOKEN`; a run without it pushes nothing.
+
+      Without `paths`, `installPynixd` needs `recordBuilt = true`. This is one of the last steps of a
+      job, and it runs after a failed step too. The program is nixpkgs' `cachix`, which
+      comes from cache.nixos.org in this step.
+
+      # Inputs
+
+      `name`
+      : Name of the cache (default `"nixidae"`, nixidae's own)
+
+      `paths`
+      : Store paths, or links such as `./result`, to push in place of what pynixd
+        built. A path that a job got from the GitHub Actions cache was not built
+        there, so a job that publishes a result names it.
+
+      `pushFilter`
+      : Regular expression of store paths that the step does not push
+
+      `timeoutMinutes`
+      : Cap on the step in minutes (default `30`)
+
+      # Example
+
+      ```nix
+      steps.pushBuilt { name = "my-cache"; }
+      ```
+    */
+    pushBuilt =
+      {
+        name ? "nixidae",
+        paths ? [ ],
+        pushFilter ? null,
+        timeoutMinutes ? 30,
+      }:
+      {
+        name = "Push what the job built to ${name}.cachix.org";
+        "if" = "always()";
+        timeout-minutes = timeoutMinutes;
+        env.CACHIX_AUTH_TOKEN = "\${{ secrets.CACHIX_AUTH_TOKEN }}";
+        run =
+          "/nix/.pynixd/push ${lib.escapeShellArg name}"
+          + lib.concatMapStrings (path: " ${lib.escapeShellArg path}") paths
+          + lib.optionalString (pushFilter != null) " --exclude ${lib.escapeShellArg pushFilter}";
+      };
+
+    /**
+      Use a cachix cache with `cachix/cachix-action`, and push what the job builds to it.
+      The token is the secret `CACHIX_AUTH_TOKEN`. For a job on nix-daemon: with pynixd,
+      `withCachixCaches` reads a cache and `pushBuilt` writes it.
 
       # Inputs
 
@@ -497,6 +589,10 @@ rec {
       `substituterPriority`
       : Priority as a substituter. A lower number comes first (default `2`).
 
+      `daemon`
+      : The daemon that the job installs, `"nix"` (default) or `"pynixd"`, as
+        `nix.install.daemon`
+
       `enable`
       : Read by the option `ghanix.remoteBuilder` only. This function ignores
         it, so a caller can pass the same set to both.
@@ -516,6 +612,8 @@ rec {
         supportedFeatures ? [ ],
         substituterPriority ? 2,
         timeoutMinutes ? 5,
+        # `nix.install.daemon`.
+        daemon ? "nix",
         # The schema's switch, so a caller passes the same set to either.
         enable ? true,
       }:
@@ -532,6 +630,25 @@ rec {
           "-"
           hostKey
         ];
+        settings = ''
+          builders = ${machine}
+          builders-use-substitutes = true
+          extra-substituters = ${uri}?${storeParams}&trusted=1&priority=${toString substituterPriority}
+        '';
+        # pynixd takes these from its client, and the client reads them in each command: no restart.
+        forPynixd = ''
+          sudo tee -a /etc/nix/nix.conf <<'EOF'
+          ${settings}EOF
+        '';
+        forNixDaemon = ''
+          sudo mkdir -p /etc/nix-daemon /etc/systemd/system/nix-daemon.service.d
+          sudo tee /etc/nix-daemon/nix.conf <<'EOF'
+          include /etc/nix/nix.conf
+          ${settings}EOF
+          printf '[Service]\nEnvironment=NIX_CONF_DIR=/etc/nix-daemon\n' | sudo tee /etc/systemd/system/nix-daemon.service.d/remote-builder.conf
+          sudo systemctl daemon-reload
+          sudo systemctl restart nix-daemon
+        '';
       in
       {
         name = "Build and substitute on ${uri}";
@@ -542,17 +659,9 @@ rec {
         run = ''
           if [ -z "$REMOTE_BUILDER_KEY" ]; then echo "no ${secret}: building on the runner"; exit 0; fi
           printf '%s\n' "$REMOTE_BUILDER_KEY" | sudo install -m 0600 /dev/stdin ${key}
-          sudo mkdir -p /etc/nix-daemon /etc/systemd/system/nix-daemon.service.d
-          sudo tee /etc/nix-daemon/nix.conf <<'EOF'
-          include /etc/nix/nix.conf
-          builders = ${machine}
-          builders-use-substitutes = true
-          extra-substituters = ${uri}?${storeParams}&trusted=1&priority=${toString substituterPriority}
-          EOF
-          printf '[Service]\nEnvironment=NIX_CONF_DIR=/etc/nix-daemon\n' | sudo tee /etc/systemd/system/nix-daemon.service.d/remote-builder.conf
-          sudo systemctl daemon-reload
-          sudo systemctl restart nix-daemon
-          # As root, the user the daemon dials the remote as: the key is root's alone.
+          ${
+            if daemon == "pynixd" then forPynixd else forNixDaemon
+          }# As root, the user the daemon dials the remote as: the key is root's alone.
           sudo "$(command -v nix)" store info --store '${uri}?${storeParams}'
         '';
       };

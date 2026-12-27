@@ -17,6 +17,7 @@ jobs:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
           experimental-features = nix-command flakes
+          fsync-metadata = false
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
       if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl","github-actions[bot]"]'), github.actor)
@@ -91,6 +92,7 @@ jobs:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
           experimental-features = nix-command flakes
+          fsync-metadata = false
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
       if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl","github-actions[bot]"]'), github.actor)
@@ -145,6 +147,7 @@ jobs:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
           experimental-features = nix-command flakes
+          fsync-metadata = false
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
       if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl","github-actions[bot]"]'), github.actor)
@@ -216,6 +219,7 @@ jobs:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
           experimental-features = nix-command flakes
+          fsync-metadata = false
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
       if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl","github-actions[bot]"]'), github.actor)
@@ -280,6 +284,7 @@ jobs:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
           experimental-features = nix-command flakes
+          fsync-metadata = false
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
       if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl","github-actions[bot]"]'), github.actor)
@@ -373,6 +378,7 @@ jobs:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
           experimental-features = nix-command flakes
+          fsync-metadata = false
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
       if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl","github-actions[bot]"]'), github.actor)
@@ -444,6 +450,7 @@ jobs:
         extra_nix_config: |
           access-tokens = github.com=${{ github.token }}
           experimental-features = nix-command flakes
+          fsync-metadata = false
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
       if: runner.os == 'Linux' && contains(fromJSON('["Lillecarl","github-actions[bot]"]'), github.actor)

@@ -18,7 +18,7 @@
 let
   inherit (lib) mkOption types;
 
-  inherit (import ./steps.nix { inherit lib; }) steps;
+  inherit (import ./steps.nix { inherit lib; }) steps withCachixCaches;
 
   # A whole value GitHub evaluates at run time, where a key takes one in place of a literal.
   expression = types.strMatching "^\\$\\{\\{.*}}$";
@@ -47,7 +47,8 @@ let
     userNamespaces = 500;
     openKvm = 600;
     limits = 650;
-    # After the job's own steps, at the default order 1000: it waits for what they built.
+    # After the job's own steps, at the default order 1000: these two upload what the steps built.
+    pushBuilt = 1900;
     ghaCacheWait = 2000;
   };
 
@@ -227,7 +228,8 @@ let
 
               `nix`: Nix from `cachix/install-nix-action`, with nix-daemon.
               `pynixd`: the pynixd tarball from `pynixdTarball`, with pynixd
-              as the only daemon (nixidae/nixidae#1365). The other options
+              as the only daemon (nixidae/nixidae#1365). ghanix then also sets
+              up `nix.cachix` and `remoteBuilder` itself, with no other action. The other options
               here mean the same for both, except `version`, which only
               `nix` takes: the tarball carries the Nix it was built with.
             '';
@@ -304,10 +306,26 @@ let
             default = [ ];
             description = "More caches to read from. Nothing is pushed to them.";
           };
+          publicKeys = mkOption {
+            type = types.attrsOf types.str;
+            default = { };
+            example = {
+              my-cache = "my-cache.cachix.org-1:uCaVnitr9gF6HEQsBCFO7nAFaTpKMq9kiIFFvmh1tuA=";
+            };
+            description = ''
+              The public key of each cache in `name` and `extraPullNames`, by
+              its name. Only `daemon = "pynixd"` needs it: `cachix-action`
+              asks cachix.org for the key in each job. The key of `nixidae` is
+              known.
+            '';
+          };
           useDaemon = mkOption {
             type = types.bool;
             default = false;
-            description = "Push through cachix's daemon rather than at the end of the job.";
+            description = ''
+              Push through cachix's daemon rather than at the end of the job.
+              Only for `daemon = "nix"`.
+            '';
           };
           pushFilter = mkOption {
             type = types.nullOr types.str;
@@ -330,7 +348,10 @@ let
           timeoutMinutes = mkOption {
             type = types.int;
             default = 15;
-            description = "Cap on the cachix step.";
+            description = ''
+              Cap on the cachix step. With `daemon = "pynixd"`, that is the push
+              at the end of the job.
+            '';
           };
         };
       };
@@ -727,6 +748,24 @@ let
       config.steps =
         let
           cfg = config.ghanix;
+          pynixd = cfg.nix.install.enable && cfg.nix.install.daemon == "pynixd";
+          cachix = cfg.nix.cachix;
+          publicKeys = {
+            nixidae = "nixidae.cachix.org-1:uCaVnitr9gF6HEQsBCFO7nAFaTpKMq9kiIFFvmh1tuA=";
+          }
+          // cachix.publicKeys;
+          cachixKeys = lib.optionalAttrs cachix.enable (
+            lib.genAttrs ([ cachix.name ] ++ cachix.extraPullNames) (
+              name:
+              publicKeys.${name}
+                or (throw "ghanix: daemon = \"pynixd\" needs nix.cachix.publicKeys.${name}, the public key of ${name}.cachix.org")
+            )
+          );
+          pushes =
+            pynixd
+            && cachix.enable
+            && cachix.skipPush != true
+            && (!cachix.useDaemon || throw "ghanix: nix.cachix.useDaemon is for daemon = \"nix\"");
         in
         lib.mkMerge [
           (lib.mkOrder orders.checkout (
@@ -773,11 +812,16 @@ let
                   (steps.installPynixd {
                     tarball = if artifact != null then "file://${directory}" else cfg.nix.install.pynixdTarball;
                     ghaCache = cfg.nix.install.pynixdGhaCache;
+                    recordBuilt = pushes;
+                    settings =
+                      if cachixKeys == { } then
+                        cfg.nix.install.settings
+                      else
+                        withCachixCaches cachixKeys cfg.nix.install.settings;
                     inherit (cfg.nix.install)
                       devNet
                       experimentalFeatures
                       macosVolume
-                      settings
                       timeoutMinutes
                       uidRange
                       ;
@@ -788,6 +832,7 @@ let
           (lib.mkOrder orders.remoteBuilder (
             lib.optional cfg.remoteBuilder.enable (
               steps.remoteBuilder {
+                inherit (cfg.nix.install) daemon;
                 inherit (cfg.remoteBuilder)
                   uri
                   hostKey
@@ -804,7 +849,7 @@ let
             )
           ))
           (lib.mkOrder orders.cachix (
-            lib.optional cfg.nix.cachix.enable (
+            lib.optional (cachix.enable && !pynixd) (
               steps.cachix {
                 inherit (cfg.nix.cachix)
                   name
@@ -828,10 +873,11 @@ let
           (lib.mkOrder orders.limits (
             lib.optional cfg.limits.enable (steps.limits { inherit (cfg.limits) values timeoutMinutes; })
           ))
+          (lib.mkOrder orders.pushBuilt (
+            lib.optional pushes (steps.pushBuilt { inherit (cachix) name pushFilter timeoutMinutes; })
+          ))
           (lib.mkOrder orders.ghaCacheWait (
-            lib.optional (
-              cfg.nix.install.enable && cfg.nix.install.daemon == "pynixd" && cfg.nix.install.pynixdGhaCache
-            ) steps.ghaCacheWait
+            lib.optional (pynixd && cfg.nix.install.pynixdGhaCache) steps.ghaCacheWait
           ))
         ];
     };

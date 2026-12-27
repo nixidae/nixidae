@@ -11,7 +11,7 @@ The functions of `lib`, apart from [the steps](steps.md).
 ```
 
 ```{nix-functions} ../steps.nix
-:names: withCond withTimeout
+:names: withCond withTimeout withCachixCaches
 ```
 
 ```{nix-functions} ../matrix.nix

@@ -26,6 +26,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -83,6 +84,7 @@ jobs:
           access-tokens = github.com=${{ github.token }}
           cores = 4
           experimental-features = nix-command flakes
+          fsync-metadata = false
           max-jobs = 1
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
@@ -249,6 +251,7 @@ jobs:
           access-tokens = github.com=${{ github.token }}
           cores = 4
           experimental-features = nix-command flakes
+          fsync-metadata = false
           max-jobs = 1
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
@@ -301,6 +304,7 @@ jobs:
           access-tokens = github.com=${{ github.token }}
           cores = 4
           experimental-features = nix-command flakes
+          fsync-metadata = false
           max-jobs = 1
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
@@ -356,6 +360,7 @@ jobs:
           access-tokens = github.com=${{ github.token }}
           cores = 4
           experimental-features = nix-command flakes
+          fsync-metadata = false
           max-jobs = 1
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
@@ -409,6 +414,7 @@ jobs:
           access-tokens = github.com=${{ github.token }}
           cores = 4
           experimental-features = nix-command flakes
+          fsync-metadata = false
           max-jobs = 1
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
@@ -461,6 +467,7 @@ jobs:
           access-tokens = github.com=${{ github.token }}
           cores = 4
           experimental-features = nix-command flakes
+          fsync-metadata = false
           max-jobs = 1
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
@@ -516,6 +523,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -586,6 +594,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -656,6 +665,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -726,6 +736,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -793,6 +804,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -863,6 +875,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -933,6 +946,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -1000,6 +1014,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -1070,6 +1085,7 @@ jobs:
           access-tokens = github.com=${{ github.token }}
           cores = 4
           experimental-features = nix-command flakes
+          fsync-metadata = false
           max-jobs = 1
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
@@ -1136,6 +1152,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -1206,6 +1223,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -1278,6 +1296,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -1337,6 +1356,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -1407,6 +1427,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -1477,6 +1498,7 @@ jobs:
           access-tokens = github.com=${{ github.token }}
           cores = 4
           experimental-features = nix-command flakes
+          fsync-metadata = false
           max-jobs = 1
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
@@ -1543,6 +1565,7 @@ jobs:
           access-tokens = github.com=${{ github.token }}
           cores = 4
           experimental-features = nix-command flakes
+          fsync-metadata = false
           max-jobs = 1
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
@@ -1611,6 +1634,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -1681,6 +1705,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -1748,6 +1773,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -1818,6 +1844,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -1885,6 +1912,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -1955,6 +1983,7 @@ jobs:
           access-tokens = github.com=${{ github.token }}
           cores = 4
           experimental-features = nix-command flakes
+          fsync-metadata = false
           max-jobs = 1
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
@@ -2021,6 +2050,7 @@ jobs:
           access-tokens = github.com=${{ github.token }}
           cores = 4
           experimental-features = nix-command flakes
+          fsync-metadata = false
           max-jobs = 1
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
@@ -2087,6 +2117,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -2157,6 +2188,7 @@ jobs:
           access-tokens = github.com=${{ github.token }}
           cores = 4
           experimental-features = nix-command flakes
+          fsync-metadata = false
           max-jobs = 1
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
@@ -2223,6 +2255,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -2293,6 +2326,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -2363,6 +2397,7 @@ jobs:
           access-tokens = github.com=${{ github.token }}
           cores = 4
           experimental-features = nix-command flakes
+          fsync-metadata = false
           max-jobs = 1
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
@@ -2429,6 +2464,7 @@ jobs:
           access-tokens = github.com=${{ github.token }}
           cores = 4
           experimental-features = nix-command flakes
+          fsync-metadata = false
           max-jobs = 1
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
@@ -2484,6 +2520,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -2554,6 +2591,7 @@ jobs:
           access-tokens = github.com=${{ github.token }}
           cores = 4
           experimental-features = nix-command flakes
+          fsync-metadata = false
           max-jobs = 1
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
@@ -2622,6 +2660,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -2694,6 +2733,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -2766,6 +2806,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -2838,6 +2879,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -2910,6 +2952,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -2981,6 +3024,7 @@ jobs:
           access-tokens = github.com=${{ github.token }}
           cores = 4
           experimental-features = nix-command flakes
+          fsync-metadata = false
           max-jobs = 1
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
@@ -3049,6 +3093,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -3121,6 +3166,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -3192,6 +3238,7 @@ jobs:
           access-tokens = github.com=${{ github.token }}
           cores = 4
           experimental-features = nix-command flakes
+          fsync-metadata = false
           max-jobs = 1
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
@@ -3260,6 +3307,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -3332,6 +3380,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -3402,6 +3451,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -3462,6 +3512,7 @@ jobs:
           access-tokens = github.com=${{ github.token }}
           cores = 4
           experimental-features = nix-command flakes
+          fsync-metadata = false
           max-jobs = 1
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
@@ -3528,6 +3579,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -3600,6 +3652,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -3670,6 +3723,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -3740,6 +3794,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -3810,6 +3865,7 @@ jobs:
           access-tokens = github.com=${{ github.token }}
           cores = 4
           experimental-features = nix-command flakes
+          fsync-metadata = false
           max-jobs = 1
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
@@ -3876,6 +3932,7 @@ jobs:
           access-tokens = github.com=${{ github.token }}
           cores = 4
           experimental-features = nix-command flakes
+          fsync-metadata = false
           max-jobs = 1
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
@@ -3942,6 +3999,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -4009,6 +4067,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -4079,6 +4138,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -4149,6 +4209,7 @@ jobs:
           access-tokens = github.com=${{ github.token }}
           cores = 4
           experimental-features = nix-command flakes
+          fsync-metadata = false
           max-jobs = 1
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
@@ -4215,6 +4276,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -4285,6 +4347,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -4355,6 +4418,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -4425,6 +4489,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -4495,6 +4560,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -4565,6 +4631,7 @@ jobs:
           access-tokens = github.com=${{ github.token }}
           cores = 4
           experimental-features = nix-command flakes
+          fsync-metadata = false
           max-jobs = 1
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
@@ -4631,6 +4698,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -4701,6 +4769,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -4771,6 +4840,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -4841,6 +4911,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -4911,6 +4982,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -4981,6 +5053,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -5053,6 +5126,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -5123,6 +5197,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -5193,6 +5268,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -5263,6 +5339,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -5333,6 +5410,7 @@ jobs:
           access-tokens = github.com=${{ github.token }}
           cores = 4
           experimental-features = nix-command flakes
+          fsync-metadata = false
           max-jobs = 1
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
@@ -5399,6 +5477,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -5469,6 +5548,7 @@ jobs:
           access-tokens = github.com=${{ github.token }}
           cores = 4
           experimental-features = nix-command flakes
+          fsync-metadata = false
           max-jobs = 1
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
@@ -5535,6 +5615,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -5605,6 +5686,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -5675,6 +5757,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -5745,6 +5828,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -5815,6 +5899,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -5885,6 +5970,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -5955,6 +6041,7 @@ jobs:
           access-tokens = github.com=${{ github.token }}
           cores = 4
           experimental-features = nix-command flakes
+          fsync-metadata = false
           max-jobs = 1
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
@@ -6021,6 +6108,7 @@ jobs:
           access-tokens = github.com=${{ github.token }}
           cores = 4
           experimental-features = nix-command flakes
+          fsync-metadata = false
           max-jobs = 1
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
@@ -6087,6 +6175,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -6157,6 +6246,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -6227,6 +6317,7 @@ jobs:
           access-tokens = github.com=${{ github.token }}
           cores = 4
           experimental-features = nix-command flakes
+          fsync-metadata = false
           max-jobs = 1
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
@@ -6293,6 +6384,7 @@ jobs:
           access-tokens = github.com=${{ github.token }}
           cores = 4
           experimental-features = nix-command flakes
+          fsync-metadata = false
           max-jobs = 1
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
@@ -6359,6 +6451,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -6429,6 +6522,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -6499,6 +6593,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -6569,6 +6664,7 @@ jobs:
           access-tokens = github.com=${{ github.token }}
           cores = 4
           experimental-features = nix-command flakes
+          fsync-metadata = false
           max-jobs = 1
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
@@ -6624,6 +6720,7 @@ jobs:
           access-tokens = github.com=${{ github.token }}
           cores = 4
           experimental-features = nix-command flakes
+          fsync-metadata = false
           max-jobs = 1
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
@@ -6690,6 +6787,7 @@ jobs:
           access-tokens = github.com=${{ github.token }}
           cores = 4
           experimental-features = nix-command flakes
+          fsync-metadata = false
           max-jobs = 1
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
@@ -6756,6 +6854,7 @@ jobs:
           access-tokens = github.com=${{ github.token }}
           cores = 4
           experimental-features = nix-command flakes
+          fsync-metadata = false
           max-jobs = 1
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
@@ -6822,6 +6921,7 @@ jobs:
           access-tokens = github.com=${{ github.token }}
           cores = 4
           experimental-features = nix-command flakes
+          fsync-metadata = false
           max-jobs = 1
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
@@ -6888,6 +6988,7 @@ jobs:
           access-tokens = github.com=${{ github.token }}
           cores = 4
           experimental-features = nix-command flakes
+          fsync-metadata = false
           max-jobs = 1
     - env:
         REMOTE_BUILDER_KEY: ${{ secrets.PYNIXD_BUILDER_KEY }}
@@ -6954,6 +7055,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
@@ -7024,6 +7126,7 @@ jobs:
           cores = 4
           experimental-features = nix-command flakes auto-allocate-uids cgroups
           extra-system-features = uid-range
+          fsync-metadata = false
           max-jobs = 1
           use-cgroups = true
     - env:
