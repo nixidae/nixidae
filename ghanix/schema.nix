@@ -35,17 +35,18 @@ let
     The order itself is not arbitrary. A checkout has to come first because
     everything after it reads the tree. Room is made before Nix installs,
     because the installer writes to the disk being cleared. The runner's
-    own permissions come last of the generated steps, so that a job which
-    cannot install Nix fails saying so rather than saying `sysctl`.
+    own permissions come before it too: pynixd proves `kvm` and `uid-range`
+    with a build when it starts, and a feature it could not prove sends each
+    build that needs it to the remote store.
   */
   orders = {
     checkout = 100;
     freeDiskSpace = 200;
+    userNamespaces = 250;
+    openKvm = 260;
     installNix = 300;
     remoteBuilder = 350;
     cachix = 400;
-    userNamespaces = 500;
-    openKvm = 600;
     limits = 650;
     # After the job's own steps, at the default order 1000: these two upload what the steps built.
     pushBuilt = 1900;
@@ -412,10 +413,11 @@ let
         };
         substituterPriority = mkOption {
           type = types.int;
-          default = 2;
+          default = 50;
           description = ''
-            Its priority as a substituter. Lower is first: below the public
-            cache, the remote would pay the bandwidth of what a CDN has.
+            Its priority as a substituter. Lower is first, cache.nixos.org has
+            40 and a cachix cache 41: before those, the remote would pay the
+            bandwidth of what a CDN has.
           '';
         };
         timeoutMinutes = mkOption {

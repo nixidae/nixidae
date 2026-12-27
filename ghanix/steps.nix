@@ -547,9 +547,9 @@ rec {
       };
 
     # The configuration is the daemon's and not the machine's. A process that
-    # opens a local store reads /etc/nix/nix.conf, and with the builder there it
+    # opens a local store reads /etc/nix/nix.conf, and with the store there it
     # dialled the remote as the runner's user, with a key only root may read: 17
-    # tests of pynixd failed that way.
+    # tests of pynixd failed that way, and 2 of easykubenix.
     #
     # `trusted=1` on the substituter: the remote store signs nothing, and Nix
     # then takes its paths unsigned (`substitution-goal.cc:116`).
@@ -589,7 +589,8 @@ rec {
       : System features that it offers (default none)
 
       `substituterPriority`
-      : Priority as a substituter. A lower number comes first (default `2`).
+      : Priority as a substituter. A lower number comes first (default `50`, after
+        cache.nixos.org with 40 and a cachix cache with 41).
 
       `daemon`
       : The daemon that the job installs, `"nix"` (default) or `"pynixd"`, as
@@ -612,7 +613,7 @@ rec {
         maxJobs ? 16,
         speedFactor ? 2,
         supportedFeatures ? [ ],
-        substituterPriority ? 2,
+        substituterPriority ? 50,
         timeoutMinutes ? 5,
         # `nix.install.daemon`.
         daemon ? "nix",
@@ -646,14 +647,25 @@ rec {
           system_features = supportedFeatures;
           priority = speedFactor;
         };
+        # A store that takes no build is a substituter. pynixd trusts a configured store's paths unsigned.
+        substituterStore = store // {
+          no_schedule = true;
+          priority = substituterPriority;
+        };
         forPynixd =
           if address == null then
             throw "ghanix: with daemon = \"pynixd\", remoteBuilder.uri is ssh-ng://USER@HOST or ssh-ng://USER@HOST:PORT, and not ${uri}"
           else
             ''
-              jq --argjson store ${lib.escapeShellArg (builtins.toJSON store)} '.stores.builder = ($store | .host_public_key |= @base64d)' /etc/pynixd/pynixd.json > "$RUNNER_TEMP/pynixd.json"
+              jq --argjson stores ${
+                lib.escapeShellArg (
+                  builtins.toJSON {
+                    builder = store;
+                    builder-substituter = substituterStore;
+                  }
+                )
+              } '.stores += ($stores | map_values(.host_public_key |= @base64d))' /etc/pynixd/pynixd.json > "$RUNNER_TEMP/pynixd.json"
               sudo cp "$RUNNER_TEMP/pynixd.json" /etc/pynixd/pynixd.json
-              echo '${substituter}' | sudo tee -a /etc/nix/nix.conf
               sudo systemctl restart pynixd.service
             '';
         forNixDaemon = ''
