@@ -76,6 +76,11 @@ let
       timeoutMinutes = 20;
       backend = "qemu";
     };
+    guest-api = {
+      description = "the guest functions say what the guest's systemd, files and kernel say";
+      timeoutMinutes = 20;
+      backend = "qemu";
+    };
     memory = {
       # One guest, one closure read, and four numbers. Its own job
       # because it is the only check that measures the host rather than
@@ -866,7 +871,11 @@ let
     id = "test-k8s-pull";
     timeoutMinutes = 30;
     cond = selectable "test-k8s-pull";
-    ghanix = guestBootstrap;
+    ghanix = lib.mkMerge [
+      guestBootstrap
+      # The guests run in this step and not in a build, so they get the step's limits.
+      { limits.enable = true; }
+    ];
     steps = [
       {
         name = "Run k8s-pull: a node that pulls its images, on a virtual machine";
