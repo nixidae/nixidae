@@ -121,8 +121,8 @@ rec {
   /**
     nix.conf settings that read from cachix caches: `settings` for `installPynixd` and `installNix`.
 
-    A Nix client sends its substituters to the daemon, and they replace the daemon's own list. So
-    one nix.conf names every cache.
+    They go into `/etc/nix/nix.conf`, which the daemon reads. A list in the user's own nix.conf, as
+    `cachix use` writes it, goes to the daemon with each command and replaces that one.
 
     # Inputs
 
@@ -578,7 +578,8 @@ rec {
       : Systems that it builds (default `[ "x86_64-linux" ]`)
 
       `maxJobs`
-      : Builds at the same time (default `16`)
+      : Builds at the same time (default `16`). pynixd does not read it: it sets the limit
+        from the load of the builder.
 
       `speedFactor`
       : Preference over other builders (default `2`)
@@ -630,21 +631,38 @@ rec {
           "-"
           hostKey
         ];
-        settings = ''
-          builders = ${machine}
-          builders-use-substitutes = true
-          extra-substituters = ${uri}?${storeParams}&trusted=1&priority=${toString substituterPriority}
-        '';
-        # pynixd takes these from its client, and the client reads them in each command: no restart.
-        forPynixd = ''
-          sudo tee -a /etc/nix/nix.conf <<'EOF'
-          ${settings}EOF
-        '';
+        substituter = "extra-substituters = ${uri}?${storeParams}&trusted=1&priority=${toString substituterPriority}";
+        address = builtins.match "ssh-ng://([^@]+)@([^:/]+)(:([0-9]+))?" uri;
+        # pynixd reads no `builders` of nix.conf: a builder is one of its stores.
+        store = {
+          type = "ssh-subprocess";
+          username = lib.elemAt address 0;
+          host = lib.elemAt address 1;
+          port = if lib.elemAt address 3 == null then 22 else lib.toInt (lib.elemAt address 3);
+          client_keys = [ key ];
+          host_public_key = hostKey;
+          inherit systems;
+          system_features = supportedFeatures;
+          priority = speedFactor;
+        };
+        forPynixd =
+          if address == null then
+            throw "ghanix: with daemon = \"pynixd\", remoteBuilder.uri is ssh-ng://USER@HOST or ssh-ng://USER@HOST:PORT, and not ${uri}"
+          else
+            ''
+              jq --argjson store ${lib.escapeShellArg (builtins.toJSON store)} '.stores.builder = ($store | .host_public_key |= @base64d)' /etc/pynixd/pynixd.json > "$RUNNER_TEMP/pynixd.json"
+              sudo cp "$RUNNER_TEMP/pynixd.json" /etc/pynixd/pynixd.json
+              echo '${substituter}' | sudo tee -a /etc/nix/nix.conf
+              sudo systemctl restart pynixd.service
+            '';
         forNixDaemon = ''
           sudo mkdir -p /etc/nix-daemon /etc/systemd/system/nix-daemon.service.d
           sudo tee /etc/nix-daemon/nix.conf <<'EOF'
           include /etc/nix/nix.conf
-          ${settings}EOF
+          builders = ${machine}
+          builders-use-substitutes = true
+          ${substituter}
+          EOF
           printf '[Service]\nEnvironment=NIX_CONF_DIR=/etc/nix-daemon\n' | sudo tee /etc/systemd/system/nix-daemon.service.d/remote-builder.conf
           sudo systemctl daemon-reload
           sudo systemctl restart nix-daemon
