@@ -61,6 +61,7 @@ $ echo '{ greeting = "hi"; }' | pynix eval --file=-#greeting
 - `build --nom` draws the progress as nix-output-monitor does: [](#see-what-a-build-does).
 - `build --copy URI` copies the outputs to another store after the build.
 
+(see-what-a-build-does)=
 ## See what a build does
 
 `pynix build --nom` draws the builds as a tree on stderr, with the time of each one. The

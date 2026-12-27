@@ -36,6 +36,7 @@ $ pynix search --flake .#nixosConfigurations.myhost --options nginx
 Any target with an `options` attribute works, so home-manager and your own
 `lib.evalModules` do too.
 
+(browse)=
 ## Browse
 
 Without a query, on a terminal, `pynix search` opens a full-screen list that

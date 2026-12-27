@@ -7,6 +7,7 @@ language server (`pynix-lsp`), built on huggorm's bindings.
 :maxdepth: 1
 :caption: Start
 
+demos
 getting-started
 guides/nix-users
 ```

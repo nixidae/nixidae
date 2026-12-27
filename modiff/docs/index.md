@@ -19,6 +19,7 @@ the left. The right side shows why one of them changed.
 :maxdepth: 1
 :caption: Start
 
+demos
 getting-started
 read-an-edit
 ```

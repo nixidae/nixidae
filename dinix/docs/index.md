@@ -13,6 +13,7 @@ init of a virtual machine.
 :maxdepth: 1
 :caption: Start
 
+demos
 getting-started
 ```
 

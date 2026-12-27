@@ -38,6 +38,8 @@ leaves out a section that it does not need.
   `autosummary`. `nix/shared/nixidae_reference.py` shows how to call them. A hand-written list of flags goes stale with no error.
 - **A terminal session is a recording**, not a picture: `{recording}` plays an asciicast
   (`nix/shared/nixidae_recording.py`). pynix's `docs/recordings.md` shows how to make one.
+  Show it in the guide of its feature, and also in the project's `docs/demos.md`, which
+  has every recording of the project. That page is the first one under Start.
 - **A name of another project's API links to its docs**, when the site lists that
   project in `inventories` (`nix/docs.nix`). A role such as `` :class:`huggorm.AsyncStore` ``
   and a type in a signature become links. In the text of a page, link the URL on

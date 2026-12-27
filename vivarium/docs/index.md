@@ -13,6 +13,7 @@ a container, and one run can mix them.
 :maxdepth: 1
 :caption: Start
 
+demos
 getting-started
 examples
 ```

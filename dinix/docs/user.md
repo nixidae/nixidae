@@ -37,6 +37,7 @@ $ ./result/bin/dinitctl --user catlog web
 
 `catlog` shows the log of a service with `dinix.log = "buffer"`.
 
+(change-a-service-while-the-others-run)=
 ## Change a service while the others run
 
 `config.tuiWrapper` looks for services in a directory of the project before it
