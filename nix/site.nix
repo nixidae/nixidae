@@ -44,6 +44,12 @@ let
     name = "site-links";
     text = ''exec ${lib.getExe' pythonEnv "python"} ${./site-links.py} "$@"'';
   };
+
+  # Writes and checks what agents read: llms.txt and the Markdown of each page.
+  markdown = writeShellApplication {
+    name = "site-markdown";
+    text = ''exec ${lib.getExe' pythonEnv "python"} ${./site-markdown.py} "$@"'';
+  };
 in
 stdenvNoCC.mkDerivation {
   pname = "nixidae-site";
@@ -98,6 +104,7 @@ stdenvNoCC.mkDerivation {
         cp -r --no-preserve=mode ${site} "$out/${name}"
       '') sites
     )}
+    ${lib.getExe markdown} write "$out" "$projectsPath"
     runHook postInstall
   '';
 
@@ -105,8 +112,9 @@ stdenvNoCC.mkDerivation {
   installCheckPhase = ''
     runHook preInstallCheck
     ${lib.getExe links} "$out"
+    ${lib.getExe markdown} check "$out"
     runHook postInstallCheck
   '';
 
-  passthru = { inherit links; };
+  passthru = { inherit links markdown; };
 }

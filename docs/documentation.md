@@ -49,6 +49,30 @@ leaves out a section that it does not need.
 - **Records of an investigation** belong in the issue that they came from. A
   fact that still holds goes to the page or the comment that depends on it.
 
+## What agents read
+
+The build of the whole site also writes the docs as Markdown (`nix/site-markdown.py`):
+
+| file | holds |
+| --- | --- |
+| `llms.txt` | the projects, each with a link to its own file |
+| `<project>/llms.txt` | the pages of a project by caption, each with its first paragraph |
+| `<project>/llms-full.txt` | those pages in one file |
+| `<project>/<page>.md` | one page |
+
+It comes from the built HTML, so the options, commands and API pages are complete. Write
+a page as before, and keep three things in mind:
+
+- **The first paragraph is what an agent chooses by.** It says what the page is for, and
+  makes sense on its own.
+- **Pages under the captions "Proposals" and "Records" become optional.** So a design that
+  is not built belongs under one of them.
+- **A picture has no text.** Say in words what it shows. A Graphviz graph is safe: its
+  source is in the Markdown.
+
+The build fails when no `llms.txt` leads to a page, or when one links a file that does
+not exist.
+
 ## Examples
 
 A reader copies the first code block of a page before reading the text.
