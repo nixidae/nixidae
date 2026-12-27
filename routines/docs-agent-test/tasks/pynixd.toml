@@ -56,11 +56,11 @@ question = '''My `nixos-rebuild` now fails while building `pynixd.json` with "un
 must = [
   '''The settings hold a key this pynixd version does not know (for example a misspelt one), and pynixd refuses such a file''',
   '''Correct or remove the key''',
-  '''Or set `allow_unknown_store_settings = true` to skip it with a warning''',
+  '''Or set `allow_unknown_settings = true` to skip it with a warning''',
 ]
 evidence = [
-  '''pynixd/pynixd/config.py:2583: "unknown setting '{name}'. Correct or remove it, or set allow_unknown_store_settings = true to skip it",''',
-  '''pynixd/pynixd/config.py:2603: allow_unknown_store_settings: bool = False''',
+  '''pynixd/pynixd/config.py:2583: "unknown setting '{name}'. Correct or remove it, or set allow_unknown_settings = true to skip it",''',
+  '''pynixd/pynixd/config.py:2603: allow_unknown_settings: bool = False''',
   '''pynixd/nix/common.nix:235: ${lib.getExe package} check-settings ${file} > /dev/null''',
 ]
 
