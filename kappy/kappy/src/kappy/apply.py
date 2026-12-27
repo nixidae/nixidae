@@ -502,11 +502,11 @@ async def apply_and_prune(  # noqa: PLR0913 -- tracked complexity/arg-count debt
     *unit* names the deployment unit this apply covers, or ``None`` for a
     whole-instance apply; it is never stamped, because easykubenix renders
     *unit_label* into the manifests themselves. Together they pick the prune
-    scope -- see ``_prune``.
+    scope -- see :func:`prune_selector`.
 
     *hand_applied* names the units a whole-instance prune must not touch, and
     is ignored when *unit* is set. See :func:`prune_selector`. *declared_units* is
-    every unit the configuration declares, read only to warn -- see ``_prune``.
+    every unit the configuration declares, read only to warn -- see ``_delete``.
     ``None`` means the caller has no registry to check against, so it says
     nothing rather than warning about every labelled object it prunes.
 
@@ -519,7 +519,7 @@ async def apply_and_prune(  # noqa: PLR0913 -- tracked complexity/arg-count debt
 
     A kind the cluster does not serve is skipped, not an error: a mapping is
     what the configuration knows, not what this cluster has. It carries the
-    apiVersion rather than the bare kind because ``_prune`` needs a *class*,
+    apiVersion rather than the bare kind because the scan needs a *class*,
     and resolving a bare name goes through the ``async_lookup_kind`` path
     :func:`discover` exists to avoid.
 
@@ -653,8 +653,11 @@ async def prune_generation(  # noqa: PLR0913 -- every argument names part of a d
     environment_label: str,
     unit_label: str,
     delivery_managers: Collection[str],
-) -> None:
-    """Delete what this environment holds and this generation does not.
+    dry_run: bool = False,
+) -> list[Prunable]:
+    """Delete what this environment holds and this generation does not, and return it.
+
+    *dry_run* deletes nothing: the answer is what the same call without it deletes.
 
     *desired* maps every object the generation produced to the class it was
     applied through. **Built from the applied objects, never from the raw
@@ -669,23 +672,30 @@ async def prune_generation(  # noqa: PLR0913 -- every argument names part of a d
     """
     classes = {key[1]: cls for key, cls in desired.items()}
     classes |= await _extra_classes(api, prune_kinds or {}, already=set(classes))
-    await _prune(
+    selector = prune_selector(
+        environment=environment,
+        unit=unit,
+        hand_applied=hand_applied,
+        environment_label=environment_label,
+        unit_label=unit_label,
+    )
+    # A dry run reports through its answer.
+    log = _log.debug if dry_run else _log.info
+    log("pruning", kinds=len(classes), selector=selector)
+    prunable = await _prunable(
         api=api,
-        selector=prune_selector(
-            environment=environment,
-            unit=unit,
-            hand_applied=hand_applied,
-            environment_label=environment_label,
-            unit_label=unit_label,
-        ),
-        scan_kinds=set(classes),
+        selector=selector,
         classes=classes,
         desired_keys=set(desired),
         protected=set(protect),
-        declared_units=declared_units,
         unit_label=unit_label,
         delivery_managers=delivery_managers,
+        log=log,
     )
+    if not dry_run:
+        for item in prunable:
+            await _delete(item, api=api, declared_units=declared_units)
+    return prunable
 
 
 def _check_unit_labels(objects: list[Manifest], unit: str, unit_label: str) -> None:
@@ -1070,40 +1080,40 @@ async def _list_for_prune(  # noqa: PLR0913 -- the listing, plus the three seams
         return []
 
 
-async def _prune(  # noqa: PLR0913 -- one caller, and every argument is state that caller built
+class Prunable(NamedTuple):
+    """A live object that a prune deletes."""
+
+    key: ObjectKey
+    cls: type[APIObject]
+    namespace: str | None
+    """As listed: *key* also says ``none`` for a cluster-scoped object."""
+    unit: str | None
+    """The deployment unit its label names."""
+
+
+async def _prunable(  # noqa: PLR0913 -- one caller, and every argument is state that caller built
     *,
     api: Api,
     selector: str,
-    scan_kinds: set[str],
-    classes: dict[str, type[APIObject]],
+    classes: Mapping[str, type[APIObject]],
     desired_keys: set[ObjectKey],
     protected: set[ObjectKey],
-    declared_units: Collection[str] | None = None,
     unit_label: str,
     delivery_managers: Collection[str],
-) -> None:
-    """Delete objects in this run's prune scope that it did not produce.
+    log: Callable[..., None],
+) -> list[Prunable]:
+    """The live objects in this run's prune scope that it did not produce.
 
-    Split out of :func:`apply_and_prune` to keep that function under the complexity
-    limit rather than growing its ``noqa``. The apply half and the prune half
-    share only the values passed here. See :func:`prune_selector` for the scope.
-
-    *declared_units* is every unit the configuration declares, and is only
-    read to warn. Deleting an object of a unit the configuration no longer
-    names is correct -- it is what removing a unit means -- but it is also
-    one line of config away from deleting ArgoCD and the CNI, and before the
-    set-based selector the not-exists clause hid that case entirely. ``None``
-    means the caller holds no such registry, and warns about nothing.
-
-    Every kind is listed, :data:`LIST_CONCURRENCY` at once, before anything is
-    deleted: a LIST that fails deletes nothing.
+    See :func:`prune_selector` for the scope. Every kind is listed,
+    :data:`LIST_CONCURRENCY` at once, before this answers: a LIST that fails
+    deletes nothing.
     """
-    _log.info("pruning", kinds=len(scan_kinds), selector=selector)
 
     async def scan(kind: str) -> list[dict[str, JsonValue]]:
         return await _list_for_prune(api, classes[kind], selector=selector, kind=kind)
 
-    kinds = sorted(scan_kinds)
+    found: list[Prunable] = []
+    kinds = sorted(classes)
     for kind, listed in zip(kinds, await each_bounded(kinds, scan), strict=True):
         for metadata in listed:
             namespace, name = metadata.get("namespace"), metadata.get("name")
@@ -1119,38 +1129,50 @@ async def _prune(  # noqa: PLR0913 -- one caller, and every argument is state th
             if key in protected:
                 # Absent from `desired_keys` and still not ours to delete.
                 # See `protect` on `apply_and_prune`.
-                _log.info("keeping protected object", kind=kind, namespace=namespace, name=name)
+                log("keeping protected object", kind=kind, namespace=namespace, name=name)
                 continue
             if _opts_out_of_prune(metadata):
-                _log.info("keeping object that opts out of prune", kind=kind, namespace=namespace, name=name)
+                log("keeping object that opts out of prune", kind=kind, namespace=namespace, name=name)
                 continue
             owner = _owner(metadata)
             if owner is not None:
-                _log.info("keeping owned object", kind=kind, namespace=namespace, name=name, owner=owner)
+                log("keeping owned object", kind=kind, namespace=namespace, name=name, owner=owner)
                 continue
             if not _delivered_by(metadata, delivery_managers):
                 # Carries our labels and was never applied by us: a
                 # controller-generated child that inherited them from its
                 # parent. See the note on `delivery_managers` above.
-                _log.info("keeping object we never applied", kind=kind, namespace=namespace, name=name)
+                log("keeping object we never applied", kind=kind, namespace=namespace, name=name)
                 continue
-            unit = _unit_of(metadata, unit_label)
-            if declared_units is not None and unit is not None and unit not in declared_units:
-                _log.warning(
-                    "pruning an object of a unit this configuration no longer declares",
-                    kind=kind,
-                    namespace=namespace,
-                    name=name,
-                    unit=unit,
-                )
-            _log.info("pruning", kind=kind, namespace=namespace, name=name)
-            cls = classes[kind]
-            # Background, as `kubectl delete` sends: a Job's server default is
-            # `orphan`, which left its Pods behind (nixidae/nixidae#1264).
-            await cls(
-                {"apiVersion": cls.version, "kind": cls.kind, "metadata": {"name": name, "namespace": namespace}},
-                api=api,
-            ).delete(propagation_policy="Background")
+            found.append(Prunable(key, classes[kind], namespace, _unit_of(metadata, unit_label)))
+    return found
+
+
+async def _delete(item: Prunable, *, api: Api, declared_units: Collection[str] | None) -> None:
+    """Delete one object that a prune selected.
+
+    *declared_units* is every unit the configuration declares, and is only
+    read to warn. Deleting an object of a unit the configuration no longer
+    names is correct -- it is what removing a unit means -- but it is also
+    one line of config away from deleting ArgoCD and the CNI. ``None``
+    means the caller holds no such registry, and warns about nothing.
+    """
+    kind, name, cls, namespace = item.key.kind, item.key.name, item.cls, item.namespace
+    if declared_units is not None and item.unit is not None and item.unit not in declared_units:
+        _log.warning(
+            "pruning an object of a unit this configuration no longer declares",
+            kind=kind,
+            namespace=namespace,
+            name=name,
+            unit=item.unit,
+        )
+    _log.info("pruning", kind=kind, namespace=namespace, name=name)
+    # Background, as `kubectl delete` sends: a Job's server default is
+    # `orphan`, which left its Pods behind (nixidae/nixidae#1264).
+    await cls(
+        {"apiVersion": cls.version, "kind": cls.kind, "metadata": {"name": name, "namespace": namespace}},
+        api=api,
+    ).delete(propagation_policy="Background")
 
 
 __all__ = [
@@ -1159,6 +1181,7 @@ __all__ = [
     "PRUNE_OPT_OUT_ANNOTATION",
     "ApplyCache",
     "Manifest",
+    "Prunable",
     "Resource",
     "api_object_key",
     "apply_and_prune",

@@ -41,15 +41,17 @@ def _served(kinds: list[str]) -> list[Resource]:
     ]
 
 
-async def _prune(api: FakeApi, kinds: list[str]) -> None:
-    await prune_generation(
+async def _prune(api: FakeApi, kinds: list[str], *, dry_run: bool = False) -> list[ObjectKey]:
+    pruned = await prune_generation(
         api.as_api(),
         desired=_desired(kinds),
         environment="env",
         environment_label=ENVIRONMENT_LABEL,
         unit_label=UNIT_LABEL,
         delivery_managers={FIELD_MANAGER},
+        dry_run=dry_run,
     )
+    return [item.key for item in pruned]
 
 
 async def test_the_kinds_are_listed_at_once_up_to_the_bound() -> None:
@@ -107,3 +109,23 @@ async def test_an_object_that_opts_out_of_prune_stays() -> None:
     await _prune(api, kinds)
 
     assert api.deleted == [ObjectKey("ns", "Widget", "stale")]
+
+
+async def test_a_dry_run_answers_what_the_prune_deletes_and_deletes_nothing() -> None:
+    kinds = ["Gadget", "Widget"]
+    api = FakeApi(
+        resources=_served(kinds),
+        listed=[ObjectKey("ns", kind, name) for kind in kinds for name in ("bucket", "owned", "stale")],
+        labels=IN_SCOPE,
+        extra_metadata={
+            "bucket": {"annotations": {PRUNE_OPT_OUT_ANNOTATION: "true"}},
+            "owned": {"ownerReferences": [{"kind": "Owner", "name": "o"}]},
+        },
+    )
+
+    predicted = await _prune(api, kinds, dry_run=True)
+
+    assert api.deleted == []
+    assert predicted == [ObjectKey("ns", kind, "stale") for kind in kinds]
+    assert await _prune(api, kinds) == predicted
+    assert api.deleted == predicted

@@ -44,6 +44,10 @@ An object in the scope stays when one of these is true:
 
 `prune=False` stops after the apply.
 
+`prune_generation(..., dry_run=True)` returns what a prune deletes, and deletes
+nothing. A deleted CustomResourceDefinition or Namespace also takes the objects
+in it, and those are not in the answer.
+
 ## Apply again quickly
 
 `cache` takes an object that remembers what was applied
