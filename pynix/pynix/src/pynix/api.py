@@ -117,6 +117,8 @@ async def build(  # noqa: PLR0913 -- keyword-only, one per flag of pynix build t
     ``outputs``, the path of each output by its name. A failed build raises
     Nix's error::
 
+        from pynix.api import EvaluationTarget, build
+
         target = EvaluationTarget(file="<nixpkgs>", attr="hello", flake=None)
         [hello] = await build([target])
         print(hello.outputs["out"])

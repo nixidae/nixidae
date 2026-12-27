@@ -67,10 +67,13 @@ for result in await store.build_paths_with_results([target]):
         print("failed:", result.path(), error)
 ```
 
-`build_paths_with_results` gives one result for each target and does not raise for a failed
-build. `build_paths` raises. A path without `^` is not built: Nix only looks for it in a
+`build_paths_with_results` does not raise for a failed build, and `build_paths` does. Nix
+stops at the first failure, and a target that did not start has no result. Call
+`huggorm.set_setting("keep-going", "true")` first to get a result for every target. A path
+without `^` is not built: Nix only looks for it in a
 cache. `huggorm.Store` has the same methods without `await`.
 
+(use-the-settings-of-nix-conf)=
 ## Use the settings of nix.conf
 
 Importing huggorm reads no nix.conf and no `NIX_CONFIG`. Call `load_config` first, before

@@ -32,7 +32,8 @@ $ ./result/bin/python hello.py
 ```
 
 `huggorm.Store("auto")` opens the store that your Nix configuration names,
-usually the daemon.
+usually the daemon. huggorm reads nix.conf only after a call of `huggorm.load_config()`:
+[Evaluate Nix](evaluate.md#use-the-settings-of-nix-conf) says what it applies.
 
 ## Next steps
 
