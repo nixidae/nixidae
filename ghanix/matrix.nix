@@ -50,6 +50,25 @@ rec {
       ) groups;
 
   /**
+    A `run-name` that marks a run narrowed by a dispatch input:
+    `<workflow> [select: <value>]`. A full run has the workflow's name.
+
+    # Inputs
+
+    `input`
+    : Name of the `workflow_dispatch` input that names a part of the workflow
+
+    # Type
+
+    ```
+    narrowedRunName :: String -> String
+    ```
+  */
+  narrowedRunName =
+    input:
+    "\${{ inputs.${input} != '' && format('{0} [select: {1}]', github.workflow, inputs.${input}) || github.workflow }}";
+
+  /**
     A job that evaluates a workflow's cases, and what the other jobs need to
     read them.
 
@@ -135,7 +154,7 @@ rec {
         default = "";
       };
 
-      runName = "\${{ inputs.select != '' && format('{0} [select: {1}]', github.workflow, inputs.select) || github.workflow }}";
+      runName = narrowedRunName "select";
 
       matrix = group: "\${{ ${groupExpr group} }}";
 

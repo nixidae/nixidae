@@ -184,8 +184,18 @@ let
     let
       workflow = evaluate written;
       name = "${source}: ${workflow.name or "CI"}";
+      inputs = workflow.on.workflow_dispatch.inputs or { };
+      # The inputs that run a part of a workflow. `pins land` must not take
+      # such a run for the workflow's result, and knows it by its name.
+      narrowing = lib.filter (input: inputs ? ${input}) [
+        "select"
+        "jobs"
+      ];
     in
-    workflow
+    lib.optionalAttrs (narrowing != [ ]) {
+      run-name = ghanix.lib.narrowedRunName (lib.head narrowing);
+    }
+    // workflow
     // {
       inherit name;
       on = triggers name workflow.on;

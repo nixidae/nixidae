@@ -460,3 +460,4 @@ name: 'pynixd: extended'
         description: Jobs to run, comma-separated; empty runs everything
         required: false
         type: string
+run-name: '${{ inputs.select != '''' && format(''{0} [select: {1}]'', github.workflow, inputs.select) || github.workflow }}'

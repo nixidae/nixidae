@@ -3211,3 +3211,4 @@ name: 'vivarium: CI'
         description: Comma-separated job IDs to run; empty runs all of them
         required: false
         type: string
+run-name: '${{ inputs.jobs != '''' && format(''{0} [select: {1}]'', github.workflow, inputs.jobs) || github.workflow }}'

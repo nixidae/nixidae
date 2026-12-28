@@ -15,5 +15,5 @@ The functions of `lib`, apart from [the steps](steps.md).
 ```
 
 ```{nix-functions} ../matrix.nix
-:names: dynamicMatrix selectCases
+:names: dynamicMatrix narrowedRunName selectCases
 ```
