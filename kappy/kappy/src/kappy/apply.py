@@ -11,7 +11,7 @@ from kr8s.asyncio.objects import APIObject, get_class, new_class
 from .readiness import PROBE_ANNOTATION, UnusableProbeError, probe_of, wait_effective
 
 if TYPE_CHECKING:
-    from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
+    from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping, Sequence
 
     from kr8s.asyncio import Api  # kr8s.asyncio.api() returns this, not kr8s.Api
 
@@ -174,6 +174,17 @@ class KindNotServedError(ValueError):
     reports it per object rather than aborting the diff. A new base class
     would silently stop that working.
     """
+
+
+class GroupKind(NamedTuple):
+    """Which kind of which API group. Two groups may serve kinds of one name."""
+
+    group: str
+    kind: str
+
+
+def _group_kind(cls: type[APIObject]) -> GroupKind:
+    return GroupKind(cls.version.rpartition("/")[0], cls.kind)
 
 
 class Resource(TypedDict):
@@ -513,7 +524,7 @@ async def apply_and_prune(  # noqa: PLR0913 -- tracked complexity/arg-count debt
     *prune_kinds* maps kind to apiVersion, and each entry is scanned for
     pruning whether or not this apply touched that kind. ``ekn kubeapply``
     passes ``kubernetes.apiMappings``. Without it, pruning only scans kinds
-    present in *this* apply, so removing the last object of some kind from
+    present in *this* apply, in every API group that serves them, so removing the last object of some kind from
     the configuration leaves every stale object of that kind behind -- which
     is exactly the case a whole-instance ``--prune`` exists to answer.
 
@@ -670,8 +681,11 @@ async def prune_generation(  # noqa: PLR0913 -- every argument names part of a d
     barrier one above, and the converging one in :mod:`~kappy.directapply` -- and the
     scope must not be able to drift between them.
     """
-    classes = {key[1]: cls for key, cls in desired.items()}
-    classes |= await _extra_classes(api, prune_kinds or {}, already=set(classes))
+    classes = {_group_kind(cls): cls for cls in desired.values()}
+    prune_kinds = prune_kinds or {}
+    classes |= await _extra_classes(api, prune_kinds.items(), already=set(classes))
+    names = {group_kind.kind for group_kind in classes} | set(prune_kinds)
+    classes |= await _extra_classes(api, await _served_as(api, names), already=set(classes))
     selector = prune_selector(
         environment=environment,
         unit=unit,
@@ -686,7 +700,7 @@ async def prune_generation(  # noqa: PLR0913 -- every argument names part of a d
         api=api,
         selector=selector,
         classes=classes,
-        desired_keys=set(desired),
+        desired=desired,
         protected=set(protect),
         unit_label=unit_label,
         delivery_managers=delivery_managers,
@@ -786,24 +800,42 @@ def prune_selector(
     return f"{environment_label}={environment},{unit_label} notin ({excluded})"
 
 
+async def _served_as(api: Api, kinds: Collection[str]) -> list[tuple[str, str]]:
+    """The ``(kind, apiVersion)`` of *kinds* in every API group that serves one of that name.
+
+    An apply that holds no object of a group does not name it, and
+    ``prune_kinds`` has one apiVersion per kind: neither says that a second
+    group has the kind too.
+    """
+    if not kinds:
+        return []
+    return [
+        (resource["kind"], resource["version"])
+        for resource in await _discovery(api, uncached=False)
+        # `deployments/scale` is a part of an object, not an object.
+        if resource["kind"] in kinds and "/" not in resource["name"]
+    ]
+
+
 async def _extra_classes(
     api: Api,
-    prune_kinds: Mapping[str, str],
+    prune_kinds: Iterable[tuple[str, str]],
     *,
-    already: set[str],
-) -> dict[str, type[APIObject]]:
-    """Resolve each *prune_kinds* entry this apply did not already touch.
+    already: set[GroupKind],
+) -> dict[GroupKind, type[APIObject]]:
+    """Resolve each ``(kind, apiVersion)`` of *prune_kinds* this apply did not already touch.
 
     A kind the cluster does not serve is skipped. ``apiMappings`` is what the
     configuration knows; a cluster that never had the CRD is the ordinary
     case, not a reason to abandon a prune whose apply half already ran.
     """
-    resolved: dict[str, type[APIObject]] = {}
-    for kind, api_version in prune_kinds.items():
-        if kind in already:
+    resolved: dict[GroupKind, type[APIObject]] = {}
+    for kind, api_version in prune_kinds:
+        group_kind = GroupKind(api_version.rpartition("/")[0], kind)
+        if group_kind in already or group_kind in resolved:
             continue
         try:
-            resolved[kind] = type(await build_object({"kind": kind, "apiVersion": api_version}, api))
+            resolved[group_kind] = type(await build_object({"kind": kind, "apiVersion": api_version}, api))
         except KindNotServedError:
             _log.debug("not scanning unserved kind", kind=kind, api_version=api_version)
     return resolved
@@ -1095,8 +1127,8 @@ async def _prunable(  # noqa: PLR0913 -- one caller, and every argument is state
     *,
     api: Api,
     selector: str,
-    classes: Mapping[str, type[APIObject]],
-    desired_keys: set[ObjectKey],
+    classes: Mapping[GroupKind, type[APIObject]],
+    desired: Mapping[ObjectKey, type[APIObject]],
     protected: set[ObjectKey],
     unit_label: str,
     delivery_managers: Collection[str],
@@ -1109,25 +1141,43 @@ async def _prunable(  # noqa: PLR0913 -- one caller, and every argument is state
     deletes nothing.
     """
 
-    async def scan(kind: str) -> list[dict[str, JsonValue]]:
-        return await _list_for_prune(api, classes[kind], selector=selector, kind=kind)
+    async def scan(group_kind: GroupKind) -> list[dict[str, JsonValue]]:
+        return await _list_for_prune(api, classes[group_kind], selector=selector, kind=group_kind.kind)
 
     found: list[Prunable] = []
-    kinds = sorted(classes)
-    for kind, listed in zip(kinds, await each_bounded(kinds, scan), strict=True):
+    uids: set[JsonValue] = set()
+    kinds = sorted(classes, key=lambda group_kind: (group_kind.kind, group_kind.group))
+    for group_kind, listed in zip(kinds, await each_bounded(kinds, scan), strict=True):
+        kind = group_kind.kind
         for metadata in listed:
+            # Two groups that serve the same objects list each of them twice.
+            uid = metadata.get("uid")
+            if uid is not None and uid in uids:
+                continue
+            uids.add(uid)
             namespace, name = metadata.get("namespace"), metadata.get("name")
             if not isinstance(name, str):
                 continue
             namespace = namespace if isinstance(namespace, str) else None
             # The loop's `kind`, never the item's: a metadata LIST reports
             # `PartialObjectMetadata` for every item, and a key that differs
-            # from the one `desired_keys` holds prunes the object.
+            # from the one `desired` holds prunes the object.
             key = ObjectKey(namespace or CLUSTER_SCOPED, kind, name)
-            if key in desired_keys:
+            # Without the group: some kinds, `Event` for one, are the same
+            # objects in two groups. So a stale object stays while the other
+            # group's object of the same name is applied.
+            if key in desired:
+                if _group_kind(desired[key]) != group_kind:
+                    log(
+                        "keeping object with the name of an applied one in another API group",
+                        kind=kind,
+                        namespace=namespace,
+                        name=name,
+                        api_version=classes[group_kind].version,
+                    )
                 continue
             if key in protected:
-                # Absent from `desired_keys` and still not ours to delete.
+                # Absent from `desired` and still not ours to delete.
                 # See `protect` on `apply_and_prune`.
                 log("keeping protected object", kind=kind, namespace=namespace, name=name)
                 continue
@@ -1144,7 +1194,7 @@ async def _prunable(  # noqa: PLR0913 -- one caller, and every argument is state
                 # parent. See the note on `delivery_managers` above.
                 log("keeping object we never applied", kind=kind, namespace=namespace, name=name)
                 continue
-            found.append(Prunable(key, classes[kind], namespace, _unit_of(metadata, unit_label)))
+            found.append(Prunable(key, classes[group_kind], namespace, _unit_of(metadata, unit_label)))
     return found
 
 

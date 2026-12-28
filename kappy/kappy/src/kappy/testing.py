@@ -88,6 +88,7 @@ class FakeApi:
         refusals: dict[str, list[kr8s.ServerError]] | None = None,
         list_seconds: float = 0.0,
         labels: dict[str, str] | None = None,
+        api_versions: dict[str, str] | None = None,
     ) -> None:
         self.namespaced = namespaced
         # How long each LIST takes. A test of how many run at once needs them to overlap.
@@ -109,6 +110,9 @@ class FakeApi:
         # (namespace, kind, name) triples "already on the cluster" before this
         # apply, each carrying *labels*: a prune lists only what its selector names.
         self._listed = listed or []
+        # The apiVersion of a live object, by name, for a kind that two groups
+        # serve. An object without one is in every group that serves its kind.
+        self._api_versions = api_versions or {}
         # What the API server serves, in the shape `kappy.apply.discover` reads:
         # one entry per (Kind, groupVersion), carrying the plural and whether
         # the kind is namespaced. The default answers for the kind these tests
@@ -247,8 +251,10 @@ class FakeApi:
         selector = params.get("labelSelector")
         items: list[JsonValue] = [
             {"kind": "PartialObjectMetadata", "metadata": metadata}
-            for (_ns, listed_kind, _name), metadata in self.live.items()
-            if listed_kind == kind and _selected(metadata, selector)
+            for (_ns, listed_kind, name), metadata in self.live.items()
+            if listed_kind == kind
+            and self._api_versions.get(name, version) == version
+            and _selected(metadata, selector)
         ]
         return {"kind": "PartialObjectMetadataList", "items": items}
 
