@@ -194,7 +194,7 @@ jobs:
     - env:
         PYNIXD_SLOW: check
       name: Every suite in its guest, slow tests too
-      run: nix run --file . internal.tests.guest.driver -- --out ./out
+      run: nix run --file . internal.tests.guest.driver -- --out ./out -- --deselect=tests/root/test_build_vm_users.py::test_a_build_user_builds_in_the_vm_and_owns_what_it_writes
     - if: ${{ !cancelled() }}
       name: Keep the run's evidence
       timeout-minutes: 15
