@@ -131,6 +131,14 @@ class Stop:
     def by_signal(cls, number: int, name: str) -> Stop:
         return cls(name, 128 + number)
 
+    @classmethod
+    def by_limit(cls, seconds: float) -> Stop:
+        return cls(f"ran past its limit of {seconds:g}s", Exit.TIMED_OUT)
+
+    @property
+    def timed_out(self) -> bool:
+        return self.status == Exit.TIMED_OUT
+
 
 class PhaseTimeout(TimeoutError):
     """A phase ran past its `timeout`. Not a bare TimeoutError: a command
@@ -374,18 +382,21 @@ class Verdict:
     stopped: str | None
     """Why the run stopped before its verdict, or `None`."""
     phases: tuple[Outcome, ...]
+    timed_out: bool = False
+    """Whether what stopped it was its own limit."""
 
     @classmethod
     def of(
         cls,
         state: dict[str, PhaseState],
         errors: dict[str, str],
-        stopped: str | None,
+        stopped: Stop | None,
         reasons: Mapping[str, str] = MappingProxyType({}),
     ) -> Verdict:
         return cls(
             passed=stopped is None and passed(state),
-            stopped=stopped,
+            stopped=None if stopped is None else stopped.reason,
+            timed_out=stopped is not None and stopped.timed_out,
             phases=tuple(Outcome(name, value, errors.get(name), reasons.get(name)) for name, value in state.items()),
         )
 
@@ -393,6 +404,7 @@ class Verdict:
         document = {
             "passed": self.passed,
             "stopped": self.stopped,
+            "timed_out": self.timed_out,
             "phases": [
                 {"name": o.name, "state": str(o.state), "error": o.error}
                 | ({} if o.reason is None else {"reason": o.reason})
@@ -409,6 +421,8 @@ class Verdict:
             return cls(
                 passed=bool(raw["passed"]),
                 stopped=None if raw["stopped"] is None else str(raw["stopped"]),
+                # A run of an older vivarium wrote no such key.
+                timed_out=bool(raw.get("timed_out", False)),
                 phases=tuple(
                     Outcome(
                         str(p["name"]),

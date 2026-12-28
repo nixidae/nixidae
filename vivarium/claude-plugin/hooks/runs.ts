@@ -10,6 +10,7 @@ export type Item = {
   reason?: string
   passed?: string
   stopped?: string
+  timed_out?: string
   built?: string
   builds?: string
   running?: string
@@ -39,7 +40,7 @@ export const progress = (c: BuildCounts): string =>
     .filter(Boolean)
     .join(' · ')
 
-const FINAL: ReadonlySet<RunStatus> = new Set(['passed', 'failed', 'stopped', 'gone'])
+const FINAL: ReadonlySet<RunStatus> = new Set(['passed', 'failed', 'stopped', 'timed out', 'gone'])
 
 export const isFinal = (run: Run): boolean => FINAL.has(run.status)
 
@@ -122,7 +123,7 @@ export const apply = (run: Run, item: Item): Run => {
     case 'resumed':
       return { ...next, status: moving, reason: undefined }
     case 'finished': {
-      const status: RunStatus = item.stopped === 'true' ? 'stopped' : item.passed === 'true' ? 'passed' : 'failed'
+      const status: RunStatus = item.timed_out === 'true' ? 'timed out' : item.stopped === 'true' ? 'stopped' : item.passed === 'true' ? 'passed' : 'failed'
       const given = verdictPhases(text)
       return { ...next, status, reason: undefined, phases: given.length > 0 ? given : run.phases }
     }
@@ -197,7 +198,7 @@ export const transition = (before: Run | undefined, after: Run): string | undefi
   const now = stage(after)
   if (after.status === 'waiting' || (before !== undefined && stage(before) === now)) return undefined
   const words =
-    after.status === 'passed' || after.status === 'failed' || after.status === 'stopped'
+    after.status === 'passed' || after.status === 'failed' || after.status === 'stopped' || after.status === 'timed out'
       ? (after.last ?? now)
       : after.status === 'gone'
         ? `gone${after.error ? `: ${after.error.split('\n')[0]}` : ''}`

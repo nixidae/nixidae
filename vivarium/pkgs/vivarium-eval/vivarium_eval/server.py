@@ -228,6 +228,7 @@ def run_argv(
     cpus: int | dict[str, int] | None = None,
     cpu_scale: float | dict[str, float] | None = None,
     hold: bool = False,
+    timeout: float | None = None,
 ) -> list[str]:
     """The child's command line. By attribute through the `vivarium` CLI, which
     evaluates first; by spec straight to the `vivarium` the spec names."""
@@ -255,6 +256,8 @@ def run_argv(
         argv.append("--random-ports")
     if hold:
         argv.append("--hold")
+    if timeout is not None:
+        argv += ["--timeout", f"{timeout:g}"]
     argv += kernel_flags(kernel)
     argv += cpu_flags(cpus, cpu_scale)
     if pytest_args:
@@ -642,6 +645,7 @@ def verdict(run: Run) -> dict[str, Any]:
     }
     if found.stopped is not None:
         reply["stopped"] = found.stopped
+        reply["timed_out"] = found.timed_out
     errors = {phase.name: clip(phase.error, str(run.out / VERDICT)) for phase in found.phases if phase.error}
     if errors:
         reply["errors"] = errors
@@ -713,6 +717,7 @@ def build(runs_holder: list[Runs]) -> ToolServer:
         cpus: int | dict[str, int] | None = None,
         cpu_scale: float | dict[str, float] | None = None,
         hold: bool = False,
+        timeout: float | None = None,
     ) -> dict[str, str]:
         """Start a run in the background; returns its id at once.
 
@@ -732,6 +737,8 @@ def build(runs_holder: list[Runs]) -> ToolServer:
         `hold` runs it as an environment: once every phase passed it is
         `ready`, its guests stay up, and `stop` ends it with its verdict;
         `<out>/access.json` and `<out>/ssh_config` are the way in.
+        `timeout` ends the run after so many seconds, pauses not counted,
+        in place of the test's own; 0 is no limit.
         Events arrive on the vivarium channel. `monitor` in the reply is a
         command that prints the pauses, failures and verdict, one line
         each, and exits 4 at a pause; `monitor_all` prints every event
@@ -756,6 +763,7 @@ def build(runs_holder: list[Runs]) -> ToolServer:
             cpus=cpus,
             cpu_scale=cpu_scale,
             hold=hold,
+            timeout=timeout,
         )
         source = Source(attr=attr, file=str(Path(file).absolute()), env=env or {}) if attr is not None else None
         run = await runs().start(argv, out, env or {}, source)

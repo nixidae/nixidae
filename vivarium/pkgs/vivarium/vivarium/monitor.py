@@ -153,6 +153,9 @@ def channel_event(event: Event, run: str) -> tuple[str, dict[str, str]] | None:
         meta |= {"event": Channel.FINISHED, "passed": "true" if passed else "false"}
         states: dict[str, str] = data.get("states") or {}
         summary = ", ".join(f"{name} {state}" for name, state in states.items())
+        if data.get("timed_out"):
+            meta["timed_out"] = "true"
+            return f"run timed out ({data.get('stopped')}): {summary}", meta
         if stopped := data.get("stopped"):
             meta["stopped"] = "true"
             return f"run stopped ({stopped}): {summary}", meta
@@ -170,6 +173,8 @@ def shown(event: dict[str, Any], *, quiet: bool, as_json: bool = False) -> bool:
 
 def status(event: dict[str, Any]) -> Exit | None:
     """The exit status a terminal event means, or `None` for any other."""
+    if event.get("event") == Channel.FINISHED and event.get("timed_out") == "true":
+        return Exit.TIMED_OUT
     if event.get("event") == Channel.FINISHED and event.get("stopped") == "true":
         return Exit.STOPPED
     if event.get("event") == Channel.FINISHED:

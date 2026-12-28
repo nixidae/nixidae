@@ -20,7 +20,8 @@ from . import access, registry, remote, repl
 from .control import READY, RUN_FILE, Controller, Origin, Subject, first_guest, run_file, vivarium_command
 from .events import Kind, Level
 from .feed import Feed
-from .phases import IllegalMove, PhaseState, launchable, ready
+from .limit import GRACE, RunLimit
+from .phases import IllegalMove, PhaseState, Stop, launchable, ready
 from .session import Session
 from .spec import PhaseSpec
 
@@ -42,6 +43,8 @@ async def drive(
     origin: Origin | None = None,
     spec: Path | None = None,
     sequence: anyio.CancelScope | None = None,
+    timeout: float | None = None,
+    grace: float = GRACE,
 ) -> None:
     """Boot, run what is pending, write the evidence, put the guests down.
 
@@ -54,6 +57,10 @@ async def drive(
     often what explains the failure. The control socket exists for the
     whole drive unless `control` is false, so `exec` reaches a run that
     never pauses.
+
+    `timeout` limits the boot and the phases, a pause not counted. A run
+    that does not end within `grace` seconds after it is ended for it, with
+    the process: see `limit`.
     """
     wanted = control or breaks or break_on_failure or break_on_start or break_at_end or hold or interactive
     # `ctl stop` and *sequence*'s owner cancel the sequence and nothing
@@ -62,10 +69,20 @@ async def drive(
     if sequence is None:
         sequence = anyio.CancelScope()
     feed = Feed(session.out.name) if wanted else None
+    sinks = session.sink
     if feed is not None:
         session.tap(feed)
+    controller: Controller | None = None
+
+    def hung() -> None:
+        # The feed's watchers are served by the loop that hangs.
+        session.sink = sinks
+        _end_process(session, controller, Stop.by_limit(timeout or 0))
+
+    limit = None if timeout is None else RunLimit(timeout, hung, grace=grace)
     async with anyio.create_task_group() as group:
-        controller = Controller(session, stop=sequence.cancel, origin=origin, feed=feed) if wanted else None
+        if wanted:
+            controller = Controller(session, stop=sequence.cancel, origin=origin, feed=feed, limit=limit)
         group.start_soon(session.follow)  # type: ignore[call-arg]  # zuban-bug: start_soon counts defaulted parameters
         if controller is not None:
             await group.start(controller.serve)
@@ -91,7 +108,9 @@ async def drive(
         listed = registry.registered(session.out.resolve()) if controller is not None else contextlib.nullcontext()
         try:
             async with session.live():
-                with listed, sequence:
+                if limit is not None:
+                    group.start_soon(_stop_at_limit, session, limit, sequence)
+                with contextlib.nullcontext() if limit is None else limit.running(), listed, sequence:
                     await _sequence(
                         session,
                         controller,
@@ -101,6 +120,7 @@ async def drive(
                         start=break_on_start,
                         end=break_at_end or interactive,
                         hold=hold,
+                        limit=limit,
                     )
         finally:
             if feed is not None:
@@ -110,6 +130,31 @@ async def drive(
                     await feed.drained()
             group.cancel_scope.cancel()
             session.roots.close()
+
+
+async def _stop_at_limit(session: Session, limit: RunLimit, sequence: anyio.CancelScope) -> None:
+    await limit.expired()
+    if session.stopped is None:
+        session.stopped = Stop.by_limit(limit.seconds)
+        session.emit(Kind.ERROR, f"the run {session.stopped.reason}: tearing the guests down", level=Level.ERROR)
+        sequence.cancel()
+
+
+def _end_process(session: Session, controller: Controller | None, stop: Stop) -> None:
+    """End a run whose loop hangs, from the watchdog's thread: the verdict,
+    then the process. The guests die with it (`vivarium_runner.lifetime`)."""
+    status = stop.status
+    try:
+        session.emit(Kind.ERROR, "the run did not end by itself: ending it", level=Level.ERROR)
+        status = session.give_up(stop)
+        # What the drive's own end does: no key and no socket stays behind.
+        access.empty(session.out)
+        if controller is not None:
+            controller.path.unlink(missing_ok=True)
+        if session.sink is not None:
+            session.sink.close()
+    finally:
+        os._exit(status)
 
 
 async def _sequence(
@@ -122,6 +167,7 @@ async def _sequence(
     start: bool = False,
     end: bool = False,
     hold: bool = False,
+    limit: RunLimit | None = None,
 ) -> None:
     try:
         # Inside the `try`, not before it. `_start_all` lets every guest
@@ -156,6 +202,8 @@ async def _sequence(
         session.emit(Kind.ERROR, f"no guests: {error}", level=Level.ERROR)
         session.replay()
     finally:
+        if limit is not None:
+            limit.finish()
         # So `events.jsonl` has the guests' last words before its verdict.
         # Shielded, so a ^C at a breakpoint still writes the evidence
         # and puts the guests down rather than leaving it to

@@ -1,6 +1,6 @@
 """The exit statuses of `vivarium`, the runner, `ctl` and `monitor`: one table.
 
-A run's verdict is 0 to 2, and 4 to 6 say the run waits for someone.
+A run's verdict is 0 to 2 or 8, and 4 to 6 say the run waits for someone.
 3 and 7 are about reaching a run, not about the run. A signal ends a
 process with 128 plus its number, which is not in this table.
 """
@@ -45,6 +45,10 @@ class Exit(IntEnum):
     """The run refused the request: the wrong time for it, or something
     it does not have, such as a phase name or a guest."""
 
+    TIMED_OUT = 8
+    """The run used its limit (`--timeout`, or the test's `timeout`): not a
+    pass, and no phase's own failure."""
+
     @property
     def label(self) -> str:
         return LABELS[self]
@@ -59,6 +63,7 @@ LABELS: Final = {
     Exit.STOPPED: "stopped",
     Exit.READY: "ready",
     Exit.REFUSED: "refused",
+    Exit.TIMED_OUT: "timed out",
 }
 """How a help text names each status."""
 

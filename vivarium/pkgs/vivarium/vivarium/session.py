@@ -68,6 +68,7 @@ from vivarium_runner.run import Run, RunError, Segment, shut_down
 from . import access, exports, journal, junit_in, kept, places, trust
 from .cloud import Cloud, CloudService
 from .events import Event, Kind, Level
+from .exits import Exit
 from .phases import (
     VERDICT,
     Move,
@@ -339,6 +340,8 @@ class Session:
         """A named environment's `state.json`; read at `prepare`."""
         self.stopped: Stop | None = None
         """What ended the run before its verdict, if anything did."""
+        self.written = False
+        """Whether `write_output` has begun: the verdict is final."""
         # Which phase holds each guest, so a command or a journal entry
         # carries the phase it belonged to. By guest because two phases
         # on disjoint guests run at once, and a guest is only ever held by
@@ -1155,30 +1158,53 @@ class Session:
         because two writers drift, and each difference is a bug somebody
         meets later.
 
-            status       0 or 1, as text
+            status       0, 1, or 8 for a run past its limit, as text
             report.json  where the time went
             phases.json  each phase's state, its error, and the reason of `vms.skip`
             artifacts/   what the guests wrote to /artifacts
         """
+        self.written = True
+        for name, state in list(self.state.items()):
+            # A phase that hangs, or a stop that came after the phase's
+            # body and before its outcome was recorded.
+            if allowed(state, Move.INTERRUPT):
+                error = "the run ended before this phase did"
+                self._finish(name, Move.INTERRUPT, f"{name} interrupted", level=Level.ERROR, error=error)
+                self.errors[name] = error
         self.out.mkdir(parents=True, exist_ok=True)
-        (self.out / "status").write_text("0\n" if self.passed else "1\n")
-        stopped = None if self.stopped is None else self.stopped.reason
-        (self.out / VERDICT).write_text(Verdict.of(self.state, self.errors, stopped, self.reasons).to_json())
+        timed_out = self.stopped is not None and self.stopped.timed_out
+        status = Exit.PASSED if self.passed else Exit.TIMED_OUT if timed_out else Exit.FAILED
+        (self.out / "status").write_text(f"{status.value}\n")
+        (self.out / VERDICT).write_text(Verdict.of(self.state, self.errors, self.stopped, self.reasons).to_json())
         if self.stopped is None:
             # A stopped run's outcomes say nothing about the next one.
             self.kept.finish(self.state)
         self.write_report()
         verdict = "passed" if self.passed else "failed"
         if self.stopped is not None:
-            verdict = f"stopped ({self.stopped.reason})"
+            verdict = f"{'timed out' if timed_out else 'stopped'} ({self.stopped.reason})"
         self.emit(
             Kind.RUN_FINISHED,
             verdict,
             level=Level.ERROR if not self.passed else Level.INFO,
             passed=self.passed,
             stopped=None if self.stopped is None else self.stopped.reason,
+            timed_out=timed_out,
             states={name: str(state) for name, state in self.state.items()},
         )
+
+    def give_up(self, stop: Stop) -> int:
+        """The verdict of a run whose loop does not answer, and its exit status.
+
+        Called on the watchdog's thread, so nothing here touches the loop. A
+        verdict already written stands: then only the teardown hung.
+        """
+        if not self.written:
+            self.stopped = self.stopped or stop
+            self.write_output()
+        if self.stopped is not None:
+            return self.stopped.status
+        return Exit.PASSED if self.passed else Exit.FAILED
 
     def write_report(self) -> None:
         """`report.json`. Written with the verdict, and again after the

@@ -60,6 +60,7 @@ class FakeSession(Session):
         self.following: bool | None = None
         self.sink: Sink | None = None
         self.stopped: Stop | None = None
+        self.written = False
         self.roots = Roots()
 
     def emit(self, kind: Kind, text: str, *, level: Level = Level.INFO, **data: object) -> None:
@@ -472,6 +473,52 @@ class TestBreakpoints:
         await drive(session, control=control)
         assert seen == [control]
         assert not (places.socket(tmp_path, SOCKET)).exists()
+
+
+@pytest.mark.anyio
+class TestLimit:
+    async def _hangs(self, phase: PhaseSpec) -> PhaseState:
+        await anyio.sleep_forever()
+        raise AssertionError(phase)
+
+    async def test_a_run_past_its_limit_stops_and_tears_down(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        session = FakeSession()
+        monkeypatch.setattr(session, "run", self._hangs)
+        with anyio.fail_after(10):
+            await drive(session, timeout=0.05)
+        assert session.stopped == Stop.by_limit(0.05)
+        assert session.torn_down
+        assert session.wrote
+
+    async def test_a_run_inside_its_limit_passes(self) -> None:
+        session = FakeSession()
+        await drive(session, timeout=60)
+        assert session.stopped is None
+        assert session.ran == ["one"]
+
+    async def test_a_slow_teardown_after_the_last_phase_is_no_timeout(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        session = FakeSession()
+
+        async def slow(*, kill: bool = False) -> None:
+            await anyio.sleep(0.4)
+            session.torn_down = True
+
+        monkeypatch.setattr(session, "teardown", slow)
+        await drive(session, timeout=0.2)
+        assert session.torn_down
+        assert session.stopped is None
+
+    async def test_a_pause_does_not_count(self, tmp_path: Path) -> None:
+        session = FakeSession(out=tmp_path)
+        socket = places.socket(tmp_path, SOCKET)
+        async with anyio.create_task_group() as group:
+            group.start_soon(lambda: drive(session, breaks=["one"], timeout=0.5))
+            await until_state(socket, "paused")
+            await anyio.sleep(0.8)
+            assert (await request(socket, Op.STATE)).result == "paused"
+            assert (await request(socket, Op.CONTINUE)).ok
+        assert session.stopped is None
+        assert session.ran == ["one"]
 
 
 async def until_state(socket: Path, result: str) -> None:

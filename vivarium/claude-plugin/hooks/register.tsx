@@ -191,7 +191,7 @@ export const register: Register = on => {
 }
 
 const colour = (run: Run): string | undefined =>
-  ({ passed: 'green', failed: 'red', gone: 'red', paused: 'yellow', stopped: 'yellow' })[run.status as string]
+  ({ passed: 'green', failed: 'red', gone: 'red', 'timed out': 'red', paused: 'yellow', stopped: 'yellow' })[run.status as string]
 
 const mark = (state: string): string =>
   ({ passed: '✓', failed: '✗', running: '▸', skipped: '-', interrupted: '!', deselected: ' ' })[state] ?? '·'

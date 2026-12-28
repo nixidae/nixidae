@@ -11,7 +11,9 @@ def test_each_status_has_one_number_and_a_label() -> None:
 
 
 def test_describe_names_every_status_in_order() -> None:
-    assert describe() == "0 passed, 1 failed, 2 no verdict, 3 no run, 4 paused, 5 stopped, 6 ready, 7 refused"
+    assert (
+        describe() == "0 passed, 1 failed, 2 no verdict, 3 no run, 4 paused, 5 stopped, 6 ready, 7 refused, 8 timed out"
+    )
     assert describe(Exit.PAUSED, Exit.READY) == "4 paused, 6 ready"
 
 

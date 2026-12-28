@@ -50,6 +50,33 @@ Nix then says the output differs, because the timings always do, and
 exits 1. The new run is at the attempt's path with `.check` added, and
 its `status` holds the new verdict.
 
+### Limit the whole run
+
+A run has no time limit unless you set one. Set it for a test that can
+hang on a machine you pay for:
+
+- in the test, `timeout = 1800;`, in seconds;
+- for one run by hand, `--timeout 1800`; `0` is no limit;
+- for the sandboxed runs of one command, `VIVARIUM_TIMEOUT=1800`. It
+  changes the test's store paths, so a pass under another limit does not
+  answer.
+
+The limit counts the guests' boot and every phase. Time at a pause, or
+at `ready` in an environment, does not count.
+
+At the limit the guests go down and the evidence stays. The verdict is
+`timed out`, and the run exits 8. The phase that ran is `interrupted`,
+not `failed`. If a phase blocks and never returns, a watchdog ends the run
+60 seconds later, with the same verdict.
+
+Give the build a longer limit than the run, such as Nix's
+`--option timeout`: Nix deletes the output of a build that it stops, and
+the evidence with it. Leave at least 5 minutes.
+
+A phase can have [a limit of its own](write-phases.md).
+
+### Reach a run by hand
+
 A run by hand prints the commands that reach it, before the first
 phase and again at each pause:
 

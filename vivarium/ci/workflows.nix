@@ -622,6 +622,7 @@ let
       "checks.cleanup"
       "checks.interactive"
       "checks.verdict"
+      "checks.run-limit"
       "checks.kept"
       "checks.needs"
       "checks.agent-oom"

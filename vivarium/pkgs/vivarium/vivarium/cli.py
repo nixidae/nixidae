@@ -18,6 +18,7 @@ import contextlib
 import dataclasses
 import functools
 import json
+import math
 import os
 import shlex
 import signal
@@ -103,6 +104,16 @@ def _per_guest[T](given: list[tuple[str | None, T]], what: str) -> PerGuest[T] |
         else:
             guests[guest] = value
     return PerGuest(every=every, guests=guests) if given else None
+
+
+def _seconds(value: str) -> float:
+    try:
+        seconds = float(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"{value!r} is not a number of seconds") from None
+    if not 0 <= seconds < math.inf:
+        raise argparse.ArgumentTypeError(f"{value} is not a time limit; 0 is none")
+    return seconds
 
 
 def cpus_of(args: argparse.Namespace) -> PerGuest[Cpus] | None:
@@ -245,6 +256,16 @@ def add_run_options(add: Callable[..., argparse.Action]) -> None:
         help=(
             "serve no control socket. For a sandboxed check, where nobody"
             " can reach in and a socket left by a killed run fails the output"
+        ),
+    )
+    add(
+        "--timeout",
+        type=_seconds,
+        default=None,
+        metavar="SECONDS",
+        help=(
+            "end the run after this long, boot included and pauses not: the guests go down, the evidence"
+            f" stays, and it exits {Exit.TIMED_OUT.value}. In place of the test's own `timeout`; 0 is no limit"
         ),
     )
     add(
@@ -500,6 +521,7 @@ async def run(args: argparse.Namespace) -> int:
                 origin=origin,
                 spec=args.spec,
                 sequence=sequence,
+                timeout=(spec.timeout if args.timeout is None else args.timeout) or None,
             )
             group.cancel_scope.cancel()
         if session.stopped is not None:
@@ -518,7 +540,7 @@ async def _stop_on_signal(session: Session, scope: anyio.CancelScope) -> None:
     signals each guest's process group, SIGTERM and then SIGKILL."""
     with anyio.open_signal_receiver(signal.SIGTERM, signal.SIGHUP) as signals:
         async for received in signals:
-            session.stopped = Stop.by_signal(int(received), signal.Signals(received).name)
+            session.stopped = session.stopped or Stop.by_signal(int(received), signal.Signals(received).name)
             session.emit(Kind.NOTE, f"{signal.Signals(received).name}: tearing the guests down")
             scope.cancel()
             return
@@ -536,7 +558,7 @@ async def _stop_with_parent(session: Session, scope: anyio.CancelScope, pid: int
                 await anyio.wait_readable(watch)
     except ProcessLookupError:
         pass
-    session.stopped = Stop(f"pid {pid} exited", 128 + signal.SIGHUP)
+    session.stopped = session.stopped or Stop(f"pid {pid} exited", 128 + signal.SIGHUP)
     session.emit(Kind.NOTE, f"pid {pid}, which started this run, exited: tearing the guests down")
     scope.cancel()
 

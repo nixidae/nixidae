@@ -857,6 +857,9 @@ async def down(out: Path) -> Exit:
     except (OSError, ValueError) as error:
         say(f"the run left no verdict in {out / VERDICT}: {error}")
         return Exit.NO_VERDICT
+    if verdict.timed_out:
+        say(f"down; it {verdict.stopped}")
+        return Exit.TIMED_OUT
     if verdict.stopped is not None:
         say(f"down; stopped before it was ready ({verdict.stopped})")
         return Exit.STOPPED

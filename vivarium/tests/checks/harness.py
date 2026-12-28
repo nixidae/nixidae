@@ -42,6 +42,7 @@ class Phases(TypedDict):
 
     passed: bool
     stopped: str | None
+    timed_out: bool
     phases: list[Phase]
 
 
@@ -86,7 +87,7 @@ class Evidence:
         return {phase["name"]: phase["state"] for phase in self.phases()["phases"]}
 
     def status(self) -> int:
-        """`<out>/status`: 0 passed, 1 did not."""
+        """`<out>/status`: 0 passed, 1 did not, 8 ran past its limit."""
         return int((self.out / "status").read_text())
 
     def cases(self) -> list[dict[str, object]]:

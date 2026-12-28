@@ -50,6 +50,12 @@ test('a stopped run reads stopped', () => {
   expect(run.status).toBe('stopped')
 })
 
+test('a run past its limit reads timed out', () => {
+  const run = apply(fresh('/o', ['vivarium']), { event: 'finished', passed: 'false', timed_out: 'true', text: 'run timed out (ran past its limit of 9s): a interrupted' })
+  expect(run.status).toBe('timed out')
+  expect(run.phases).toEqual([{ name: 'a', state: 'interrupted' }])
+})
+
 test('pieces become whole lines', () => {
   const first = lines('', '{"event":"li')
   expect(first.lines).toEqual([])

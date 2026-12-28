@@ -19,7 +19,7 @@ access/         the run's ssh key (`ssh_key`), and what phases wrote for the
 build.jsonl     `vivarium run` only: each Nix log record of the evaluation
                 and the build, build log lines included; `failed` last
                 when there is no run
-status          0 or 1
+status          0 for a pass, 8 for a run past its limit, else 1
 log             everything, readable, never filtered
 events.jsonl    everything, one JSON object per line
 console/        one file per guest, its own output
@@ -70,3 +70,4 @@ $ ls "$(nix eval --raw --file . mine.attempt)"
 | 5 | `ctl stop` stopped the run. |
 | 6 | An environment (`up`, `--hold`) is ready. |
 | 7 | The run refused the request: the wrong time for it, or a phase, guest or segment it does not have. |
+| 8 | The run used its [limit](guides/run-a-test.md#limit-the-whole-run). |

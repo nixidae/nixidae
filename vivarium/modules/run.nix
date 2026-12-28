@@ -473,6 +473,30 @@ in
       '';
     };
 
+    timeout = mkOption {
+      type = types.nullOr types.ints.positive;
+      default = null;
+      example = 1800;
+      description = ''
+        Seconds the whole run may take: the guests' boot and every phase.
+        Null has no limit. At the limit the run ends as `ctl stop` ends it:
+        the guests go down and the evidence stays. Its verdict is `timed
+        out`, its exit status and its `status` file are 8, and the check
+        fails.
+
+        Time spent at a pause, or `ready` under `--hold`, does not count. A
+        phase that blocks and never returns cannot hold the run up: 60
+        seconds after the limit a watchdog writes the verdict and ends the
+        process, and the guests with it.
+
+        `--timeout SECONDS` replaces this for one run by hand, and 0 is no
+        limit. The environment variable `VIVARIUM_TIMEOUT` replaces it for
+        every sandboxed run of an evaluation that is not pure. The value is
+        part of the test's derivations, so a pass under one limit does not
+        answer for another.
+      '';
+    };
+
     typeCheck = {
       enable = mkOption {
         type = types.bool;

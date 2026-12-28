@@ -41,6 +41,20 @@ let
     else
       throw "vivarium: VIVARIUM_CACHE_FAILURES is '${fromEnv}'; it takes 1 or 0";
 
+  # `--timeout` for a sandboxed run, from `VIVARIUM_TIMEOUT`. On the
+  # attempt's command line and not in the spec, so that the variable leaves
+  # `.driver` as it is.
+  timeoutFlag =
+    let
+      fromEnv = builtins.getEnv "VIVARIUM_TIMEOUT";
+    in
+    if fromEnv == "" then
+      ""
+    else if builtins.match "[0-9]+" fromEnv != null then
+      "--timeout ${fromEnv}"
+    else
+      throw "vivarium: VIVARIUM_TIMEOUT is '${fromEnv}'; it takes whole seconds, and 0 is no limit";
+
   # A check's builder: fails on its attempt's `status`, or links each
   # `name=what` entry of the attempt into `$out`.
   readVerdict =
@@ -954,7 +968,7 @@ rec {
 
       spec = pkgs.writeText "vivarium-${name}-spec.json" (
         builtins.toJSON {
-          inherit (checkedConfig) name settings;
+          inherit (checkedConfig) name settings timeout;
           inherit instanceBase;
           # The runner's half of a segment; its MTU is on each interface.
           # A capture needs the frames, so it forces the hub.
@@ -1171,7 +1185,7 @@ rec {
             # A dependency, so a sandbox that cannot run a container guest
             # fails there, in seconds and by name, before this boots one.
             ${lib.optionalString (probe != null) ''cp ${probe} "$out/probe"''}
-            ${vivarium} run --spec ${spec} --out "$out" --no-control --random-ports || true
+            ${vivarium} run --spec ${spec} --out "$out" --no-control --random-ports ${timeoutFlag} || true
             test -f "$out/status" || echo 1 > "$out/status"
           '';
     in

@@ -65,6 +65,7 @@ if TYPE_CHECKING:
     from anyio.abc import ByteStream, TaskStatus
 
     from .feed import Feed
+    from .limit import RunLimit
     from .session import Session
 
 SOCKET: Final = "control.sock"
@@ -670,11 +671,13 @@ class Controller:
         stop: Callable[[], None] | None = None,
         origin: Origin | None = None,
         feed: Feed | None = None,
+        limit: RunLimit | None = None,
     ) -> None:
         """`stop` cancels the drive; without it, `stop` is refused. `origin`
         adds `switch` to the printed commands. `feed` serves `watch`;
-        without it, `watch` is refused."""
+        without it, `watch` is refused. `limit` stands still while paused."""
         self.session = session
+        self.limit = limit
         self.origin = origin
         self.feed = feed
         self._stop = stop
@@ -741,7 +744,8 @@ class Controller:
         # At the pause's level, so `--quiet` shows them when they matter.
         self.announce(Level.ERROR)
         try:
-            await self._resume.wait()
+            with contextlib.nullcontext() if self.limit is None else self.limit.held():
+                await self._resume.wait()
         finally:
             self._resume = None
             self._pause = None
@@ -792,7 +796,7 @@ class Controller:
             self._resume.set()
         elif self._stopping and self._stop is not None:
             self._stopping = False
-            self.session.stopped = Stop.by_request()
+            self.session.stopped = self.session.stopped or Stop.by_request()
             self.session.emit(Kind.NOTE, "ctl stop: tearing the guests down")
             self._stop()
 

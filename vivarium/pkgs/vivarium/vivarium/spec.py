@@ -153,6 +153,9 @@ class Spec(Strict):
 
     segments: dict[str, SegmentSpec] = Field(default_factory=dict)
     phases: list[PhaseSpec] = Field(default_factory=list)
+    timeout: float | None = None
+    """Seconds the whole run may take, boot included and pauses not; none is no limit."""
+
     settings: dict[str, Any] = Field(default_factory=dict)
     """A test's own values, as the runner's `Machines.settings` holds them."""
 

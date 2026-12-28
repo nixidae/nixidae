@@ -81,6 +81,15 @@ The `finally` block of `_sequence` runs in a shielded cancel scope, so a
 5. `access.empty`: the run removes its access files, because a
    kubeconfig there names guests that are gone.
 
+With a `timeout`, `drive` holds a `RunLimit` (`vivarium/limit.py`) for the
+length of the sequence. `_stop_at_limit` waits for the clock and cancels
+`sequence`, as `ctl stop` does. `Controller.pause` stops the clock, and the
+`finally` block ends it before its first step, so a slow teardown is no
+timeout. A phase that blocks the loop, or a sync test in pytest's thread,
+holds the cancel back. So `RunLimit._watch`, a thread, waits `GRACE` seconds
+more and calls `_end_process`: `Session.give_up` writes the verdict without
+the loop, and the process exits. The guests die with it.
+
 `run` then returns 0 when every phase passed or was deselected
 (`phases.passed`), and 1 otherwise. A stopped run returns the status of
 its stop.

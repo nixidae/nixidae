@@ -19,6 +19,7 @@ from vivarium.phases import (
     Outcome,
     PhaseState,
     ReloadRefused,
+    Stop,
     Verdict,
     breakpoints,
     dependents,
@@ -408,12 +409,23 @@ class TestVerdict:
         assert document == {
             "passed": True,
             "stopped": None,
+            "timed_out": False,
             "phases": [{"name": "boot", "state": "passed", "error": None}],
         }
 
     def test_a_stopped_run_never_passes(self) -> None:
-        verdict = Verdict.of({"boot": PhaseState.PASSED}, {}, "ctl stop")
-        assert (verdict.passed, verdict.stopped) == (False, "ctl stop")
+        verdict = Verdict.of({"boot": PhaseState.PASSED}, {}, Stop.by_request())
+        assert (verdict.passed, verdict.stopped, verdict.timed_out) == (False, "ctl stop", False)
+
+    def test_a_run_past_its_limit_says_so(self) -> None:
+        verdict = Verdict.of({"boot": PhaseState.PASSED}, {}, Stop.by_limit(90))
+        assert (verdict.passed, verdict.stopped) == (False, "ran past its limit of 90s")
+        assert verdict.timed_out
+        assert Verdict.from_json(verdict.to_json()) == verdict
+
+    def test_a_verdict_of_an_older_run_still_reads(self) -> None:
+        old = '{"passed": false, "stopped": "ctl stop", "phases": []}'
+        assert not Verdict.from_json(old).timed_out
 
     @pytest.mark.parametrize(
         "text", ["", "[]", '{"passed": true}', '{"passed": true, "stopped": null, "phases": [{}]}']

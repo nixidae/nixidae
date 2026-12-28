@@ -6,6 +6,7 @@ export type RunStatus =
   | 'passed'
   | 'failed'
   | 'stopped'
+  | 'timed out'
   | 'gone'
 
 export type PhaseRow = { name: string; state: string }

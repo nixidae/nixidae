@@ -65,6 +65,7 @@ class TestStatus:
             ({"event": "finished", "passed": "false"}, 1),
             ({"event": "exited"}, 2),
             ({"event": "finished", "passed": "false", "stopped": "true"}, Exit.STOPPED),
+            ({"event": "finished", "passed": "false", "timed_out": "true"}, Exit.TIMED_OUT),
             ({"event": "paused"}, None),
             ({"event": "progress"}, None),
         ],
@@ -79,6 +80,20 @@ class TestStatus:
         text, meta = pushed
         assert text == "run stopped (ctl stop): x pending"
         assert status(meta) == Exit.STOPPED
+
+    def test_a_run_past_its_limit_reads_timed_out(self) -> None:
+        verdict = _event(
+            Kind.RUN_FINISHED,
+            passed=False,
+            stopped="ran past its limit of 9s",
+            timed_out=True,
+            states={"x": "interrupted"},
+        )
+        pushed = channel_event(verdict, "r")
+        assert pushed is not None
+        text, meta = pushed
+        assert text == "run timed out (ran past its limit of 9s): x interrupted"
+        assert status(meta) == Exit.TIMED_OUT
 
 
 PAUSE = {"run": "r", "event": "paused", "text": "paused after boot failed"}

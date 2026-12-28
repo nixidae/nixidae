@@ -12,6 +12,8 @@ from collections import deque
 from pathlib import Path
 
 TAIL = 50
+TIMED_OUT = "8"
+"""`vivarium.exits.Exit.TIMED_OUT`, which this Python cannot import."""
 
 
 def main(argv: list[str]) -> int:
@@ -30,7 +32,8 @@ def main(argv: list[str]) -> int:
         print(f"\n--- the last {TAIL} lines of {run}/log ---")
         print("".join(tail), end="")
         print("--- end ---\n", flush=True)
-        print(f"the run failed (exit {status}); the paths above hold what it left", file=sys.stderr)
+        what = "timed out" if status == TIMED_OUT else "failed"
+        print(f"the run {what} (exit {status}); the paths above hold what it left", file=sys.stderr)
         return 1
 
     result = Path(out)
