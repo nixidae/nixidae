@@ -20,6 +20,13 @@ mount is not recursive, and kubelet's volume `subPath` is a plain bind: with
 `/nix/store` as a mount of its own, a pod that mounts the node's `/nix` that
 way gets an empty store.
 
+In a QEMU or container guest, `fsync` does not wait for the host's disk.
+The guest's disk ends with the run, so there is nothing to save from a
+power cut. A database therefore commits faster than on a real machine. Set
+`vivarium.diskFlush = true` in a guest that measures the disk, or that
+tests a timeout a slow disk causes. Paths in `vivarium.persist` are always
+flushed, and so is every UML and krun guest.
+
 ## The guest's own Nix
 
 **A run leaves nothing behind, including when it is killed.** The guest's
