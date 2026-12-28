@@ -118,6 +118,8 @@ change the same lock, table or queue belong on one page, or one page owns it and
 
 ### What it answers
 
+A document comes to its reviewers decided. The author reads the code, tries out what is not clear, and chooses.
+
 Use these as headings, in this order. When one does not apply, say so in one sentence with the
 reason: a reviewer cannot tell a question that you left out from one that you forgot. The page is as long as
 its waits and failures need. Do not describe code that the design does not touch.
@@ -129,8 +131,9 @@ its waits and failures need. Do not describe code that the design does not touch
    step whether you measured it, read it in the code or guess it. A fact that you do not have: say so, and how to get it.
 3. **What exists.** The code, setting or page that already does a part of this, by path and name, and
    why it is not enough. Nothing found: the words that you searched for, and where.
-4. **Options.** At least two, with the cost and the gain of each, and why you chose one. One of them is
-   the simplest change that makes the fault impossible, also when you do not choose it.
+4. **Options.** At least two, with the gain, the cost and the risk of each. Say why you chose one, and for each
+   other one why you refused it. One of them is the simplest change that makes the fault impossible, also when you
+   do not choose it.
 5. **Design.** The parts, in words that a reader who does not know the code can follow, with the name of each
    definition that changes. Then the steps in the order in which they land. Say which step is safe alone, and which
    one is enough when it is urgent. Give each new number, such as a limit or a size, its reason, and say whom it
@@ -148,7 +151,8 @@ its waits and failures need. Do not describe code that the design does not touch
     without the change. When the code is written, say that you saw it fail. Name the tests and pages of today that
     have to change.
 12. **Findings.** The table [below](#findings).
-13. **Open.** What is not decided, who decides it, and what you recommend. Then what the design leaves out on
+13. **Open.** Only what the author cannot decide: money, something that cannot be undone, a harm to others that
+    remains. Say who decides it, what you recommend and what you checked. Then what the design leaves out on
     purpose, and what an operator can do until it is built.
 
 ### Waits
@@ -200,7 +204,7 @@ text of the design, so that nobody has to read the table to understand the page.
 
 | State | The page | Caption in `docs/index.md` |
 | --- | --- | --- |
-| Proposed | says what will be done, and what is not decided | Proposals |
+| Proposed | says what will be done, and what somebody else has to decide | Proposals |
 | Partly built | the status names the steps that are built and those that are not | Explanation |
 | Built | is rewritten in the present tense, in the commit that completes it: "today" means the code now | Explanation |
 | Refused, or replaced by another design | stays as it was; the first lines say why, or what replaced it, with a link | Records |
