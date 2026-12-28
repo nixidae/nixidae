@@ -97,6 +97,10 @@ let
       reverse-controller = [ "reverse-controller" ];
       reverse-builder = [ "reverse-builder" ];
       cloud-builders = [ "cloud-builders" ];
+      build-routes = [
+        "cloud-builders"
+        "build-routes"
+      ];
       binary-cache = [ "binary-cache" ];
       ssh-clients = [ "ssh-clients" ];
       no-daemon = [ "no-daemon" ];
