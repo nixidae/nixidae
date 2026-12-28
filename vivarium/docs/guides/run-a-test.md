@@ -111,7 +111,8 @@ $ nix build --file . mine.qemu.unsandboxed --builders '<a builder that offers un
   unless its owner sets it, so the run never starts on your own machine by
   accident. The builder also needs `sandbox = relaxed` or `sandbox =
   false`, unprivileged user namespaces, and `/dev/kvm` for a QEMU or krun
-  guest.
+  guest. pynixd can
+  [rent such a machine for each run](https://nixidae.org/pynixd/guides/cloud-builders.html#run-tests-that-cannot-run-in-the-sandbox).
 - It runs UML, QEMU and krun guests. It refuses a container guest, which
   needs 65536 ids and a cgroup.
 - It has a limit of 3600 seconds, because it holds a machine that somebody
