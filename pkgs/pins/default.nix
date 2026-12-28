@@ -12,16 +12,19 @@
   lock-subtrees,
 }:
 let
-  # A script of `writePython3Bin` is one file, so the module comes by path.
+  # A script of `writePython3Bin` is one file, so the modules come by path.
   modules = lib.fileset.toSource {
     root = ./.;
-    fileset = ./actions.py;
+    fileset = lib.fileset.unions [
+      ./actions.py
+      ./vyos.py
+    ];
   };
   test =
     runCommand "pins-tests" { nativeBuildInputs = [ (python3.withPackages (ps: [ ps.pytest ])) ]; }
       ''
         export PYTHONPATH=${modules}
-        pytest -p no:cacheprovider ${./test_actions.py}
+        pytest -p no:cacheprovider ${./test_actions.py} ${./test_vyos.py}
         touch $out
       '';
 in

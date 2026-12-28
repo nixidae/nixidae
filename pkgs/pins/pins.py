@@ -3,11 +3,12 @@ Move nixidae's moving pins, test them, and land them on main when no test regres
 
     pins bump [--branch B] [--no-push]
         `nix flake update` the moving pins on the commit checked out, move
-        the CI actions, commit both, lock the sources, force-push the result
-        to B and dispatch every daily workflow on B.
+        the VyOS release (vyos.py) and the CI actions, commit them, lock the
+        sources, force-push the result to B and dispatch every daily workflow
+        on B.
     pins land [--branch B] [--dry-run]
         When every daily workflow that passes on main also passed on B's
-        head, set main's moving pins and CI actions to B's, lock the sources,
+        head, set main's pins and CI actions to B's, lock the sources,
         push main, and dispatch the workflows a push of main starts: a push
         with the run's own token starts none.
     pins actions [--dry-run]
@@ -36,6 +37,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Any, Final
 
+import vyos
 from actions import Commit, Move, Pin, Release, message, moves, pins, read_message, rewrite
 
 MOVING: Final = ("nixpkgs", "nix-master")
@@ -203,6 +205,28 @@ def commit(root: Path, before: dict[str, str], after: dict[str, str]) -> None:
     git(root, "commit", "--quiet", "-m", text, "--", LOCK)
 
 
+def vyos_at(root: Path, rev: str) -> dict[str, str] | None:
+    """The VyOS pin of *rev*, or None before the pin existed."""
+    if not git(root, "ls-tree", "--name-only", rev, "--", vyos.FILE):
+        return None
+    return json.loads(git(root, "show", f"{rev}:{vyos.FILE}"))
+
+
+def vyos_newest(held: dict[str, str]) -> dict[str, str]:
+    found = vyos.newest(json.loads(run("gh", "api", f"repos/{vyos.REPO}/releases?per_page=30")))
+    if found is None:
+        print("::warning::no VyOS release carries an ISO with a digest; the pin stays", file=sys.stderr)
+    return found or held
+
+
+def commit_vyos(root: Path, before: dict[str, str], after: dict[str, str]) -> bool:
+    if before == after:
+        return False
+    (root / vyos.FILE).write_text(vyos.render(after))
+    git(root, "commit", "--quiet", "-m", vyos.message(before, after), "--", vyos.FILE)
+    return True
+
+
 def lock_sources(root: Path) -> None:
     run("lock-subtrees", "--root", str(root))
 
@@ -223,17 +247,21 @@ def bump(root: Path, branch: str, *, publish: bool, token: str | None) -> int:
     before = revs(json.loads((root / LOCK).read_text()))
     run("nix", "flake", "update", *MOVING, "--flake", str(root))
     after = revs(json.loads((root / LOCK).read_text()))
+    if before != after:
+        commit(root, before, after)
+    held = json.loads((root / vyos.FILE).read_text())
+    released = vyos_newest(held)
+    bumped = commit_vyos(root, held, released) or before != after or acted
     result: dict[str, Any] = {
-        "bumped": before != after or acted,
+        "bumped": bumped,
         "before": before,
         "after": after,
+        "vyos": {"before": held["version"], "after": released["version"]},
         "actions": [asdict(m) for m in made],
         "actions_moved": acted,
         "workflows": workflows,
     }
-    if before != after:
-        commit(root, before, after)
-    if before != after or acted:
+    if bumped:
         lock_sources(root)
         result["commit"] = git(root, "rev-parse", "HEAD")
         if publish:
@@ -304,13 +332,18 @@ def land(root: Path, branch: str, *, dry_run: bool, token: str | None) -> int:
     tested = lock_at(root, head)
     main = lock_at(root, "origin/main")
     made = [m for m in moved_on(root, head) if names(root, "origin/main", m)]
+    held = vyos_at(root, "origin/main")
+    if held is None:
+        raise SystemExit(f"pins: main holds no {vyos.FILE}")
+    released = vyos_at(root, head) or held
     result: dict[str, Any] = {
         "head": head,
         "tested": revs(tested),
         "main": revs(main),
+        "vyos": {"tested": released["version"], "main": held["version"]},
         "actions": [asdict(m) for m in made],
     }
-    if revs(main) == revs(tested) and not made:
+    if revs(main) == revs(tested) and released == held and not made:
         result["landed"] = False
         result["reason"] = "main holds these pins"
         print(json.dumps(result))
@@ -336,6 +369,7 @@ def land(root: Path, branch: str, *, dry_run: bool, token: str | None) -> int:
             main["nodes"][name] = tested["nodes"][name]
         (root / LOCK).write_text(render(main))
         commit(root, before, revs(tested))
+    commit_vyos(root, held, released)
     lock_sources(root)
     owner = token if acted else None
     push(root, "origin", "HEAD:refs/heads/main", token=owner)

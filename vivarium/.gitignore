@@ -25,6 +25,7 @@
 !/shell.nix
 !/skill/
 !/tests/
+!/vyos-release.json
 
 result*
 # Throwaway experiments; see spike/default.nix.

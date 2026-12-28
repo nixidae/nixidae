@@ -12,11 +12,12 @@
   under `--pure-eval`. A run that crosses a new openSUSE build fails the
   hash once, and the next evaluation picks the new one up.
 
-  VyOS floats too: it keeps about 40 days of nightly releases. Evaluation
-  asks the GitHub API for the newest release, which carries the ISO's
-  checksum (nixidae/nixidae#2218). The API allows 60 requests an hour from
-  one address without a token, and Nix sends none. Nix keeps the answer
-  for `tarball-ttl`, an hour by default.
+  VyOS is a pin, `vyos-release.json`, because GitHub's API gives a machine
+  with no token 60 requests an hour, and CI runners share addresses
+  (nixidae/nixidae#2331). VyOS keeps about 40 days of nightly releases, so
+  nixidae's `pins` workflow moves the pin each day (nixidae/nixidae#2218).
+  By hand: the newest release at
+  https://github.com/vyos/vyos-nightly-build/releases, with the ISO's digest.
 */
 {
   lib,
@@ -123,25 +124,13 @@ let
       hash = "sha256:${hex}";
     };
 
-  vyosNewest =
+  vyosRolling =
     let
-      release = builtins.fromJSON (
-        builtins.readFile (
-          builtins.fetchurl "https://api.github.com/repos/vyos/vyos-nightly-build/releases/latest"
-        )
-      );
-      version = release.tag_name;
-      name = "vyos-${version}-generic-amd64.iso";
-      asset = lib.findFirst (
-        asset: asset.name == name
-      ) (throw "VyOS release ${version} has no ${name}") release.assets;
+      release = lib.importJSON ./vyos-release.json;
     in
     {
-      inherit version;
-      iso = fetchurl {
-        url = asset.browser_download_url;
-        hash = asset.digest;
-      };
+      inherit (release) version;
+      iso = fetchurl { inherit (release) url hash; };
     };
 in
 {
@@ -190,29 +179,29 @@ in
   };
 
   /**
-    The newest VyOS rolling release, for `vivarium.appliance`: a function
+    The pinned VyOS rolling release, for `vivarium.appliance`: a function
     of the `config.boot` text to boot with. Log in as `vyos`, with the
     password the config sets. Give each ethernet its `hw-id`, the MAC in
     `vivarium.nics`: VyOS leaves an interface without one unbound.
   */
-  vyos-rolling-appliance = vyosAppliance vyosNewest;
+  vyos-rolling-appliance = vyosAppliance vyosRolling;
 
   /**
-    The newest VyOS rolling release, for `vivarium.vyos`: the root
+    The pinned VyOS rolling release, for `vivarium.vyos`: the root
     squashfs of the ISO.
   */
   vyos-rolling = {
     squashfs =
       # Local: on a remote builder the ISO goes out and the squashfs
       # comes back, 1.2 GB for a copy.
-      runCommand "vyos-${vyosNewest.version}.squashfs"
+      runCommand "vyos-${vyosRolling.version}.squashfs"
         {
           nativeBuildInputs = [ libarchive ];
           preferLocalBuild = true;
           allowSubstitutes = false;
         }
         ''
-          bsdtar -xOf ${vyosNewest.iso} live/filesystem.squashfs > $out
+          bsdtar -xOf ${vyosRolling.iso} live/filesystem.squashfs > $out
         '';
   };
 

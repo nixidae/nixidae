@@ -2,12 +2,13 @@
 # them, and land them on main when all of those pass. pkgs/pins/pins.py says
 # how; `nix run --file . pins -- bump --no-push` runs the bump in a git clone.
 #
-# - 01:17 `pins bump`: update the two pins on main, move each CI action to its
-#   newest release that is 14 days old (pkgs/pins/actions.py), lock the sources,
+# - 01:17 `pins bump`: update the two pins on main, take the newest VyOS release
+#   (pkgs/pins/vyos.py), move each CI action to its newest release that is
+#   14 days old (pkgs/pins/actions.py), lock the sources,
 #   force-push `pins/daily`, dispatch each daily workflow there. A publish step
 #   in those runs is gated on main or a tag, so it skips on the branch.
 # - every three hours `pins land`: when every daily workflow passed on the
-#   head of `pins/daily`, set main's two pins and its actions to it, lock the
+#   head of `pins/daily`, set main's pins and its actions to it, lock the
 #   sources and push main. A push with the run's own token starts no workflow, so it dispatches
 #   `josh export` and `checks` itself.
 # - after either: `ci sweep` deletes each `ci/` branch whose runs ended over a
