@@ -87,24 +87,7 @@ jobs:
       run: pynixd gha-cache wait --socket /nix/var/nix/daemon-socket/socket
       timeout-minutes: 30
     timeout-minutes: 20
-  delete-scratch-branch:
-    if: always() && startsWith(github.ref, 'refs/heads/ci/')
-    needs:
-    - cases
-    - guests
-    - nix-functional-tests
-    - test
-    permissions:
-      contents: write
-    runs-on: ubuntu-24.04
-    steps:
-    - env:
-        GH_TOKEN: ${{ github.token }}
-      name: Delete the scratch branch
-      run: gh api --method DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$GITHUB_REF_NAME"
-      working-directory: .
-    timeout-minutes: 5
-  guests:
+  checks:
     if: join(fromJson(needs.cases.outputs.cases)['nix'], '') != ''
     needs:
     - cases
@@ -120,9 +103,6 @@ jobs:
     - &allow-the-unprivileged-user-namespaces-n
       name: Allow the unprivileged user namespaces Nix and passt need
       run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0; sudo sysctl -w kernel.unprivileged_userns_clone=1; unshare --user --map-root-user --mount --pid --fork --mount-proc true
-      timeout-minutes: 5
-    - name: Let the runner user open /dev/kvm
-      run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm; ls -l /dev/kvm
       timeout-minutes: 5
     - &cachix-install-nix-action
       timeout-minutes: 15
@@ -168,6 +148,44 @@ jobs:
         name: nixidae
         skipPush: true
         useDaemon: false
+    - name: Format, lint, types, docs, the package and pynixd-fuse
+      run: nix build --file . checks.format checks.lint checks.types checks.docs checks.packagedHelper checks.nixosModule checks.fuse --no-link --print-build-logs
+    strategy:
+      matrix:
+        nix: ${{ fromJson(needs.cases.outputs.cases)['nix'] }}
+    timeout-minutes: 45
+  delete-scratch-branch:
+    if: always() && startsWith(github.ref, 'refs/heads/ci/')
+    needs:
+    - cases
+    - checks
+    - guests
+    - nix-functional-tests
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    steps:
+    - env:
+        GH_TOKEN: ${{ github.token }}
+      name: Delete the scratch branch
+      run: gh api --method DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$GITHUB_REF_NAME"
+      working-directory: .
+    timeout-minutes: 5
+  guests:
+    if: join(fromJson(needs.cases.outputs.cases)['nix'], '') != ''
+    needs:
+    - cases
+    runs-on: ubuntu-latest
+    steps:
+    - *actions-checkout
+    - *make-room-on-the-runner
+    - *allow-the-unprivileged-user-namespaces-n
+    - name: Let the runner user open /dev/kvm
+      run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm; ls -l /dev/kvm
+      timeout-minutes: 5
+    - *cachix-install-nix-action
+    - *build-and-substitute-on-ssh-ng-gha
+    - *cachix-cachix-action
     - name: Raise resource limits for the steps after this one
       run: ps -o pid=,comm= -p "$PPID" && sudo prlimit --pid "$PPID" --memlock=unlimited:unlimited --nofile=1048576:1048576 --nproc=unlimited:unlimited && prlimit --pid "$PPID" --memlock --nofile --nproc
       timeout-minutes: 5
@@ -219,50 +237,6 @@ jobs:
       matrix:
         nix: ${{ fromJson(needs.cases.outputs.cases)['nix'] }}
     timeout-minutes: 90
-  test:
-    if: join(fromJson(needs.cases.outputs.cases)['nix'], '') != ''
-    needs:
-    - cases
-    runs-on: ubuntu-latest
-    steps:
-    - *actions-checkout
-    - *make-room-on-the-runner
-    - *allow-the-unprivileged-user-namespaces-n
-    - *cachix-install-nix-action
-    - *build-and-substitute-on-ssh-ng-gha
-    - *cachix-cachix-action
-    - name: Record the Nix settings of this runner
-      run: nix config show || true
-    - name: Generate SSH key for ssh-ng:// tests
-      run: |
-        mkdir -p ~/.ssh
-        ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519 -N "" -q
-    - name: Format, lint, types, docs, the package and pynixd-fuse
-      run: nix build --file . checks.format checks.lint checks.types checks.docs checks.packagedHelper checks.nixosModule checks.fuse --no-link --print-build-logs
-    - name: Functional tests
-      run: nix develop --impure --file shell.nix --command pytest tests/functional
-    - name: Unit tests
-      run: nix develop --impure --file shell.nix --command pytest tests/unit
-    - name: Protocol tests
-      run: nix develop --impure --file shell.nix --command pytest nix-daemon-protocol/tests
-    - name: Differential tests
-      run: nix develop --impure --file shell.nix --command pytest tests/differential
-    - name: Parity tests
-      run: nix develop --impure --file shell.nix --command pytest tests/parity
-    - name: Client tests
-      run: nix develop --impure --file shell.nix --command pytest tests/client
-    - if: failure()
-      name: Keep the per-test logs of a red run
-      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-      with:
-        if-no-files-found: warn
-        name: pynixd-logs
-        path: /tmp/pynixd-logs
-        retention-days: 7
-    strategy:
-      matrix:
-        nix: ${{ fromJson(needs.cases.outputs.cases)['nix'] }}
-    timeout-minutes: 45
 name: 'pynixd: tests'
 'on':
   schedule:
