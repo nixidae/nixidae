@@ -24,5 +24,16 @@ xgcc	16.2.0	GPL-3.0-or-later
   CSV of names, such as the one in
   [tiiuae/cpedict](https://github.com/tiiuae/cpedict).
 
+The file also names what is inside each package: the Go modules and Rust crates in a
+program, and the Python, npm, Composer and RubyGems packages in its files. They are in
+the `components` of that package.
+
+Two cases lack them, with no warning:
+
+- Go modules and Rust crates in a macOS program (nixidae/nixidae#2355). A Linux program
+  has them, on any machine.
+- An SPDX file, for every kind (nixidae/nixidae#2358). Use CycloneDX to find
+  vulnerabilities in them.
+
 An SPDX file holds the time it was made. Set `SOURCE_DATE_EPOCH` to get the same file
 each time.
