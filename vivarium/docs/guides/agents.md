@@ -18,7 +18,9 @@ the skill into the agent's skills directory. A Claude Code mod at
 
 `start` pauses the run at the first failure, and returns two monitor commands:
 
-- `monitor`: pauses, failures and the verdict; exits 4 at a pause, 5 for a stopped run.
+- `monitor`: pauses, failures and the verdict; exits 4 at a pause, 5 for a stopped run
+  and 8 for one that ran past [its limit](run-a-test.md#limit-the-whole-run)
+  ([all statuses](../run-output.md#exit-statuses)).
   Run it bare: a pipe or a `; echo` after it hides that exit status, and a
   pause then reads as success.
 - `monitor_all`: every event, through pauses to the verdict.
