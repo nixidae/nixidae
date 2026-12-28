@@ -125,6 +125,10 @@ jobs:
     - extended
     - postgres-lease
     - provisioning
+    - provisioning-kubernetes
+    - provisioning-kubernetes-file
+    - provisioning-kubernetes-managed
+    - provisioning-kubernetes-s3
     permissions:
       contents: write
     runs-on: ubuntu-24.04
@@ -195,11 +199,14 @@ jobs:
         ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519 -N "" -q
     - name: Extended client tests
       run: nix develop --impure --file shell.nix --command pytest tests/client -m extended
-    - name: Extended client tests on nix_2_34
+    - if: ${{ !cancelled() }}
+      name: Extended client tests on nix_2_34
       run: nix develop --impure --file . internal.laneShells.nix_2_34 --command pytest tests/client -m extended
-    - name: Extended client tests on git
+    - if: ${{ !cancelled() }}
+      name: Extended client tests on git
       run: nix develop --impure --file . internal.laneShells.git --command pytest tests/client -m extended
-    - name: Extended client tests on determinate
+    - if: ${{ !cancelled() }}
+      name: Extended client tests on determinate
       run: nix develop --impure --file . internal.laneShells.determinate --command pytest tests/client -m extended
     - name: Extended functional tests
       run: nix develop --impure --file shell.nix --command pytest tests/functional -m extended
@@ -255,14 +262,62 @@ jobs:
       run: nix build --file . internal.tests.provisioning-ec2 --no-link --print-build-logs
     - name: Run a GitHub Actions job as a builder
       run: nix build --file . internal.tests.provisioning-gha --no-link --print-build-logs
+    - *what-pynixd-did
+    - *wait-for-pynixd-s-github-actions-cache-u
+    timeout-minutes: 90
+  provisioning-kubernetes:
+    runs-on: ubuntu-latest
+    steps:
+    - *actions-checkout
+    - *make-room-on-the-runner
+    - *allow-the-unprivileged-user-namespaces-n
+    - *hand-the-github-actions-cache-token-to-p
+    - *install-pynixd-as-the-nix-daemon
+    - *build-and-substitute-on-ssh-ng-gha
     - name: Run a Kubernetes pod as a builder
       run: nix build --file . internal.tests.provisioning-kubernetes --no-link --print-build-logs
-    - name: Build on Kubernetes pods from a managed store
-      run: nix build --file . internal.tests.provisioning-kubernetes-managed --no-link --print-build-logs
-    - name: Build on Kubernetes pods from a bucket store on RustFS
-      run: nix build --file . internal.tests.provisioning-kubernetes-s3 --no-link --print-build-logs
+    - *what-pynixd-did
+    - *wait-for-pynixd-s-github-actions-cache-u
+    timeout-minutes: 90
+  provisioning-kubernetes-file:
+    runs-on: ubuntu-latest
+    steps:
+    - *actions-checkout
+    - *make-room-on-the-runner
+    - *allow-the-unprivileged-user-namespaces-n
+    - *hand-the-github-actions-cache-token-to-p
+    - *install-pynixd-as-the-nix-daemon
+    - *build-and-substitute-on-ssh-ng-gha
     - name: Build on Kubernetes pods from a bucket store in a directory
       run: nix build --file . internal.tests.provisioning-kubernetes-file --no-link --print-build-logs
+    - *what-pynixd-did
+    - *wait-for-pynixd-s-github-actions-cache-u
+    timeout-minutes: 90
+  provisioning-kubernetes-managed:
+    runs-on: ubuntu-latest
+    steps:
+    - *actions-checkout
+    - *make-room-on-the-runner
+    - *allow-the-unprivileged-user-namespaces-n
+    - *hand-the-github-actions-cache-token-to-p
+    - *install-pynixd-as-the-nix-daemon
+    - *build-and-substitute-on-ssh-ng-gha
+    - name: Build on Kubernetes pods from a managed store
+      run: nix build --file . internal.tests.provisioning-kubernetes-managed --no-link --print-build-logs
+    - *what-pynixd-did
+    - *wait-for-pynixd-s-github-actions-cache-u
+    timeout-minutes: 90
+  provisioning-kubernetes-s3:
+    runs-on: ubuntu-latest
+    steps:
+    - *actions-checkout
+    - *make-room-on-the-runner
+    - *allow-the-unprivileged-user-namespaces-n
+    - *hand-the-github-actions-cache-token-to-p
+    - *install-pynixd-as-the-nix-daemon
+    - *build-and-substitute-on-ssh-ng-gha
+    - name: Build on Kubernetes pods from a bucket store on RustFS
+      run: nix build --file . internal.tests.provisioning-kubernetes-s3 --no-link --print-build-logs
     - *what-pynixd-did
     - *wait-for-pynixd-s-github-actions-cache-u
     timeout-minutes: 90
