@@ -215,12 +215,10 @@ and the next change starts from them. What a user needs moves to a guide, and th
 
 ### An example
 
-[Bucket path locks across processes](https://nixidae.org/pynixd/design/bucket-path-locks.html) is the closest to
-this. Its table says for each lock what a crash does and how the wait ends. It says what happens when a lock is
-lost in the middle of the work, what the first upgrade does, and which test fails without the change. It lacks
-the options with their costs, the table of owners and the table of findings.
-[A hand-over passes unstarted builds to the successor](https://nixidae.org/pynixd/design/handover-queue.html)
-shows how to write the options.
+[Database access](https://nixidae.org/pynixd/design/database-access.html) has every part: the options with
+their costs, the owners, the table of waits, the harm to others and the findings of three reviews.
+[Bucket path locks across processes](https://nixidae.org/pynixd/design/bucket-path-locks.html) is a short one, for a
+change that is built. Its table says for each lock what a crash does and how the wait ends.
 
 ## Graphs
 
