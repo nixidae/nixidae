@@ -52,6 +52,40 @@ that group or of a group under it, so nothing outlives the run.
   group for the run's background tasks, such as a cloud instance's boot.
   `_sequence` runs inside it.
 
+## A guest's journal
+
+`vivarium-journal.service` in the guest runs `journalctl --follow` into
+`/artifacts/journal.jsonl`, a file on the host. `Session.follow` reads it
+while the run goes on, and `Session.drain` once more at its end.
+
+journald tells a follower of new entries on a timer, 0.4 to 0.5 s late
+(nixidae/nixidae#1613). So a guest that powered off lost its last lines.
+Two things keep them:
+
+- **The order.** The unit is ordered before `sysinit.target`, so systemd
+  stops it after every service with default dependencies, a slow one too.
+  On openSUSE cloud-init starts it later, and the order of the stop is the
+  same. It starts after `systemd-journal-flush.service`: a follower that
+  was up before journald moved its files to `/var` got no entry after the
+  move (measured on NixOS).
+- **The exit.** `--synchronize-on-exit` makes `journalctl` ask journald, at
+  its SIGTERM, to write all that it was sent, and print up to there.
+  openSUSE Leap and VyOS have a journald that refuses this request. There
+  `ExecStop` runs `journalctl --sync` first, and a line in the
+  milliseconds between the two can be lost.
+
+`TimeoutStopSec` is 3 s for each step of the stop. A journald that never
+answers costs one step, two with an `ExecStop`. A `journalctl` that nothing
+can kill, because a write to the host hangs, costs 12 s, or 15 s. Both are
+under `POWEROFF_GRACE`, 20 s, after which the host kills the guest. The
+host waits for no line of the file at a poweroff.
+
+These lines do not reach the host: what systemd, the kernel and a unit
+without default dependencies log after the stream has stopped, and the
+last half second of a guest that is killed.
+
+`checks.last-words` holds this, on NixOS, openSUSE Leap and VyOS.
+
 ## The sequence
 
 `_sequence` in `vivarium/driver.py` is the order of a run:

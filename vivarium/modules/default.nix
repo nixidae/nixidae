@@ -657,8 +657,9 @@ in
         The host follows the file and turns each entry into an event
         that carries the machine and the unit. hostfs and virtiofs are
         both write-through, so an entry is on the host's disk as soon as
-        journald has it -- a guest that is killed keeps everything it
-        logged up to that moment.
+        the stream has it. A guest that is killed keeps everything it
+        logged up to about half a second before. One that shuts down also
+        keeps the last lines of its services.
       '';
     };
 

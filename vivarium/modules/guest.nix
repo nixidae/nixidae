@@ -434,25 +434,46 @@ in
 
     `--output-fields` keeps an entry to what a reader filters on; the
     cursor and timestamps journalctl always adds come along anyway.
+
+    journald tells a follower of new entries some 0.4 s late, so at its stop
+    the stream asks for the rest (`--synchronize-on-exit`). It is up from
+    before sysinit.target, so that systemd stops it after every ordinary
+    service, whose last lines it then still has (nixidae/nixidae#2380).
   */
   systemd.services.vivarium-journal = lib.mkIf cfg.journal {
     description = "Stream the journal to the host";
-    wantedBy = [ "multi-user.target" ];
+    wantedBy = [ "sysinit.target" ];
     # A restart truncates journal.jsonl.
     restartIfChanged = false;
-    before = [ "vivarium-agent.service" ];
-    after = [ "systemd-journald.service" ];
-    unitConfig.RequiresMountsFor = "/artifacts";
+    before = [
+      "sysinit.target"
+      "shutdown.target"
+    ];
+    # A follower that starts before the journal moves to /var sees nothing after the move.
+    after = [
+      "systemd-journald.service"
+      "systemd-journal-flush.service"
+    ];
+    conflicts = [ "shutdown.target" ];
+    unitConfig = {
+      DefaultDependencies = false;
+      RequiresMountsFor = "/artifacts";
+    };
     serviceConfig = {
       ExecStart = lib.escapeShellArgs [
         "${config.systemd.package}/bin/journalctl"
         "--follow"
+        "--synchronize-on-exit=yes"
         "--no-tail"
         "--boot"
         "--output=json"
         "--output-fields=MESSAGE,PRIORITY,_SYSTEMD_UNIT,SYSLOG_IDENTIFIER,_PID,_TRANSPORT"
       ];
       StandardOutput = "truncate:/artifacts/journal.jsonl";
+      # Else a warning of journalctl goes into the stream.
+      StandardError = "journal";
+      # Four steps at the worst, and the host kills a guest 20 s after it asked for the poweroff.
+      TimeoutStopSec = 3;
     };
   };
 

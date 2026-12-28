@@ -609,6 +609,7 @@ let
       "checks.recipes"
       "checks.suite-recipe"
       "checks.stream"
+      "checks.last-words"
       "checks.pytest-phase"
       "checks.breakpoint"
       "checks.live-exec"
