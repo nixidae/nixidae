@@ -113,6 +113,8 @@ jobs:
     - cache-write
     - publish
     - publish-darwin
+    - publish-named
+    - publish-named-darwin
     - runner
     - runner-darwin
     - tarball
@@ -137,7 +139,8 @@ jobs:
       contents: write
     runs-on: ubuntu-latest
     steps:
-    - name: Download the tarballs
+    - &download-the-tarballs
+      name: Download the tarballs
       timeout-minutes: 10
       uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
       with:
@@ -165,7 +168,8 @@ jobs:
       contents: write
     runs-on: ubuntu-latest
     steps:
-    - name: Download the tarballs
+    - &download-the-tarballs-2
+      name: Download the tarballs
       timeout-minutes: 10
       uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
       with:
@@ -173,6 +177,41 @@ jobs:
         path: ${{ runner.temp }}/release
         pattern: pynixd-tarball-*-darwin
     - *replace-the-release
+    timeout-minutes: 15
+  publish-named:
+    concurrency:
+      cancel-in-progress: false
+      group: pynixd-installers-publish
+    if: github.ref == 'refs/heads/main'
+    needs: runner
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+    - *actions-checkout
+    - *download-the-tarballs
+    - &publish-what-has-no-name-yet
+      env:
+        GH_REPO: ${{ github.repository }}
+        GH_TOKEN: ${{ github.token }}
+        TAG: pynixd-installers
+      name: Publish what has no name yet
+      run: '(gh release view "$TAG" > /dev/null 2>&1 || gh release create "$TAG" --target "$GITHUB_SHA" --prerelease --title "pynixd installers by name" --notes "Each file has the hash of its store path in its name, and its content never changes: nixidae/nixidae#2347. A file is deleted after 90 days, unless it is the newest of its system.") && python3 ci/publish_installers.py "$TAG" "$RUNNER_TEMP/release"'
+      timeout-minutes: 10
+    timeout-minutes: 15
+  publish-named-darwin:
+    concurrency:
+      cancel-in-progress: false
+      group: pynixd-installers-publish
+    if: github.ref == 'refs/heads/main'
+    needs: runner-darwin
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+    - *actions-checkout
+    - *download-the-tarballs-2
+    - *publish-what-has-no-name-yet
     timeout-minutes: 15
   runner:
     needs: tarball
@@ -323,8 +362,10 @@ jobs:
       name: Build the tarball
       run: nix build --file . internal.installer --print-out-paths --out-link tarball > out-path
     - &collect-the-tarball
+      env:
+        SYSTEM: ${{ matrix.system }}
       name: Collect the tarball
-      run: mkdir -p upload && cp -L tarball/pynixd-*.tar.* out-path upload/
+      run: mkdir -p upload && cp -L tarball/pynixd-*.tar.* out-path upload/ && cp out-path "upload/out-path-$SYSTEM"
     - &actions-upload-artifact
       timeout-minutes: 15
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
