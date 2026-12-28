@@ -78,7 +78,14 @@ def dispatch_inputs(file: Path) -> dict[str, object]:
 
 
 def delete_branch(branch: str) -> None:
-    run("gh", "api", "--method", "DELETE", f"repos/{repo()}/git/refs/heads/{branch}")
+    """Delete *branch*, or find it gone: its run can end, and delete it, at any moment."""
+    args = ["gh", "api", "--method", "DELETE", f"repos/{repo()}/git/refs/heads/{branch}"]
+    done = subprocess.run(args, capture_output=True, text=True)
+    if done.returncode == 0:
+        return
+    left = [ref["ref"] for page in gh_pages(f"repos/{repo()}/git/matching-refs/heads/{branch}") for ref in page]
+    if f"refs/heads/{branch}" in left:
+        raise SystemExit(f"ci: {' '.join(args)} failed with exit {done.returncode}:\n{done.stderr.strip()}")
 
 
 def ci_run(workflow: str, rev: str, select: list[str]) -> Dispatched:
@@ -103,10 +110,14 @@ def ci_run(workflow: str, rev: str, select: list[str]) -> Dispatched:
             args += ["-f", f"select={selection}"]
         done = subprocess.run(args, capture_output=True, text=True)
         found = RUN_URL.search(done.stdout + done.stderr)
-        if done.returncode != 0 or found is None:
+        said = (done.stdout + done.stderr).strip()
+        if done.returncode != 0:
             # No run started, so no delete job will remove the branch.
             delete_branch(branch)
-            raise SystemExit(f"ci: dispatch of {file.name} on {branch} failed:\n{(done.stdout + done.stderr).strip()}")
+            raise SystemExit(f"ci: dispatch of {file.name} on {branch} failed:\n{said}")
+        if found is None:
+            # The run has started and needs the branch.
+            raise SystemExit(f"ci: {file.name} runs on {branch}, and gh named no run:\n{said}")
     finally:
         # A fetch that sees the run delete a tracked branch abandons its
         # commit, so the bookmark goes now. `pyjj bookmark forget` misses a
