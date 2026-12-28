@@ -17,6 +17,9 @@ A test is `mkTest`: guests (`nodes.<name>`, NixOS modules) plus phases (`async d
 | `<test>.uml` `.qemu` `.krun` `.container` | the same test on one backend |
 | `<test>.qemu.unsandboxed` | the check on a builder that offers the feature `unsandboxed` (`--builders ...`): network and host as by hand, UML, QEMU and krun guests, limit 3600 s unless the test's `timeout` or `VIVARIUM_TIMEOUT` says otherwise. Never runs on a machine without that feature |
 
+- Run a sandboxed or unsandboxed check again (a measurement): `VIVARIUM_REPEAT=<new value> nix build ...`; the same value gives the stored run back. Never `--rebuild`.
+- Send a check to a builder pool: `VIVARIUM_FEATURES=<feature the pool offers>[,<more>] nix build ...`. Without it the caller's machine takes the run if it can.
+
 - A test that pulls from the internet must run as a driver. In the sandbox it fails on DNS, which reads like a broken test.
 - `--offline` makes a by-hand run match the sandbox. A sandbox failure reproduces this way; there is no way into a sandboxed run.
 - Driver flags: `--break PHASE|start|failure|end`, `--only PHASE` (runs its `after` phases too, nothing after it), `-v` (every command sent), `-q` (failures and the verdict only), `--keep`, `--serial` (one phase at a time), `--hold` (an environment: guests up after the last phase), `--interactive` (a REPL before the first phase), `--kernel [GUEST=]PATH` (your own kernel, in one guest or every guest not named; MCP `start` takes `kernel` as a path or `{guest: path}`), `--cpus [GUEST=]N` / `--cpu-scale [GUEST=]S` (processors of one guest, or of every guest not named; QEMU and krun default to all host cores; MCP `start` takes `cpus`/`cpu_scale` as a number or `{guest: n}`).

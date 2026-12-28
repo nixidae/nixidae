@@ -56,6 +56,34 @@ let
     else
       throw "vivarium: VIVARIUM_TIMEOUT is '${fromEnv}'; it takes whole seconds, and 0 is no limit";
 
+  # More features for each attempt to ask for, from `VIVARIUM_FEATURES`.
+  extraFeatures =
+    let
+      fromEnv = builtins.getEnv "VIVARIUM_FEATURES";
+      found = lib.filter (feature: feature != "") (lib.splitString "," fromEnv);
+      odd = lib.filter (feature: builtins.match "[A-Za-z0-9._-]+" feature == null) found;
+    in
+    if odd == [ ] then
+      found
+    else
+      throw "vivarium: VIVARIUM_FEATURES is '${fromEnv}'; it takes system features with commas between them";
+
+  # What the caller's environment changes in an attempt's derivation.
+  # `preferLocalBuild` would keep the run on a caller's machine that has the
+  # features, and a caller who names one more means another machine.
+  # `VIVARIUM_REPEAT` changes nothing in the run, only its store path.
+  fromCaller =
+    attrs:
+    let
+      repeat = builtins.getEnv "VIVARIUM_REPEAT";
+    in
+    attrs
+    // lib.optionalAttrs (extraFeatures != [ ]) {
+      preferLocalBuild = false;
+      requiredSystemFeatures = lib.unique (attrs.requiredSystemFeatures ++ extraFeatures);
+    }
+    // lib.optionalAttrs (repeat != "") { VIVARIUM_REPEAT = repeat; };
+
   # Seconds an unsandboxed run may take when its test sets no `timeout`:
   # it holds a machine that somebody pays for.
   unsandboxedTimeout = 3600;
@@ -552,7 +580,7 @@ rec {
       );
       attempt =
         pkgs.runCommand "vivarium-pytest-${name}-attempt"
-          {
+          (fromCaller {
             requiredSystemFeatures =
               if lib.elem "unsandboxed" features then
                 throw "vivarium: pytestCheck ${name}: it runs in the sandbox, and one of its runs is `.unsandboxed`"
@@ -560,7 +588,7 @@ rec {
                 features;
             allowSubstitutes = cachesFailures cacheFailures;
             passthru = { inherit programs; };
-          }
+          })
           ''
             export HOME="$TMPDIR"
             mkdir -p "$out"
@@ -1208,7 +1236,7 @@ rec {
       attempt =
         pkgs.runCommand
           "vivarium-session-${name}-${backends}${lib.optionalString unsandboxed "-unsandboxed"}-attempt"
-          (
+          (fromCaller (
             {
               requiredSystemFeatures = featuresFor booted;
               # The guests run where the build was asked for, so `report.json`
@@ -1224,7 +1252,7 @@ rec {
             # A forward binds 127.0.0.1, which the darwin sandbox refuses.
             // lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin { __darwinAllowLocalNetworking = true; }
             // lib.optionalAttrs unsandboxed (unsandboxedAttempt name booted (featuresFor booted))
-          )
+          ))
           ''
             export HOME="$TMPDIR"
             ${lib.optionalString unsandboxed ''export VIVARIUM_RUN_BASE="$TMPDIR"''}

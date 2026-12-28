@@ -40,16 +40,36 @@ again. To take failures from a cache too:
 - for a failure that is in the cache already, give Nix
   `--option always-allow-substitutes true`. It changes no store path.
 
-To boot the guests again on this machine, rebuild the attempt and keep
-the new run:
+### Measure again
+
+The same inputs give the same store path, so a second build of a test
+boots nothing. To run it again, set `VIVARIUM_REPEAT` to a value that you
+did not use before:
 
 ```console
-$ nix build --rebuild --keep-failed --file . mine.attempt
+$ VIVARIUM_REPEAT=2 nix build --file . mine --out-link run-2
+$ VIVARIUM_REPEAT=3 nix build --file . mine --out-link run-3
+$ jq .total_seconds run-*/report.json
 ```
 
-Nix then says the output differs, because the timings always do, and
-exits 1. The new run is at the attempt's path with `.check` added, and
-its `status` holds the new verdict.
+The value changes the store path of the run and nothing in the run. Each
+run stays in the store, on a remote builder too, and the same value gives
+you the same run back. A failed run is at
+`VIVARIUM_REPEAT=2 nix eval --raw --file . mine.attempt`.
+
+### Send the run to another machine
+
+A run prefers the machine that asks for it, because its timings are that
+machine's. `VIVARIUM_FEATURES` adds system features that the run asks
+for, with commas between them. A run that asks for a feature that your
+machine does not offer goes to a builder that offers it:
+
+```console
+$ VIVARIUM_FEATURES=my-kvm-pool nix build --file . mine.qemu
+```
+
+Both variables also need an evaluation that is not pure, and both change
+the test's store paths.
 
 ### Limit the whole run
 
