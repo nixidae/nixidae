@@ -15,6 +15,7 @@ A test is `mkTest`: guests (`nodes.<name>`, NixOS modules) plus phases (`async d
 | `nix run --file . <test>.driverDebug -- --out DIR` | anything that may fail: pauses at the first failure, guests stay up |
 | `nix run --file . <test>.driver -- --out DIR` | by hand: runs every phase that does not depend on a failed one, then exits 1. Add `--break-on-failure` for the same pause as `driverDebug` |
 | `<test>.uml` `.qemu` `.krun` `.container` | the same test on one backend |
+| `<test>.qemu.unsandboxed` | the check on a builder that offers the feature `unsandboxed` (`--builders ...`): network and host as by hand, UML, QEMU and krun guests, limit 3600 s unless the test's `timeout` or `VIVARIUM_TIMEOUT` says otherwise. Never runs on a machine without that feature |
 
 - A test that pulls from the internet must run as a driver. In the sandbox it fails on DNS, which reads like a broken test.
 - `--offline` makes a by-hand run match the sandbox. A sandbox failure reproduces this way; there is no way into a sandboxed run.

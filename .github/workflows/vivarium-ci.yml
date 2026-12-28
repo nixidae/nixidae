@@ -366,7 +366,7 @@ jobs:
     - *install-pynixd-as-the-nix-daemon
     - *build-and-substitute-on-ssh-ng-gha
     - name: 'The session: phase rules, knobs, --only, on-demand boot, recipes, guest suites, stream, pytest, breakpoints, printed commands, parallel, report, peers, switch, cleanup, interactive, red verdicts, kept environments, host needs, an OOM-killed command'
-      run: nix build --no-link --print-build-logs --keep-going --file . checks.phase-rules checks.knobs checks.only-rules checks.on-demand checks.recipes checks.suite-recipe checks.stream checks.pytest-phase checks.breakpoint checks.live-exec checks.copy-commands checks.guest-suites checks.kernel-override checks.parallel checks.report checks.peers checks.switch checks.cleanup checks.interactive checks.verdict checks.run-limit checks.kept checks.needs checks.agent-oom
+      run: nix build --no-link --print-build-logs --keep-going --file . checks.phase-rules checks.knobs checks.only-rules checks.on-demand checks.recipes checks.suite-recipe checks.stream checks.pytest-phase checks.breakpoint checks.live-exec checks.copy-commands checks.guest-suites checks.kernel-override checks.parallel checks.report checks.peers checks.switch checks.cleanup checks.interactive checks.verdict checks.run-limit checks.unsandboxed checks.kept checks.needs checks.agent-oom
       timeout-minutes: 20
     - *what-pynixd-did
     - *push-what-the-job-built-to-nixidae-cachi

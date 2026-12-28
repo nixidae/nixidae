@@ -497,6 +497,16 @@ in
       '';
     };
 
+    unsandboxed = mkOption {
+      type = types.bool;
+      default = false;
+      internal = true;
+      description = ''
+        Whether the check's run has no build sandbox. `.unsandboxed` sets
+        it.
+      '';
+    };
+
     typeCheck = {
       enable = mkOption {
         type = types.bool;

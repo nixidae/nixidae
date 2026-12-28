@@ -623,6 +623,7 @@ let
       "checks.interactive"
       "checks.verdict"
       "checks.run-limit"
+      "checks.unsandboxed"
       "checks.kept"
       "checks.needs"
       "checks.agent-oom"

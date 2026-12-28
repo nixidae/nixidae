@@ -44,8 +44,15 @@ guest's files belong to subordinate ids, which the caller alone may not
 delete."""
 
 
+BASE = "VIVARIUM_RUN_BASE"
+"""Where run roots go instead. An unsandboxed build sets it to its build directory, which Nix
+removes: Nix also ends the cleaner with the build, and the next build's user may not reap."""
+
+
 def base() -> Path:
-    """/tmp when writable, for short socket paths; else TMPDIR."""
+    """`BASE`; else /tmp when writable, for short socket paths; else TMPDIR."""
+    if named := os.environ.get(BASE):
+        return Path(named)
     tmp = Path("/tmp")
     if tmp.is_dir() and os.access(tmp, os.W_OK):
         return tmp

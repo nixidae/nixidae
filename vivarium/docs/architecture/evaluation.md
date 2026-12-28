@@ -134,6 +134,7 @@ The derivation `mkTest` returns is the sandboxed check. Its attributes:
 | `.spec`, `.nodes`, `.systems`, `.config` | the spec and the evaluated values |
 | `.extend { modules; }` | `mkTest` again with more modules |
 | `.uml`, `.qemu`, `.krun`, `.container` | `.extend` with every guest on that backend |
+| `.unsandboxed` | `.extend` with `unsandboxed`: the attempt has `__noChroot` and asks for the feature `unsandboxed` in place of `uid-range` (`unsandboxedAttempt`) |
 
 `.attempt` asks for the system features of every guest's backend
 (`featuresFor`). A UML run asks for none, so it builds on any Linux

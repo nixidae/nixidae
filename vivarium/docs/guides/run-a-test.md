@@ -16,6 +16,7 @@ attribute is one way to run the same test.
 | `.up` | Runs by hand, and keeps the guests up after the last phase. See [](environments.md). |
 | `.phases` | Lists the phases in order, and boots nothing. |
 | `.uml`, `.qemu`, `.krun`, `.container` | The same test with every guest on that [backend](../backends.md). |
+| `.unsandboxed` | The same check, for a builder that runs it without a sandbox. See [below](#run-on-a-builder-without-a-sandbox). |
 | `.extend { modules = [ ... ]; }` | The same test with more modules. |
 | `.nodes`, `.config` | The evaluated guests and the evaluated test. |
 
@@ -72,6 +73,31 @@ not `failed`. If a phase blocks and never returns, a watchdog ends the run
 Give the build a longer limit than the run, such as Nix's
 `--option timeout`: Nix deletes the output of a build that it stops, and
 the evidence with it. Leave at least 5 minutes.
+
+### Run on a builder without a sandbox
+
+`.unsandboxed` is the same check, and its run has no build sandbox. The
+run can then reach the network, as a run by hand can. Use it for a test
+that cannot run in the sandbox. The sandboxed check stays the default,
+and CI builds that one.
+
+```console
+$ nix build --file . mine.qemu.unsandboxed --builders '<a builder that offers unsandboxed>'
+```
+
+- The run asks for the system feature `unsandboxed`. No machine offers it
+  unless its owner sets it, so the run never starts on your own machine by
+  accident. The builder also needs `sandbox = relaxed` or `sandbox =
+  false`, unprivileged user namespaces, and `/dev/kvm` for a QEMU or krun
+  guest.
+- It runs UML, QEMU and krun guests. It refuses a container guest, which
+  needs 65536 ids and a cgroup.
+- It has a limit of 3600 seconds, because it holds a machine that somebody
+  pays for. The test's `timeout` or `VIVARIUM_TIMEOUT` replaces it. The
+  builder's own limit must be at least 5 minutes longer.
+- The evidence is the same, in `result/` and `.attempt`. Your machine
+  builds the check itself, and it holds only links to what the builder
+  sent.
 
 A phase can have [a limit of its own](write-phases.md).
 

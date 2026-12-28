@@ -41,19 +41,53 @@ let
     else
       throw "vivarium: VIVARIUM_CACHE_FAILURES is '${fromEnv}'; it takes 1 or 0";
 
-  # `--timeout` for a sandboxed run, from `VIVARIUM_TIMEOUT`. On the
-  # attempt's command line and not in the spec, so that the variable leaves
-  # `.driver` as it is.
+  # `--timeout` for a run in a build, from `VIVARIUM_TIMEOUT`, else
+  # `default`. On the attempt's command line and not in the spec, so that
+  # the variable leaves `.driver` as it is.
   timeoutFlag =
+    default:
     let
       fromEnv = builtins.getEnv "VIVARIUM_TIMEOUT";
     in
     if fromEnv == "" then
-      ""
+      lib.optionalString (default != null) "--timeout ${toString default}"
     else if builtins.match "[0-9]+" fromEnv != null then
       "--timeout ${fromEnv}"
     else
       throw "vivarium: VIVARIUM_TIMEOUT is '${fromEnv}'; it takes whole seconds, and 0 is no limit";
+
+  # Seconds an unsandboxed run may take when its test sets no `timeout`:
+  # it holds a machine that somebody pays for.
+  unsandboxedTimeout = 3600;
+
+  # The backends whose guests run in an unsandboxed build: its user has one
+  # id and no cgroup to write in, and a container guest needs 65536 and one.
+  unsandboxedBackends = [
+    "krun"
+    "qemu"
+    "uml"
+  ];
+
+  # What `.unsandboxed` changes in an attempt. `unsandboxed` is a feature
+  # that no machine offers by itself, so the build goes only to a builder
+  # that was set up to take it, and never to the caller's machine.
+  # `uid-range` exists in the sandbox only.
+  unsandboxedAttempt =
+    name: machines: features:
+    let
+      refused = lib.filter (machine: !lib.elem machine.vivarium.backend unsandboxedBackends) machines;
+      say = machine: "${machine.networking.hostName} (${machine.vivarium.backend})";
+    in
+    if refused != [ ] then
+      throw "vivarium: ${name}.unsandboxed: an unsandboxed build runs ${lib.concatStringsSep " and " unsandboxedBackends} guests only, and these are not: ${
+        lib.concatMapStringsSep ", " say refused
+      }. Take `${name}.qemu.unsandboxed`"
+    else
+      {
+        __noChroot = true;
+        preferLocalBuild = false;
+        requiredSystemFeatures = [ "unsandboxed" ] ++ lib.remove "uid-range" features;
+      };
 
   # A check's builder: fails on its attempt's `status`, or links each
   # `name=what` entry of the attempt into `$out`.
@@ -513,12 +547,17 @@ rec {
       programs = pkgs.writeText "vivarium-runs-${name}.json" (
         builtins.toJSON (lib.mapAttrs (_: run: lib.getExe run.up) runs)
       );
+      features = lib.unique (
+        lib.concatMap (run: run.attempt.requiredSystemFeatures or [ ]) (lib.attrValues runs)
+      );
       attempt =
         pkgs.runCommand "vivarium-pytest-${name}-attempt"
           {
-            requiredSystemFeatures = lib.unique (
-              lib.concatMap (run: run.attempt.requiredSystemFeatures or [ ]) (lib.attrValues runs)
-            );
+            requiredSystemFeatures =
+              if lib.elem "unsandboxed" features then
+                throw "vivarium: pytestCheck ${name}: it runs in the sandbox, and one of its runs is `.unsandboxed`"
+              else
+                features;
             allowSubstitutes = cachesFailures cacheFailures;
             passthru = { inherit programs; };
           }
@@ -585,6 +624,8 @@ rec {
         .systems            each guest's NixOS evaluation, for `extendModules`
         .extend { modules; }  the run with more modules
         .uml, .qemu, .krun, .container  every guest on that backend
+        .unsandboxed        the same check, whose run has no build sandbox:
+                            for a builder that offers `unsandboxed`
 
     A phase script exports one coroutine:
 
@@ -1160,8 +1201,13 @@ rec {
       backends = lib.concatStringsSep "-" (
         lib.unique (lib.sort lib.lessThan (map (machine: machine.vivarium.backend) machines))
       );
+      inherit (checkedConfig) unsandboxed;
+      flags = timeoutFlag (
+        if unsandboxed && checkedConfig.timeout == null then unsandboxedTimeout else null
+      );
       attempt =
-        pkgs.runCommand "vivarium-session-${name}-${backends}-attempt"
+        pkgs.runCommand
+          "vivarium-session-${name}-${backends}${lib.optionalString unsandboxed "-unsandboxed"}-attempt"
           (
             {
               requiredSystemFeatures = featuresFor booted;
@@ -1177,19 +1223,21 @@ rec {
             }
             # A forward binds 127.0.0.1, which the darwin sandbox refuses.
             // lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin { __darwinAllowLocalNetworking = true; }
+            // lib.optionalAttrs unsandboxed (unsandboxedAttempt name booted (featuresFor booted))
           )
           ''
             export HOME="$TMPDIR"
+            ${lib.optionalString unsandboxed ''export VIVARIUM_RUN_BASE="$TMPDIR"''}
             mkdir -p "$out"
             echo "phases checked: ${checked}" > "$out/typecheck"
             # A dependency, so a sandbox that cannot run a container guest
             # fails there, in seconds and by name, before this boots one.
             ${lib.optionalString (probe != null) ''cp ${probe} "$out/probe"''}
-            ${vivarium} run --spec ${spec} --out "$out" --no-control --random-ports ${timeoutFlag} || true
+            ${vivarium} run --spec ${spec} --out "$out" --no-control --random-ports ${flags} || true
             test -f "$out/status" || echo 1 > "$out/status"
           '';
     in
-    pkgs.runCommand "vivarium-session-${name}"
+    pkgs.runCommand "vivarium-session-${name}${lib.optionalString unsandboxed "-unsandboxed"}"
       {
         # It reads one file. A remote builder takes the attempt's closure
         # first, root images and all, at their whole disk size.
@@ -1213,6 +1261,7 @@ rec {
           qemu = onBackend "qemu";
           krun = onBackend "krun";
           container = onBackend "container";
+          unsandboxed = extend { modules = [ { unsandboxed = lib.mkForce true; } ]; };
           phases = lister;
           config = checkedConfig;
         };
