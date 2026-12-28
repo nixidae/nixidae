@@ -36,6 +36,8 @@ permissions:
   contents: write
   # Dispatch workflows and read their runs.
   actions: write
+  # Read why a job was cancelled.
+  checks: read
 
 concurrency:
   group: pins

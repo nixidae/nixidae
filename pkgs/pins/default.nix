@@ -20,11 +20,15 @@ let
       ./vyos.py
     ];
   };
+  tests = lib.fileset.toSource {
+    root = ./.;
+    fileset = lib.fileset.fileFilter (file: file.hasExt "py") ./.;
+  };
   test =
     runCommand "pins-tests" { nativeBuildInputs = [ (python3.withPackages (ps: [ ps.pytest ])) ]; }
       ''
-        export PYTHONPATH=${modules}
-        pytest -p no:cacheprovider ${./test_actions.py} ${./test_vyos.py}
+        cd ${tests}
+        PYTHONPATH=. pytest -p no:cacheprovider .
         touch $out
       '';
 in

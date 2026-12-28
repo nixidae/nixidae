@@ -35,10 +35,13 @@ from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
-from typing import Any, Final
+from typing import TYPE_CHECKING, Any, Final
 
 import vyos
 from actions import Commit, Move, Pin, Release, message, moves, pins, read_message, rewrite
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
 
 MOVING: Final = ("nixpkgs", "nix-master")
 BRANCH: Final = "pins/daily"
@@ -50,8 +53,10 @@ GENERATED: Final = "# GENERATED FILE"
 TOKEN: Final = "PINS_TOKEN"
 # In a daily workflow, in a job that runs for a release tag only: no daily run tests it.
 SKIPPED: Final = frozenset({"softprops/action-gh-release"})
-# The `run-name` mark of a run narrowed by `select` (ghanix/matrix.nix).
+# The `run-name` mark of a run that a dispatch input narrows (`narrowing` in nix/ci.nix).
 NARROWED: Final = "[select: "
+# In GitHub's annotation of a job that reached `timeout-minutes`.
+TIME_LIMIT: Final = "has exceeded the maximum execution time"
 
 # A flake.lock document; its shape is nix's.
 type Lock = dict[str, Any]
@@ -272,26 +277,52 @@ def bump(root: Path, branch: str, *, publish: bool, token: str | None) -> int:
     return 0
 
 
-def newest_full_run(workflow: str, *filters: str) -> Run:
+def full_runs(workflow: str, *filters: str) -> list[dict[str, Any]]:
+    """The newest runs of the whole *workflow*, newest first, in the shape of GitHub's API."""
     out = run(
         "gh", "api", "--method", "GET", f"repos/{repo()}/actions/workflows/{workflow}/runs",
         *filters, "-f", "per_page=20",
     )
-    # A dispatch with `select` runs part of the workflow, and ghanix's
-    # `dynamicMatrix` names it so. Its verdict is not the workflow's.
-    runs = [r for r in json.loads(out)["workflow_runs"] if NARROWED not in r["display_title"]]
-    if not runs:
-        return Run(workflow, "missing", None, None)
-    newest = runs[0]
-    return Run(workflow, newest["status"], newest["conclusion"], newest["html_url"])
+    # A dispatch can run a part of the workflow, and the name says so.
+    # Its verdict is not the workflow's.
+    return [r for r in json.loads(out)["workflow_runs"] if NARROWED not in r["display_title"]]
+
+
+def newest(workflow: str, runs: Iterable[dict[str, Any]]) -> Run:
+    for found in runs:
+        return Run(workflow, found["status"], found["conclusion"], found["html_url"])
+    return Run(workflow, "missing", None, None)
 
 
 def latest_run(workflow: str, sha: str) -> Run:
-    return newest_full_run(workflow, "-f", f"head_sha={sha}", "-f", "event=workflow_dispatch")
+    return newest(workflow, full_runs(workflow, "-f", f"head_sha={sha}", "-f", "event=workflow_dispatch"))
+
+
+def has_result(found: dict[str, Any]) -> bool:
+    """
+    Does this completed run say if the workflow passes?
+
+    A newer run or a person cancels a run, and then it says nothing. GitHub
+    also calls a run "cancelled" when a job reaches its time limit. That is
+    a failure, and only the job's annotation tells the two apart.
+    """
+    if found["conclusion"] != "cancelled":
+        return True
+    # `--slurp` gives one list of pages.
+    pages = json.loads(run("gh", "api", "--paginate", "--slurp", f"repos/{repo()}/actions/runs/{found['id']}/jobs?per_page=100"))
+    jobs = [job for page in pages for job in page["jobs"]]
+    if any(job["conclusion"] in ("failure", "timed_out") for job in jobs):
+        return True
+    return any(
+        TIME_LIMIT in (note["message"] or "")
+        for job in jobs
+        if job["conclusion"] == "cancelled"
+        for note in json.loads(run("gh", "api", f"repos/{repo()}/check-runs/{job['id']}/annotations"))
+    )
 
 
 def baseline(workflow: str) -> Run:
-    return newest_full_run(workflow, "-f", "branch=main", "-f", "status=completed")
+    return newest(workflow, filter(has_result, full_runs(workflow, "-f", "branch=main", "-f", "status=completed")))
 
 
 def regressed(tested: Run, base: Run) -> bool:

@@ -110,15 +110,16 @@ them. The runs on `pins/daily` are like that already. The issue that lists the r
 
 ## Faults of today that the reviews found
 
-These need no part of this design, and each is a commit of its own:
+These needed no part of this design, and each has a commit of its own:
 
-- **A narrowed run counts as a full one.** `pins` knows a narrowed run by `[select: ...]` in its name.
-  `vivarium: CI` (input `jobs`) and `pynixd: extended` (input `select`) set no such name.
-  `ghanix/matrix.nix` has the expression for it.
-- **A cancelled run on `main` is a baseline.** `land` then reads it as "red on main", so a real
-  regression of that workflow does not hold the pins. `nixkube: tests` cancels its older run on the
-  same branch: 10 of the 11 cancelled runs on `main` since 2026-12-16. Open: a job that reaches its
-  time limit is "cancelled" too, and that one is a real result.
+- **A narrowed run counted as a full one.** `pins` knows a narrowed run by `[select: ...]` in its name.
+  `vivarium: CI` (input `jobs`) and `pynixd: extended` (input `select`) set no such name. `nix/ci.nix`
+  now gives it to each workflow with such an input.
+- **A cancelled run on `main` was a baseline.** `land` read it as "red on main", so a real regression
+  of that workflow did not hold the pins. `nixkube: tests` has 11 cancelled runs on `main` since
+  2026-12-16. A newer run replaced 6 of them, and 5 of those say nothing: no job had failed yet. In
+  the other 5 a job reached its time limit, which GitHub calls "cancelled" too, and that is a real
+  result. `pins` now reads which it was.
 
 ## What is seen from outside
 
