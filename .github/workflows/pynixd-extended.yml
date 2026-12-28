@@ -141,6 +141,7 @@ jobs:
     - provisioning-kubernetes-file
     - provisioning-kubernetes-managed
     - provisioning-kubernetes-s3
+    - switch
     - upgrade
     permissions:
       contents: write
@@ -396,6 +397,31 @@ jobs:
     - *what-pynixd-did
     - *wait-for-pynixd-s-github-actions-cache-u
     timeout-minutes: 90
+  switch:
+    if: github.event_name != 'workflow_dispatch' || inputs.select == '' || contains(format(',{0},', inputs.select), ',switch,')
+    runs-on: ubuntu-latest
+    steps:
+    - *actions-checkout
+    - *make-room-on-the-runner
+    - *allow-the-unprivileged-user-namespaces-n
+    - *hand-the-github-actions-cache-token-to-p
+    - *install-pynixd-as-the-nix-daemon
+    - *build-and-substitute-on-ssh-ng-gha
+    - name: Switch a machine to pynixd and back
+      run: nix build --file . internal.tests.switch --no-link --print-build-logs
+    - if: failure()
+      name: Collect what the attempts wrote
+      run: mkdir evidence; for test in switch; do attempt=$(nix eval --raw --file . "internal.tests.$test.attempt.outPath"); if [ -e "$attempt" ]; then cp -rL --no-preserve=mode "$attempt" "evidence/$test"; fi; done; ls evidence
+    - if: failure()
+      name: Keep the run's evidence
+      timeout-minutes: 15
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      with:
+        name: pynixd-switch
+        path: pynixd/evidence
+    - *what-pynixd-did
+    - *wait-for-pynixd-s-github-actions-cache-u
+    timeout-minutes: 60
   upgrade:
     if: github.event_name != 'workflow_dispatch' || inputs.select == '' || contains(format(',{0},', inputs.select), ',upgrade,')
     runs-on: ubuntu-latest
