@@ -54,6 +54,32 @@ lib.mkMerge [
     # file is absent and the wrappers are made as usual.
     systemd.services.suid-sgid-wrappers.unitConfig.ConditionPathExists = "!/run/host/agent/no-setuid";
 
+    # nixpkgs' PAM runs `/run/wrappers/bin/unix_chkpwd` in the account step,
+    # and sshd refuses root without it (nixidae/nixidae#2330). A copy with no
+    # setuid bit serves a caller that is root, which reads /etc/shadow itself.
+    systemd.services.unix-chkpwd-without-setuid = lib.mkIf (config.security.wrappers ? unix_chkpwd) {
+      description = "Give PAM's password helper to root's services";
+      wantedBy = [ "sysinit.target" ];
+      before = [
+        "sysinit.target"
+        "shutdown.target"
+      ];
+      conflicts = [ "shutdown.target" ];
+      unitConfig = {
+        ConditionPathExists = "/run/host/agent/no-setuid";
+        DefaultDependencies = false;
+        RequiresMountsFor = [
+          "/nix/store"
+          "/run/wrappers"
+        ];
+      };
+      serviceConfig = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+        ExecStart = "${lib.getExe' pkgs.coreutils "install"} -D --mode=0755 ${config.security.wrappers.unix_chkpwd.source} /run/wrappers/bin/unix_chkpwd";
+      };
+    };
+
     # Every container maps root to the same host user, so every guest's
     # keys count against one quota of 200 (kernel.keys.maxkeys). A system
     # service gets a private session keyring by default, so 30 guests
