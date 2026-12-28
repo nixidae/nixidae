@@ -146,6 +146,13 @@ def nanobind_extension(module: str) -> Extension:
         # symbols, and its internals are shared through a capsule
         # rather than through the dynamic linker.
         #
+        # On darwin the types stay visible. For a type with default
+        # visibility, clang on arm64 macOS marks its `type_info` as one of
+        # many copies, and libc++ compares those by name. A hidden type
+        # has no mark, so libc++ compares its copy with libnix's by
+        # address: a `catch` for a `nix::Error` that lives in a header
+        # alone then misses it (nixidae/nixidae#2334).
+        #
         # `-Werror=switch` is the gate under every emitted switch over
         # a Nix enum. Each one is written with no `default:`, so the
         # day upstream adds an enumerator this build FAILS instead of
@@ -160,7 +167,7 @@ def nanobind_extension(module: str) -> Extension:
         # runtime with these arguments only, and the runtime must agree.
         extra_compile_args=[
             *flags["extra_compile_args"],
-            "-fvisibility=hidden",
+            "-fvisibility-ms-compat" if DARWIN else "-fvisibility=hidden",
             "-Werror=switch",
             "-DNB_SHARED",
             *(["-DNB_FREE_THREADED"] if sysconfig.get_config_var("Py_GIL_DISABLED") else []),
