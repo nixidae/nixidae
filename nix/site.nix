@@ -66,6 +66,7 @@ stdenvNoCC.mkDerivation {
       ./shared/nixidae_reference.py
       ./shared/nixidae_recording.py
       ./shared/nixidae_sidebar.py
+      ./shared/nixidae_names.py
       ./shared/sphinx-static
       ./shared/sphinx-templates
       ./landing

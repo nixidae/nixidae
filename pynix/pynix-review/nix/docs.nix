@@ -36,6 +36,7 @@ stdenvNoCC.mkDerivation {
       ../../nix/shared/nixidae_reference.py
       ../../nix/shared/nixidae_recording.py
       ../../nix/shared/nixidae_sidebar.py
+      ../../nix/shared/nixidae_names.py
       ../../nix/shared/sphinx-static
       ../../nix/shared/sphinx-templates
     ];

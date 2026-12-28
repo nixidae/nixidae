@@ -36,6 +36,7 @@ let
     "nixidae_reference.py"
     "nixidae_recording.py"
     "nixidae_sidebar.py"
+    "nixidae_names.py"
     "pymux_recording.py"
     "recording-shell.nix"
     "sphinx-static/nixidae.css"
