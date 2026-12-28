@@ -94,6 +94,8 @@ Give the build a longer limit than the run, such as Nix's
 `--option timeout`: Nix deletes the output of a build that it stops, and
 the evidence with it. Leave at least 5 minutes.
 
+A phase can have [a limit of its own](write-phases.md).
+
 ### Run on a builder without a sandbox
 
 `.unsandboxed` is the same check, and its run has no build sandbox. The
@@ -118,8 +120,6 @@ $ nix build --file . mine.qemu.unsandboxed --builders '<a builder that offers un
 - The evidence is the same, in `result/` and `.attempt`. Your machine
   builds the check itself, and it holds only links to what the builder
   sent.
-
-A phase can have [a limit of its own](write-phases.md).
 
 ### Reach a run by hand
 
