@@ -41,7 +41,6 @@ from .host import (
     log_tail,
     memory_file_kib,
     nixos_root_size,
-    require_ids,
     scratch_disk,
     socket_dir,
     start_egress,
@@ -298,9 +297,6 @@ class Qemu:
         disk_fds: tuple[int, ...] = (),
     ) -> Launch:
         disk_boot = machine.spec.boot is not None and machine.spec.boot.root is not None
-        # A disk boot has no virtiofsd.
-        if not disk_boot:
-            require_ids(machine.spec.name, "QEMU")
         helpers: list[subprocess.Popen[bytes]] = []
         opened: list[int] = []
         try:

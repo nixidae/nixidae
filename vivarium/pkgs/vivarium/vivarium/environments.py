@@ -8,7 +8,6 @@ logs and artifacts. `vivarium down` stops one and keeps the directory;
 from __future__ import annotations
 
 import os
-import pwd
 import shlex
 import shutil
 import subprocess
@@ -125,7 +124,7 @@ def _remover(out: Path) -> list[str] | None:
     if unshare is None:
         return None
     uid = os.getuid()
-    subordinate = uid != 0 and namespace.has_subordinate_ids(pwd.getpwuid(uid).pw_name, uid)
+    subordinate = uid != 0 and namespace.has_subordinate_ids(uid)
     return [*namespace.user_argv(str(unshare), subordinate=subordinate), "--", sys.executable, "-c", runroot.REMOVE]
 
 

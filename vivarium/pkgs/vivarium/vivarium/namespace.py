@@ -22,6 +22,7 @@ to loopback alone left IPv6 out to the internet (measured with passt
 
 from __future__ import annotations
 
+import contextlib
 import fcntl
 import os
 import pwd
@@ -57,8 +58,8 @@ class NamespaceError(RuntimeError):
     pass
 
 
-def _subordinate(path: Path, user: str, uid: int) -> int:
-    """How many ids /etc/subuid or /etc/subgid gives this user."""
+def _subordinate(path: Path, names: frozenset[str]) -> int:
+    """How many ids /etc/subuid or /etc/subgid gives a user of these names."""
     try:
         lines = path.read_text().splitlines()
     except OSError:
@@ -66,15 +67,21 @@ def _subordinate(path: Path, user: str, uid: int) -> int:
     total = 0
     for line in lines:
         fields = line.split(":")
-        if len(fields) == 3 and fields[0] in (user, str(uid)):
+        if len(fields) == 3 and fields[0] in names:
             total += int(fields[2])
     return total
 
 
-def has_subordinate_ids(user: str, uid: int, root: Path = Path("/")) -> bool:
-    """Whether `--map-auto` can map a guest's worth of ids."""
+def has_subordinate_ids(uid: int, root: Path = Path("/")) -> bool:
+    """Whether `--map-auto` can map a guest's worth of ids for the user *uid*.
+
+    That user may have no name: an unsandboxed build under `auto-allocate-uids`.
+    """
+    names = {str(uid)}
+    with contextlib.suppress(KeyError):
+        names.add(pwd.getpwuid(uid).pw_name)
     return all(
-        _subordinate(root / "etc" / name, user, uid) >= SUBORDINATE_IDS for name in ("subuid", "subgid")
+        _subordinate(root / "etc" / name, frozenset(names)) >= SUBORDINATE_IDS for name in ("subuid", "subgid")
     ) and all(shutil.which(tool) for tool in ("newuidmap", "newgidmap"))
 
 
@@ -193,7 +200,7 @@ def enter(unshare: Path | None, *, private_net: bool = False) -> None:
         raise NamespaceError(f"this run needs a user namespace, and making one failed ({why}); {FIX}")
     raise_fd_limit()
     uid = os.getuid()
-    subordinate = uid != 0 and has_subordinate_ids(pwd.getpwuid(uid).pw_name, uid)
+    subordinate = uid != 0 and has_subordinate_ids(uid)
     shape = {"root": uid == 0, "subordinate": subordinate, "private_net": private_net}
 
     # The same mapping as the run, so the removal may delete what a

@@ -106,22 +106,6 @@ def socket_dir(rundir: Path, name: str, fallback: str | None) -> tuple[Path, lis
     return made, [made]
 
 
-def require_ids(name: str, kind: str) -> None:
-    """Refuse a guest whose file server needs the namespace's subordinate ids.
-
-    virtiofsd and libkrun's virtio-fs serve a file as the guest user that
-    made it, so a guest user outside the namespace's ids gets EINVAL on its
-    first write to /artifacts, minutes in.
-    """
-    if not container.owns_ids():
-        raise BackendError(
-            f"{name}: a {kind} guest needs {container.SUBORDINATE_IDS} ids "
-            "in the run's namespace, and it maps fewer\n"
-            "    fix: give your user subordinate ids in /etc/subuid and /etc/subgid, "
-            "with newuidmap and newgidmap installed; a Nix build asks for uid-range"
-        )
-
-
 def abandon(helpers: Iterable[subprocess.Popen[bytes]], opened: Iterable[int]) -> None:
     """Kill the helpers and close the fds of a launch that failed part way.
 

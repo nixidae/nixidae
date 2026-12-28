@@ -4,7 +4,14 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from vivarium.namespace import SUBORDINATE_IDS, _subordinate, describe, unshare_argv, user_argv
+from vivarium.namespace import (
+    SUBORDINATE_IDS,
+    _subordinate,
+    describe,
+    has_subordinate_ids,
+    unshare_argv,
+    user_argv,
+)
 
 
 def test_a_user_becomes_root_of_a_new_user_namespace() -> None:
@@ -35,12 +42,17 @@ def test_offline_takes_a_network_namespace_too() -> None:
 def test_subordinate_ranges_are_summed_by_name_or_uid(tmp_path: Path) -> None:
     subuid = tmp_path / "subuid"
     subuid.write_text("other:1:99999\ncarl:100000:30000\n1000:200000:35536\n")
-    assert _subordinate(subuid, "carl", 1000) == SUBORDINATE_IDS
-    assert _subordinate(subuid, "nobody", 65534) == 0
+    assert _subordinate(subuid, frozenset({"carl", "1000"})) == SUBORDINATE_IDS
+    assert _subordinate(subuid, frozenset({"nobody", "65534"})) == 0
 
 
 def test_a_missing_file_is_no_ids(tmp_path: Path) -> None:
-    assert _subordinate(tmp_path / "absent", "carl", 1000) == 0
+    assert _subordinate(tmp_path / "absent", frozenset({"carl", "1000"})) == 0
+
+
+def test_a_user_with_no_name_has_no_subordinate_ids(tmp_path: Path) -> None:
+    # What `auto-allocate-uids` gives an unsandboxed build.
+    assert not has_subordinate_ids(872677376, tmp_path)
 
 
 def test_describe_names_root_and_counts_ids() -> None:

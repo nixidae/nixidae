@@ -22,7 +22,6 @@ from .host import (
     memory_bytes,
     nixos_root_size,
     processes_pss_kib,
-    require_ids,
     scratch_disk,
     socket_dir,
     start_egress,
@@ -162,10 +161,6 @@ class Krun:
         boot: Boot | None = None,
         disk_fds: tuple[int, ...] = (),
     ) -> Launch:
-        # macOS has no user namespaces, and its libkrun keeps a file's
-        # owner in an xattr.
-        if sys.platform == "linux":
-            require_ids(machine.spec.name, "krun")
         spec = machine.spec
         config = KrunConfig.of(spec)
         boot, kernel, vmlinux = Krun._kernel(spec, boot or spec.boot)
