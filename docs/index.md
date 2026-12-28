@@ -20,4 +20,5 @@ placement
 documentation
 docstrings
 architecture/nix/README
+design/daily-runs
 ```
