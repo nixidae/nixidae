@@ -81,8 +81,8 @@ def only_links(check: Path, attempt: Path) -> None:
 def main() -> None:
     # The keys are the Nix file's, so the shape is `Facts`.
     facts: Facts = json.loads(Path(sys.argv[1]).read_text())
-    for name in ("qemu", "swapped", "krun"):
-        marked(name, facts[name], {"unsandboxed", "kvm"})
+    for name, pair in (("qemu", facts["qemu"]), ("swapped", facts["swapped"]), ("krun", facts["krun"])):
+        marked(name, pair, {"unsandboxed", "kvm"})
     marked("uml", facts["uml"], {"unsandboxed"})
 
     sandboxed = facts["sandboxed"]["attempt"]
