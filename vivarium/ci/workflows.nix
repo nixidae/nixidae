@@ -14,8 +14,8 @@ let
   # A job that boots a guest needs the user namespace, whether the guest is
   # a UML process inside the Nix sandbox or a QEMU machine outside it: the
   # sandbox unshares one, and so does the runner. A QEMU guest needs /dev/kvm on
-  # top, and `uid-range`: virtiofsd serves a guest user's file as that
-  # user, which a sandbox mapping one uid cannot (see `featuresFor`).
+  # top. `uid-range` is for a container guest in the same run
+  # (`checks.mixed`, `checks.backends`).
   #
   # `mkMerge` and not `//`, which is shallow: an addition under `nix` would
   # otherwise replace the whole install block and take the cache with it.
@@ -749,7 +749,7 @@ let
       needs = (lib.optional (backend == "uml") "kernel") ++ after;
       inherit timeoutMinutes;
       cond = selectable "test-${name}";
-      # krun asks what QEMU asks: /dev/kvm, and `uid-range` for virtio-fs.
+      # krun asks what QEMU asks: /dev/kvm.
       ghanix =
         {
           uml = sandboxBootstrap;

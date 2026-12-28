@@ -99,7 +99,6 @@ let
   # What `.unsandboxed` changes in an attempt. `unsandboxed` is a feature
   # that no machine offers by itself, so the build goes only to a builder
   # that was set up to take it, and never to the caller's machine.
-  # `uid-range` exists in the sandbox only.
   unsandboxedAttempt =
     name: machines: features:
     let
@@ -114,7 +113,7 @@ let
       {
         __noChroot = true;
         preferLocalBuild = false;
-        requiredSystemFeatures = [ "unsandboxed" ] ++ lib.remove "uid-range" features;
+        requiredSystemFeatures = [ "unsandboxed" ] ++ features;
       };
 
   # A check's builder: fails on its attempt's `status`, or links each

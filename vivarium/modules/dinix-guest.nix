@@ -319,9 +319,7 @@ in
       ++ lib.optional container config.vivarium.launch.config.setpriv;
     };
     vivarium.nixDatabase.enable = false;
-    # The store is virtiofs, which serves a file as the guest user that
-    # made it: see modules/qemu.nix.
-    vivarium.requiredSystemFeatures = [ "uid-range" ];
+    vivarium.requiredSystemFeatures = lib.optional container "uid-range";
     # For CI's kernel job (`packages.directKernel`).
     system.build.dinixKernel = kernel;
     # No initrd: the kernel mounts the root disk itself.

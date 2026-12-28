@@ -76,8 +76,8 @@ Each other cell names what stops the run.
 | backend | Linux, by hand | Linux, in a build | macOS, by hand | macOS, in a build |
 | --- | --- | --- | --- | --- |
 | `uml` | yes, needs nothing | yes, asks for no feature | no: UML is Linux | no |
-| `qemu` | `/dev/kvm` | `kvm`, and `uid-range` for a NixOS guest | no: `accel=kvm` only | no |
-| `krun` | `/dev/kvm` | `kvm`, and `uid-range` for a NixOS guest | yes, on HVF (an M-series Mac) | `apple-virt`; not measured |
+| `qemu` | `/dev/kvm` | `kvm` | no: `accel=kvm` only | no |
+| `krun` | `/dev/kvm` | `kvm` | yes, on HVF (an M-series Mac) | `apple-virt`; not measured |
 | `container` | a user namespace, 65536 subordinate ids, a delegable cgroup (`container.probe()`) | `uid-range` | no | no |
 
 **No check has run in a build on macOS yet.** There a krun check asks
