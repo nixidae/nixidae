@@ -3,7 +3,7 @@ Move nixidae's moving pins, test them, and land them on main when no test regres
 
     pins bump [--branch B] [--no-push]
         `nix flake update` the moving pins on the commit checked out, move
-        the VyOS release (vyos.py) and the CI actions, commit them, lock the
+        the VyOS release when it is 14 days old (vyos.py) and the CI actions, commit them, lock the
         sources, force-push the result to B and dispatch every daily workflow
         on B.
     pins land [--branch B] [--dry-run]
@@ -250,7 +250,7 @@ def bump(root: Path, branch: str, *, publish: bool, token: str | None) -> int:
     if before != after:
         commit(root, before, after)
     held = json.loads((root / vyos.FILE).read_text())
-    released = vyos_newest(held)
+    released = vyos_newest(held) if vyos.due(held, datetime.now(UTC).date()) else held
     bumped = commit_vyos(root, held, released) or before != after or acted
     result: dict[str, Any] = {
         "bumped": bumped,

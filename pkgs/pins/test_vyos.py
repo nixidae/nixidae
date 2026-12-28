@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from datetime import date
 from typing import Any
 
-from vyos import newest
+from vyos import due, newest
 
 
 def release(version: str, *, iso: bool = True, digest: str | None = "sha256:00", **fields: Any) -> dict[str, Any]:
@@ -21,6 +22,12 @@ def test_the_newest_release_with_an_iso_wins() -> None:
         "url": "https://e/vyos-2-generic-amd64.iso",
         "hash": "sha256:00",
     }
+
+
+def test_the_pin_moves_at_fourteen_days() -> None:
+    pin = {"version": "2026.12.24-0014-rolling"}
+    assert not due(pin, date(2027, 1, 6))
+    assert due(pin, date(2027, 1, 7))
 
 
 def test_a_release_that_cannot_be_fetched_is_passed_over() -> None:

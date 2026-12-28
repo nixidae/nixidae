@@ -3,7 +3,7 @@
 # how; `nix run --file . pins -- bump --no-push` runs the bump in a git clone.
 #
 # - 01:17 `pins bump`: update the two pins on main, take the newest VyOS release
-#   (pkgs/pins/vyos.py), move each CI action to its newest release that is
+#   when the held one is 14 days old (pkgs/pins/vyos.py), move each CI action to its newest release that is
 #   14 days old (pkgs/pins/actions.py), lock the sources,
 #   force-push `pins/daily`, dispatch each daily workflow there. A publish step
 #   in those runs is gated on main or a tag, so it skips on the branch.
