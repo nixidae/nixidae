@@ -1,6 +1,8 @@
 # The shared strict rules extend `ruff.toml`, so its isort groups apply here
 # too. `select` there replaces the base list; this file adds to it.
 extend = "nix/shared/ruff-strict.toml"
+# Copies of nixidae's `nix/shared/`, for other projects' rules too.
+extend-exclude = ["nix/shared"]
 
 [lint]
 extend-select = [
@@ -30,8 +32,9 @@ extend-select = [
   "ISC",
   # pydocstyle — curated subset only; this codebase uses flowing-prose
   # docstrings without universal coverage, so presence/mood/blank-line
-  # rules (D100-107, D205, D400, D401, D415, ...) are deliberately excluded
-  "D301",
+  # rules (D100-107, D205, D400, D401, D415, ...) are deliberately excluded.
+  # Not D301 either: it asks for a raw docstring where nixidae's
+  # `docs/docstrings.md` asks for an escaped space after a literal
   "D402",
   "D404",
   "D414",
@@ -300,8 +303,6 @@ ignorelist = ["eval", "hash"]
 "docs/**" = ["S101", "PLR2004"]
 # deferimport installs before the first-party imports, so they load lazily.
 "pynix/src/pynix/__init__.py" = ["E402"]
-# nixidae shares this file with projects that ban neither of the two.
-"nix/shared/pymux_recording.py" = ["S603", "TID251"]
 
 # Runnable documentation. `docs/libpynix/index.md`
 # includes both of these files, and
