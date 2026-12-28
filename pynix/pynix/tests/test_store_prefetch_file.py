@@ -12,6 +12,7 @@ import io
 import json
 import os
 import tarfile
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -112,6 +113,21 @@ async def test_unpack_keeps_several_top_level_entries_under_one_root(
     root = shared_nix_environment.physical_path(got["storePath"])
     assert sorted(p.name for p in root.iterdir()) == ["one", "two"]
     assert got["storePath"].endswith("-two.tar.gz")
+
+
+async def test_unpack_works_in_a_temporary_directory_below_a_symlink(
+    shared_nix_environment: NixTestEnvironment,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The temporary directory of macOS: ``/var`` is a symlink to ``/private/var``."""
+    (tmp_path / "real").mkdir()
+    (tmp_path / "link").symlink_to("real")
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path / "link"))
+    archive = _tarball(tmp_path / "source.tar.gz", {"source-1.0/README": b"read me\n"})
+    got = await _prefetch(shared_nix_environment, capsys, archive.as_uri(), "--unpack", "--name", "source")
+    assert (shared_nix_environment.physical_path(got["storePath"]) / "README").read_bytes() == b"read me\n"
 
 
 async def test_an_empty_archive_is_refused(

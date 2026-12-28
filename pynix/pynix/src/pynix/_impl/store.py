@@ -429,7 +429,8 @@ async def _download_to_store(  # noqa: PLR0913 -- one argument for each input of
         await aio.download_file(command.url, downloaded, command.executable)
         source = downloaded
         if command.unpack:
-            unpacked = anyio.Path(directory) / "unpacked"
+            # Resolved: libarchive refuses to write below a symlink, and macOS keeps `TMPDIR` below one, `/var`.
+            unpacked = await anyio.Path(directory).resolve() / "unpacked"
             await unpacked.mkdir()
             await aio.unpack_tarfile(downloaded, Path(unpacked))
             entries = [entry async for entry in unpacked.iterdir()]
