@@ -90,7 +90,9 @@ jobs:
     - env:
         GH_TOKEN: ${{ github.token }}
       name: Delete the scratch branch
-      run: gh api --method DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$GITHUB_REF_NAME"
+      run: |
+        gh api --method DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$GITHUB_REF_NAME" ||
+          [ "$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/heads/$GITHUB_REF_NAME" --jq length)" = 0 ]
       working-directory: .
     timeout-minutes: 5
 name: 'modiff: tests'

@@ -158,6 +158,7 @@ let
   # A run on a `ci/` branch tests one commit by hand (`ci run`), and the
   # branch exists only for that run. This job deletes it when the run ends,
   # whatever the outcome. One branch per dispatch, so no other run needs it.
+  # Run again on GitHub, a run finds its branch gone. That is no failure; no answer is one.
   deleteScratchBranch = jobs: {
     needs = lib.attrNames jobs;
     "if" = "always() && startsWith(github.ref, 'refs/heads/ci/')";
@@ -170,7 +171,10 @@ let
         # No checkout, so the source's directory does not exist.
         working-directory = ".";
         env.GH_TOKEN = "\${{ github.token }}";
-        run = ''gh api --method DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$GITHUB_REF_NAME"'';
+        run = ''
+          gh api --method DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$GITHUB_REF_NAME" ||
+            [ "$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/heads/$GITHUB_REF_NAME" --jq length)" = 0 ]
+        '';
       }
     ];
   };

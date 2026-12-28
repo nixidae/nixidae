@@ -2,8 +2,8 @@
 Run a source's CI on any commit, and delete the scratch branches it leaves.
 
     ci run WORKFLOW [--rev REV] [--select NAME ...]
-        Push REV (default `@-`) to `ci/<change>-<commit>`, dispatch WORKFLOW
-        there, and forget the bookmark. WORKFLOW is a file in
+        Push REV (default `@-`) to `ci/<change>-<commit>-<random>`, dispatch
+        WORKFLOW there, and forget the bookmark. WORKFLOW is a file in
         .github/workflows, with or without `.yml`. `--select` narrows the run
         to groups or cases (ghanix's dynamicMatrix); a workflow without that
         input refuses it. The run deletes its branch when it ends.
@@ -22,6 +22,7 @@ import argparse
 import json
 import os
 import re
+import secrets
 import subprocess
 import sys
 from dataclasses import asdict, dataclass
@@ -92,7 +93,8 @@ def ci_run(workflow: str, rev: str, select: list[str]) -> Dispatched:
 
     ids = run("pyjj", "--no-pager", "log", "-r", rev, "--no-graph", "-T", "{{ change_id_short }} {{ commit_id }}", cwd=root)
     change, commit = ids.split()
-    branch = f"{PREFIX}{change}-{commit[:8]}"
+    # The first run to end deletes its branch, so two runs of one commit must not share it.
+    branch = f"{PREFIX}{change}-{commit[:8]}-{secrets.token_hex(2)}"
 
     run("pyjj", "git", "push", "--remote", REMOTE, "--named", f"{branch}={commit}", cwd=root)
     try:
