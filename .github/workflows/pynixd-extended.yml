@@ -210,18 +210,18 @@ jobs:
         mkdir -p ~/.ssh
         ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519 -N "" -q
     - name: Extended client tests
-      run: nix develop --impure --file shell.nix --command pytest tests/client -m extended
+      run: nix develop --impure --file shell.nix --command pytest tests/client '--async-test-timeout=600' --hypothesis-show-statistics '--numprocesses=auto' '--dist=worksteal' -m extended
     - if: ${{ !cancelled() }}
       name: Extended client tests on nix_2_34
-      run: nix develop --impure --file . internal.laneShells.nix_2_34 --command pytest tests/client -m extended
+      run: nix develop --impure --file . internal.laneShells.nix_2_34 --command pytest tests/client '--async-test-timeout=600' --hypothesis-show-statistics '--numprocesses=auto' '--dist=worksteal' -m extended
     - if: ${{ !cancelled() }}
       name: Extended client tests on git
-      run: nix develop --impure --file . internal.laneShells.git --command pytest tests/client -m extended
+      run: nix develop --impure --file . internal.laneShells.git --command pytest tests/client '--async-test-timeout=600' --hypothesis-show-statistics '--numprocesses=auto' '--dist=worksteal' -m extended
     - if: ${{ !cancelled() }}
       name: Extended client tests on determinate
-      run: nix develop --impure --file . internal.laneShells.determinate --command pytest tests/client -m extended
+      run: nix develop --impure --file . internal.laneShells.determinate --command pytest tests/client '--async-test-timeout=600' --hypothesis-show-statistics '--numprocesses=auto' '--dist=worksteal' -m extended
     - name: Extended functional tests
-      run: nix develop --impure --file shell.nix --command pytest tests/functional -m extended
+      run: nix develop --impure --file shell.nix --command pytest tests/functional '--async-test-timeout=600' '--numprocesses=auto' '--dist=worksteal' -m extended
     - if: failure()
       name: Keep the per-test logs of a red run
       timeout-minutes: 15
