@@ -5,6 +5,7 @@ defaults:
     working-directory: pynixd
 jobs:
   busy-machine:
+    if: github.event_name != 'workflow_dispatch' || inputs.select == '' || contains(format(',{0},', inputs.select), ',busy-machine,')
     runs-on: ubuntu-latest
     steps:
     - &actions-checkout
@@ -20,7 +21,8 @@ jobs:
       name: Allow the unprivileged user namespaces Nix and passt need
       run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0; sudo sysctl -w kernel.unprivileged_userns_clone=1; unshare --user --map-root-user --mount --pid --fork --mount-proc true
       timeout-minutes: 5
-    - name: Let the runner user open /dev/kvm
+    - &let-the-runner-user-open-dev-kvm
+      name: Let the runner user open /dev/kvm
       run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm; ls -l /dev/kvm
       timeout-minutes: 5
     - &hand-the-github-actions-cache-token-to-p
@@ -89,6 +91,16 @@ jobs:
       timeout-minutes: 5
     - name: Build on a machine that other work keeps busy
       run: nix build --file . internal.tests.busy-machine --no-link --print-build-logs
+    - if: failure()
+      name: Collect what the attempts wrote
+      run: mkdir evidence; for test in busy-machine; do attempt=$(nix eval --raw --file . "internal.tests.$test.attempt.outPath"); if [ -e "$attempt" ]; then cp -rL --no-preserve=mode "$attempt" "evidence/$test"; fi; done; ls evidence
+    - if: failure()
+      name: Keep the run's evidence
+      timeout-minutes: 15
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      with:
+        name: pynixd-busy-machine
+        path: pynixd/evidence
     - &what-pynixd-did
       if: failure() || cancelled()
       name: What pynixd did
@@ -129,6 +141,7 @@ jobs:
     - provisioning-kubernetes-file
     - provisioning-kubernetes-managed
     - provisioning-kubernetes-s3
+    - upgrade
     permissions:
       contents: write
     runs-on: ubuntu-24.04
@@ -140,7 +153,7 @@ jobs:
       working-directory: .
     timeout-minutes: 5
   extended:
-    if: join(fromJson(needs.cases.outputs.cases)['nix'], '') != ''
+    if: (join(fromJson(needs.cases.outputs.cases)['nix'], '') != '') && (github.event_name != 'workflow_dispatch' || inputs.select == '' || contains(format(',{0},', inputs.select), ',extended,'))
     needs:
     - cases
     runs-on: ubuntu-latest
@@ -192,8 +205,7 @@ jobs:
         name: nixidae
         skipPush: true
         useDaemon: false
-    - &generate-ssh-key-for-ssh-ng-tests
-      name: Generate SSH key for ssh-ng:// tests
+    - name: Generate SSH key for ssh-ng:// tests
       run: |
         mkdir -p ~/.ssh
         ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519 -N "" -q
@@ -222,7 +234,7 @@ jobs:
         nix: ${{ fromJson(needs.cases.outputs.cases)['nix'] }}
     timeout-minutes: 120
   postgres-lease:
-    if: join(fromJson(needs.cases.outputs.cases)['nix'], '') != ''
+    if: (join(fromJson(needs.cases.outputs.cases)['nix'], '') != '') && (github.event_name != 'workflow_dispatch' || inputs.select == '' || contains(format(',{0},', inputs.select), ',postgres-lease,'))
     needs:
     - cases
     runs-on: ubuntu-latest
@@ -230,24 +242,33 @@ jobs:
     - *actions-checkout
     - *make-room-on-the-runner
     - *allow-the-unprivileged-user-namespaces-n
+    - *let-the-runner-user-open-dev-kvm
     - *cachix-install-nix-action
     - *build-and-substitute-on-ssh-ng-gha-2
     - *cachix-cachix-action
-    - *generate-ssh-key-for-ssh-ng-tests
-    - name: Functional tests on PostgreSQL with a lease
-      run: nix develop --impure --file shell.nix --command env PYNIXD_STORE_DATABASE=postgres-lease pytest tests/functional
-    - if: failure()
-      name: Keep the per-test logs of a red run
+    - name: Raise resource limits for the steps after this one
+      run: ps -o pid=,comm= -p "$PPID" && sudo prlimit --pid "$PPID" --memlock=unlimited:unlimited --nofile=1048576:1048576 --nproc=unlimited:unlimited && prlimit --pid "$PPID" --memlock --nofile --nproc
+      timeout-minutes: 5
+    - name: Delegate every cgroup controller to the runner user
+      run: 'sudo mkdir -p /etc/systemd/system/user@.service.d; printf ''[Service]\nDelegate=yes\n'' | sudo tee /etc/systemd/system/user@.service.d/delegate.conf; sudo systemctl daemon-reload; sudo systemctl restart user@$(id -u).service; systemd-run --user --scope --quiet -p Delegate=yes sh -c ''cat /sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup)/cgroup.controllers'' | grep -w io'
+    - env:
+        PYNIXD_SLOW: '1'
+        PYNIXD_STORE_DATABASE: postgres-lease
+      name: Functional tests on PostgreSQL with a lease
+      run: nix run --file . internal.tests.guest.driver -- --out ./out --only functional
+    - if: ${{ !cancelled() }}
+      name: Keep the run's evidence
       timeout-minutes: 15
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
       with:
-        name: pynixd-logs-postgres-lease
-        path: /tmp/pynixd-logs
+        name: pynixd-postgres-lease
+        path: pynixd/out
     strategy:
       matrix:
         nix: ${{ fromJson(needs.cases.outputs.cases)['nix'] }}
     timeout-minutes: 90
   provisioning:
+    if: github.event_name != 'workflow_dispatch' || inputs.select == '' || contains(format(',{0},', inputs.select), ',provisioning,')
     runs-on: ubuntu-latest
     steps:
     - *actions-checkout
@@ -262,10 +283,21 @@ jobs:
       run: nix build --file . internal.tests.provisioning-ec2 --no-link --print-build-logs
     - name: Run a GitHub Actions job as a builder
       run: nix build --file . internal.tests.provisioning-gha --no-link --print-build-logs
+    - if: failure()
+      name: Collect what the attempts wrote
+      run: mkdir evidence; for test in provisioning provisioning-ec2 provisioning-gha; do attempt=$(nix eval --raw --file . "internal.tests.$test.attempt.outPath"); if [ -e "$attempt" ]; then cp -rL --no-preserve=mode "$attempt" "evidence/$test"; fi; done; ls evidence
+    - if: failure()
+      name: Keep the run's evidence
+      timeout-minutes: 15
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      with:
+        name: pynixd-provisioning
+        path: pynixd/evidence
     - *what-pynixd-did
     - *wait-for-pynixd-s-github-actions-cache-u
     timeout-minutes: 90
   provisioning-kubernetes:
+    if: github.event_name != 'workflow_dispatch' || inputs.select == '' || contains(format(',{0},', inputs.select), ',provisioning-kubernetes,')
     runs-on: ubuntu-latest
     steps:
     - *actions-checkout
@@ -276,10 +308,21 @@ jobs:
     - *build-and-substitute-on-ssh-ng-gha
     - name: Run a Kubernetes pod as a builder
       run: nix build --file . internal.tests.provisioning-kubernetes --no-link --print-build-logs
+    - if: failure()
+      name: Collect what the attempts wrote
+      run: mkdir evidence; for test in provisioning-kubernetes; do attempt=$(nix eval --raw --file . "internal.tests.$test.attempt.outPath"); if [ -e "$attempt" ]; then cp -rL --no-preserve=mode "$attempt" "evidence/$test"; fi; done; ls evidence
+    - if: failure()
+      name: Keep the run's evidence
+      timeout-minutes: 15
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      with:
+        name: pynixd-provisioning-kubernetes
+        path: pynixd/evidence
     - *what-pynixd-did
     - *wait-for-pynixd-s-github-actions-cache-u
     timeout-minutes: 90
   provisioning-kubernetes-file:
+    if: github.event_name != 'workflow_dispatch' || inputs.select == '' || contains(format(',{0},', inputs.select), ',provisioning-kubernetes-file,')
     runs-on: ubuntu-latest
     steps:
     - *actions-checkout
@@ -290,10 +333,21 @@ jobs:
     - *build-and-substitute-on-ssh-ng-gha
     - name: Build on Kubernetes pods from a bucket store in a directory
       run: nix build --file . internal.tests.provisioning-kubernetes-file --no-link --print-build-logs
+    - if: failure()
+      name: Collect what the attempts wrote
+      run: mkdir evidence; for test in provisioning-kubernetes-file; do attempt=$(nix eval --raw --file . "internal.tests.$test.attempt.outPath"); if [ -e "$attempt" ]; then cp -rL --no-preserve=mode "$attempt" "evidence/$test"; fi; done; ls evidence
+    - if: failure()
+      name: Keep the run's evidence
+      timeout-minutes: 15
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      with:
+        name: pynixd-provisioning-kubernetes-file
+        path: pynixd/evidence
     - *what-pynixd-did
     - *wait-for-pynixd-s-github-actions-cache-u
     timeout-minutes: 90
   provisioning-kubernetes-managed:
+    if: github.event_name != 'workflow_dispatch' || inputs.select == '' || contains(format(',{0},', inputs.select), ',provisioning-kubernetes-managed,')
     runs-on: ubuntu-latest
     steps:
     - *actions-checkout
@@ -304,10 +358,21 @@ jobs:
     - *build-and-substitute-on-ssh-ng-gha
     - name: Build on Kubernetes pods from a managed store
       run: nix build --file . internal.tests.provisioning-kubernetes-managed --no-link --print-build-logs
+    - if: failure()
+      name: Collect what the attempts wrote
+      run: mkdir evidence; for test in provisioning-kubernetes-managed; do attempt=$(nix eval --raw --file . "internal.tests.$test.attempt.outPath"); if [ -e "$attempt" ]; then cp -rL --no-preserve=mode "$attempt" "evidence/$test"; fi; done; ls evidence
+    - if: failure()
+      name: Keep the run's evidence
+      timeout-minutes: 15
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      with:
+        name: pynixd-provisioning-kubernetes-managed
+        path: pynixd/evidence
     - *what-pynixd-did
     - *wait-for-pynixd-s-github-actions-cache-u
     timeout-minutes: 90
   provisioning-kubernetes-s3:
+    if: github.event_name != 'workflow_dispatch' || inputs.select == '' || contains(format(',{0},', inputs.select), ',provisioning-kubernetes-s3,')
     runs-on: ubuntu-latest
     steps:
     - *actions-checkout
@@ -318,11 +383,52 @@ jobs:
     - *build-and-substitute-on-ssh-ng-gha
     - name: Build on Kubernetes pods from a bucket store on RustFS
       run: nix build --file . internal.tests.provisioning-kubernetes-s3 --no-link --print-build-logs
+    - if: failure()
+      name: Collect what the attempts wrote
+      run: mkdir evidence; for test in provisioning-kubernetes-s3; do attempt=$(nix eval --raw --file . "internal.tests.$test.attempt.outPath"); if [ -e "$attempt" ]; then cp -rL --no-preserve=mode "$attempt" "evidence/$test"; fi; done; ls evidence
+    - if: failure()
+      name: Keep the run's evidence
+      timeout-minutes: 15
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      with:
+        name: pynixd-provisioning-kubernetes-s3
+        path: pynixd/evidence
     - *what-pynixd-did
     - *wait-for-pynixd-s-github-actions-cache-u
     timeout-minutes: 90
+  upgrade:
+    if: github.event_name != 'workflow_dispatch' || inputs.select == '' || contains(format(',{0},', inputs.select), ',upgrade,')
+    runs-on: ubuntu-latest
+    steps:
+    - *actions-checkout
+    - *make-room-on-the-runner
+    - *allow-the-unprivileged-user-namespaces-n
+    - *hand-the-github-actions-cache-token-to-p
+    - *install-pynixd-as-the-nix-daemon
+    - *build-and-substitute-on-ssh-ng-gha
+    - name: Upgrade pynixd by a switch while it builds
+      run: nix build --file . internal.tests.upgrade --no-link --print-build-logs
+    - if: failure()
+      name: Collect what the attempts wrote
+      run: mkdir evidence; for test in upgrade; do attempt=$(nix eval --raw --file . "internal.tests.$test.attempt.outPath"); if [ -e "$attempt" ]; then cp -rL --no-preserve=mode "$attempt" "evidence/$test"; fi; done; ls evidence
+    - if: failure()
+      name: Keep the run's evidence
+      timeout-minutes: 15
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      with:
+        name: pynixd-upgrade
+        path: pynixd/evidence
+    - *what-pynixd-did
+    - *wait-for-pynixd-s-github-actions-cache-u
+    timeout-minutes: 60
 name: 'pynixd: extended'
 'on':
   schedule:
   - cron: 41 2 * * *
-  workflow_dispatch: null
+  workflow_dispatch:
+    inputs:
+      select:
+        default: ''
+        description: Jobs to run, comma-separated; empty runs everything
+        required: false
+        type: string
