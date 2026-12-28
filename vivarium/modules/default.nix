@@ -593,6 +593,36 @@ in
       '';
     };
 
+    diskFlush = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        Carry the guest's disk flushes out on the host's disk. Off, `fsync`
+        in the guest returns at once: the guest's disk dies with the run, so
+        nothing reads what a flush would save from a power cut. On a busy
+        host one flush takes tens of milliseconds, and a test that commits
+        to SQLite waits for each.
+
+        On is for a test that measures the disk, or that needs a database
+        to be as slow as on a real machine: etcd commits faster here than
+        on any node, so a timeout that a slow disk causes does not show.
+        A guest with `vivarium.persist` keeps the flushes of what it
+        keeps, on or off. A UML or krun guest always flushes.
+
+        A test that needs this and lacks it shows sync times far under
+        what the host's disk can do: microseconds in a container guest.
+
+        A guest that is killed loses nothing: what it wrote is in the
+        host's memory, `/artifacts` included. Only a crash of the host
+        takes it.
+
+        A container guest answers `fsync`, `fdatasync`, `sync` and `syncfs`
+        without a call to the kernel, so there a flush reports no error
+        either, and containers inside the guest get the same answer. A
+        QEMU guest's kernel flushes, and the host's disk is not asked.
+      '';
+    };
+
     mtu = lib.mkOption {
       type = lib.types.ints.between 576 65534;
       default = 65000;

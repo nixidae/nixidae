@@ -157,7 +157,12 @@ ARTIFACTS_TAG = "artifacts"
 ``modules/qemu.nix`` mounts it by this name."""
 
 
-def _drive_args(disk_fds: tuple[int, ...], drives: list[tuple[str, str | None]]) -> list[str]:
+def _flush_arg(serial: str | None, *, disk_flush: bool) -> str:
+    """The end of a `-drive`: a disk that dies with the guest does not wait for the host's disk at a flush."""
+    return "" if disk_flush or serial == KEPT_SERIAL else ",cache.no-flush=on"
+
+
+def _drive_args(disk_fds: tuple[int, ...], drives: list[tuple[str, str | None]], *, disk_flush: bool) -> list[str]:
     """QEMU's arguments for each *drive*, a format and a serial, on its pair of *disk_fds*.
 
     By fd rather than by name -- see `scratch_disk`. Two fds in each
@@ -176,7 +181,8 @@ def _drive_args(disk_fds: tuple[int, ...], drives: list[tuple[str, str | None]])
             "-add-fd",
             f"fd={disk_fds[2 * index + 1]},set={fdset}",
             "-drive",
-            f"file=/dev/fdset/{fdset},if=none,id=drive{index},format={form}",
+            f"file=/dev/fdset/{fdset},if=none,id=drive{index},format={form}"
+            + _flush_arg(serial, disk_flush=disk_flush),
             "-device",
             f"virtio-blk-pci,drive=drive{index}" + (f",serial={serial}" if serial is not None else ""),
         ]
@@ -439,7 +445,7 @@ class Qemu:
             # virtiofsd connects and every read returns nothing.
             "-object",
             f"memory-backend-memfd,id=guest-memory,size={spec.memory},share=on",
-            *_drive_args(disk_fds, drives),
+            *_drive_args(disk_fds, drives, disk_flush=spec.disk_flush),
             # The console, read by ConsoleLines.
             "-serial",
             "stdio",
@@ -591,7 +597,7 @@ class Qemu:
             "-add-fd",
             f"fd={disk_fds[1]},set=1",
             "-drive",
-            "file=/dev/fdset/1,if=none,id=root,format=qcow2",
+            "file=/dev/fdset/1,if=none,id=root,format=qcow2" + _flush_arg(None, disk_flush=spec.disk_flush),
             # Pinned: a second disk otherwise competes for the boot. Not
             # with `-kernel`, which takes boot index 0 itself.
             "-device",

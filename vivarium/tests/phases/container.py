@@ -47,6 +47,11 @@ async def test(vms: Machines) -> None:
     await one.succeed("runuser -u nobody -- touch /tmp/by-nobody")
     print(f"[test] /tmp is {fstype}, mode 1777, and nobody writes there")
 
+    # `vivarium.diskFlush` is off: the answer comes before the kernel reads
+    # the descriptor, so one that is not open is no error.
+    await one.succeed("python3 -c 'import os; os.fsync(999); os.fdatasync(999)'")
+    print("[test] fsync and fdatasync are answered with no flush")
+
     # What a login shell gets, as on the other backends. `daemon` here made
     # a user's own `nix daemon` connect to itself.
     remote = (await one.succeed("bash -lc 'echo $NIX_REMOTE'")).stdout.strip()

@@ -288,6 +288,7 @@ rec {
       inbound = machine.vivarium.inbound;
       inherit (machine.vivarium) control boot;
       nested = machine.vivarium.nestedVirtualization;
+      inherit (machine.vivarium) diskFlush;
       display =
         if machine.vivarium.display.enable then
           { inherit (machine.vivarium.display) width height; }

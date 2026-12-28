@@ -14,6 +14,7 @@ import anyio
 import pytest
 from vivarium_runner.backends import BackendError
 from vivarium_runner.backends.container import Container
+from vivarium_runner.backends.host import KEPT_SERIAL
 from vivarium_runner.backends.krun import Krun, KrunConfig
 from vivarium_runner.backends.qemu import BlankDisk, Qemu, QemuConfig, _drive_args
 from vivarium_runner.backends.uml import Uml, UmlConfig, processors
@@ -181,11 +182,19 @@ def test_qemu_refuses_bad_blank_disks(disks: object, says: str) -> None:
 
 
 def test_the_root_is_the_first_drive_and_only_blank_disks_have_a_serial() -> None:
-    args = _drive_args((10, 11, 12, 13), [("qcow2", None), ("raw", "secret")])
+    args = _drive_args((10, 11, 12, 13), [("qcow2", None), ("raw", "secret")], disk_flush=True)
     devices = [args[i + 1] for i, arg in enumerate(args) if arg == "-device"]
     assert devices == ["virtio-blk-pci,drive=drive0", "virtio-blk-pci,drive=drive1,serial=secret"]
     assert "file=/dev/fdset/1,if=none,id=drive0,format=qcow2" in args
     assert args[8:12] == ["-add-fd", "fd=12,set=2", "-add-fd", "fd=13,set=2"]
+
+
+@pytest.mark.parametrize(("disk_flush", "flushes"), [(False, [False, False, True]), (True, [True, True, True])])
+def test_a_disk_that_dies_with_the_guest_flushes_only_on_request(disk_flush: bool, flushes: list[bool]) -> None:
+    drives = [("qcow2", None), ("raw", "secret"), ("raw", KEPT_SERIAL)]
+    args = _drive_args((10, 11, 12, 13, 14, 15), drives, disk_flush=disk_flush)
+    disks = [args[i + 1] for i, arg in enumerate(args) if arg == "-drive"]
+    assert ["cache.no-flush=on" not in disk for disk in disks] == flushes
 
 
 def test_a_disk_kind_s_hardware_reads() -> None:

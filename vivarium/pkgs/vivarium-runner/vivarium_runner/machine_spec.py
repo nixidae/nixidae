@@ -134,6 +134,7 @@ class MachineSpecJson(TypedDict):
     inbound: list[forward.InboundJson]
     boot: BootJson | None
     nested: bool
+    diskFlush: bool
     display: DisplayJson | None
     storePaths: NotRequired[str]
     lateClosure: NotRequired[str]
@@ -291,6 +292,8 @@ class MachineSpec:
     every backend refuses."""
     nested: bool
     """`vivarium.nestedVirtualization`."""
+    disk_flush: bool
+    """`vivarium.diskFlush`."""
     display: Display | None
     """`vivarium.display`, when enabled."""
     store: str = "/nix"
@@ -376,6 +379,7 @@ class MachineSpec:
             inbound=tuple(forward.Rule.from_json(entry) for entry in data["inbound"]),
             boot=Boot.from_json(boot) if (boot := data["boot"]) is not None else None,
             nested=data["nested"],
+            disk_flush=data["diskFlush"],
             display=Display.from_json(shown) if (shown := data["display"]) is not None else None,
             store_paths=Path(store_paths) if store_paths is not None else None,
             late_closure=Path(late_closure) if late_closure is not None else None,

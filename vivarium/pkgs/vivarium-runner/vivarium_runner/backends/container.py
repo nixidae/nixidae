@@ -197,6 +197,7 @@ class Container:
                     store_view=spec.store_paths is not None,
                     kvm=spec.nested,
                     kept=kept_store(machine, rundir, directory=True),
+                    disk_flush=spec.disk_flush,
                 )
             )
         )

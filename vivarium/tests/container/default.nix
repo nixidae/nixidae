@@ -13,9 +13,10 @@
 mkTest {
   name = "container";
   nodes.one =
-    { config, ... }:
+    { config, pkgs, ... }:
     {
       vivarium.backend = "container";
+      environment.systemPackages = [ pkgs.python3 ]; # the phase calls `fsync` from it
       vivarium.inbound = [ { guest = config.vivarium.sshPort; } ];
     };
   phases.check = {

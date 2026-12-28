@@ -26,6 +26,7 @@ import fcntl
 import functools
 import json
 import os
+import platform
 import pwd
 import selectors
 import shutil
@@ -183,6 +184,31 @@ def _fs(kind: str, destination: str, *options: str) -> Mount:
     }
 
 
+_ARCHITECTURES = {
+    "x86_64": ["SCMP_ARCH_X86_64", "SCMP_ARCH_X86", "SCMP_ARCH_X32"],
+    "aarch64": ["SCMP_ARCH_AARCH64", "SCMP_ARCH_ARM"],
+}
+"""What a host of each kind runs. A filter kills a program of an architecture that it does not name."""
+
+
+def no_sync(machine: str) -> dict[str, object] | None:
+    """The seccomp rule that answers a disk flush with success, as ``systemd-nspawn --suppress-sync`` does.
+
+    ``msync`` is not in it: some programs find out with its ENOMEM what is mapped. ``None`` for a *machine* whose
+    architectures are not known here.
+    """
+    architectures = _ARCHITECTURES.get(machine)
+    if architectures is None:
+        return None
+    return {
+        "defaultAction": "SCMP_ACT_ALLOW",
+        "architectures": architectures,
+        "syscalls": [
+            {"names": ["fsync", "fdatasync", "sync", "syncfs"], "action": "SCMP_ACT_ERRNO", "errnoRet": 0},
+        ],
+    }
+
+
 def oci_config(
     *,
     hostname: str,
@@ -200,6 +226,7 @@ def oci_config(
     store_view: bool = False,
     kvm: bool = False,
     kept: Path | None = None,
+    disk_flush: bool = False,
 ) -> dict[str, object]:
     # The OCI runtime spec is an open JSON document; crun reads its keys, not this code.
     """The ``config.json`` for one guest.
@@ -219,7 +246,11 @@ def oci_config(
     (``storeview.build``), bound in as it is: it holds its own binds.
 
     With ``kvm``, the host's ``/dev/kvm`` is bound in (``nestedVirtualization``).
+
+    Without ``disk_flush`` and ``kept``, nothing on the guest's disk outlives the run, and :func:`no_sync` makes its
+    flushes free. What it wrote to ``/artifacts`` is in the host's page cache, so it outlives the guest all the same.
     """
+    flushes = no_sync(platform.machine()) if kept is None and not disk_flush else None
     mounts = [
         _fs("proc", "/proc", "nosuid", "noexec", "nodev"),
         _fs("tmpfs", "/dev", "nosuid", "strictatime", "mode=755", "size=65536k"),
@@ -313,6 +344,7 @@ def oci_config(
             "maskedPaths": [],
             "readonlyPaths": [],
         }
+        | ({"seccomp": flushes} if flushes is not None else {})
         | (
             {"uidMappings": _mapping(uid, subuid), "gidMappings": _mapping(gid, subgid)}
             if subuid is not None and subgid is not None

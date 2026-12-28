@@ -14,6 +14,7 @@ from vivarium_runner.container import (
     CAPABILITIES,
     SUBORDINATE_IDS,
     Range,
+    no_sync,
     oci_config,
     subordinate,
 )
@@ -94,6 +95,20 @@ class TestOciConfig:
     def test_tmp_is_the_rootfs_and_not_a_tmpfs(self) -> None:
         """A tmpfs /tmp put the pynixd suites' stores in host memory (nixidae/nixidae#1258)."""
         assert "/tmp" not in destinations(config())
+
+    def test_a_flush_is_free_unless_a_store_is_kept(self) -> None:
+        """The rootfs dies with the run, and a kept store does not."""
+        assert "seccomp" in config()["linux"]
+        assert "seccomp" not in config(kept=Path("/state/kept"))["linux"]
+        assert "seccomp" not in config(disk_flush=True)["linux"]
+
+    def test_the_filter_names_the_32_bit_architectures(self) -> None:
+        """seccomp kills a program of an architecture the filter does not name."""
+        x86, arm = no_sync("x86_64"), no_sync("aarch64")
+        assert x86 is not None and arm is not None
+        assert x86["architectures"] == ["SCMP_ARCH_X86_64", "SCMP_ARCH_X86", "SCMP_ARCH_X32"]
+        assert arm["architectures"] == ["SCMP_ARCH_AARCH64", "SCMP_ARCH_ARM"]
+        assert no_sync("riscv64") is None
 
     def test_sysfs_is_read_only(self) -> None:
         """Writable, it starts udevd, which gets no uevents in a user
