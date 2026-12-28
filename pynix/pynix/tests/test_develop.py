@@ -524,6 +524,7 @@ def _run_develop(
     )
 
 
+@LINUX_CHROOT_BUILD
 def test_develop_runs_a_command_in_the_environment(
     child_env: dict[str, str],
     shared_nix_environment: NixTestEnvironment,
@@ -542,6 +543,7 @@ def test_develop_runs_a_command_in_the_environment(
     assert "[a marker with 'quotes' and $dollars][1]" in result.stdout
 
 
+@LINUX_CHROOT_BUILD
 def test_develop_reports_the_exit_status_of_its_command(
     child_env: dict[str, str],
     shared_nix_environment: NixTestEnvironment,

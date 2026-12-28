@@ -13,7 +13,7 @@ from pathlib import Path
 
 from anyio import Path as AnyioPath
 from huggorm import AsyncStore, SourceAccessor, StorePath
-from test_sbom_embedded import _program
+from test_sbom_embedded import LINUX_PROGRAMS, _program
 
 from pynix._impl._sbom_embedded import Package, scan
 from pynix._impl._sbom_model import Inventory, Record
@@ -55,6 +55,7 @@ class Memory:
         self.held.update(scans)
 
 
+@LINUX_PROGRAMS
 async def test_a_path_only_the_store_holds_names_what_it_names_on_disk(tmp_path: Path) -> None:
     store = AsyncStore(DUMMY)
     tree = _tools(tmp_path / "tools")

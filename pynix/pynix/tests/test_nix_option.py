@@ -70,11 +70,11 @@ async def test_option_wins_over_the_pynix_layers(
 
 def test_a_bad_value_is_a_warning_as_in_nix() -> None:
     init_nix()
-    before = huggorm.get_setting("use-cgroups")
-    with command_options_of([("use-cgroups", "maybe")]), capture_logs() as logs, applied_nix_settings():
-        assert huggorm.get_setting("use-cgroups") == before
+    before = huggorm.get_setting("auto-optimise-store")
+    with command_options_of([("auto-optimise-store", "maybe")]), capture_logs() as logs, applied_nix_settings():
+        assert huggorm.get_setting("auto-optimise-store") == before
     assert [(entry["log_level"], entry["event"]) for entry in logs] == [
-        ("warning", "Boolean setting 'use-cgroups' has invalid value 'maybe'")
+        ("warning", "Boolean setting 'auto-optimise-store' has invalid value 'maybe'")
     ]
 
 

@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 import huggorm
-from huggorm.testing.environment import NixTestEnvironment
+from huggorm.testing.environment import LINUX_CHROOT_BUILD, NixTestEnvironment
 
 from test_support.git_fixtures import commit_files, init_repo
 
@@ -52,6 +52,7 @@ def _fmt(store_uri: str, env: dict[str, str], cwd: Path, *args: str) -> subproce
     )
 
 
+@LINUX_CHROOT_BUILD
 def test_fmt_runs_the_formatter_with_the_arguments_and_the_root(
     shared_nix_environment: NixTestEnvironment, nixpkgs_path: str, tmp_path: Path, child_env: dict[str, str]
 ) -> None:

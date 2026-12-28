@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from huggorm.testing.environment import NixTestEnvironment
+from huggorm.testing.environment import LINUX_CHROOT_BUILD, NixTestEnvironment
 
 from pynix import parse
 from pynix._attr_completion import complete_task, complete_task_args
@@ -137,6 +137,7 @@ def _task(store_uri: str, cwd: Path, *args: str, env: dict[str, str]) -> subproc
     )
 
 
+@LINUX_CHROOT_BUILD
 def test_a_task_runs_in_the_current_directory_with_its_arguments(
     child_env: dict[str, str],
     shared_nix_environment: NixTestEnvironment,
@@ -149,6 +150,7 @@ def test_a_task_runs_in_the_current_directory_with_its_arguments(
     assert (result.returncode, result.stdout) == (0, f"{cwd} a --flag\n"), result.stderr
 
 
+@LINUX_CHROOT_BUILD
 def test_a_task_returns_the_exit_status_of_its_program(
     child_env: dict[str, str],
     shared_nix_environment: NixTestEnvironment,

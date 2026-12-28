@@ -13,7 +13,7 @@ from pathlib import Path
 
 import huggorm
 import pytest
-from huggorm.testing.environment import NixTestEnvironment
+from huggorm.testing.environment import LINUX_CHROOT_BUILD, NixTestEnvironment
 
 from pynix import parse
 from pynix._impl.run import ProgramRequest, choose_bin, expected_type, main_program, resolve_program
@@ -111,6 +111,7 @@ def _run(store_uri: str, flake: str, *args: str, env: dict[str, str]) -> subproc
     )
 
 
+@LINUX_CHROOT_BUILD
 def test_run_prefers_the_default_app(
     child_env: dict[str, str], shared_nix_environment: NixTestEnvironment, nixpkgs_path: str, tmp_path: Path
 ) -> None:
@@ -123,6 +124,7 @@ def test_run_prefers_the_default_app(
     assert (result.returncode, result.stdout) == (0, "first a b\n"), result.stderr
 
 
+@LINUX_CHROOT_BUILD
 def test_run_uses_main_program_without_apps(
     child_env: dict[str, str], shared_nix_environment: NixTestEnvironment, nixpkgs_path: str, tmp_path: Path
 ) -> None:
@@ -131,6 +133,7 @@ def test_run_uses_main_program_without_apps(
     assert (result.returncode, result.stdout) == (0, "second\n"), result.stderr
 
 
+@LINUX_CHROOT_BUILD
 def test_run_returns_the_exit_status_of_the_program(
     child_env: dict[str, str], shared_nix_environment: NixTestEnvironment, nixpkgs_path: str, tmp_path: Path
 ) -> None:
@@ -139,6 +142,7 @@ def test_run_returns_the_exit_status_of_the_program(
     assert result.returncode == 42, result.stderr
 
 
+@LINUX_CHROOT_BUILD
 def test_run_bin_selects_another_program(
     child_env: dict[str, str], shared_nix_environment: NixTestEnvironment, nixpkgs_path: str, tmp_path: Path
 ) -> None:
@@ -151,6 +155,7 @@ def test_run_bin_selects_another_program(
     assert "it holds: fails, first, second" in " ".join(unknown.stderr.split())
 
 
+@LINUX_CHROOT_BUILD
 async def test_a_relocated_store_with_no_exec_helper_is_one_error_line(
     shared_nix_environment: NixTestEnvironment,
     nixpkgs_path: str,

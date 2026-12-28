@@ -40,6 +40,9 @@ from pynix._impl._sbom_model import Record, inherited_license, inventory, parse_
 _GO_START = bytes.fromhex("3077af0c9274080241e1c107e6d618e6")
 _GO_END = bytes.fromhex("f932433186182072008242104116d8f2")
 
+LINUX_PROGRAMS = pytest.mark.nix_platform("linux")
+"""The test reads the programs of its own platform, and the scan reads ELF files alone."""
+
 
 def _program(name: str) -> Path:
     found = shutil.which(name)
@@ -68,6 +71,7 @@ def _go_section(version: str, lines: str) -> bytes:
     return header + _varint(len(version)) + version.encode() + _varint(len(modules)) + modules
 
 
+@LINUX_PROGRAMS
 def test_a_rust_binary_names_the_crates_cargo_auditable_reads() -> None:
     binary = _program("rust-audit-info")
     oracle = json.loads(
@@ -83,6 +87,7 @@ def test_a_rust_binary_names_the_crates_cargo_auditable_reads() -> None:
     assert set(root.dependencies) == {f"pkg:cargo/{raw[i]['name']}@{raw[i]['version']}" for i in edges}
 
 
+@LINUX_PROGRAMS
 def test_a_go_binary_names_its_modules_and_its_standard_library() -> None:
     found = _read(_program("go-md2man"))
     assert found is not None
@@ -176,6 +181,7 @@ def test_audit_data_that_is_not_zlib_names_nothing() -> None:
     assert parse_cargo(b"not zlib") is None
 
 
+@LINUX_PROGRAMS
 def test_a_scan_finds_the_executables_of_a_store_path(tmp_path: Path) -> None:
     store_path = "/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-tools-1.0"
     (tmp_path / "bin").mkdir()

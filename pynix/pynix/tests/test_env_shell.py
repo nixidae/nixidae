@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from huggorm.testing.environment import NixTestEnvironment, with_nixpkgs
+from huggorm.testing.environment import LINUX_CHROOT_BUILD, NixTestEnvironment, with_nixpkgs
 
 from pynix._impl.env import bin_directories, default_outputs
 
@@ -84,6 +84,7 @@ def packages(tmp_path: Path, nixpkgs_path: str) -> Path:
     return path
 
 
+@LINUX_CHROOT_BUILD
 def test_the_command_finds_the_package_and_what_it_propagates(
     child_env: dict[str, str], shared_nix_environment: NixTestEnvironment, packages: Path
 ) -> None:
@@ -100,6 +101,7 @@ def test_the_command_finds_the_package_and_what_it_propagates(
     assert (result.returncode, result.stdout) == (0, "tool a -- b\nhelper\n"), result.stderr
 
 
+@LINUX_CHROOT_BUILD
 def test_a_double_dash_in_the_command_reaches_the_command(
     child_env: dict[str, str], shared_nix_environment: NixTestEnvironment, packages: Path
 ) -> None:
@@ -109,6 +111,7 @@ def test_a_double_dash_in_the_command_reaches_the_command(
     assert (result.returncode, result.stdout) == (0, "tool -- x\n"), result.stderr
 
 
+@LINUX_CHROOT_BUILD
 def test_a_file_with_an_attribute_is_the_one_installable(
     child_env: dict[str, str], shared_nix_environment: NixTestEnvironment, packages: Path
 ) -> None:
@@ -119,6 +122,7 @@ def test_a_file_with_an_attribute_is_the_one_installable(
     assert (result.returncode, result.stdout) == (0, "tool\n"), result.stderr
 
 
+@LINUX_CHROOT_BUILD
 def test_the_exit_status_of_the_command_reaches_the_caller(
     child_env: dict[str, str], shared_nix_environment: NixTestEnvironment, packages: Path
 ) -> None:
@@ -126,6 +130,7 @@ def test_the_exit_status_of_the_command_reaches_the_caller(
     assert result.returncode == 42, result.stderr
 
 
+@LINUX_CHROOT_BUILD
 def test_shell_is_env_shell(
     child_env: dict[str, str], shared_nix_environment: NixTestEnvironment, packages: Path
 ) -> None:

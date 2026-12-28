@@ -13,7 +13,7 @@ import anyio
 import pytest
 from huggorm import AsyncValue, Verbosity
 from huggorm.errors import NixError
-from huggorm.testing.environment import NixTestEnvironment
+from huggorm.testing.environment import LINUX_CHROOT_BUILD, NixTestEnvironment
 from prompt_toolkit.completion import CompleteEvent, Completion
 from prompt_toolkit.document import Document
 from prompt_toolkit.formatted_text import ANSI, FormattedText
@@ -1248,6 +1248,7 @@ async def test_a_second_ctrl_c_ends_pynix_when_nix_ignores_the_first() -> None:
     assert signal.getsignal(signal.SIGINT) is signal.default_int_handler
 
 
+@LINUX_CHROOT_BUILD
 async def test_ctrl_c_stops_a_build_and_returns_to_the_prompt(
     shared_nix_environment: NixTestEnvironment,
     tmp_path: Path,

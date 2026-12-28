@@ -19,7 +19,7 @@ import huggorm
 import pytest
 from cyclonedx.schema import SchemaVersion
 from cyclonedx.validation.json import JsonStrictValidator
-from huggorm.testing.environment import NixTestEnvironment, with_nixpkgs
+from huggorm.testing.environment import LINUX_CHROOT_BUILD, NixTestEnvironment, with_nixpkgs
 from spdx_tools.spdx.parser.json.json_parser import parse_from_file
 from spdx_tools.spdx.validation.document_validator import validate_full_spdx_document
 
@@ -423,6 +423,7 @@ def _components(bom: dict[str, object]) -> dict[str, dict[str, object]]:
     return {str(component["name"]): component for component in listed}
 
 
+@LINUX_CHROOT_BUILD
 def test_cyclonedx_lists_the_runtime_closure(
     child_env: dict[str, str], shared_nix_environment: NixTestEnvironment, packages: Path
 ) -> None:
@@ -514,6 +515,7 @@ def test_cyclonedx_lists_the_runtime_closure(
     assert {d["ref"]: d["dependsOn"] for d in bom["dependencies"]}[app_ref] == [lib["bom-ref"]]
 
 
+@LINUX_CHROOT_BUILD
 def test_a_cpe_dictionary_suggests_a_cpe_as_evidence(
     child_env: dict[str, str], shared_nix_environment: NixTestEnvironment, packages: Path
 ) -> None:
@@ -530,6 +532,7 @@ def test_a_cpe_dictionary_suggests_a_cpe_as_evidence(
     assert "evidence" not in bom["metadata"]["component"]
 
 
+@LINUX_CHROOT_BUILD
 def test_cyclonedx_buildtime_adds_build_inputs_and_survives_a_throwing_meta(
     child_env: dict[str, str], shared_nix_environment: NixTestEnvironment, packages: Path
 ) -> None:
@@ -564,6 +567,7 @@ def test_cyclonedx_buildtime_adds_build_inputs_and_survives_a_throwing_meta(
     assert all(not str(c["bom-ref"]).endswith("-man") for c in components.values())
 
 
+@LINUX_CHROOT_BUILD
 def test_spdx_is_valid_and_states_the_graph(
     child_env: dict[str, str], shared_nix_environment: NixTestEnvironment, packages: Path, tmp_path: Path
 ) -> None:
@@ -601,6 +605,7 @@ _FLAKE = """
 """
 
 
+@LINUX_CHROOT_BUILD
 def test_a_flake_target_gets_an_sbom(
     child_env: dict[str, str], shared_nix_environment: NixTestEnvironment, tmp_path: Path
 ) -> None:
