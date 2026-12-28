@@ -9,13 +9,13 @@ let
   inherit (workflow) cases;
 
   # **A dispatch tests the branch that it names, and a scheduled run tests
-  # `main`.** `github.ref_name` is the default branch on a scheduled run, and
-  # the default branch of nixidae is `main`.
+  # `main`.** `github.sha` is the commit of either when the run started. Not
+  # `github.ref_name`: a `ci/` branch is gone when somebody runs it again.
   #
   # A dispatch needs the other half. `select` lets you run one job of this
   # workflow, and a checkout of `main` then builds code that the job under
   # test does not have.
-  ref = "\${{ github.ref_name }}";
+  ref = "\${{ github.sha }}";
 in
 {
   name = "On schedule";
