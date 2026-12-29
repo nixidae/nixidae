@@ -365,7 +365,9 @@ class Agent(Service):
         return await anyio.to_thread.run_sync(_alive, pid)
 
     async def exposed_signal_process(self, pid: int, signum: int) -> None:
-        """Send *signum* to *pid*."""
+        """Send *signum* to *pid*. A zombie is gone, as :meth:`exposed_process_alive` says."""
+        if not await anyio.to_thread.run_sync(_alive, pid):
+            raise ProcessLookupError(errno.ESRCH, os.strerror(errno.ESRCH))
         os.kill(pid, signum)
 
     async def exposed_process_environment(self, pid: int) -> dict[str, str]:
