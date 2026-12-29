@@ -121,7 +121,7 @@ def _response(reply: Reply) -> bytes:
 
 async def _handle(conn: AsyncConnection, client: SocketStream) -> None:
     async with client:
-        stream = BufferedByteStream(client)
+        stream = BufferedByteStream(client)  # type: ignore[abstract]  # zuban-bug: the first base implements what the second leaves abstract
         try:
             call = route(*await _read_request(stream))
             status, body = await conn.call("cloud", (call.op, call.args), {})
