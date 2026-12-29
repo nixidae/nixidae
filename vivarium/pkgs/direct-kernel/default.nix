@@ -26,14 +26,18 @@ kernel.override (old: {
       OVERLAY_FS = yes;
     });
   # fuse is built in, so pkgs/fuse-dax's two fixes go into the kernel.
-  kernelPatches = (old.kernelPatches or [ ]) ++ [
-    {
-      name = "fuse-do-not-invalidate-a-DAX-inode-s-mappings-on-open";
-      patch = ../fuse-dax/0001-fuse-do-not-invalidate-a-DAX-inode-s-mappings-on-open.patch;
-    }
-    {
-      name = "fuse-unmap-again-while-waiting-to-reclaim-a-DAX-range";
-      patch = ../fuse-dax/0002-fuse-unmap-again-while-waiting-to-reclaim-a-DAX-range.patch;
-    }
-  ];
+  kernelPatches =
+    (old.kernelPatches or [ ])
+    ++
+      map
+        (patch: {
+          name = lib.removeSuffix ".patch" (baseNameOf patch);
+          inherit patch;
+        })
+        (
+          import ../fuse-dax/patches.nix {
+            inherit lib;
+            inherit (kernel) version;
+          }
+        );
 })

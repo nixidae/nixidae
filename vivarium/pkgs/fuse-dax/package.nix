@@ -27,10 +27,10 @@ stdenv.mkDerivation {
     runHook postUnpack
   '';
 
-  patches = [
-    ./0001-fuse-do-not-invalidate-a-DAX-inode-s-mappings-on-open.patch
-    ./0002-fuse-unmap-again-while-waiting-to-reclaim-a-DAX-range.patch
-  ];
+  patches = import ./patches.nix {
+    inherit lib;
+    inherit (kernel) version;
+  };
   patchFlags = [ "-p3" ];
 
   nativeBuildInputs = kernel.moduleBuildDependencies;

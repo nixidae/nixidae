@@ -1,0 +1,25 @@
+fuse: do not invalidate a DAX inode's mappings on an attribute change
+
+A DAX inode has no page cache: its mapping holds DAX entries for pages of
+the shared window that processes map directly. invalidate_inode_pages2() on
+such an inode deletes entries whose pages are still mapped, and the next
+fault on one gets SIGBUS.
+
+Linux 7.4 skips this for every DAX inode in fuse_open() and
+fuse_create_open(). For an attribute change it skips it only for an inode
+with an extent map, and a virtiofs inode has none.
+
+The rest of smol-machines/libkrunfw patches/0035 (commit 4ba2c55a267a),
+which 0001 holds for older kernels.
+---
+--- a/fs/fuse/inode.c
++++ b/fs/fuse/inode.c
+@@ -417,7 +417,7 @@
+ 				inval = true;
+ 		}
+ 
+-		if (inval && !FUSE_IS_EXTMAP_DAX(inode))
++		if (inval && !IS_DAX(inode))
+ 			invalidate_inode_pages2(inode->i_mapping);
+ 	}
+ 
