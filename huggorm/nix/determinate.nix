@@ -28,13 +28,30 @@ let
   boosts = lib.filterAttrs (name: _: lib.hasPrefix "boost" name) (
     pkgs.callPackage "${forkNixpkgs}/pkgs/development/libraries/boost" { }
   );
-  dependencies = lib.makeScope pkgs.newScope (
-    import "${src}/packaging/dependencies.nix" {
-      inputs.bdwgc = builtins.fetchTree (locked "bdwgc");
-      pkgs = pkgs // boosts;
-      inherit (pkgs) stdenv;
-    }
-  );
+  dependencies =
+    (lib.makeScope pkgs.newScope (
+      import "${src}/packaging/dependencies.nix" {
+        inputs.bdwgc = builtins.fetchTree (locked "bdwgc");
+        pkgs = pkgs // boosts;
+        inherit (pkgs) stdenv;
+      }
+    )).overrideScope
+      (
+        _: prev: {
+          # cargo 1.100 writes a build script's output to
+          # `build/<package>/<hash>`, older ones to `build/<package>-<hash>`.
+          # stdenv sets `nullglob`, so only the layout that exists is copied.
+          wasmtime = prev.wasmtime.overrideAttrs (old: {
+            postInstall =
+              let
+                glob =
+                  dir: "target/${pkgs.stdenv.hostPlatform.rust.cargoShortTarget}/release/build/${dir}/out/include";
+                hashed = glob "wasmtime-c-api-impl-*";
+              in
+              lib.replaceStrings [ hashed ] [ "${hashed} ${glob "wasmtime-c-api-impl/*"}" ] old.postInstall;
+          });
+        }
+      );
 in
 {
   # Not meson's default build directory, `build`. With unity on, meson
