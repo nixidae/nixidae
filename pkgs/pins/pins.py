@@ -2,7 +2,8 @@
 Move nixidae's moving pins, test them, and land them on main when no test regresses.
 
     pins bump [--branch B] [--no-push]
-        `nix flake update` the moving pins on the commit checked out, move
+        `nix flake update` the moving pins on the commit checked out, keep
+        each one that would go back, move
         the VyOS release when it is 14 days old (vyos.py) and the CI actions, commit them, lock the
         sources, force-push the result to B and dispatch every daily workflow
         on B.
@@ -35,7 +36,7 @@ from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Any, Final, Protocol
 
 import vyos
 from actions import Commit, Move, Pin, Release, message, moves, pins, read_message, rewrite
@@ -74,6 +75,10 @@ class Run:
     status: str
     conclusion: str | None
     url: str | None
+
+
+class History(Protocol):
+    def holds(self, repo: str, sha: str, older: str) -> bool: ...
 
 
 class GitHub:
@@ -122,6 +127,17 @@ def repo() -> str:
 
 def revs(lock: Lock) -> dict[str, str]:
     return {name: lock["nodes"][name]["locked"]["rev"] for name in MOVING}
+
+
+def backwards(history: History, held: Lock, moved: Lock) -> list[str]:
+    """The pins of *moved* that are older than those of *held*. A channel can stand behind a pin set by hand."""
+    old, new = revs(held), revs(moved)
+    return [
+        name
+        for name in MOVING
+        if old[name] != new[name]
+        and history.holds("{owner}/{repo}".format_map(held["nodes"][name]["locked"]), old[name], new[name])
+    ]
 
 
 def lock_at(root: Path, rev: str) -> Lock:
@@ -249,9 +265,14 @@ def bump(root: Path, branch: str, *, publish: bool, token: str | None) -> int:
     acted = may and commit_actions(root, made)
     if made and not may:
         print(f"::warning::{len(made)} CI actions wait for {TOKEN}, or for `pins actions` by hand", file=sys.stderr)
-    before = revs(json.loads((root / LOCK).read_text()))
+    held_lock: Lock = json.loads((root / LOCK).read_text())
     run("nix", "flake", "update", *MOVING, "--flake", str(root))
-    after = revs(json.loads((root / LOCK).read_text()))
+    moved: Lock = json.loads((root / LOCK).read_text())
+    if kept := backwards(GitHub(), held_lock, moved):
+        for name in kept:
+            moved["nodes"][name] = held_lock["nodes"][name]
+        (root / LOCK).write_text(render(moved))
+    before, after = revs(held_lock), revs(moved)
     if before != after:
         commit(root, before, after)
     held = json.loads((root / vyos.FILE).read_text())
@@ -261,6 +282,7 @@ def bump(root: Path, branch: str, *, publish: bool, token: str | None) -> int:
         "bumped": bumped,
         "before": before,
         "after": after,
+        "kept": kept,
         "vyos": {"before": held["version"], "after": released["version"]},
         "actions": [asdict(m) for m in made],
         "actions_moved": acted,
@@ -377,6 +399,11 @@ def land(root: Path, branch: str, *, dry_run: bool, token: str | None) -> int:
     if revs(main) == revs(tested) and released == held and not made:
         result["landed"] = False
         result["reason"] = "main holds these pins"
+        print(json.dumps(result))
+        return 0
+    if older := backwards(GitHub(), main, tested):
+        result["landed"] = False
+        result["reason"] = f"main holds newer pins: {', '.join(older)}"
         print(json.dumps(result))
         return 0
     workflows = daily(root)
