@@ -758,7 +758,9 @@ def test_the_nodeid_printed_for_a_long_test_is_one_show_can_resolve(
     # nothing: `show` takes a nodeid or a unique substring, and an elided
     # middle is neither. So the contract is the round trip, not the width.
     pytester.makepyfile(
-        test_sample=("import pytest\n\n@pytest.mark.parametrize('x', ['z' * 400])\ndef test_p(x):\n    assert False\n"),
+        test_sample=(
+            "import pytest\n\n@pytest.mark.parametrize('x', [1], ids=['z' * 400])\ndef test_p(x):\n    assert False\n"
+        ),
     )
 
     result = pytester.runpytest_subprocess(*conftest.agent_plugin_cli_args(), "--agent", "-q")
