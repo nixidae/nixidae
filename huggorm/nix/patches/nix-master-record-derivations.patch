@@ -91,14 +91,14 @@ diff --git a/src/libexpr/include/nix/expr/eval-inline.hh b/src/libexpr/include/n
 index 319894f..0f7a3e1 100644
 --- a/src/libexpr/include/nix/expr/eval-inline.hh
 +++ b/src/libexpr/include/nix/expr/eval-inline.hh
-@@ -211,6 +211,7 @@ EvalState::peelToStringOutPath(const PosIdx pos, Value & v, bool checkToStringRe
-         if (auto i = v.attrs()->get(state.s.outPath)) {
-             try {
-                 state.forceValue(*i->value, i->pos);
-+                state.noteDerivationOutPath(v, *i->value, i->pos);
-                 auto _level = state.addCallDepth(pos);
-                 return peel(i->pos, *i->value);
-             } catch (Error & e) {
+@@ -275,6 +275,7 @@ std::invoke_result_t<Cb, Value *, bool> peelSlowPath(
+     if (auto i = v.attrs()->get(state.s.outPath)) {
+         try {
+             state.forceValue(*i->value, i->pos);
++            state.noteDerivationOutPath(v, *i->value, i->pos);
+             auto _level = state.addCallDepth(pos);
+             return peelSlowPath(
+                 state, i->pos, *i->value, checkToStringReturn, cameThroughToString, std::forward<Cb>(cb));
 diff --git a/src/libexpr/include/nix/expr/eval.hh b/src/libexpr/include/nix/expr/eval.hh
 index 4844edc..b1299b3 100644
 --- a/src/libexpr/include/nix/expr/eval.hh

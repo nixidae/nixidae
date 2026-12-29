@@ -152,11 +152,11 @@
     "nix-master": {
       "flake": false,
       "locked": {
-        "lastModified": 1796184099,
-        "narHash": "sha256-AmIYNNhX6FcVksjI4yqMOrkAL4w91MN/jfYdJvGHhIc=",
+        "lastModified": 1798487791,
+        "narHash": "sha256-wXQJ83RMMfqYMF0YyPev1ljNX5GOtpjAlcCs5N26BCU=",
         "owner": "NixOS",
         "repo": "nix",
-        "rev": "edcb73734cd2cbecca76dff7c4db28f06cc0522e",
+        "rev": "4c5b3e8b459e8eda95d41a876f9890a6a8ec405a",
         "type": "github"
       },
       "original": {

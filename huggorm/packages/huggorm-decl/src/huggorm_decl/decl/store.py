@@ -748,13 +748,13 @@ class Store:
     # The keys are Nix's own, and a caller cannot pass others: Determinate
     # Nix holds `PublicKeys` as `unique_ptr`s and Nix holds them by value,
     # so a list from Python has no one conversion to both.
-    @needs(Local("nix/store/keys.hh"))
+    @needs(Local("huggorm_decl/cpp/signature.hpp"))
     def check_signature(self, info: PathInfo, sig: Signature) -> Bint:
         """Whether *sig* signs *info* with a trusted key, as
         ``ValidPathInfo::checkSignature`` checks it with
         ``getDefaultPublicKeys``: ``trusted-public-keys``, and the public half
         of each key in ``secret-key-files``."""
-        Cxx("return info.checkSignature(self, nix::getDefaultPublicKeys(), sig);")
+        Cxx("return huggorm::trusted_signature(info, self, sig);")
 
     def compute_nar_hash(self, path: StorePath, algorithm: HashAlgorithm) -> Hash:
         """The hash of *path*'s NAR in *algorithm*, as ``nix store verify``
@@ -767,14 +767,14 @@ class Store:
             return sink.finish().hash;
         """)
 
-    @needs(Local("nix/util/signature/local-keys.hh"))
+    @needs(Local("huggorm_decl/cpp/signature.hpp"))
     def add_signatures(self, path: StorePath, sigs: Vec[Signature]) -> None:
         """Add *sigs* to the signatures of *path*, as ``nix store sign``
         does. A signature the path has already is kept once.
 
         Raises InvalidPath when the store does not hold *path*. A store
         that cannot keep signatures raises Unsupported."""
-        Cxx("self.addSignatures(path, as_set<std::set<nix::Signature>>(sigs));")
+        Cxx("self.addSignatures(path, huggorm::signature_set(sigs));")
 
     def nar_from_path(self, path: StorePath, sink: Sink) -> None:
         """Write *path* as a NAR into *sink*. ``nix-store --dump``.
@@ -901,6 +901,7 @@ class Store:
     # `std::set` is a template in `worker-protocol-impl.hh`.
     @needs(
         Local("huggorm_decl/cpp/serialise.hpp"),
+        Local("huggorm_decl/cpp/signature.hpp"),
         Local("huggorm_decl/cpp/store.hpp"),
         Local("nix/store/worker-protocol-impl.hh"),
     )
@@ -912,7 +913,7 @@ class Store:
 
         Sorted, and a repeated signature once: libstore reads a set."""
         Cxx("""
-            return as_list(nix::WorkerProto::Serialise<std::set<nix::Signature>>::read(
+            return huggorm::signature_list(nix::WorkerProto::Serialise<huggorm::SignatureSet>::read(
                 self.config, {.from = source, .version = huggorm::negotiated(version, features)}));
         """)
 

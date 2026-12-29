@@ -1,6 +1,7 @@
 """
 nix::Signature, nix::PublicKey and nix::SecretKey:
-``nix/util/signature/local-keys.hh``.
+``nix/util/signature/local-keys.hh``, and on Nix 2.37
+``nix/store/named-key.hh``: ``cpp/signature.hpp`` gives both one shape.
 
 A signature is a MESSAGE rather than a string, for the reason
 ``decl/hash.py`` gives. ``<key-name>:<base64>`` is one rendering of two
@@ -38,9 +39,9 @@ from huggorm_dsl.declare import (
 )
 
 
-@header(Local("nix/util/signature/local-keys.hh"))
+@header(Local("huggorm_decl/cpp/signature.hpp"))
 @binding(
-    cxx="nix::Signature",
+    cxx="huggorm::Signature",
     # Two strings the object already owns.
     threading="pool",
     blocking=False,
@@ -66,7 +67,7 @@ class Signature:
         No validation, because there is nothing here to validate: a
         signature is checked against a public key, which is a question
         for the store rather than for the constructor."""
-        Cxx("new (self) nix::Signature{key_name, std::string(sig.c_str(), sig.size())};")
+        Cxx("new (self) huggorm::Signature{key_name, std::string(sig.c_str(), sig.size())};")
 
     # WIRE ORDER: the two facts, in the order the rendering states them.
 
@@ -90,9 +91,9 @@ class Signature:
         ``nix path-info --sigs`` prints."""
 
 
-@header(Local("nix/util/signature/local-keys.hh"))
+@header(Local("huggorm_decl/cpp/signature.hpp"))
 @binding(
-    cxx="nix::PublicKey",
+    cxx="huggorm::PublicKey",
     # Two strings the object owns, and libsodium over them.
     threading="pool",
     blocking=False,
@@ -161,9 +162,9 @@ class PublicKey:
             """)
 
 
-@header(Local("nix/util/signature/local-keys.hh"))
+@header(Local("huggorm_decl/cpp/signature.hpp"))
 @binding(
-    cxx="nix::SecretKey",
+    cxx="huggorm::SecretKey",
     threading="pool",
     blocking=False,
     holder="shared_ptr" if DETERMINATE else "",
@@ -243,20 +244,20 @@ if DETERMINATE:
     # `parse` answers a `unique_ptr`, and the `shared_ptr` holder takes it.
 
     @constructs(PublicKey)
-    @needs(Local("nix/util/signature/local-keys.hh"))
+    @needs(Local("huggorm_decl/cpp/signature.hpp"))
     @threading("pool")
     def parse_public_key(text: Str) -> PublicKey:
         """Parse ``<name>:<base64>`` as the key type its bytes say."""
         Cxx("return nix::PublicKey::parse(text);")
 
     @constructs(SecretKey)
-    @needs(Local("nix/util/signature/local-keys.hh"))
+    @needs(Local("huggorm_decl/cpp/signature.hpp"))
     @threading("pool")
     def parse_secret_key(text: Str) -> SecretKey:
         """Parse ``<name>:<base64>`` as the key type its bytes say."""
         Cxx("return nix::SecretKey::parse(text);")
 
-    @needs(Local("nix/util/signature/local-keys.hh"))
+    @needs(Local("huggorm_decl/cpp/signature.hpp"))
     @threading("pool")
     def generate_secret_key(name: Str, key_type: KeyType = KeyType.ED25519) -> SecretKey:
         """A new random key called *name*, as ``nix key generate-secret`` makes one."""
@@ -264,11 +265,11 @@ if DETERMINATE:
 
 else:
 
-    @needs(Local("nix/util/signature/local-keys.hh"))
+    @needs(Local("huggorm_decl/cpp/signature.hpp"))
     @threading("pool")
     def generate_secret_key(name: Str, key_type: KeyType = KeyType.ED25519) -> SecretKey:
         """A new random key called *name*, as ``nix key generate-secret`` makes one."""
         Cxx("""
             (void) key_type;
-            return nix::SecretKey::generate(name);
+            return huggorm::SecretKey::generate(name);
         """)

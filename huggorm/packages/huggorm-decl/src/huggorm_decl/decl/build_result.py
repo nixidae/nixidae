@@ -32,6 +32,7 @@ from huggorm_decl.decl.words import BuildSuccessStatus
 from huggorm_dsl.declare import (
     I64,
     NIX_2_35,
+    NIX_2_37,
     U64,
     Cxx,
     Duration,
@@ -167,24 +168,24 @@ class KeyedBuildResult:
                 huggorm::as_word(arm->status), arm->isNonDeterministic);
         """)
 
-    @reads("timesBuilt")
+    @reads("timings.timesBuilt" if NIX_2_37 else "timesBuilt")
     def times_built(self) -> U64:
         """How many times the builder ran for this target.
 
         0 when nothing ran."""
 
-    @reads("startTime")
+    @reads("timings.startTime" if NIX_2_37 else "startTime")
     def start_time(self) -> I64:
         """When the build started, as a Unix time. 0 when none ran.
 
         A POINT in time rather than a span, so it stays an integer
         where the CPU times become durations."""
 
-    @reads("stopTime")
+    @reads("timings.stopTime" if NIX_2_37 else "stopTime")
     def stop_time(self) -> I64:
         """When the build stopped, as a Unix time. 0 when none ran."""
 
-    @reads("cpuUser")
+    @reads("timings.cpuUser" if NIX_2_37 else "cpuUser")
     def cpu_user(self) -> Opt[Duration]:
         """CPU time the builder spent in user code, or None.
 
@@ -197,7 +198,7 @@ class KeyedBuildResult:
         used no measurable CPU is a zero, and a target that was
         already valid never ran at all."""
 
-    @reads("cpuSystem")
+    @reads("timings.cpuSystem" if NIX_2_37 else "cpuSystem")
     def cpu_system(self) -> Opt[Duration]:
         """CPU time the builder spent in the kernel, or None.
 
@@ -249,10 +250,16 @@ class KeyedBuildResult:
                     nix::HintFmt(text),
                     nb::cast<bool>(error.attr("is_non_deterministic"))}};
             }
-            result.timesBuilt = times_built;
-            result.startTime = start_time;
-            result.stopTime = stop_time;
-            result.cpuUser = cpu_user;
-            result.cpuSystem = cpu_system;
+            auto & timings = [](auto & r) -> auto & {
+                if constexpr (requires { r.timings; })
+                    return r.timings;
+                else
+                    return r;
+            }(result);
+            timings.timesBuilt = times_built;
+            timings.startTime = start_time;
+            timings.stopTime = stop_time;
+            timings.cpuUser = cpu_user;
+            timings.cpuSystem = cpu_system;
             return nix::KeyedBuildResult{result, path};
         """)

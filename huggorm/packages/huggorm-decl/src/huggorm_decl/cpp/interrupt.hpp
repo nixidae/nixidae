@@ -5,7 +5,7 @@
  *
  * libutil stops work at `checkInterrupt`, which asks two things: the
  * process-wide `_isInterrupted` and a thread-local hook,
- * `nix::unix::interruptCheck`. The process-wide flag is what a SIGINT
+ * `interruptCheck` (in `nix::unix`, and in `nix` from 2.37). The process-wide flag is what a SIGINT
  * sets and nothing clears, so it would stop every call and keep them
  * stopped. The hook is per thread, and it is the one used here.
  *
@@ -202,8 +202,11 @@ inline void install_interrupt_check()
         sigaddset(&wake, wake_signal());
         pthread_sigmask(SIG_UNBLOCK, &wake, nullptr);
     }
-    auto previous = std::move(nix::unix::interruptCheck);
-    nix::unix::interruptCheck = [previous = std::move(previous)] {
+    // Both namespaces: 2.37 moved the variable out of `nix::unix`.
+    using namespace nix;
+    using namespace nix::unix;
+    auto previous = std::move(interruptCheck);
+    interruptCheck = [previous = std::move(previous)] {
         return cancellations().cancelled(thread_request())
             || scope_cancellations().cancelled(thread_interrupt_scope())
             || (previous && previous());

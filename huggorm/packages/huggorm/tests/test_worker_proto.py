@@ -3,7 +3,7 @@
 import struct
 
 import pytest
-from nixversion import WIRE_PATH_QUOTE
+from nixversion import NO_KEY_NAME, WIRE_PATH_QUOTE
 
 from huggorm_bindings import (
     BuildMode,
@@ -189,7 +189,7 @@ def test_signatures_read_as_a_set() -> None:
 
 
 def test_a_signature_is_refused_in_nix_words() -> None:
-    with pytest.raises(NixError, match="is corrupt"):
+    with pytest.raises(NixError, match=NO_KEY_NAME):
         Store("dummy://").read_signatures_wire(Give(number(1) + string("nocolon")), V38, [])
 
 

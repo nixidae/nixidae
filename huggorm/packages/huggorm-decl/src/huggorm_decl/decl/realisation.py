@@ -143,7 +143,7 @@ class Realisation:
 
     def __init__(self, id: DrvOutput, out_path: StorePath, signatures: Opt[Vec[Signature]] = None) -> None:
         """Say that output *id* turned out to be *out_path*."""
-        Cxx("new (self) nix::Realisation{{out_path, {signatures.begin(), signatures.end()}}, id};")
+        Cxx("new (self) nix::Realisation{{out_path, huggorm::signature_set(signatures)}, id};")
 
     @reads("id")
     def id(self) -> DrvOutput:
@@ -157,7 +157,7 @@ class Realisation:
         know its own output path before it is built, so the store
         remembers."""
 
-    @reads("signatures")
+    @needs(Local("huggorm_decl/cpp/signature.hpp"))
     def signatures(self) -> Vec[Signature]:
         """Who vouched for this realisation.
 
@@ -168,6 +168,7 @@ class Realisation:
 
         Sorted, because Nix keeps them in a set and the order is that
         set's."""
+        Cxx("return huggorm::signature_list(self.signatures);")
 
 
 @produced
@@ -193,16 +194,17 @@ class UnkeyedRealisation:
     def out_path(self) -> StorePath:
         """The store path that output turned out to be."""
 
-    @reads("signatures")
+    @needs(Local("huggorm_decl/cpp/signature.hpp"))
     def signatures(self) -> Vec[Signature]:
         """Who vouched for it. Sorted, as Nix's set keeps them."""
+        Cxx("return huggorm::signature_list(self.signatures);")
 
     @staticmethod
     def _from_parts() -> UnkeyedRealisation:
         """Rebuild one from the parts that crossed."""
         Cxx("""
             return nix::UnkeyedRealisation{
-                out_path, as_set<std::set<nix::Signature>>(signatures)};
+                out_path, huggorm::signature_set(signatures)};
         """)
 
 

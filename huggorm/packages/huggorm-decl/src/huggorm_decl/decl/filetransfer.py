@@ -41,7 +41,6 @@ def download_file(url: Str, path: Path, executable: Bint = False) -> None:
         auto fd = huggorm::open_new_file(path, executable ? 0700 : 0600);
         nix::FdSink sink(fd.get());
         nix::FileTransferRequest request(nix::VerbatimURL{url});
-        request.decompress = false;
         nix::getFileTransfer()->download(std::move(request), sink);
         sink.flush();
     """)

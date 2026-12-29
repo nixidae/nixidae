@@ -16,13 +16,15 @@ Needs the remote-verbosity patch of the same lane.
 
 --- a/src/libstore/ssh.cc
 +++ b/src/libstore/ssh.cc
-@@ -7,12 +7,19 @@
+@@ -7,6 +7,7 @@
  #include "nix/util/util.hh"
  #include "nix/util/exec.hh"
  #include "nix/util/base-n.hh"
 +#include "nix/store/remote-store.hh"
  
- #include <array>
+ #include "store-config-private.hh"
+ 
+@@ -15,6 +16,12 @@
  #include <vector>
  
  namespace nix {
@@ -35,7 +37,6 @@ Needs the remote-verbosity patch of the same lane.
 +
  static std::string parsePublicHostKey(std::string_view host, std::string_view sshPublicHostKey)
  {
-     try {
 @@ -182,7 +189,7 @@
          addCommonSSHOpts(args);
          if (!socketPath.empty())

@@ -15,7 +15,7 @@ import pytest
 
 from huggorm_bindings import CompressionAlgorithm, DrvOutput, Hash, HashAlgorithm, StorePath
 from huggorm_bindings.errors import NixError, SysError
-from huggorm_dsl.declare import DETERMINATE, NIX_2_35, NIX_2_36
+from huggorm_dsl.declare import DETERMINATE, NIX_2_35, NIX_2_36, NIX_2_37
 
 if NIX_2_35:
     from huggorm_bindings import UnkeyedRealisation
@@ -117,6 +117,9 @@ WORKER_OP = "performing daemon worker op"
 WIRE_PATH_QUOTE = "'" if NIX_2_36 else '"'
 NOT_A_DERIVATION = "expected 'D' character" if NIX_2_36 else "expected string 'D'"
 CANNOT_EXEC = "could not start program" if NIX_2_36 else "unable to execute"
+
+# Nix 2.37 names what a signature or a key lacks (`named-key.cc:47`).
+NO_KEY_NAME = "is missing a key name" if NIX_2_37 else "is corrupt"
 
 # Determinate Nix rewords a refused deletion and a floating output, and
 # its flakes are stable rather than an experimental feature.

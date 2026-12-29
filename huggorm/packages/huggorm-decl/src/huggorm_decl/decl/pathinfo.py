@@ -154,7 +154,7 @@ class PathInfo:
         Sorted, because Nix keeps them in a set and the order is that
         set's."""
 
-    @reads("sigs")
+    @needs(Local("huggorm_decl/cpp/signature.hpp"))
     def sigs(self) -> Vec[Signature]:
         """Who vouched for this path.
 
@@ -164,14 +164,12 @@ class PathInfo:
 
         Sorted, because Nix keeps them in a set and the order is that
         set's."""
+        Cxx("return huggorm::signature_list(self.sigs);")
 
     # --- the wire's other half, where it belongs ---------------------
 
-    # `local-keys.hh` for Signature::parse. path-info.hh reaches it
-    # through signer.hh today, and a body that leans on somebody
-    # else's include is a body that breaks on an upstream tidy-up.
     @staticmethod
-    @needs(Local("nix/util/signature/local-keys.hh"))
+    @needs(Local("huggorm_decl/cpp/signature.hpp"))
     def _from_parts() -> PathInfo:
         """Rebuild one from the parts that crossed.
 
@@ -205,7 +203,7 @@ class PathInfo:
             u.registrationTime = registration_time.value_or(0);
             u.narSize = nar_size;
             u.ultimate = ultimate;
-            u.sigs = as_set<std::set<nix::Signature>>(sigs);
+            u.sigs = huggorm::signature_set(sigs);
             u.ca = ca;
             return nix::ValidPathInfo{path, std::move(u)};
         """)
