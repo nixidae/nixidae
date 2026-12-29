@@ -33,6 +33,8 @@ let
   ccacheCC = "CC=${lib.getExe ccache} ${lib.getExe stdenv.cc}";
 
   baseConfig = with lib.kernel; {
+    # A question since Linux 7.4, and BINFMT_ELF depends on it.
+    MMU = yes;
     BINFMT_ELF = yes;
     BINFMT_SCRIPT = yes;
 
