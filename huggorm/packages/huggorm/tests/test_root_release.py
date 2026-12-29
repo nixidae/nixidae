@@ -18,6 +18,12 @@ import sys
 import pytest
 from nixversion import needs_collector
 
+from huggorm_dsl.declare import NIX_2_35
+
+# One round's graph is 29 MiB. On Nix 2.34 the collector keeps the last one, in
+# most runs, and never a second: accepted for that release (nixidae/nixidae#1955).
+LIMIT_MIB = 8 if NIX_2_35 else 40
+
 CHILD = """
 import gc
 import sys
@@ -56,4 +62,4 @@ def test_a_released_root_keeps_nothing(tmp_path: pathlib.Path) -> None:
     assert done.returncode == 0, done.stderr[-2000:]
     used = [int(line) for line in done.stdout.split()]
     assert len(used) == 6, done.stdout
-    assert max(used) < 8, f"MiB in use after each round: {used}"
+    assert max(used) < LIMIT_MIB, f"MiB in use after each round: {used}"
