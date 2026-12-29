@@ -119,11 +119,11 @@
     "flake-compatish": {
       "flake": false,
       "locked": {
-        "lastModified": 1791656140,
-        "narHash": "sha256-a58n6UFEa3FF8Zsj/O1ii2PNpNIwu+WaW6QyjnK7Q54=",
+        "lastModified": 1793185724,
+        "narHash": "sha256-UvLyH0uHsnOPZaufECcxuffsN79HZfoKzB/un3eNyDE=",
         "owner": "lillecarl",
         "repo": "flake-compatish",
-        "rev": "14d29ec1c368f18dfe27b1541e1d3bbb7a3a5ff6",
+        "rev": "0c8709713bb79bc62a1ff409eb94f99f2e7ec58c",
         "type": "github"
       },
       "original": {
