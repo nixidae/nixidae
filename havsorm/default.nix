@@ -116,8 +116,8 @@ let
     venvSaltMinion =
       let
         rpm = pkgs.fetchurl {
-          url = "https://download.opensuse.org/repositories/systemsmanagement:/Uyuni:/Stable:/EL8-Uyuni-Client-Tools/EL_8/x86_64/venv-salt-minion-3006.0-80003.75.2.uyuni.x86_64.rpm";
-          hash = "sha256-TNM+jG1eeFM7l4BD0KwUYP8ZOZyiQotrM5Yns+d0vKg=";
+          url = "https://download.opensuse.org/repositories/systemsmanagement:/Uyuni:/Stable:/EL8-Uyuni-Client-Tools/EL_8/x86_64/venv-salt-minion-3006.0-80003.79.4.uyuni.x86_64.rpm";
+          hash = "sha256-5TnxxaJo68MdLUu8zc8K0o67jNZfE6U+1T2xK260cDk=";
         };
       in
       pkgs.runCommand "venv-salt-minion-3006.0"
