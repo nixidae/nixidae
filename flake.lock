@@ -236,11 +236,11 @@
     "opentofu-registry": {
       "flake": false,
       "locked": {
-        "lastModified": 1791389155,
-        "narHash": "sha256-08jZA+ycsTinjnyIoN5AcMeGdVEXtEpRXqjq9RPdXCU=",
+        "lastModified": 1798542179,
+        "narHash": "sha256-vFZLSuG2W/97K6sDBTxNvY2DX2/YzGvIr92Q0k01qA8=",
         "owner": "opentofu",
         "repo": "registry",
-        "rev": "73093b3bdfaae670a02b86b535bf43f3011ab4ee",
+        "rev": "93734863197f2dead7bf82aecf6a073ceda0c8ed",
         "type": "github"
       },
       "original": {
