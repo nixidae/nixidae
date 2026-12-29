@@ -22,7 +22,7 @@ kernel.override (old: {
       # The store: virtiofs with DAX on krun, under an overlay.
       FUSE_FS = yes;
       VIRTIO_FS = yes;
-      FUSE_DAX = yes;
+      ${if lib.versionAtLeast kernel.version "7.4" then "FUSE_VDAX" else "FUSE_DAX"} = yes;
       OVERLAY_FS = yes;
     });
   # fuse is built in, so pkgs/fuse-dax's two fixes go into the kernel.
