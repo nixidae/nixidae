@@ -41,7 +41,8 @@ def test_every_protocol_is_runtime_checkable() -> None:
     missing = []
     for module in pkgutil.walk_packages(pynix.__path__, "pynix."):
         for _, cls in inspect.getmembers(importlib.import_module(module.name), inspect.isclass):
-            # `_is_runtime_protocol` is what @runtime_checkable sets; typing has no public reader.
-            if typing.is_protocol(cls) and not cls._is_runtime_protocol and cls.__module__ == module.name:
+            if cls.__module__ != module.name or not typing.is_protocol(cls):
+                continue
+            if not cls._is_runtime_protocol:  # type: ignore[attr-defined]  # @runtime_checkable sets it; typing has no public reader
                 missing.append(f"{cls.__module__}.{cls.__qualname__}")
     assert missing == []

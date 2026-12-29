@@ -10,7 +10,7 @@ sys.path.insert(0, str(_DOCS_DIR))
 sys.path.insert(0, str(_DOCS_DIR.parent / "pynix" / "src"))
 sys.path.insert(0, str(_DOCS_DIR.parent / "nix" / "shared"))
 
-from _generate_pynix_reference import generate as _generate_pynix_reference  # noqa: E402, I001 -- sys.path must be extended first, and this import cannot be merged into the block above it
+from _generate_pynix_reference import generate as _generate_pynix_reference  # noqa: E402 -- sys.path must be extended first
 from sphinx_shared import (  # noqa: E402 -- sys.path must be extended first
     author as author,
     autodoc_default_options as autodoc_default_options,
