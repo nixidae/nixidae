@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import concurrent.futures
 import io
+from collections.abc import Callable
 from pathlib import Path
 from typing import Final
 
@@ -30,7 +32,7 @@ from modiff.app import (
     find_options,
     target,
 )
-from modiff.engine import EngineThread, NixLog, Source
+from modiff.engine import Crash, Engine, EngineThread, NixLog, Source
 from modiff.model import Edit, edits_module
 
 SETTLE = 30
@@ -285,6 +287,23 @@ async def test_edit_through_the_modal(tmp_path: Path) -> None:
         await settled(app, pilot)
         assert options(app) == []
         await pilot.press("a", *"a", "enter", *"3", "enter")
+        await settled(app, pilot)
+        assert options(app) == ["a", "b", "drv", "top"]
+
+
+async def test_a_job_done_before_its_callback_is_added_still_answers(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    app = app_for(tmp_path, [Edit(("a",), "3")])
+    submit = app.engine.submit
+
+    def submit_and_finish[T](job: Callable[[Engine], T]) -> concurrent.futures.Future[T | Crash]:
+        future = submit(job)
+        concurrent.futures.wait([future])
+        return future
+
+    monkeypatch.setattr(app.engine, "submit", submit_and_finish)
+    async with app.run_test(size=(160, 50)) as pilot:
         await settled(app, pilot)
         assert options(app) == ["a", "b", "drv", "top"]
 

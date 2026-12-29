@@ -8,6 +8,7 @@ import concurrent.futures
 import difflib
 import pathlib
 import re
+import threading
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, replace
@@ -981,10 +982,17 @@ class ModiffApp(App[None]):
         self.engine.shutdown()
 
     def run_job[T](self, job: Callable[[Engine], T], done: Callable[[T], None]) -> None:
+        app_thread = threading.get_ident()
+
         def finish(future: concurrent.futures.Future[T | Crash]) -> None:
             # Quitting cancels queued jobs, and a running one can finish after
             # the app stopped: nothing waits for either answer.
             if future.cancelled():
+                return
+            # `add_done_callback` calls back at once, on this thread, when the
+            # job is already done.
+            if threading.get_ident() == app_thread:
+                self.call_next(self._deliver, future.result(), done)
                 return
             try:
                 self.call_from_thread(self._deliver, future.result(), done)
