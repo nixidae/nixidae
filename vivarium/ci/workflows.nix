@@ -549,6 +549,12 @@ let
       description = "a libkrun guest gives cold page cache back by itself";
       timeoutMinutes = 15;
     };
+    dax-krun = {
+      test = "dax";
+      backend = "krun";
+      description = "a libkrun guest reads more of its store than the DAX window holds";
+      timeoutMinutes = 15;
+    };
     containerd-krun = {
       test = "containerd";
       backend = "krun";

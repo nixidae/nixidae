@@ -192,6 +192,7 @@ jobs:
     - test-containerd-krun
     - test-containerd-zero-layers
     - test-crio
+    - test-dax-krun
     - test-dinix
     - test-dinix-container
     - test-forward
@@ -832,6 +833,35 @@ jobs:
     - *push-what-the-job-built-to-nixidae-cachi
     - *wait-for-pynixd-s-github-actions-cache-u
     timeout-minutes: 45
+  test-dax-krun:
+    if: (github.event_name != 'workflow_dispatch' || inputs.jobs == '' || contains(format(',{0},', inputs.jobs), ',test-dax-krun,'))
+    runs-on: ubuntu-24.04
+    steps:
+    - *actions-checkout
+    - *make-room-on-the-runner
+    - *allow-the-unprivileged-user-namespaces-n
+    - *let-the-runner-user-open-dev-kvm
+    - *hand-the-github-actions-cache-token-to-p
+    - *install-pynixd-as-the-nix-daemon-2
+    - *build-and-substitute-on-ssh-ng-gha
+    - name: 'Run dax on krun: a libkrun guest reads more of its store than the DAX window holds'
+      run: nix build --no-link --print-build-logs --keep-going --file . checks.dax.krun
+      timeout-minutes: 5
+    - if: failure()
+      name: Copy the run's evidence
+      run: cp -r --dereference "$(nix eval --raw --file . checks.dax.krun.attempt.outPath)" attempt && chmod -R u+w attempt
+    - if: failure()
+      name: Keep the evidence of a red run
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      with:
+        if-no-files-found: warn
+        name: attempt-dax-krun
+        path: vivarium/attempt
+        retention-days: 7
+    - *what-pynixd-did
+    - *push-what-the-job-built-to-nixidae-cachi
+    - *wait-for-pynixd-s-github-actions-cache-u
+    timeout-minutes: 15
   test-dinix:
     if: '!cancelled() && (needs.direct-kernel.result == ''success'' || needs.direct-kernel.result == ''skipped'') && (github.event_name != ''workflow_dispatch'' || inputs.jobs == '''' || contains(format('',{0},'', inputs.jobs), '',test-dinix,''))'
     needs:
