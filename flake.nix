@@ -16,7 +16,7 @@
     # The latest NixOS release. huggorm builds against it too, so a Nix user
     # on a release gets lanes that were tested there (nixidae/nixidae#659).
     nixpkgs-release = {
-      url = "github:NixOS/nixpkgs/nixos-26.05";
+      url = "github:NixOS/nixpkgs/nixos-26.11";
       flake = false;
     };
     flake-compatish = {
