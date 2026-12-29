@@ -50,23 +50,6 @@
         "type": "github"
       }
     },
-    "bdwgc-determinate": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1794480318,
-        "narHash": "sha256-lFrtIzHVQhP9tKp3MN3PlmKuWyZVdMVbV+StbJ5WHOc=",
-        "owner": "DeterminateSystems",
-        "repo": "bdwgc",
-        "rev": "021d8526504250669958da921b6744da60bdf6b1",
-        "type": "github"
-      },
-      "original": {
-        "owner": "DeterminateSystems",
-        "repo": "bdwgc",
-        "rev": "021d8526504250669958da921b6744da60bdf6b1",
-        "type": "github"
-      }
-    },
     "cel-python": {
       "flake": false,
       "locked": {
@@ -152,16 +135,16 @@
     "nix-determinate": {
       "flake": false,
       "locked": {
-        "lastModified": 1796934270,
-        "narHash": "sha256-wOjz0Pj4847bYtAUC7NIzunSeOuZKgnKdet33L1Zco4=",
+        "lastModified": 1798049616,
+        "narHash": "sha256-m3pnsxUgmGv+ykWXZLOQV/yyHxjQiVsfNcuzAYAFwEY=",
         "owner": "DeterminateSystems",
         "repo": "nix-src",
-        "rev": "c767ae7a4446ed6ab469bd44b3850ea11bb91bb2",
+        "rev": "96818088351ca3286902e264ca0fc09277943c66",
         "type": "github"
       },
       "original": {
         "owner": "DeterminateSystems",
-        "ref": "v3.25.0",
+        "ref": "v3.26.0",
         "repo": "nix-src",
         "type": "github"
       }
@@ -271,7 +254,6 @@
         "adios": "adios",
         "anyio": "anyio",
         "argcomplete": "argcomplete",
-        "bdwgc-determinate": "bdwgc-determinate",
         "cel-python": "cel-python",
         "containerd": "containerd",
         "deferimport": "deferimport",

@@ -17,12 +17,12 @@ The interposer stays in the tree; libutil no longer links it.
 
 --- a/src/libutil/meson.build
 +++ b/src/libutil/meson.build
-@@ -136,10 +136,6 @@
+@@ -160,10 +160,6 @@
  
  subdir('nix-meson-build-support/common')
  
 -if have_cxa_throw
--  deps_other += cxa_throw_dep
+-  deps_private_no_pkgconfig += cxa_throw_dep
 -endif
 -
  sources = [ config_priv_h ] + files(

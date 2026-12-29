@@ -19,14 +19,14 @@ It is meant for upstream.
 
 --- a/src/libstore/remote-store.cc
 +++ b/src/libstore/remote-store.cc
-@@ -654,7 +654,9 @@
+@@ -760,7 +760,9 @@
                  },
                  i.raw());
          }
--        copyClosure(*evalStore, *this, drvPaths2);
+-        copyClosure(*evalStore, *store, drvPaths);
 +        /* As the build hook copies inputs (`build-remote.cc`): the daemon
 +           still checks the signatures of an untrusted client. */
-+        copyClosure(*evalStore, *this, drvPaths2, NoRepair, NoCheckSigs);
++        copyClosure(*evalStore, *store, drvPaths, NoRepair, NoCheckSigs);
      }
  }
 

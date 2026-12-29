@@ -18,7 +18,7 @@ diff --git a/src/libexpr/include/nix/expr/eval-inline.hh b/src/libexpr/include/n
 @@ -206,10 +206,10 @@
                 rethrowing it, which is expensive to do for every
                 thunk that an error propagates through. */
-             state.fixupBlackHolePos(e, pos);
+             state.fixupBlackHolePos(e, (Value &) *this, pos);
 -            setStorage(new Value::Failed{.ex = std::current_exception()});
 +            setStorage(new Value::Failed(std::current_exception()));
              throw;

@@ -78,15 +78,10 @@
       url = "github:opentofu/registry";
       flake = false;
     };
-    # Determinate Nix, and the collector its flake pins. huggorm builds a lane
-    # on it (nixidae/nixidae#1054). Move both together: the fork's flake.lock
-    # names the bdwgc revision.
+    # Determinate Nix. huggorm builds a lane on it (nixidae/nixidae#1054), and
+    # reads the fork's collector and boost from the fork's own flake.lock.
     nix-determinate = {
-      url = "github:DeterminateSystems/nix-src/v3.25.0";
-      flake = false;
-    };
-    bdwgc-determinate = {
-      url = "github:DeterminateSystems/bdwgc/021d8526504250669958da921b6744da60bdf6b1";
+      url = "github:DeterminateSystems/nix-src/v3.26.0";
       flake = false;
     };
     # Nix master, for every `nixVersions.git` here (huggorm/nix/nix-master.nix).

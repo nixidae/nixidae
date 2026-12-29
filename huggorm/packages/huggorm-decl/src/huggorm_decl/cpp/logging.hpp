@@ -945,7 +945,7 @@ public:
                     else
                         return v;
                 },
-                value.raw);
+                value);
         if (!route({.action = "result",
                     .id = act,
                     .type = result_stringly,
@@ -1001,9 +1001,6 @@ private:
         if constexpr (requires { f.type; }) {
             return f.type == Field::tInt ? LogField{.is_int = true, .integer = f.i}
                                          : LogField{.is_int = false, .text = f.s};
-        } else if constexpr (requires { f.raw; }) {
-            // Determinate Nix: the 2.35 struct, holding a variant.
-            return field_of(f.raw);
         } else {
             // A variant: a string or a number, and since Determinate Nix
             // v3.25.0 also a borrowed JSON value, kept as its text.

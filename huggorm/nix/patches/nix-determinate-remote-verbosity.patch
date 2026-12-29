@@ -53,15 +53,16 @@ starts the operation with `conn.startOp`.
  /* TODO: Separate these store types into different files, give them better names */
  RemoteStore::RemoteStore(const Config & config)
      : Store{config}
-@@ -138,9 +140,10 @@
+@@ -138,10 +140,11 @@
  
  void RemoteStore::setOptions(Connection & conn)
  {
 +    auto sent = remoteVerbosity.load(std::memory_order_relaxed);
      conn.startOp(WorkerProto::Op::SetOptions);
      conn.to << settings.keepFailed << settings.getWorkerSettings().keepGoing << settings.getWorkerSettings().tryFallback
--            << verbosity << settings.getWorkerSettings().maxBuildJobs << settings.getWorkerSettings().maxSilentTime
-+            << (sent < 0 ? verbosity : (Verbosity) sent) << settings.getWorkerSettings().maxBuildJobs << settings.getWorkerSettings().maxSilentTime
-             << true << (settings.verboseBuild ? lvlError : lvlVomit) << 0 // obsolete log type
-             << 0                                                          /* obsolete print build trace */
+-            << std::to_underlying(verbosity) << settings.getWorkerSettings().maxBuildJobs
++            << std::to_underlying(sent < 0 ? verbosity : (Verbosity) sent) << settings.getWorkerSettings().maxBuildJobs
+             << settings.getWorkerSettings().maxSilentTime << true
+             << std::to_underlying(settings.verboseBuild ? lvlError : lvlVomit) << 0 // obsolete log type
+             << 0                                                                    /* obsolete print build trace */
              << settings.getLocalSettings().buildCores << settings.getWorkerSettings().useSubstitutes;

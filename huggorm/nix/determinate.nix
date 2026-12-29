@@ -1,8 +1,8 @@
 /**
   Determinate Nix, built against this nixpkgs: the component scope the
-  fork's flake gives as `lib.makeComponents { pkgs }`, without reading the
-  flake. Its other inputs come from flakehub.com, and only `bdwgc` reaches
-  a build.
+  fork's flake gives as `lib.makeComponents { pkgs }`, without evaluating
+  the flake. Of its inputs, `bdwgc` and nixpkgs' boost reach a build, at the
+  revisions its `flake.lock` names.
 
   nixpkgs' `nixComponents_*` builder cannot take this tree: it vendors its
   own `packaging/components.nix`, and the fork's takes other arguments and
@@ -14,10 +14,24 @@
 let
   inherit (pkgs) lib;
   src = sources.nix-determinate;
+  # The fork's own pins, so they move with it. Its nixpkgs is a flakehub.com
+  # tarball; GitHub gives the same tree under the same hash.
+  locked = name: (lib.importJSON "${src}/flake.lock").nodes.${name}.locked;
+  forkNixpkgs = builtins.fetchTree {
+    type = "github";
+    owner = "NixOS";
+    repo = "nixpkgs";
+    inherit (locked "nixpkgs") rev narHash;
+  };
+  # `dependencies.nix` names one `boostNNN`, and nixpkgs drops old ones. Each
+  # is the fork's nixpkgs' recipe and source, built with this nixpkgs' compiler.
+  boosts = lib.filterAttrs (name: _: lib.hasPrefix "boost" name) (
+    pkgs.callPackage "${forkNixpkgs}/pkgs/development/libraries/boost" { }
+  );
   dependencies = lib.makeScope pkgs.newScope (
     import "${src}/packaging/dependencies.nix" {
-      inputs.bdwgc = sources.bdwgc-determinate;
-      inherit pkgs;
+      inputs.bdwgc = builtins.fetchTree (locked "bdwgc");
+      pkgs = pkgs // boosts;
       inherit (pkgs) stdenv;
     }
   );

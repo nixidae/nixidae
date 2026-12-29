@@ -89,15 +89,14 @@ let
   addSignatures236 = patch "nix-2.36-add-signatures-invalidates-path-info";
   # A build in another store copies the derivations from the eval store with
   # NoCheckSigs, as the build hook does; the daemon still checks an untrusted
-  # client. Determinate's `RemoteStore` only: master's is `RemoteBuilder`.
+  # client.
   evalStoreCopy = patch "nix-eval-store-copy-no-check-sigs";
   # `setRecordDerivations`: a state records each derivation it coerces to
   # its outPath, so an SBOM reads `meta` from the value (nixidae/nixidae#1373).
-  # Master peels in one place; the fork's `toJSON` recurses through a lambda.
+  # 2.36 and master peel in one place.
   recordDerivations = patch "nix-record-derivations";
   recordDerivationsMaster = patch "nix-master-record-derivations";
   recordDerivations236 = patch "nix-2.36-record-derivations";
-  recordDerivationsDeterminate = patch "nix-determinate-record-derivations";
   # An ssh-ng client sends its settings by name to a daemon that names the
   # `set-options-by-name` feature, `pynixd-*` ones included
   # (nixidae/nixidae#1198). 2.35 builds its handshake features in a variable.
@@ -133,7 +132,7 @@ let
   # A dynamic derivation's `.drv` resolves from either store and gets a
   # root first: a collection of dynhetz's eval store deleted one while an
   # `ekn` apply resolved it (nixidae/nixidae#1837). 2.34 has no
-  # `outputs-query.cc`; 2.36 has no components in this nixpkgs to try it on.
+  # `outputs-query.cc`.
   producedDerivation = patch "nix-produced-derivation-either-store";
   producedDerivationMaster = patch "nix-master-produced-derivation-either-store";
   # ssh starts from a vfork()ed child that only makes system calls: a fork()
@@ -143,12 +142,10 @@ let
   # same with its own vfork() child: a lane whose Nix holds it drops this.
   sshWithoutFork234 = patch "nix-2.34-ssh-starts-without-fork";
   sshWithoutFork235 = patch "nix-2.35-ssh-starts-without-fork";
-  sshWithoutForkDeterminate = patch "nix-determinate-ssh-starts-without-fork";
   # An in-memory NAR grows a std::string, not a 64 KiB realloc per chunk:
   # upstream 9e8e50cd5412, which master and 2.36 hold. The quadratic copy
   # cost the TSAN lanes their timeout (nixidae/nixidae#1795, #1797).
   dumpBufferAmortized234 = patch "nix-2.34-dump-buffer-amortized";
-  dumpBufferAmortizedDeterminate = patch "nix-determinate-dump-buffer-amortized";
 
   determinate = import ./determinate.nix { inherit pkgs sources; };
 in
@@ -245,6 +242,7 @@ in
       dumpPath
       filteredSource
       ifdEvalStore
+      producedDerivationMaster
     ];
     # 2.36 uses `#embed`, as master does.
     wheels = false;
@@ -295,10 +293,10 @@ in
   # LocalStore creates its own file with O_EXCL and deletes none
   # (`createTempRootsFile`). Not `parseFile`: `ExprParseFile` is a stack
   # object that holds a reference, so it pins no accessor. Not `exprPath`
-  # and not the p1 races of nixidae/nixidae#1794: v3.25.0 has both
+  # and not the p1 races of nixidae/nixidae#1794: the fork has both
   # (`Exprs::pathAccessors`, `loadP1Speculative`).
   determinate = {
-    minor = "2.35";
+    minor = "2.36";
     fork = "determinate";
     inherit (determinate)
       components
@@ -329,7 +327,6 @@ in
       (patch "nix-determinate-dump-path-forwards")
       # `gmtime_r` in `describe`; `emitTreeAttrs` has it upstream.
       (patch "nix-determinate-gmtime-not-thread-safe")
-      emptyBindings
       baseEnvSize
       remoteVerbosityDeterminate
       sshVerbosityDeterminate
@@ -339,15 +336,13 @@ in
       ownsPrimOps
       (patch "nix-determinate-forget-src-to-store")
       udsLocalFS
-      addSignatures
+      addSignatures236
       evalStoreCopy
-      recordDerivationsDeterminate
+      recordDerivations236
       setOptionsByName235
       filteredSource
       ifdEvalStore
-      producedDerivation
-      sshWithoutForkDeterminate
-      dumpBufferAmortizedDeterminate
+      producedDerivationMaster
     ];
     # The fork's collector is newer bdwgc: the same five changes as
     # `boehmgcPatches` below, where its code moved.

@@ -16,13 +16,15 @@ Needs the remote-verbosity patch of the same lane.
 diff --git a/src/libstore/ssh.cc b/src/libstore/ssh.cc
 --- a/src/libstore/ssh.cc
 +++ b/src/libstore/ssh.cc
-@@ -5,11 +5,18 @@
+@@ -7,6 +7,7 @@
  #include "nix/util/util.hh"
  #include "nix/util/exec.hh"
  #include "nix/util/base-n.hh"
 +#include "nix/store/remote-store.hh"
  
+ #include <array>
  #include <map>
+@@ -14,6 +15,12 @@
  
  namespace nix {
  
@@ -35,21 +37,21 @@ diff --git a/src/libstore/ssh.cc b/src/libstore/ssh.cc
  #ifndef _WIN32
  
  namespace {
-@@ -262,7 +269,7 @@
-             if (!fakeSSH) {
-                 args = {"ssh", hostnameAndUser.c_str(), "-x"};
-                 addCommonSSHOpts(args, socketPath);
--                if (verbosity >= lvlChatty)
-+                if (sshVerbose())
-                     args.push_back("-v");
-                 args.splice(args.end(), std::move(extraSshArgs));
-                 // Override LocalCommand to no-op on command SSHs; master
-@@ -367,7 +374,7 @@
-                 throw SysError("duping over stdout");
+@@ -240,7 +247,7 @@
+         program = sshProgram();
+         args = {string_to_os_string(hostnameAndUser), OS_STR("-x")};
+         addCommonSSHOpts(args, socketPath);
+-        if (verbosity >= lvlChatty)
++        if (sshVerbose())
+             args.push_back(OS_STR("-v"));
+         args.splice(args.end(), std::move(extraSshArgs));
+         // Override LocalCommand to no-op on command SSHs; master
+@@ -358,7 +365,7 @@
+         OS_STR("-N"),
+         OS_STR("-oControlPersist=no"),
+     };
+-    if (verbosity >= lvlChatty)
++    if (sshVerbose())
+         args.push_back(OS_STR("-v"));
+     addCommonSSHOpts(args, state->socketPath);
  
-             OsStrings args = {"ssh", hostnameAndUser.c_str(), "-M", "-N", "-oControlPersist=no"};
--            if (verbosity >= lvlChatty)
-+            if (sshVerbose())
-                 args.push_back("-v");
-             addCommonSSHOpts(args, state->socketPath);
-             auto env = createSSHEnv();
