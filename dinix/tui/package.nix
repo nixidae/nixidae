@@ -5,6 +5,7 @@
   lib,
   python3Packages,
   dinitClient,
+  anyio ? python3Packages.anyio,
 }:
 
 python3Packages.buildPythonApplication {
@@ -23,7 +24,7 @@ python3Packages.buildPythonApplication {
 
   build-system = [ python3Packages.hatchling ];
   dependencies = [
-    python3Packages.anyio
+    anyio
     python3Packages.textual
     dinitClient
   ];

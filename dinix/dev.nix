@@ -104,10 +104,30 @@ let
 
   # The dinit control protocol client, with its own tests. A developer output:
   # no dinix wrapper or image refers to it.
-  dinitClient = pkgs.callPackage ./dinit-client/package.nix { };
+  # agronholm/anyio#1481, merged after 4.16.0: a UNIX socket that is ready as
+  # its wait is cancelled set the result of a cancelled future. anyio 4.16's
+  # pytest plugin fails the test for it.
+  anyio =
+    let
+      inherit (pkgs.python3Packages) anyio;
+    in
+    if anyio.version == "4.16.0" then
+      anyio.overridePythonAttrs (old: {
+        patches = (old.patches or [ ]) ++ [
+          (pkgs.fetchpatch {
+            url = "https://github.com/agronholm/anyio/commit/5e317947a367ddfedb774b40f4a0069b64b309f7.patch";
+            includes = [ "src/*" ];
+            hash = "sha256-7X4UIELlBfPQgWHkrunsUxtVJKVCmbBN5EnRj51zqak=";
+          })
+        ];
+        doCheck = false;
+      })
+    else
+      anyio;
+  dinitClient = pkgs.callPackage ./dinit-client/package.nix { inherit anyio; };
 
   # The Textual TUI, built on the client. Another developer output.
-  tui = pkgs.callPackage ./tui/package.nix { inherit dinitClient; };
+  tui = pkgs.callPackage ./tui/package.nix { inherit dinitClient anyio; };
 
   # The option reference, rendered from the doc comments in options.nix.
   docs =
@@ -267,7 +287,7 @@ let
       {
         nativeBuildInputs = [
           (pkgs.python3.withPackages (ps: [
-            ps.anyio
+            anyio
             ps.pytest
             dinitClient
           ]))
@@ -292,7 +312,7 @@ let
       {
         nativeBuildInputs = [
           (pkgs.python3.withPackages (ps: [
-            ps.anyio
+            anyio
             ps.pytest
             ps.textual
             dinitClient
@@ -356,7 +376,7 @@ let
     name = "dinix-test";
     runtimeInputs = [
       (pkgs.python3.withPackages (ps: [
-        ps.anyio
+        anyio
         ps.pytest
         ps.textual
       ]))

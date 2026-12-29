@@ -1348,7 +1348,7 @@ in
     # kernel package, so the two always agree on module versions.
     system.build = {
       vivariumAgentPackage = pkgs.callPackage ../pkgs/vivarium-agent {
-        dinit-client = pkgs.callPackage "${sources.dinix}/dinit-client/package.nix" { };
+        dinit-client = pkgs.callPackage "${sources.dinix}/dinit-client/package.nix" { doCheck = false; };
       };
 
       vivariumConfigurations = lib.mapAttrs (

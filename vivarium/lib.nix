@@ -143,7 +143,7 @@ rec {
     the runner, so a runner edit rebuilds no guest.
   */
   agent = pkgs.callPackage ./pkgs/vivarium-agent {
-    dinit-client = pkgs.callPackage "${sources.dinix}/dinit-client/package.nix" { };
+    dinit-client = pkgs.callPackage "${sources.dinix}/dinit-client/package.nix" { doCheck = false; };
   };
 
   /**

@@ -5,6 +5,10 @@
 {
   lib,
   python3Packages,
+  anyio ? python3Packages.anyio,
+  # Another source takes the client with its own set's anyio, and dinix's
+  # checks have run the tests.
+  doCheck ? true,
 }:
 
 python3Packages.buildPythonPackage {
@@ -22,8 +26,9 @@ python3Packages.buildPythonPackage {
   };
 
   build-system = [ python3Packages.hatchling ];
-  dependencies = [ python3Packages.anyio ];
+  dependencies = [ anyio ];
 
+  inherit doCheck;
   nativeCheckInputs = [ python3Packages.pytestCheckHook ];
   pythonImportsCheck = [ "dinit_client" ];
 
