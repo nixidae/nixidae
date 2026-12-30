@@ -9,7 +9,8 @@
 //! (`fs/filtered.rs`).
 //!
 //! The FUSE side is libkrun's (`src/fs`, `src/virtio`, from containers/libkrun
-//! a0375321bb1e; the allowlist from github.com/nixidae/libkrun 8e6490fd). It speaks
+//! a0375321bb1e; the allowlist and the macOS repairs from github.com/nixidae/libkrun
+//! 32d9f08c). It speaks
 //! Linux's FUSE ABI, which is also what macOS guests' AppleVirtIOFS expects:
 //! Virtualization.framework serves both from one server.
 
