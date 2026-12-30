@@ -69,9 +69,10 @@ class View:
         if not (0 <= x < self.shown_width and 0 <= y < self.shown_height):
             raise ValueError(f"({x}, {y}) is outside a picture of {self.shown_width}x{self.shown_height}")
         # The middle of the picture's pixel, which covers several of the screen's.
+        # A fraction of the last one would reach past the edge.
         return (
-            self.left + int((x + 0.5) * self.width / self.shown_width),
-            self.top + int((y + 0.5) * self.height / self.shown_height),
+            self.left + min(self.width - 1, int((x + 0.5) * self.width / self.shown_width)),
+            self.top + min(self.height - 1, int((y + 0.5) * self.height / self.shown_height)),
         )
 
     @property

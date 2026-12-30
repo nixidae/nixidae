@@ -91,3 +91,8 @@ def test_a_guests_picture_keeps_only_its_pixels() -> None:
 def test_a_guests_picture_of_another_shape_is_refused(ppm: bytes, why: str) -> None:
     with pytest.raises(ValueError, match=why):
         checked(ppm, (3, 2))
+
+
+def test_a_fraction_of_the_last_pixel_stays_on_the_screen() -> None:
+    assert View.of(PHONE, max_edge=1280).at(590.9, 1279.9) == (1079, 2339)
+    assert View.of(PHONE, region=(10, 20, 30, 40)).at(29.9, 39.9) == (39, 59)
