@@ -57,12 +57,14 @@ class BootJson(TypedDict):
 
 @closed
 class DisplayJson(TypedDict):
-    """`vivarium.display`, when enabled: the screen's size in pixels, and what points at it."""
+    """`vivarium.display`, when enabled: the screen's size in pixels, what points at it, and what draws it."""
 
     width: int
     height: int
     pointer: bool
     touch: bool
+    gpu: bool
+    capture: list[str] | None
 
 
 class BootspecJson(TypedDict):
@@ -266,16 +268,26 @@ class Boot:
 
 @dataclass(frozen=True)
 class Display:
-    """A guest's screen: its size in pixels, and what points at it."""
+    """A guest's screen: its size in pixels, what points at it, and whether the host's GPU draws it."""
 
     width: int
     height: int
     pointer: bool
     touch: bool
+    gpu: bool
+    capture: tuple[str, ...] | None
+    """The guest's command for a picture of it, when QEMU takes none."""
 
     @classmethod
     def from_json(cls, data: DisplayJson) -> Display:
-        return cls(width=data["width"], height=data["height"], pointer=data["pointer"], touch=data["touch"])
+        return cls(
+            width=data["width"],
+            height=data["height"],
+            pointer=data["pointer"],
+            touch=data["touch"],
+            gpu=data["gpu"],
+            capture=None if data["capture"] is None else tuple(data["capture"]),
+        )
 
 
 def _maybe(path: str | None) -> Path | None:

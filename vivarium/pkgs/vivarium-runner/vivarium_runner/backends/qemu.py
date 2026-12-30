@@ -495,8 +495,10 @@ class Qemu:
                 # `-display none` stays: screendump reads the device's
                 # surface, not a window.
                 "-device",
-                f"virtio-gpu-pci,id={qmp.SCREEN},xres={display.width},yres={display.height}",
+                f"virtio-gpu{'-gl' if display.gpu else ''}-pci,id={qmp.SCREEN},xres={display.width},yres={display.height}",
             ]
+            if display.gpu:
+                argv[argv.index("-display") + 1] = "egl-headless,rendernode=/dev/dri/renderD128"
             if display.pointer:
                 # Absolute, so a click lands where it is aimed without the
                 # guest's acceleration in between. Bound to the screen:
@@ -648,7 +650,8 @@ class Qemu:
         screen = None
         if shown is not None:
             touch = Touchscreen(monitor) if shown.touch else None
-            screen = Screen(monitor, shown.width, shown.height, shown.pointer, touch, QemuConfig.of(spec).ocr)
+            ocr = QemuConfig.of(spec).ocr
+            screen = Screen(monitor, shown.width, shown.height, shown.pointer, touch, ocr, shown.capture)
         return Controls(channel=monitor, balloon=monitor, power=monitor, screen=screen)
 
     @staticmethod

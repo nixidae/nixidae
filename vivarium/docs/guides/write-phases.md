@@ -437,6 +437,12 @@ A phone's screen is also dense. `vivarium.display.ppi = 410` tells the guest a
 1080x2340 screen measures 67x145 mm, which a compositor may choose its scale
 by. The pictures and the coordinates stay the same.
 
+`vivarium.display.gpu = true` lets the guest draw on the host's GPU, for WebGL
+or an app that needs one. QEMU cannot read such a frame, so the guest takes the
+pictures: `vivarium.display.capture` names a command in it that writes the
+screen as PPM. `vm.screen` then works as before, once the compositor runs. A
+build sandbox has no GPU, so run such a test by hand; `checks.gpu` is one.
+
 OCR misreads. Wait for lowercase words where you can: tesseract read
 `VIVARIUM` in the console font as `UIUARIUM`. When a wait times out, the
 error holds what OCR read and the path of a screenshot.

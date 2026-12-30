@@ -7,7 +7,7 @@ import zlib
 
 import pytest
 from vivarium_runner import View
-from vivarium_runner.picture import png
+from vivarium_runner.picture import checked, png
 
 PHONE = (1080, 2340)
 
@@ -71,3 +71,23 @@ def test_png_holds_the_pixels() -> None:
     assert zlib.decompress(data[41 : 41 + size]) == b"\0" + pixels[:9] + b"\0" + pixels[9:]
     with pytest.raises(ValueError, match="not a binary PPM"):
         png(b"P5\n3 2\n255\n" + pixels)
+
+
+def test_a_guests_picture_keeps_only_its_pixels() -> None:
+    pixels = bytes(range(18))
+    assert checked(b"P6 3\n2 255\n" + pixels, (3, 2)) == b"P6\n3 2\n255\n" + pixels
+
+
+@pytest.mark.parametrize(
+    ("ppm", "why"),
+    [
+        (b"P5\n3 2\n255\n" + bytes(18), "not a binary PPM"),
+        (b"P6\n2 3\n255\n" + bytes(18), "a picture of 2x3"),
+        (b"P6\n3 2\n255\n" + bytes(17), "17 bytes"),
+        (b"P6\n3 2\n255\n" + bytes(19), "19 bytes"),
+        (b"", "not a binary PPM"),
+    ],
+)
+def test_a_guests_picture_of_another_shape_is_refused(ppm: bytes, why: str) -> None:
+    with pytest.raises(ValueError, match=why):
+        checked(ppm, (3, 2))

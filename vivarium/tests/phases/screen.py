@@ -8,7 +8,8 @@ badly (measured: VIVARIUM came back as UIUARIUM). The pointer is read
 back from the tablet's evdev in the guest.
 Each claim has its negative: the text is absent before it is typed, a
 wait for text that never comes fails with what OCR read, and `blind`,
-with no display, refuses.
+with no display, refuses. `own` takes its own pictures, and one that is
+not of its screen is refused.
 """
 
 from __future__ import annotations
@@ -92,6 +93,25 @@ async def test(vms: Machines) -> None:
     if node is None:
         raise AssertionError(f"no event node for the tablet in {block!r}")
     tablet = node[0]
+
+    own = vms.own
+    await own.screen.wait(r"automatic login", timeout=120)  # OCR reads the prompt's `own` as `oun`.
+    await own.screen.send_chars("clear; echo answer $((40+2))\n")
+    found = await own.screen.wait(TOKEN, timeout=60)
+    small = (await own.screen.shot("own", max_edge=512)).path.read_bytes()
+    if struct.unpack(">II", small[16:24]) != (512, 384):
+        raise AssertionError("a small picture of the guest's own is not 512x384")
+    await own.files.write_text("/root/wrong-size", "")
+    try:
+        await own.screen.screenshot("wrong")
+    except MachineError as error:
+        if "640x480" not in str(error):
+            raise
+    else:
+        raise AssertionError("a picture of another size passed as the screen's")
+    if left := await own.files.find("/run", "vivarium-screen-*"):
+        raise AssertionError(f"pictures stay in the guest: {left}")
+    print(f"[test] own takes its own pictures: {found.text!r} at {found.center}; one of another size is refused")
 
     # Read the tablet's events while the click happens.
     captured: list[list[tuple[int, int, int]]] = []

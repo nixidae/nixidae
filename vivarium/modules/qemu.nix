@@ -239,6 +239,15 @@ lib.mkMerge [
         "virtio_input"
       ];
 
+      # Mesa, for virgl.
+      hardware.graphics.enable = lib.mkIf (cfg.display.enable && cfg.display.gpu) true;
+
+      # Only the runner names the command, and a guest's store holds what its
+      # system refers to.
+      system.extraDependencies = lib.mkIf (cfg.display.enable && cfg.display.capture != null) [
+        (pkgs.writeText "vivarium-display-capture" (toString cfg.display.capture))
+      ];
+
       # QEMU's virtio-gpu takes no physical size, so the kernel reads the
       # screen's EDID from a file. virtio_gpu loads after the root is
       # mounted, so the file is there.

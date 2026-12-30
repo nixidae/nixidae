@@ -593,6 +593,33 @@ in
           `null` leaves QEMU's own answer, 100. Fixed for one boot.
         '';
       };
+      gpu = lib.mkOption {
+        type = lib.types.bool;
+        default = false;
+        description = ''
+          Draw on the host's GPU: OpenGL in the guest goes through virtio-gpu
+          to the host's `/dev/dri/renderD128`. Off, the guest draws in
+          software. A host without that device refuses to start the guest,
+          and so does a Nix build whose sandbox does not have it.
+
+          The guest's driver is Mesa's virgl, whatever GPU the host has. QEMU
+          cannot read a frame it drew there, so this needs `capture`.
+        '';
+      };
+      capture = lib.mkOption {
+        type = lib.types.nullOr (lib.types.nonEmptyListOf lib.types.str);
+        default = null;
+        example = lib.literalExpression "[ (lib.getExe captureScript) ]";
+        description = ''
+          A command in the guest that takes the pictures of the screen, in
+          place of QEMU. It runs as root with a path added as its last
+          argument, and writes the whole screen there: a binary PPM (`P6`, 8
+          bits) of `width` by `height`. A compositor's own screenshot command
+          and ImageMagick make one.
+
+          `vm.screen` then has no picture until what the command asks runs.
+        '';
+      };
       touch = lib.mkOption {
         type = lib.types.bool;
         default = false;
@@ -1364,6 +1391,13 @@ in
       {
         assertion = config.vivarium.secureBoot -> config.vivarium.efi;
         message = "vivarium.secureBoot needs vivarium.efi: Secure Boot is a property of the firmware.";
+      }
+      {
+        assertion = config.vivarium.display.gpu -> config.vivarium.display.capture != null;
+        message = ''
+          vivarium.display.gpu needs vivarium.display.capture: QEMU cannot read a
+          frame that the host's GPU drew, so the guest must take the pictures.
+        '';
       }
       {
         assertion = config.vivarium.display.enable -> config.vivarium.backend == "qemu";

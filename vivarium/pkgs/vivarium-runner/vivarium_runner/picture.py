@@ -15,6 +15,7 @@ from typing import Self
 type Region = tuple[int, int, int, int]
 """Left, top, width and height, in screen pixels."""
 
+_PPM = re.compile(rb"P6\s+(\d{1,5})\s+(\d{1,5})\s+255\s")
 _VIEW = re.compile(r"(\d+)x(\d+)\+(\d+)\+(\d+)@(\d+)x(\d+)")
 
 
@@ -78,6 +79,20 @@ class View:
         """ImageMagick's arguments that make this picture of a picture of the whole screen."""
         crop = f"{self.width}x{self.height}+{self.left}+{self.top}"
         return "-crop", crop, "+repage", "-resize", f"{self.shown_width}x{self.shown_height}!"
+
+
+def checked(ppm: bytes, size: tuple[int, int]) -> bytes:
+    """A PPM the guest made, once it is a picture of a screen of *size*: rewritten, so nothing but its pixels stays."""
+    header = _PPM.match(ppm)
+    if header is None:
+        raise ValueError(f"not a binary PPM of 8 bits: {ppm[:16]!r}")
+    width, height = int(header[1]), int(header[2])
+    if (width, height) != size:
+        raise ValueError(f"a picture of {width}x{height}, and the screen is {size[0]}x{size[1]}")
+    pixels = ppm[header.end() :]
+    if len(pixels) != width * height * 3:
+        raise ValueError(f"{len(pixels)} bytes of pixels for {width}x{height}")
+    return b"P6\n%d %d\n255\n" % size + pixels
 
 
 def png(ppm: bytes) -> bytes:

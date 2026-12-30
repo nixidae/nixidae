@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import secrets
+import shlex
 import tempfile
 import time
 from dataclasses import dataclass
@@ -54,7 +56,7 @@ class Screen:
     """A guest's screen, keyboard and pointer: ``vm.screen``. A QEMU guest with ``vivarium.display.enable`` has them.
 
     Through QEMU's monitor, so they work whatever the guest runs: a getty, X, a Wayland compositor, another operating
-    system. Coordinates are screen pixels, (0, 0) top left, the same ones :meth:`find` boxes.
+    system. Only with ``vivarium.display.capture`` does the guest take the pictures. Coordinates are screen pixels, (0, 0) top left, the same ones :meth:`find` boxes.
     """
 
     vm: Machine
@@ -122,12 +124,30 @@ class Screen:
         with tempfile.TemporaryDirectory(dir=self.vm.rundir) as scratch:
             staged = Path(scratch) / "shot"
             whole = view == picture.View.of(self.size)
-            await self._on_screen(lambda device: device.screendump(staged, png=whole))
+            await self._dump(staged, png=whole)
             data = staged.read_bytes() if whole else await self._resampled(staged, view)
             try:
                 return guestdir.write_file(base, path, data)
             except guestdir.GuestPathError as error:
                 raise MachineError(f"[{self.vm.name}] {error}") from error
+
+    async def _dump(self, path: Path, png: bool) -> None:
+        """The whole screen now, as PNG or as PPM: by QEMU, or by the guest's `vivarium.display.capture`."""
+        capture = self._screen().capture
+        if capture is None:
+            await self._on_screen(lambda device: device.screendump(path, png=png))
+            return
+        there = f"/run/vivarium-screen-{secrets.token_hex(8)}.ppm"
+        try:
+            await self.vm.succeed(shlex.join([*capture, there]))
+            data = await self.vm.files.read_bytes(there)
+        finally:
+            await self.vm.execute(f"rm -f {there}")
+        try:
+            ppm = picture.checked(data, self.size)
+        except ValueError as error:
+            raise MachineError(f"[{self.vm.name}] `vivarium.display.capture` wrote {error}") from error
+        path.write_bytes(await anyio.to_thread.run_sync(picture.png, ppm) if png else ppm)
 
     async def _resampled(self, ppm: Path, view: picture.View) -> bytes:
         tools = self._screen().ocr
@@ -151,7 +171,7 @@ class Screen:
             raise MachineError(f"[{self.vm.name}] has no OCR: it has no `vivarium.display`")
         with tempfile.TemporaryDirectory(dir=self.vm.rundir) as scratch:
             ppm = Path(scratch) / "screen.ppm"
-            await self._on_screen(lambda device: device.screendump(ppm, png=False))
+            await self._dump(ppm, png=False)
             try:
                 return await ocr.read(ppm, *tools)
             except ocr.OcrError as error:

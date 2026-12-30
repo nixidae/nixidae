@@ -1070,6 +1070,7 @@ in
     unit tests, which patch `sys.platform`.
   */
   byHand = {
+    gpu = "it draws on the host's GPU, and neither a build sandbox nor a GitHub runner has one; `screen` reads a guest's own pictures in CI";
     nested = "a GitHub runner is itself a VM, and its KVM does not nest a second time";
     kata = "a Kata pod is a VM in the guest, and a GitHub runner's KVM does not nest";
     kata-containerd = "a Kata pod is a VM in the guest, and a GitHub runner's KVM does not nest";

@@ -72,6 +72,8 @@ class Screen:
     touch: Touchscreen | None
     ocr: tuple[Path, Path] | None
     """tesseract and magick, when the guest's `vivarium.display` names them."""
+    capture: tuple[str, ...] | None = None
+    """The guest's command that takes the pictures, in place of *device*."""
 
 
 @dataclass(frozen=True)

@@ -372,6 +372,8 @@ rec {
               height
               pointer
               touch
+              gpu
+              capture
               ;
           }
         else

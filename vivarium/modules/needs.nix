@@ -41,6 +41,14 @@ in
         remedy = "load kvm_intel or kvm_amd on the host; in a Nix build, the daemon binds /dev/kvm into the sandbox of a derivation that asks for kvm";
       };
 
+  config.vivarium.needs.gpu = lib.mkIf (cfg.display.enable && cfg.display.gpu) {
+    on = "host";
+    kind = "device";
+    path = "/dev/dri/renderD128";
+    why = "vivarium.display.gpu draws on the host's GPU";
+    remedy = "run the test by hand on a host with a GPU driver, or set vivarium.display.gpu = false; a Nix sandbox has no /dev/dri";
+  };
+
   options.vivarium.needs = lib.mkOption {
     type = lib.types.attrsOf (
       lib.types.submodule {
