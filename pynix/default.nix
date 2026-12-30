@@ -304,6 +304,14 @@ let
           # A sanitizer brings its own `malloc`.
           malloc =
             if pkgs.stdenv.hostPlatform.isLinux && final.sanitizer == null then pkgs.mimalloc else null;
+          # The first run of a new pynix compiles each module it loads for lazy
+          # imports: 3 s of CPU. One evaluation here loads nearly every module
+          # that a command needs, and `_pynix_main` reads this cache
+          # (nixidae/nixidae#2435). A sanitizer's bindings do not load here.
+          venvPostFixup = lib.optionalString (final.sanitizer == null) ''
+            HOME=$TMPDIR DEFERIMPORT_CACHE=$out/share/deferimport \
+              $out/bin/pynix eval --store dummy:// --expr 1
+          '';
           # Manual pages, rendered from the parser at build time. Issue #233.
           extraPaths = [
             (manPages {

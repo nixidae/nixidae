@@ -68,6 +68,10 @@
     `pkgs.mimalloc` (default `null`: libc's). The programs it starts keep
     their own. Linux only.
 
+  `venvPostFixup`
+  : Shell text that ends the build of the program's venv, `$out`. The program
+    runs there already (default `""`).
+
   # Example
 
   ```nix
@@ -92,6 +96,7 @@
   # `ekn-sandbox` in easykubenix is the gate over a program that needs it.
   caBundle ? false,
   malloc ? null,
+  venvPostFixup ? "",
 }:
 
 let
@@ -102,19 +107,21 @@ let
   # that its `malloc` comes before libc's. Not `LD_PRELOAD`: every program that
   # the application starts would inherit it.
   venv =
-    if malloc == null then
+    if malloc == null && venvPostFixup == "" then
       plainVenv
     else
       plainVenv.overrideAttrs (old: {
-        nativeBuildInputs = (old.nativeBuildInputs or [ ]) ++ [ patchelf ];
-        postFixup = (old.postFixup or "") + ''
-          rm "$out/bin/${python.executable}"
-          cp ${python}/bin/${python.executable} "$out/bin/${python.executable}"
-          chmod u+w "$out/bin/${python.executable}"
-          patchelf --add-needed ${mallocLibrary} "$out/bin/${python.executable}"
-          chmod u-w "$out/bin/${python.executable}"
-        '';
+        nativeBuildInputs = (old.nativeBuildInputs or [ ]) ++ lib.optional (malloc != null) patchelf;
+        postFixup =
+          (old.postFixup or "") + lib.optionalString (malloc != null) replaceMalloc + venvPostFixup;
       });
+  replaceMalloc = ''
+    rm "$out/bin/${python.executable}"
+    cp ${python}/bin/${python.executable} "$out/bin/${python.executable}"
+    chmod u+w "$out/bin/${python.executable}"
+    patchelf --add-needed ${mallocLibrary} "$out/bin/${python.executable}"
+    chmod u-w "$out/bin/${python.executable}"
+  '';
   inherit (pythonSet) python;
   mallocLibrary = "${lib.getLib malloc}/lib/lib${lib.getName malloc}.so";
 

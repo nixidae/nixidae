@@ -31,5 +31,7 @@ The other arguments add what a program often needs:
 - `malloc = pkgs.mimalloc` gives it another memory allocator, on Linux. A
   program that allocates much in native code can run faster with one. The
   programs that it starts keep their own.
+- `venvPostFixup` is shell text that ends the build of the program's venv, for
+  a cache that the program fills when it runs.
 
 [The reference](reference.md) lists every argument.

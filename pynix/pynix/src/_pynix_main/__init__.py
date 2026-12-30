@@ -10,6 +10,9 @@ register them, failed there (nixidae/nixidae#1714).
 
 from __future__ import annotations
 
+import sys
+from pathlib import Path
+
 import deferimport
 
 # Every module that loads after this line imports lazily, so a plain import
@@ -20,7 +23,10 @@ import deferimport
 # `with contextlib.suppress(ImportError):`, where an import goes lazy, so its
 # fallback never ran and the first call raised. pynix/tests/test_lazy_imports.py
 # resolves every lazy import to find the next one.
-deferimport.install("deny=rapidfuzz")
+#
+# `prebuilt`: what the build of the installed pynix compiled (`venvPostFixup` in
+# default.nix). Another venv has no such directory, and that is no error.
+deferimport.install("deny=rapidfuzz", prebuilt=Path(sys.prefix) / "share/deferimport")
 
 from pynix import main  # noqa: E402 -- after the install, so pynix's imports go lazy
 

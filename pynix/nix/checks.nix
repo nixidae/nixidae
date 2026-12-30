@@ -287,6 +287,17 @@ in
     touch "$out"
   '';
 
+  # The installed pynix compiles no module for lazy imports: each one it loads
+  # is in its prebuilt cache, so the user's stays empty.
+  pynix-prebuilt = runCommand "pynix-check-prebuilt" { } ''
+    export HOME=$TMPDIR DEFERIMPORT_CACHE=$TMPDIR/cache
+    mkdir $DEFERIMPORT_CACHE
+    ${lib.getExe pynix} eval --store dummy:// --expr 1
+    compiled=$(ls $DEFERIMPORT_CACHE)
+    [ -z "$compiled" ] || { echo "compiled again: $compiled"; exit 1; }
+    touch "$out"
+  '';
+
   # The CLI layer of issue #222. The directory and not `libpynix/tests`: this
   # project carries its own `pytest.ini`, and pointing pytest at the project
   # makes `testpaths` apply.
