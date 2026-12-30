@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Final
 import anyio
 
 from .. import display
-from ..capability import ControlError
+from ..capability import ControlError, Held
 from ..errors import MachineError
 
 if TYPE_CHECKING:
@@ -50,7 +50,9 @@ class Hand:
     vm: Machine
     panel: Touchscreen
     size: tuple[int, int]
+    """The panel's."""
     down: list[Finger] = field(default_factory=list)
+    held: Held = field(default_factory=Held)
 
     async def place(self, *points: Point) -> list[Finger]:
         """Put a finger down on each of *points*."""
@@ -66,7 +68,7 @@ class Hand:
                 event
                 for finger, point in zip(fingers, points, strict=True)
                 for event in display.touch_events(
-                    finger.slot, finger.tracking_id, display.Contact.BEGIN, point, self.size
+                    finger.slot, finger.tracking_id, display.Contact.BEGIN, self._on_panel(point), self.size
                 )
             ]
             if not self.panel.down:
@@ -85,7 +87,7 @@ class Hand:
                 event
                 for finger, point in to.items()
                 for event in display.touch_events(
-                    finger.slot, finger.tracking_id, display.Contact.UPDATE, point, self.size
+                    finger.slot, finger.tracking_id, display.Contact.UPDATE, self._on_panel(point), self.size
                 )
             ]
         )
@@ -120,6 +122,9 @@ class Hand:
         await anyio.sleep_until(start + seconds)
         await self.move(at(1.0))
 
+    def _on_panel(self, point: Point) -> Point:
+        return self.held.position.on_panel(point, self.size)
+
     def _check(self, fingers: Mapping[Finger, Point] | list[Finger]) -> None:
         if any(finger not in self.down for finger in fingers):
             raise MachineError(f"[{self.vm.name}] that finger is not on the screen")
@@ -136,7 +141,8 @@ class Touch:
     """Fingers on a guest's touchscreen: ``vm.touch``. A QEMU guest with ``vivarium.display.touch`` has one.
 
     Points are screen pixels, the same ones :meth:`Screen.find <vivarium_runner.Screen.find>` boxes. A gesture takes
-    its real time, because a guest tells a tap from a long press, and a flick from a drag, by time.
+    its real time, because a guest tells a tap from a long press, and a flick from a drag, by time. On a device that
+    :meth:`Motion.turn <vivarium_runner.Motion.turn>` put on its side, up is still up for the person who holds it.
     """
 
     vm: Machine
@@ -158,7 +164,7 @@ class Touch:
                 f"[{self.vm.name}] has no touchscreen: set `vivarium.display.enable` and `vivarium.display.touch`, "
                 f'which need `vivarium.backend = "qemu"` (this guest is {self.vm.spec.backend})'
             )
-        hand = Hand(self.vm, screen.touch, (screen.width, screen.height))
+        hand = Hand(self.vm, screen.touch, (screen.width, screen.height), held=screen.held)
         try:
             yield hand
         finally:

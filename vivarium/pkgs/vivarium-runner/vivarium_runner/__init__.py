@@ -29,6 +29,7 @@ from .guest import (
     Finger,
     Hand,
     Memory,
+    Motion,
     Mouse,
     Net,
     Nexthop,
@@ -47,7 +48,7 @@ from .machine import Machine
 from .machine_spec import Interface, LaunchSpec, MachineSpec, Systems
 from .machines import Exports, Issuer, Machines, RunContext, Trust, Unneeded
 from .net import Lan, SegmentError
-from .picture import View
+from .picture import Position, View
 
 __all__ = [
     "AddressInfo",
@@ -75,11 +76,13 @@ __all__ = [
     "MachineSpec",
     "Machines",
     "Memory",
+    "Motion",
     "MountInfo",
     "Mouse",
     "Net",
     "Nexthop",
     "PingInfo",
+    "Position",
     "Pressure",
     "Proc",
     "ProcessInfo",

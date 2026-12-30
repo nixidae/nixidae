@@ -893,6 +893,8 @@ def build(runs_holder: list[Runs]) -> ToolServer:
         image go to `tap`, `swipe` and `click` as they are, with that `view`.
         `max_edge` is the image's longer side at most. `region` (left, top,
         width, height, in screen pixels) shows a part larger, for small text.
+        A device that `await m.motion.turn("left-up")` turned is shown as the
+        person who holds it sees it, and coordinates are theirs.
         For keys and more, use `exec`: `await m.screen.send_chars("text\\n")`,
         `await m.screen.send_key("ctrl-alt-f2")`, `await m.screen.click_text("OK")`,
         `await m.touch.pinch(...)`; those take screen pixels."""
@@ -904,7 +906,7 @@ def build(runs_holder: list[Runs]) -> ToolServer:
         Every call of a run shares one namespace, so the code binds only
         names that hold the same for all of them until its next `await`.
         """
-        code = f"from vivarium_runner import View as _View\n{act}_shot = await vms[{machine!r}].screen.shot({shot})\n"
+        code = f"{act}_shot = await vms[{machine!r}].screen.shot({shot})\n"
         found = await runs().get(run)
         reply = await ask(found, Op.EXEC, code + 'print(f"{_shot.path}\\n{_shot.view}")')
         lines = (reply.output or "").strip().splitlines()
@@ -927,7 +929,7 @@ def build(runs_holder: list[Runs]) -> ToolServer:
         does."""
         if seconds and count != 1:
             raise ValueError("give count or seconds, not both")
-        at = f"*_View.parse({view!r}).at({x}, {y})"
+        at = f"*vms[{machine!r}].screen.at({view!r}, {x}, {y})"
         return await acted(
             run, machine, f"touch.long_press({at}, {seconds})" if seconds else f"touch.tap({at}, {count})"
         )
@@ -949,10 +951,8 @@ def build(runs_holder: list[Runs]) -> ToolServer:
         `view` this is, in `seconds`. `rest` holds still before the finger
         lifts, so a list does not fling on; `press` holds still first, to pick
         something up. Returns the screen after it, as `screenshot` does."""
-        shown = f"_View.parse({view!r}).at"
-        return await acted(
-            run, machine, f"touch.swipe({shown}({x}, {y}), {shown}({to_x}, {to_y}), {seconds}, {press}, {rest})"
-        )
+        start, end = (f"vms[{machine!r}].screen.at({view!r}, {a}, {b})" for a, b in ((x, y), (to_x, to_y)))
+        return await acted(run, machine, f"touch.swipe({start}, {end}, {seconds}, {press}, {rest})")
 
     @server.tool(structured_output=False)
     async def click(
@@ -960,7 +960,8 @@ def build(runs_holder: list[Runs]) -> ToolServer:
     ) -> list[Any]:
         """Click a guest's pointer at (`x`, `y`) of the image whose `view` this
         is. Returns the screen after it, as `screenshot` does."""
-        return await acted(run, machine, f"screen.click(*_View.parse({view!r}).at({x}, {y}), {button!r}, {count})")
+        at = f"*vms[{machine!r}].screen.at({view!r}, {x}, {y})"
+        return await acted(run, machine, f"screen.click({at}, {button!r}, {count})")
 
     @server.tool()
     async def stop(run: str) -> dict[str, Any]:

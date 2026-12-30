@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, cast
 import anyio
 import anyio.lowlevel
 import pytest
-from vivarium_runner import MachineError, Touch
+from vivarium_runner import MachineError, Position, Touch
 from vivarium_runner.capability import ControlError, Controls, Screen, Touchscreen
 
 if TYPE_CHECKING:
@@ -139,6 +139,18 @@ async def test_a_point_off_the_screen_puts_no_finger_down() -> None:
     with pytest.raises(ValueError, match="off a screen"):
         await phone(device).tap(101, 0)
     assert device.reports == []
+
+
+async def test_a_tap_follows_how_the_device_is_held() -> None:
+    device = FakeDevice()
+    touch = phone(device)
+    screen = touch.vm.controls.screen
+    assert screen is not None
+    screen.held.position = Position.LEFT_UP
+    await touch.tap(200, 0)
+    assert device.reports[0][1:3] == ["x 0", "y 0"]
+    with pytest.raises(ValueError, match="off a screen of 201x101"):
+        await touch.tap(0, 150)
 
 
 async def test_a_refusal_is_the_guests_error() -> None:

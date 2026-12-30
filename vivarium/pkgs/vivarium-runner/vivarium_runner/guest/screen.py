@@ -16,6 +16,7 @@ import anyio
 from .. import display, guestdir, ocr, picture
 from ..capability import ControlError
 from ..errors import MachineError
+from ..picture import Position
 from .answer import answer
 from .files import ANSWER
 
@@ -50,7 +51,7 @@ class Shot:
 
             await vm.touch.swipe(shot.at(270, 900), shot.at(270, 200))
         """
-        return self.view.at(x, y)
+        return self.vm.screen.at(self.view, x, y)
 
     async def tap(self, x: float, y: float, count: int = 1) -> None:
         """Tap what the picture shows at (*x*, *y*)."""
@@ -68,15 +69,49 @@ class Screen:
     Through QEMU's monitor, so they work whatever the guest runs: a getty, X, a Wayland compositor, another operating
     system. Only with ``vivarium.display.capture`` does the guest take the pictures. Coordinates are screen pixels,
     (0, 0) top left, the same ones :meth:`find` boxes.
+
+    All of it is what a person who holds the device sees. After :meth:`Motion.turn <vivarium_runner.Motion.turn>` puts
+    a phone on its side, the pictures are wide, :attr:`size` is too, and (0, 0) is that person's top left.
     """
 
     vm: Machine
 
     @property
     def size(self) -> tuple[int, int]:
-        """Width and height of this guest's screen, in pixels."""
+        """Width and height of this guest's screen, in pixels, the way it is held."""
+        return self.position.seen(self._panel)
+
+    @property
+    def position(self) -> Position:
+        """How the device is held."""
+        return self._screen().held.position
+
+    @property
+    def _panel(self) -> tuple[int, int]:
         screen = self._screen()
         return screen.width, screen.height
+
+    def turn(self, position: Position | str) -> None:
+        """Look at the screen as a person who holds it in *position* does, from now on.
+
+        :meth:`Motion.turn <vivarium_runner.Motion.turn>` does this too. Alone it is for a desktop that was told to turn
+        its picture, as for a monitor on its side. Nothing changes in the guest.
+        """
+        self._screen().held.position = Position(position)
+
+    def at(self, view: picture.View | str, x: float, y: float) -> tuple[int, int]:
+        """The screen's pixel under pixel (*x*, *y*) of the picture whose *view* this is.
+
+        A picture from before a turn shows another screen than the one there now, so that is an error.
+        """
+        if isinstance(view, str):
+            view = picture.View.parse(view)
+        if view.turn is not self.position:
+            raise MachineError(
+                f"[{self.vm.name}] that picture shows the device held {view.turn}, and it is {self.position} now: "
+                "take another one"
+            )
+        return view.at(x, y)
 
     def _screen(self) -> Device:
         if (screen := self.vm.controls.screen) is None:
@@ -105,7 +140,7 @@ class Screen:
         with the run's evidence. *name* without a suffix gets ``.png``;
         none numbers them in order.
         """
-        return await self._save(name, picture.View.of(self.size))
+        return await self._save(name, picture.View.of(self.size, turn=self.position))
 
     async def shot(
         self,
@@ -121,7 +156,7 @@ class Screen:
         show, as left, top, width and height in screen pixels: small text is best read there at full size. The file is
         where :meth:`screenshot` puts it.
         """
-        view = picture.View.of(self.size, scale, max_edge, region)
+        view = picture.View.of(self.size, scale, max_edge, region, self.position)
         return Shot(self.vm, await self._save(name, view), view)
 
     async def _save(self, name: str | None, view: picture.View) -> Path:
@@ -134,22 +169,40 @@ class Screen:
         # Not QEMU's screendump into the artifacts: it follows a symlink the guest made there.
         with tempfile.TemporaryDirectory(dir=self.vm.rundir) as scratch:
             staged = Path(scratch) / "shot"
-            whole = view == picture.View.of(self.size)
-            await self._dump(staged, png=whole)
+            whole = view == picture.View.of(view.turn.seen(self._panel), turn=view.turn)
+            await self._dump(staged, whole, view.turn)
             data = staged.read_bytes() if whole else await self._resampled(staged, view)
             try:
                 return guestdir.write_file(base, path, data)
             except guestdir.GuestPathError as error:
                 raise MachineError(f"[{self.vm.name}] {error}") from error
 
-    async def _dump(self, path: Path, png: bool) -> None:
-        """The whole screen now, as PNG or as PPM: by QEMU, or by the guest's ``vivarium.display.capture``."""
+    async def _dump(self, path: Path, png: bool, held: Position) -> None:
+        """The whole screen now, as PNG or as PPM, as one who has it *held* so sees it.
+
+        By QEMU, or by the guest's ``vivarium.display.capture``.
+        """
         capture = self._screen().capture
-        if capture is None:
+        if capture is None and held is Position.NORMAL:
             await self._on_screen(lambda device: device.screendump(path, png=png))
             return
+        if capture is None:
+            await self._on_screen(lambda device: device.screendump(path, png=False))
+            turned = True
+        else:
+            ppm, size = await self._captured(capture, held)
+            path.write_bytes(ppm)
+            # A desktop that turned its picture gives it upright.
+            turned = size != held.seen(self._panel)
+        if turned:
+            path.write_bytes(await self._magick(path, "-rotate", str(held.clockwise), "+repage"))
+        if png:
+            path.write_bytes(await anyio.to_thread.run_sync(picture.png, path.read_bytes()))
+
+    async def _captured(self, capture: tuple[str, ...], held: Position) -> tuple[bytes, tuple[int, int]]:
+        """The picture that the guest's command *capture* takes, and its size."""
         there = f"/run/vivarium-screen-{secrets.token_hex(8)}.ppm"
-        width, height = self.size
+        width, height = self._panel
         try:
             done = await self.vm.execute(shlex.join([*capture, there]), timeout=CAPTURE_WITHIN, label=CAPTURE)
             if done.returncode != 0:
@@ -161,24 +214,26 @@ class Screen:
             if told["size"] > width * height * 3 + HEADER_ROOM:
                 raise MachineError(f"[{self.vm.name}] `{CAPTURE}` wrote {told['size']} bytes for {width}x{height}")
             data = await answer(self.vm, f"read {CAPTURE}'s picture", lambda agent: agent.read_file(there), ANSWER)
-            ppm = picture.checked(data, self.size)
+            return picture.checked(data, self._panel, held.seen(self._panel))
         except ValueError as error:
             raise MachineError(f"[{self.vm.name}] `{CAPTURE}` wrote {error}") from error
         finally:
             # A guest that is gone has no file to remove, and its first error is the one to show.
             with anyio.move_on_after(REMOVE_WITHIN, shield=True), contextlib.suppress(MachineError):
                 await self.vm.files.remove(there)
-        path.write_bytes(await anyio.to_thread.run_sync(picture.png, ppm) if png else ppm)
 
     async def _resampled(self, ppm: Path, view: picture.View) -> bytes:
+        return await anyio.to_thread.run_sync(picture.png, await self._magick(ppm, *view.resample))
+
+    async def _magick(self, ppm: Path, *arguments: str) -> bytes:
+        """What ImageMagick makes of *ppm* with *arguments*, as PPM."""
         tools = self._screen().ocr
         if tools is None:
-            raise MachineError(f"[{self.vm.name}] has no ImageMagick to resample with: it has no `vivarium.display`")
+            raise MachineError(f"[{self.vm.name}] has no ImageMagick: it has no `vivarium.display`")
         try:
-            smaller = await ocr.run(str(tools[1]), f"ppm:{ppm}", *view.resample, "-depth", "8", "ppm:-")
+            return await ocr.run(str(tools[1]), f"ppm:{ppm}", *arguments, "-depth", "8", "ppm:-")
         except ocr.OcrError as error:
             raise MachineError(f"[{self.vm.name}] {error}") from error
-        return await anyio.to_thread.run_sync(picture.png, smaller)
 
     @asynccontextmanager
     async def _frame(self) -> AsyncIterator[tuple[Path, Path, Path]]:
@@ -189,7 +244,7 @@ class Screen:
             raise MachineError(f"[{self.vm.name}] has no OCR: it has no `vivarium.display`")
         with tempfile.TemporaryDirectory(dir=self.vm.rundir) as scratch:
             ppm = Path(scratch) / "screen.ppm"
-            await self._dump(ppm, png=False)
+            await self._dump(ppm, png=False, held=self.position)
             try:
                 yield ppm, *tools
             except ocr.OcrError as error:
@@ -278,8 +333,8 @@ class Screen:
 
     async def move(self, x: int, y: int) -> None:
         """Put the pointer on pixel (*x*, *y*)."""
-        width, height = self.size
-        await self._point(display.move_events(x, y, width, height))
+        across, down = self.position.on_panel((x, y), self._panel)
+        await self._point(display.move_events(round(across), round(down), *self._panel))
 
     async def press(self, button: display.Button | str = display.Button.LEFT) -> None:
         """Hold a pointer button down, where the pointer is."""

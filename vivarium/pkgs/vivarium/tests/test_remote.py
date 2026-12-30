@@ -12,6 +12,7 @@ from vivarium.remote import (
     RemoteFiles,
     RemoteMachine,
     RemoteMemory,
+    RemoteMotion,
     RemoteMouse,
     RemoteNet,
     RemoteProc,
@@ -19,7 +20,7 @@ from vivarium.remote import (
     RemoteTouch,
     RemoteUnits,
 )
-from vivarium_runner import Files, Memory, Mouse, Net, Proc, Screen, Touch, Units
+from vivarium_runner import Files, Memory, Motion, Mouse, Net, Proc, Screen, Touch, Units
 from vivarium_runner.control import CommandResult
 from vivarium_runner.machine import Machine, MachineError
 
@@ -33,6 +34,7 @@ GROUPS: dict[str, tuple[type, type]] = {
     "screen": (Screen, RemoteScreen),
     "touch": (Touch, RemoteTouch),
     "mouse": (Mouse, RemoteMouse),
+    "motion": (Motion, RemoteMotion),
 }
 
 STAYS = {

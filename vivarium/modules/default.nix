@@ -149,6 +149,7 @@ in
     ./nftables.nix
     ./qemu.nix
     ./router.nix
+    ./sensors.nix
     ./store.nix
     (lib.mkRemovedOptionModule [ "vivarium" "forward" ] ''
       Use `vivarium.inbound`, one entry per guest port: `{ guest = 80; }` takes
@@ -623,6 +624,10 @@ in
           argument, and writes the whole screen there: a binary PPM (`P6`, 8
           bits, no comments) of `width` by `height`, within 30 s. A compositor's own screenshot command
           and ImageMagick make one.
+
+          Of a device that `vm.motion.turn` put on its side, a picture of
+          `height` by `width` is one the desktop turned already. One that is
+          `bottom-up` is taken as turned too, because its size does not say.
 
           `vm.screen` then has no picture until what the command asks runs;
           `vm.screen.wait` waits for that too.

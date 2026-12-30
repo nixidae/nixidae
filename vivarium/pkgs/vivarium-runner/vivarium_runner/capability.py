@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Protocol
 import anyio
 
 from . import display
+from .picture import Position
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -72,8 +73,17 @@ class Touchscreen:
     ids: Iterator[int] = field(default_factory=lambda: itertools.cycle(range(display.TRACKING_IDS)))
 
 
+@dataclass
+class Held:
+    """How the device is held, which every phase of the run shares until the guest boots again."""
+
+    position: Position = Position.NORMAL
+
+
 @dataclass(frozen=True)
 class Screen:
+    """The panel, and what reaches it. Its size stays when the device is turned."""
+
     device: Framebuffer
     width: int
     height: int
@@ -85,6 +95,7 @@ class Screen:
     """The guest's command that takes the pictures, in place of *device*."""
     mouse: bool = False
     """A relative one, beside the pointer."""
+    held: Held = field(default_factory=Held)
 
 
 @dataclass(frozen=True)

@@ -17,6 +17,7 @@ and each guest in it is a `Machine`.
 | read the screen, type and point | `vm.screen`: {class}`~vivarium_runner.Screen` |
 | tap, swipe and pinch on a touchscreen | `vm.touch`: {class}`~vivarium_runner.Touch` |
 | move a mouse by a distance | `vm.mouse`: {class}`~vivarium_runner.Mouse` |
+| turn a phone on its side | `vm.motion`: {class}`~vivarium_runner.Motion` |
 | add a guest while the run goes | {meth}`~vivarium_runner.Machines.launch` |
 
 ## Machines
@@ -79,6 +80,14 @@ hypervisor, so a phase parses no command output.
 .. autoclass:: vivarium_runner.Mouse()
    :members:
    :exclude-members: vm
+
+.. autoclass:: vivarium_runner.Motion()
+   :members:
+   :exclude-members: vm
+
+.. autoclass:: vivarium_runner.Position()
+   :members:
+   :undoc-members:
 
 .. autoclass:: vivarium_runner.Hand()
    :members:

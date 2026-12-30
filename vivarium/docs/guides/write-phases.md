@@ -447,6 +447,26 @@ await desk.mouse.scroll(3)  # down
 
 A guest has a touchscreen or this mouse, not both.
 
+A phone also turns. `vivarium.sensors.accelerometer = true` gives a QEMU guest an
+accelerometer, and `vm.motion` says how the device is held:
+
+```python
+await phone.motion.turn("left-up")  # its left edge is up; also right-up, bottom-up, normal
+await phone.touch.tap_text(r"^Settings$")
+shot = await phone.screen.shot(max_edge=1280)  # wide now
+await phone.touch.swipe((1170, 900), (1170, 200))  # up, for the person who holds it
+await phone.motion.accelerate(0, 0, -1)  # in g; this one lies face down
+```
+
+It is a HID sensor that the guest's own kernel drives, and `iio-sensor-proxy`
+tells the desktop, which turns its picture on the panel. The pictures, `size` and
+every coordinate of `vm.screen` and `vm.touch` are what the person who holds the
+device sees. So a desktop that did not turn lies on its side in them, and OCR
+reads nothing there. A picture from before the turn no longer takes a tap.
+
+`vm.screen.turn("left-up")` looks at the screen that way with no sensor, for a
+desktop that is told to turn a monitor. `checks.motion` proves all of this.
+
 A phone's screen is also dense. `vivarium.display.ppi = 410` tells the guest how
 large a 1080x2340 screen is, and a compositor may choose its scale by that. It
 reads 70x140 mm, because Linux keeps whole centimetres. The pictures and the
@@ -476,6 +496,7 @@ of `vm.screen` goes through QEMU's monitor, so it works whatever the guest runs
 | `move`, `click`, `press`, `release`, `drag`, `scroll` | `input-send-event`, to the tablet |
 | every method of `vm.touch` | `input-send-event`, to `virtio-multitouch` |
 | every method of `vm.mouse` | `input-send-event`, to `virtio-mouse` |
+| every method of `vm.motion` | the agent, to a HID sensor that a service in the guest makes through `/dev/uhid` |
 
 Three facts, the first two measured:
 

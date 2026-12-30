@@ -6,7 +6,7 @@ import struct
 import zlib
 
 import pytest
-from vivarium_runner import View
+from vivarium_runner import Position, View
 from vivarium_runner.picture import checked, png
 
 PHONE = (1080, 2340)
@@ -62,6 +62,32 @@ def test_a_view_survives_its_text() -> None:
         View.parse("1080x2340")
 
 
+@pytest.mark.parametrize(
+    ("held", "first", "last"),
+    [
+        ("normal", (0, 0), (1079, 2339)),
+        ("left-up", (0, 2339), (1079, 0)),
+        ("bottom-up", (1079, 2339), (0, 0)),
+        ("right-up", (1079, 0), (0, 2339)),
+    ],
+)
+def test_the_corners_a_person_sees_are_the_panels(held: str, first: tuple[int, int], last: tuple[int, int]) -> None:
+    position = Position(held)
+    width, height = position.seen(PHONE)
+    assert position.on_panel((0, 0), PHONE) == first
+    assert position.on_panel((width - 1, height - 1), PHONE) == last
+    for off in ((width, 0), (0, height), (-1, 0)):
+        if position is not Position.NORMAL:
+            with pytest.raises(ValueError, match=f"off a screen of {width}x{height}"):
+                position.on_panel(off, PHONE)
+
+
+def test_a_view_says_how_the_device_was_held() -> None:
+    view = View.of((2340, 1080), max_edge=1280, turn=Position.LEFT_UP)
+    assert str(view) == "2340x1080+0+0@1280x591:left-up"
+    assert View.parse(str(view)) == view
+
+
 def test_png_holds_the_pixels() -> None:
     pixels = bytes(range(18))
     data = png(b"P6\n3 2\n255\n" + pixels)
@@ -75,7 +101,10 @@ def test_png_holds_the_pixels() -> None:
 
 def test_a_guests_picture_keeps_only_its_pixels() -> None:
     pixels = bytes(range(18))
-    assert checked(b"P6 3\n2 255\n" + pixels, (3, 2)) == b"P6\n3 2\n255\n" + pixels
+    assert checked(b"P6 3\n2 255\n" + pixels, (3, 2)) == (b"P6\n3 2\n255\n" + pixels, (3, 2))
+    assert checked(b"P6 3\n2 255\n" + pixels, (2, 3), (3, 2))[1] == (3, 2)
+    with pytest.raises(ValueError, match=r"the screen is 2x3; `vm\.screen\.turn`"):
+        checked(b"P6 3\n2 255\n" + pixels, (2, 3))
 
 
 @pytest.mark.parametrize(

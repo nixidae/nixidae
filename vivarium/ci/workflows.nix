@@ -411,6 +411,10 @@ let
       description = "fingers on a guest's touchscreen, and a relative mouse";
       timeoutMinutes = 30;
     };
+    motion = {
+      description = "a guest that is turned, and its screen read that way";
+      timeoutMinutes = 30;
+    };
     iperf = {
       description = "what a segment between two guests carries";
       timeoutMinutes = 45;

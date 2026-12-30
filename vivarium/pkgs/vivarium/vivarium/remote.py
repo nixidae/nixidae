@@ -33,7 +33,7 @@ from typing import TYPE_CHECKING, Any, Concatenate, Final, Literal, get_args
 import anyio
 from anyio.abc import SocketAttribute
 from vivarium_agent.arpyc import AsyncConnection, Service, listen
-from vivarium_runner import Files, Memory, Mouse, Net, Proc, Screen, Touch, Units
+from vivarium_runner import Files, Memory, Motion, Mouse, Net, Proc, Screen, Touch, Units
 from vivarium_runner.control import CommandResult
 from vivarium_runner.machine import Machine, MachineError
 
@@ -222,6 +222,8 @@ class RemoteScreen(_Remote):
     """
 
     text = _remote(Screen.text, "screen")
+    turn = _remote_plain(Screen.turn, "screen")
+    at = _remote_plain(Screen.at, "screen")
     send_key = _remote(Screen.send_key, "screen")
     send_chars = _remote(Screen.send_chars, "screen")
     move = _remote(Screen.move, "screen")
@@ -249,6 +251,13 @@ class RemoteMouse(_Remote):
     release = _remote(Mouse.release, "mouse")
     click = _remote(Mouse.click, "mouse")
     scroll = _remote(Mouse.scroll, "mouse")
+
+
+class RemoteMotion(_Remote):
+    """`vm.motion` of a guest of another process's run."""
+
+    turn = _remote(Motion.turn, "motion")
+    accelerate = _remote(Motion.accelerate, "motion")
 
 
 class RemoteMachine(_Remote):
@@ -293,6 +302,11 @@ class RemoteMachine(_Remote):
     def mouse(self) -> RemoteMouse:
         """The guest's relative mouse."""
         return RemoteMouse(self.conn, self.name)
+
+    @property
+    def motion(self) -> RemoteMotion:
+        """How the guest's device is held."""
+        return RemoteMotion(self.conn, self.name)
 
     execute = _remote_result(Machine.execute)
     succeed = _remote_result(Machine.succeed)

@@ -233,6 +233,7 @@ jobs:
     - test-lan-vsock-krun
     - test-link
     - test-memory
+    - test-motion
     - test-nix-db
     - test-oob
     - test-oob-gateway
@@ -2039,6 +2040,35 @@ jobs:
     - *push-what-the-job-built-to-nixidae-cachi
     - *wait-for-pynixd-s-github-actions-cache-u
     timeout-minutes: 20
+  test-motion:
+    if: (github.event_name != 'workflow_dispatch' || inputs.jobs == '' || contains(format(',{0},', inputs.jobs), ',test-motion,'))
+    runs-on: ubuntu-24.04
+    steps:
+    - *actions-checkout
+    - *make-room-on-the-runner
+    - *allow-the-unprivileged-user-namespaces-n
+    - *let-the-runner-user-open-dev-kvm
+    - *hand-the-github-actions-cache-token-to-p
+    - *install-pynixd-as-the-nix-daemon-2
+    - *build-and-substitute-on-ssh-ng-gha
+    - name: 'Run motion on qemu: a guest that is turned, and its screen read that way'
+      run: nix build --no-link --print-build-logs --keep-going --file . checks.motion.qemu
+      timeout-minutes: 20
+    - if: failure()
+      name: Copy the run's evidence
+      run: cp -r --dereference "$(nix eval --raw --file . checks.motion.qemu.attempt.outPath)" attempt && chmod -R u+w attempt
+    - if: failure()
+      name: Keep the evidence of a red run
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      with:
+        if-no-files-found: warn
+        name: attempt-motion
+        path: vivarium/attempt
+        retention-days: 7
+    - *what-pynixd-did
+    - *push-what-the-job-built-to-nixidae-cachi
+    - *wait-for-pynixd-s-github-actions-cache-u
+    timeout-minutes: 30
   test-nix-db:
     if: (github.event_name != 'workflow_dispatch' || inputs.jobs == '' || contains(format(',{0},', inputs.jobs), ',test-nix-db,'))
     runs-on: ubuntu-24.04
