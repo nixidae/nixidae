@@ -28,12 +28,16 @@ type Point = tuple[float, float]
 RATE: Final = 120
 """Reports a second while a finger moves, as a phone's touchscreen sends."""
 
+LIFT_WITHIN: Final = 5
+"""Seconds QEMU's monitor has to take the lift at a gesture's end."""
+
 
 @dataclass(frozen=True, eq=False, slots=True)
 class Finger:
     """One finger that :meth:`Hand.place` put on the screen."""
 
     slot: int
+    tracking_id: int
 
 
 @dataclass(slots=True)
@@ -50,21 +54,27 @@ class Hand:
 
     async def place(self, *points: Point) -> list[Finger]:
         """Put a finger down on each of *points*."""
-        free = [slot for slot in range(display.FINGERS) if slot not in self.panel.down]
-        if len(points) > len(free):
-            raise MachineError(f"[{self.vm.name}] the touchscreen follows {display.FINGERS} fingers, not one more")
-        fingers = [Finger(slot) for slot in free[: len(points)]]
-        events = [
-            event
-            for finger, point in zip(fingers, points, strict=True)
-            for event in display.touch_events(finger.slot, display.Contact.BEGIN, point, self.size)
-        ]
-        if not self.panel.down:
-            events += display.button_events(display.Button.TOUCH, True)
-        # Before the send: a cancelled call may have reached the guest, and a finger lifted twice does no harm.
-        self.panel.down.update(finger.slot for finger in fingers)
-        self.down += fingers
-        await self._send(events)
+        async with self.panel.lock:
+            free = [slot for slot in range(display.FINGERS) if slot not in self.panel.down]
+            if len(points) > len(free):
+                raise MachineError(f"[{self.vm.name}] the touchscreen follows {display.FINGERS} fingers, not one more")
+            # A new ID for each: QEMU drops a report when the guest reads none for a while, and after a lost lift the
+            # guest would take the next finger in that slot, with the same ID, for the old one moving.
+            unused = (one for one in self.panel.ids if one not in self.panel.down.values())
+            fingers = [Finger(slot, next(unused)) for slot in free[: len(points)]]
+            events = [
+                event
+                for finger, point in zip(fingers, points, strict=True)
+                for event in display.touch_events(
+                    finger.slot, finger.tracking_id, display.Contact.BEGIN, point, self.size
+                )
+            ]
+            if not self.panel.down:
+                events += display.button_events(display.TOUCH, True)
+            # Before the send: a cancelled call may have reached the guest, and a finger lifted twice does no harm.
+            self.panel.down.update((finger.slot, finger.tracking_id) for finger in fingers)
+            self.down += fingers
+            await self._send(events)
         return fingers
 
     async def move(self, to: Mapping[Finger, Point]) -> None:
@@ -74,7 +84,9 @@ class Hand:
             [
                 event
                 for finger, point in to.items()
-                for event in display.touch_events(finger.slot, display.Contact.UPDATE, point, self.size)
+                for event in display.touch_events(
+                    finger.slot, finger.tracking_id, display.Contact.UPDATE, point, self.size
+                )
             ]
         )
 
@@ -86,10 +98,12 @@ class Hand:
             return
         slots = {finger.slot for finger in lifted}
         events = [event for slot in sorted(slots) for event in display.lift_events(slot)]
-        if self.panel.down <= slots:
-            events += display.button_events(display.Button.TOUCH, False)
-        await self._send(events)
-        self.panel.down.difference_update(slots)
+        async with self.panel.lock:
+            if self.panel.down.keys() <= slots:
+                events += display.button_events(display.TOUCH, False)
+            await self._send(events)
+            for slot in slots:
+                self.panel.down.pop(slot, None)
         self.down = [finger for finger in self.down if finger not in lifted]
 
     async def glide(self, at: Callable[[float], Mapping[Finger, Point]], seconds: float) -> None:
@@ -148,8 +162,10 @@ class Touch:
         try:
             yield hand
         finally:
-            with anyio.move_on_after(5, shield=True):
+            with anyio.move_on_after(LIFT_WITHIN, shield=True) as lifting:
                 await hand.lift()
+            if lifting.cancelled_caught:
+                raise MachineError(f"[{self.vm.name}] QEMU did not lift the fingers within {LIFT_WITHIN} s")
 
     async def tap(self, x: float, y: float, count: int = 1) -> None:
         """Tap at (*x*, *y*); *count* 2 is a double tap."""

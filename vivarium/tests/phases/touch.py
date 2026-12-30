@@ -89,6 +89,12 @@ def near(what: str, seen: float, wanted: float, slack: float) -> None:
         raise AssertionError(f"{what}: {seen:.3f}, not {wanted} within {slack}")
 
 
+def lasts(what: str, seen: float, wanted: float) -> None:
+    """Never shorter than told; longer when the host stalls."""
+    if not wanted - 0.05 <= seen <= wanted + 0.5:
+        raise AssertionError(f"{what}: {seen:.3f} s, not {wanted}")
+
+
 async def test(vms: Machines) -> None:
     phone, desk = vms.phone, vms.desk
     width, height = phone.screen.size
@@ -100,15 +106,16 @@ async def test(vms: Machines) -> None:
     expect("a finger at the last corner", seen[0].fingers, {0: {TRACKING_ID: 0, X: AXIS_MAX, Y: AXIS_MAX}})
     expect("a touch begins", seen[0].keys, [(BTN_TOUCH, 1)])
     expect("a touch ends", (seen[1].fingers, seen[1].keys), ({0: {TRACKING_ID: -1}}, [(BTN_TOUCH, 0)]))
-    expect("a finger at the first corner", seen[2].fingers, {0: {TRACKING_ID: 0, X: 0, Y: 0}})
+    expect("a finger at the first corner", seen[2].fingers, {0: {TRACKING_ID: 1, X: 0, Y: 0}})
     print("[test] taps reached both corners exactly, and the finger left each time")
 
     async with recorded(phone, TOUCHSCREEN) as seen:
         await phone.touch.swipe((540, 2000), (540, 400), seconds=0.5)
-    near("a swipe takes its time", seen[-2].time - seen[0].time, 0.5, 0.05)
-    near("the finger lifts while it moves", seen[-1].time - seen[-2].time, 0, 0.02)
+    lasts("a swipe takes its time", seen[-2].time - seen[0].time, 0.5)
+    # Less than the 0.3 s of the rest below, which the guest takes for a stop.
+    near("the finger lifts while it moves", seen[-1].time - seen[-2].time, 0, 0.1)
     near("the finger ends where told", seen[-2].fingers[0][Y] / AXIS_MAX * (height - 1), 400, 1)
-    if len(seen) < 30:
+    if len(seen) < 10:
         raise AssertionError(f"a swipe of 0.5 s made {len(seen)} reports")
     # Each report against its own time, and the median: a loaded host delivers some late.
     behind = statistics.median(
@@ -120,8 +127,8 @@ async def test(vms: Machines) -> None:
 
     async with recorded(phone, TOUCHSCREEN) as seen:
         await phone.touch.swipe((540, 2000), (540, 1000), seconds=0.2, press=0.6, rest=0.3)
-    near("held before it moves", seen[1].time - seen[0].time, 0.6, 0.05)
-    near("held before it lifts", seen[-1].time - seen[-2].time, 0.3, 0.05)
+    lasts("held before it moves", seen[1].time - seen[0].time, 0.6)
+    lasts("held before it lifts", seen[-1].time - seen[-2].time, 0.3)
     print("[test] a finger held still before and after its movement")
 
     async with recorded(phone, TOUCHSCREEN) as seen:

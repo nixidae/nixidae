@@ -9,10 +9,16 @@ says which guest lacks it, so it never needs to know the backend.
 
 from __future__ import annotations
 
+import itertools
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Protocol
 
+import anyio
+
+from . import display
+
 if TYPE_CHECKING:
+    from collections.abc import Iterator
     from pathlib import Path
 
     from .display import InputEvent
@@ -59,8 +65,11 @@ class Framebuffer(Protocol):
 @dataclass(frozen=True)
 class Touchscreen:
     device: Framebuffer
-    down: set[int] = field(default_factory=set)
-    """The slots with a finger on them, of every hand at once."""
+    down: dict[int, int] = field(default_factory=dict)
+    """The slots with a finger on them, of every hand at once, and each finger's tracking ID."""
+    lock: anyio.Lock = field(default_factory=anyio.Lock)
+    """Held while a finger goes down or up: the first and the last one also say that the touch begins or ends."""
+    ids: Iterator[int] = field(default_factory=lambda: itertools.cycle(range(display.TRACKING_IDS)))
 
 
 @dataclass(frozen=True)

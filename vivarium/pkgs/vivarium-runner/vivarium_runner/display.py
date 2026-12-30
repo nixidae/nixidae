@@ -25,6 +25,12 @@ __all__ = [
 FINGERS = 10
 """How many fingers the touchscreen follows."""
 
+TRACKING_IDS = 11
+"""How many tracking IDs QEMU's touchscreen declares: 0 to 10."""
+
+TOUCH = "touch"
+"""The button that is down while any finger is on the touchscreen."""
+
 
 ABS_MAX = 0x7FFF
 """QEMU's absolute axis runs 0 to this whatever the screen's size
@@ -37,8 +43,6 @@ class Button(StrEnum):
     RIGHT = "right"
     WHEEL_UP = "wheel-up"
     WHEEL_DOWN = "wheel-down"
-    TOUCH = "touch"
-    """Any finger on the touchscreen."""
 
 
 class Contact(StrEnum):
@@ -86,7 +90,8 @@ def key_for(char: str) -> str:
 def _axis(value: float, size: int) -> int:
     if not 0 <= value < size:
         raise ValueError(f"{value} is off a screen {size} pixels across")
-    return round(value * ABS_MAX / max(size - 1, 1))
+    # A fraction past the middle of the last pixel is still on the screen.
+    return min(ABS_MAX, round(value * ABS_MAX / max(size - 1, 1)))
 
 
 def move_events(x: int, y: int, width: int, height: int) -> list[InputEvent]:
@@ -97,7 +102,7 @@ def move_events(x: int, y: int, width: int, height: int) -> list[InputEvent]:
     ]
 
 
-def button_events(button: Button, down: bool) -> list[InputEvent]:
+def button_events(button: str, down: bool) -> list[InputEvent]:
     return [{"type": "btn", "data": {"button": str(button), "down": down}}]
 
 
@@ -106,12 +111,14 @@ def _contact(contact: Contact, slot: int, tracking_id: int, axis: str = "x", val
     return {"type": "mtt", "data": data}
 
 
-def touch_events(slot: int, contact: Contact, point: tuple[float, float], size: tuple[int, int]) -> list[InputEvent]:
+def touch_events(
+    slot: int, tracking_id: int, contact: Contact, point: tuple[float, float], size: tuple[int, int]
+) -> list[InputEvent]:
     """The finger in *slot* begins at, or moves to, pixel *point* of a screen of *size*."""
     return [
-        _contact(contact, slot, slot),
+        _contact(contact, slot, tracking_id),
         *(
-            _contact(Contact.DATA, slot, slot, axis, _axis(value, pixels))
+            _contact(Contact.DATA, slot, tracking_id, axis, _axis(value, pixels))
             for axis, value, pixels in zip("xy", point, size, strict=True)
         ),
     ]

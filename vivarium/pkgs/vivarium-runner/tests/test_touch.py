@@ -5,6 +5,8 @@ from __future__ import annotations
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, cast
 
+import anyio
+import anyio.lowlevel
 import pytest
 from vivarium_runner import MachineError, Touch
 from vivarium_runner.capability import ControlError, Controls, Screen, Touchscreen
@@ -22,12 +24,16 @@ class FakeDevice:
     def __init__(self) -> None:
         self.reports: list[list[str]] = []
         self.refuses = False
+        self.ids: list[object] = []
 
     async def input(self, events: list[InputEvent], pointer: bool = False) -> None:
         assert not pointer
         if self.refuses:
             raise ControlError("the monitor is gone")
+        # QEMU's monitor takes a moment, and another gesture runs meanwhile.
+        await anyio.lowlevel.checkpoint()
         self.reports.append([_name(event) for event in events])
+        self.ids += [event["data"]["tracking-id"] for event in events if event["data"].get("type") == "begin"]
 
     async def screendump(self, path: Path, png: bool = True) -> None: ...
 
@@ -62,6 +68,45 @@ async def test_a_second_hand_takes_free_slots_and_the_touch_ends_with_the_last_f
         await left.lift()
     names = [[name for name in report if name[0] not in "xy"] for report in device.reports]
     assert names == [["begin 0", "touch down"], ["begin 1"], ["end 1"], ["end 0", "touch up"]]
+
+
+async def test_taps_at_once_begin_and_end_the_touch_once() -> None:
+    device = FakeDevice()
+    touch = phone(device)
+    async with anyio.create_task_group() as group:
+        for x in range(3):
+            group.start_soon(touch.tap, x, x)
+    buttons = [name for report in device.reports for name in report if name.startswith("touch")]
+    assert buttons == ["touch down", "touch up"] * (len(buttons) // 2)
+    down = 0
+    for report in device.reports:
+        before = down
+        down += sum(name.startswith("begin") for name in report) - sum(name.startswith("end") for name in report)
+        assert ("touch down" in report) == (before == 0)
+        assert ("touch up" in report) == (down == 0)
+
+
+async def test_the_next_finger_in_a_slot_is_a_new_one() -> None:
+    device = FakeDevice()
+    touch = phone(device)
+    for _ in range(12):
+        await touch.tap(1, 1)
+    assert device.ids == [*range(11), 0]
+
+
+async def test_a_lift_that_hangs_is_an_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("vivarium_runner.guest.touch.LIFT_WITHIN", 0.01)
+    device = FakeDevice()
+    with pytest.raises(MachineError, match="did not lift"):
+        async with phone(device).hand() as hand:
+            await hand.place((1, 1))
+            monkeypatch.setattr(device, "input", lambda *_: anyio.sleep_forever())
+
+
+async def test_a_fraction_of_the_last_pixel_is_on_the_screen() -> None:
+    device = FakeDevice()
+    await phone(device).tap(100.9, 200.9)
+    assert device.reports[0][1:3] == ["x 32767", "y 32767"]
 
 
 async def test_a_hand_that_fails_lifts_its_fingers() -> None:
