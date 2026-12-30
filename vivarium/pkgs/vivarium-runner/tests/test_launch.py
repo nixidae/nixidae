@@ -14,10 +14,10 @@ import anyio
 import pytest
 from vivarium_runner.backends import BackendError
 from vivarium_runner.backends.container import Container
-from vivarium_runner.backends.host import KEPT_SERIAL
+from vivarium_runner.backends.host import KEPT_SERIAL, flush_filter
 from vivarium_runner.backends.krun import Krun, KrunConfig, _flush_args
 from vivarium_runner.backends.qemu import BlankDisk, Qemu, QemuConfig, _drive_args
-from vivarium_runner.backends.uml import Uml, UmlConfig, _flush_filter, processors
+from vivarium_runner.backends.uml import Uml, UmlConfig, processors
 from vivarium_runner.boot import Boot, Firmware, Kernel, Root, RootFormat
 from vivarium_runner.machine_spec import LaunchSpec, MachineSpec
 from vivarium_runner.spec import BackendName
@@ -30,6 +30,7 @@ QEMU = {
     "qemu": "/nix/store/q/bin/qemu-system-x86_64",
     "qemuImg": "/nix/store/q/bin/qemu-img",
     "virtiofsd": "/nix/store/v/bin/virtiofsd",
+    "enosys": "/nix/store/u/bin/enosys",
     "egress": "/nix/store/e/bin/egress",
 }
 
@@ -141,10 +142,10 @@ def test_a_kept_store_is_the_second_ubd() -> None:
     ("kept", "disk_flush", "flushes"),
     [(None, False, False), (None, True, True), (Path("/envs/e/disks/one"), False, True)],
 )
-def test_a_uml_guest_that_keeps_nothing_flushes_only_on_request(
+def test_a_guest_that_keeps_nothing_gets_the_filter_unless_it_asks(
     kept: Path | None, disk_flush: bool, flushes: bool
 ) -> None:
-    args = _flush_filter(Path("/u/enosys"), kept, disk_flush=disk_flush)
+    args = flush_filter(Path("/u/enosys"), kept, disk_flush=disk_flush)
     answered = [arg for call in ("fsync", "fdatasync", "sync", "syncfs") for arg in ("--syscall", f"{call}:0")]
     assert args == ([] if flushes else ["/u/enosys", *answered, "--"])
 

@@ -42,8 +42,8 @@ def test_get_names_what_is_installed() -> None:
 
 
 MINE = Path("/home/me/linux/vmlinux")
-UML = {"egress": "/e"}
-QEMU = {"qemu": "/q", "qemuImg": "/i", "virtiofsd": "/v", "egress": "/e"}
+UML = {"egress": "/e", "enosys": "/u"}
+QEMU = {"qemu": "/q", "qemuImg": "/i", "virtiofsd": "/v", "enosys": "/u", "egress": "/e"}
 KRUN = {"krun": "/k", "qemuImg": "/i", "acpi": False, "egress": "/e"}
 KERNEL = Kernel(image=Path("/nix/store/bzImage"), vmlinux=Path("/nix/store/vmlinux"), initrd=Path("/i"), cmdline="")
 NIXOS = Boot(system="/nix/store/s", kernel=KERNEL, firmware=None)

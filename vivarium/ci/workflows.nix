@@ -557,6 +557,12 @@ let
       description = "a libkrun guest gives cold page cache back by itself";
       timeoutMinutes = 15;
     };
+    disk-flush-qemu = {
+      test = "disk-flush";
+      backend = "qemu";
+      description = "a QEMU guest that keeps nothing does not wait for the host's disk";
+      timeoutMinutes = 15;
+    };
     disk-flush-krun = {
       test = "disk-flush";
       backend = "krun";

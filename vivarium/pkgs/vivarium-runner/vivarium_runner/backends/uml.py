@@ -15,7 +15,6 @@ import anyio
 from .. import forward, mconsole
 from ..boot import RootFormat
 from ..capability import Controls
-from ..container import FLUSH_CALLS
 from ..store import BoundStore
 from .base import BackendError, Launch, Stop, config_maybe_path, config_path, launch_config, with_boot_image
 from .host import (
@@ -23,6 +22,7 @@ from .host import (
     abandon,
     egress_adds,
     egress_args,
+    flush_filter,
     kept_store,
     memory_bytes,
     memory_file_kib,
@@ -191,17 +191,6 @@ def processors(kernel: Kernel, cpus: int) -> tuple[list[str], list[str]]:
     return [], []
 
 
-def _flush_filter(enosys: Path, kept: Path | None, *, disk_flush: bool) -> list[str]:
-    """What starts the kernel so that no write waits for the host's disk.
-
-    The filter answers for the whole process, so a guest with a *kept* store flushes all it writes. The guest's own
-    system calls never meet it: UML catches them first, with ptrace or with a filter whose trap wins over an answer.
-    """
-    if kept is not None or disk_flush:
-        return []
-    return [str(enosys), *(arg for call in FLUSH_CALLS for arg in ("--syscall", f"{call}:0")), "--"]
-
-
 VIRTIO_ID_VSOCK = 19
 """`virtio_uml.device=SOCKET:ID`: the virtio device ID of vsock."""
 
@@ -268,7 +257,9 @@ class Uml:
         uml_dir, cleanup = socket_dir(rundir, f"{mconsole.UMID}/mconsole", ram)
         kept = kept_store(machine, rundir)
         kernel = [
-            *_flush_filter(config.enosys, kept, disk_flush=spec.disk_flush),
+            # The guest's own system calls never meet the filter: UML catches them first, with ptrace or with a
+            # filter whose trap wins over an answer.
+            *flush_filter(config.enosys, kept, disk_flush=spec.disk_flush),
             str(boot.kernel.image),
             *await self._root(config, rundir, spec, boot.root, boot.kernel, kept),
             "rw",

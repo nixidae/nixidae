@@ -37,6 +37,7 @@ from .host import (
     alive,
     egress_adds,
     egress_args,
+    flush_filter,
     kept_store,
     log_tail,
     memory_file_kib,
@@ -108,6 +109,8 @@ class QemuConfig:
     qemu: Path
     qemu_img: Path
     virtiofsd: Path
+    enosys: Path
+    """util-linux's program that answers chosen system calls of the program it starts."""
     ocr: tuple[Path, Path] | None
     """tesseract and magick, for a guest with `vivarium.display`."""
     config_disk: Path | None = None
@@ -126,7 +129,7 @@ class QemuConfig:
         config = launch_config(
             spec,
             "qemu",
-            frozenset({"qemu", "qemuImg", "virtiofsd"}),
+            frozenset({"qemu", "qemuImg", "virtiofsd", "enosys"}),
             frozenset({"tesseract", "magick", "configDisk", "uplink", "egress", "swtpm", "disks"}),
         )
         if spec.vsock and "egress" not in config:
@@ -139,6 +142,7 @@ class QemuConfig:
             qemu=config_path(config, "qemu"),
             qemu_img=config_path(config, "qemuImg"),
             virtiofsd=config_path(config, "virtiofsd"),
+            enosys=config_path(config, "enosys"),
             ocr=(tesseract, magick) if tesseract is not None and magick is not None else None,
             config_disk=config_maybe_path(config, "configDisk"),
             uplink=bool(config.get("uplink", True)),
@@ -340,6 +344,7 @@ class Qemu:
         monitor_fd = _monitor(sockets / "qmp")
         opened.append(monitor_fd)
 
+        kept = kept_store(machine, rundir)
         output: list[tuple[str, int]] = []
         vfs_fd = await self._virtiofsd(config.virtiofsd, sockets, "vfs", spec.store, helpers, opened, output)
 
@@ -354,6 +359,7 @@ class Qemu:
                 opened,
                 output,
                 requester_owns=True,
+                start=flush_filter(config.enosys, kept, disk_flush=spec.disk_flush),
             )
 
         # A reboot keeps the disk the guest wrote, and the runner owns it:
@@ -367,7 +373,6 @@ class Qemu:
         if firmware is not None:
             drives.append(("qcow2", None))
         drives += [("raw", disk.name) for disk in config.disks]
-        kept = kept_store(machine, rundir)
         if kept is not None:
             drives.append(("raw", KEPT_SERIAL))
         if disk_fds:
@@ -687,6 +692,7 @@ class Qemu:
         output: list[tuple[str, int]],
         *,
         requester_owns: bool = False,
+        start: Sequence[str] = (),
     ) -> int:
         """Serve a host directory, and leave no socket behind; return QEMU's end.
 
@@ -704,6 +710,8 @@ class Qemu:
         *requester_owns*: every file on the host is the caller's, and the
         guest sees the asking user as its owner (nixidae/nixidae#1064,
         ``pkgs/virtiofsd/requester-owns.patch``).
+
+        *start* comes before virtiofsd on its command line (`flush_filter`).
 
         virtiofsd's stderr goes into *output*, read end first in *opened*
         until the launch returns. Discarded, its one line about running out
@@ -751,6 +759,7 @@ class Qemu:
         with listener, says:
             proc = subprocess.Popen(
                 [
+                    *start,
                     str(virtiofsd),
                     f"--fd={listener.fileno()}",
                     f"--shared-dir={shared}",

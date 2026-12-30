@@ -324,6 +324,16 @@ KEPT_SERIAL: Final = "vivarium-kept"
 """The serial a QEMU or krun guest finds its kept disk by: `modules/kept.nix`."""
 
 
+def flush_filter(enosys: Path, kept: Path | None, *, disk_flush: bool) -> list[str]:
+    """What starts a program so that no write of its guest waits for the host's disk.
+
+    The filter answers every flush of the program, so a guest with a *kept* store gets none.
+    """
+    if kept is not None or disk_flush:
+        return []
+    return [str(enosys), *(arg for call in container.FLUSH_CALLS for arg in ("--syscall", f"{call}:0")), "--"]
+
+
 def kept_store(machine: Machine, rundir: Path, *, directory: bool = False) -> Path | None:
     """`vivarium.persist`'s store of *machine*: `make_kept_store` for its spec."""
     return make_kept_store(machine.spec.keep, machine.kept, rundir, directory=directory)

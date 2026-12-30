@@ -95,6 +95,7 @@ lib.mkMerge [
                 qemu
                 qemuImg
                 virtiofsd
+                enosys
                 ;
             }
             // lib.optionalAttrs cfg.display.enable { inherit (tools) tesseract magick; }

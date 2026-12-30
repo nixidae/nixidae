@@ -529,7 +529,7 @@ Commands run from `vivarium/`. `README.md` explains the pieces; `docs/guides/` i
 
 - A guest agent failure surfaces as an exception from `vm.execute`; the traceback is in `await vm.units.journal("vivarium-agent")`.
 - `vivarium.memory` below ~192M runs the guest out of memory. The agent sets its OOM score to -1000 (a container guest refuses it) and starts each command at 0, so a command or a service dies instead.
-- `vivarium.diskFlush` (default false): a guest's `fsync` does not wait for the host's disk, so a guest that measures the disk, or whose host may lose power, sets it to true. A kept store (`vivarium.persist`) always flushes, and makes a UML, krun or container guest flush all. krun on macOS always flushes. `checks.disk-flush{,.uml}`, `checks.uml-flush`. In a container `O_SYNC` and io_uring still flush.
+- `vivarium.diskFlush` (default false): a guest's `fsync` does not wait for the host's disk, so a guest that measures the disk, or whose host may lose power, sets it to true. A kept store (`vivarium.persist`) always flushes, and makes a UML, krun or container guest flush all. krun on macOS always flushes. `checks.disk-flush{,.uml,.qemu}`, `checks.uml-flush`. `O_SYNC`/`O_DSYNC` files still wait in a container and under `/artifacts` in QEMU and krun, io_uring in a container.
 - `vivarium.memory` is a ceiling: guest RAM is a sparse file and freed blocks are punched out. `vm.memory.host_kib()` is the host cost. At 1024M, boot / after reading the closure / after `drop_caches`: UML 149M, 553M, 148M; QEMU 349M, 782M, 404M.
 - `vm.memory.shrink("256M")` / `.grow(...)` squeeze the guest; `drop_caches` first and read `.info()`.
 - Writes to `/nix/store` in a guest land in a tmpfs overlay and vanish at poweroff, by design.

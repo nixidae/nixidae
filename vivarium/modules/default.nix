@@ -711,6 +711,9 @@ in
         either, and containers inside the guest get the same answer. A
         UML, QEMU or krun guest's kernel flushes, and the host's disk is
         not asked.
+
+        A file opened with `O_SYNC` or `O_DSYNC` still waits in a
+        container guest, and under `/artifacts` in a QEMU or krun guest.
       '';
     };
 
