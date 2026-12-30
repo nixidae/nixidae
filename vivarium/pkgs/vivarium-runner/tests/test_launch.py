@@ -17,13 +17,13 @@ from vivarium_runner.backends.container import Container
 from vivarium_runner.backends.host import KEPT_SERIAL
 from vivarium_runner.backends.krun import Krun, KrunConfig, _flush_args
 from vivarium_runner.backends.qemu import BlankDisk, Qemu, QemuConfig, _drive_args
-from vivarium_runner.backends.uml import Uml, UmlConfig, processors
+from vivarium_runner.backends.uml import Uml, UmlConfig, _flush_filter, processors
 from vivarium_runner.boot import Boot, Firmware, Kernel, Root, RootFormat
 from vivarium_runner.machine_spec import LaunchSpec, MachineSpec
 from vivarium_runner.spec import BackendName
 from vivarium_runner.testing import machine_json, machine_spec
 
-GOOD = {"egress": "/nix/store/e/bin/egress"}
+GOOD = {"egress": "/nix/store/e/bin/egress", "enosys": "/nix/store/u/bin/enosys"}
 LINUX = Kernel(image=Path("/nix/store/k/linux"), vmlinux=None, initrd=None, cmdline="")
 UML_NIXOS = Boot(system="/nix/store/s-nixos-system", kernel=LINUX, firmware=None)
 QEMU = {
@@ -135,6 +135,18 @@ def test_a_kept_store_is_the_second_ubd() -> None:
     assert UML_NIXOS.kernel is not None
     root = anyio.run(Uml._root, UmlConfig.of(spec), Path("/run"), spec, None, UML_NIXOS.kernel, Path("/e/disks/one"))
     assert root[:3] == ["ubd0=/run/cow,/nix/store/image", "ubd1=/e/disks/one", "root=/dev/ubda"]
+
+
+@pytest.mark.parametrize(
+    ("kept", "disk_flush", "flushes"),
+    [(None, False, False), (None, True, True), (Path("/envs/e/disks/one"), False, True)],
+)
+def test_a_uml_guest_that_keeps_nothing_flushes_only_on_request(
+    kept: Path | None, disk_flush: bool, flushes: bool
+) -> None:
+    args = _flush_filter(Path("/u/enosys"), kept, disk_flush=disk_flush)
+    answered = [arg for call in ("fsync", "fdatasync", "sync", "syncfs") for arg in ("--syscall", f"{call}:0")]
+    assert args == ([] if flushes else ["/u/enosys", *answered, "--"])
 
 
 @pytest.mark.parametrize(

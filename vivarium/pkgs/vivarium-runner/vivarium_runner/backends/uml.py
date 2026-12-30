@@ -15,8 +15,9 @@ import anyio
 from .. import forward, mconsole
 from ..boot import RootFormat
 from ..capability import Controls
+from ..container import FLUSH_CALLS
 from ..store import BoundStore
-from .base import BackendError, Launch, Stop, config_maybe_path, launch_config, with_boot_image
+from .base import BackendError, Launch, Stop, config_maybe_path, config_path, launch_config, with_boot_image
 from .host import (
     RELAY_IN_PORT,
     abandon,
@@ -43,6 +44,8 @@ if TYPE_CHECKING:
 class UmlConfig:
     """`vivarium.launch.config` under UML."""
 
+    enosys: Path
+    """util-linux's program that answers chosen system calls of the program it starts."""
     qemu_img: Path | None
     """For a cloud image, which is qcow2 and which ubd cannot read."""
     seed: Path | None = None
@@ -52,10 +55,11 @@ class UmlConfig:
 
     @classmethod
     def of(cls, spec: MachineSpec) -> UmlConfig:
-        config = launch_config(spec, "uml", frozenset(), frozenset({"qemuImg", "seed", "egress"}))
+        config = launch_config(spec, "uml", frozenset({"enosys"}), frozenset({"qemuImg", "seed", "egress"}))
         if spec.vsock and "egress" not in config:
             raise BackendError(f"{spec.name}: a vsock uplink needs egress in vivarium.launch.config")
         return cls(
+            enosys=config_path(config, "enosys"),
             qemu_img=config_maybe_path(config, "qemuImg"),
             seed=config_maybe_path(config, "seed"),
             egress=config_maybe_path(config, "egress"),
@@ -187,6 +191,17 @@ def processors(kernel: Kernel, cpus: int) -> tuple[list[str], list[str]]:
     return [], []
 
 
+def _flush_filter(enosys: Path, kept: Path | None, *, disk_flush: bool) -> list[str]:
+    """What starts the kernel so that no write waits for the host's disk.
+
+    The filter answers for the whole process, so a guest with a *kept* store flushes all it writes. The guest's own
+    system calls never meet it: UML catches them first, with ptrace or with a filter whose trap wins over an answer.
+    """
+    if kept is not None or disk_flush:
+        return []
+    return [str(enosys), *(arg for call in FLUSH_CALLS for arg in ("--syscall", f"{call}:0")), "--"]
+
+
 VIRTIO_ID_VSOCK = 19
 """`virtio_uml.device=SOCKET:ID`: the virtio device ID of vsock."""
 
@@ -251,9 +266,11 @@ class Uml:
             raise BackendError(f"{spec.name}: no vivarium.boot.kernel")
         ram = physmem_dir(spec.memory)
         uml_dir, cleanup = socket_dir(rundir, f"{mconsole.UMID}/mconsole", ram)
+        kept = kept_store(machine, rundir)
         kernel = [
+            *_flush_filter(config.enosys, kept, disk_flush=spec.disk_flush),
             str(boot.kernel.image),
-            *await self._root(config, rundir, spec, boot.root, boot.kernel, kept_store(machine, rundir)),
+            *await self._root(config, rundir, spec, boot.root, boot.kernel, kept),
             "rw",
             f"mem={spec.memory}",
             f"ssl0=fd:{agent_fd}",

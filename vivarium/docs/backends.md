@@ -12,7 +12,7 @@ files run as `checks.lan` and as `checks.lan.qemu`.
 | the store | hostfs | virtiofs | virtiofs with a DAX window | a bind mount |
 | default RAM | 256M | 512M | the host's free memory, as a ceiling | no fixed size |
 | screen, `shrink`, `grow` | `shrink`, `grow` | all three | none | none |
-| `fsync` waits for the host's disk | yes | with `vivarium.diskFlush` | with `vivarium.diskFlush`, and on macOS | with `vivarium.diskFlush` |
+| `fsync` waits for the host's disk | with `vivarium.diskFlush` | with `vivarium.diskFlush` | with `vivarium.diskFlush`, and on macOS | with `vivarium.diskFlush` |
 
 `krun` is a libkrun microVM booting `qemu`'s kernel, initrd and disk. Its
 virtio-fs runs inside the guest's own process and maps the host's page

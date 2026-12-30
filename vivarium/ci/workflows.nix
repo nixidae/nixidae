@@ -668,6 +668,8 @@ let
       "checks.segments"
       "checks.backends"
       "checks.mixed"
+      "checks.disk-flush.uml"
+      "checks.uml-flush"
     ];
     eval = [
       "packages.vivarium-eval.tests"

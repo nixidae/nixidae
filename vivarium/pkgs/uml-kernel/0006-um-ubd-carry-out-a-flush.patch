@@ -1,0 +1,50 @@
+From: vivarium <https://github.com/Lillecarl/vivarium>
+Subject: [PATCH] um: ubd: carry out a flush on the host
+
+A flush request has no data, so ubd_submit_request() gives it no
+descriptor. io_thread() calls do_io() once per descriptor, so it does
+nothing for a flush and answers success. do_io() has a branch for the
+flush that no request reaches, since commit fc6b6a872dcd ("um: ubd: Submit
+all data segments atomically"). ubd tells the block layer that it has a
+write cache, so every fsync in the guest depends on that flush. A crash of
+the host loses data that the guest was told is on the disk.
+
+Do the flush in io_thread(), before the loop over the descriptors.
+
+The unreachable branch also syncs the wrong file. fds[0] is the read-only
+backing file when the disk has a COW file, and ubd writes to fds[1].
+
+Measured with strace on the host: 200 synced writes to a ubd disk gave no
+fdatasync before the change, and one or more each after it. The writes
+took 0.09 s before and 8.1 s after, on a busy disk.
+
+--- a/arch/um/drivers/ubd_kern.c
++++ b/arch/um/drivers/ubd_kern.c
+@@ -1411,14 +1411,6 @@
+ 	int n, nsectors, start, end, bit;
+ 	__u64 off;
+ 
+-	/* FLUSH is really a special case, we cannot "case" it with others */
+-
+-	if (req_op(req->req) == REQ_OP_FLUSH) {
+-		/* fds[0] is always either the rw image or our cow file */
+-		req->error = map_error(-os_sync_file(req->fds[0]));
+-		return;
+-	}
+-
+ 	nsectors = desc->length / req->sectorsize;
+ 	start = 0;
+ 	do {
+@@ -1516,6 +1508,12 @@
+ 			int i;
+ 
+ 			io_count++;
++			/*
++			 * A flush carries no data, so it has no descriptor.
++			 * fds[1] is the rw image or our cow file.
++			 */
++			if (req_op(req->req) == REQ_OP_FLUSH)
++				req->error = map_error(-os_sync_file(req->fds[1]));
+ 			for (i = 0; !req->error && i < req->desc_cnt; i++)
+ 				do_io(req, &(req->io_desc[i]));
+ 

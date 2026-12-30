@@ -40,7 +40,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 from types import FrameType
-from typing import TypedDict, cast
+from typing import Final, TypedDict, cast
 
 import anyio
 
@@ -191,11 +191,16 @@ _ARCHITECTURES = {
 """What a host of each kind runs. A filter kills a program of an architecture that it does not name."""
 
 
+FLUSH_CALLS: Final = ("fsync", "fdatasync", "sync", "syncfs")
+"""The system calls that wait for the host's disk.
+
+``msync`` is not one: some programs find out with its ENOMEM what is mapped."""
+
+
 def no_sync(machine: str) -> dict[str, object] | None:
     """The seccomp rule that answers a disk flush with success, as ``systemd-nspawn --suppress-sync`` does.
 
-    ``msync`` is not in it: some programs find out with its ENOMEM what is mapped. ``None`` for a *machine* whose
-    architectures are not known here.
+    ``None`` for a *machine* whose architectures are not known here.
     """
     architectures = _ARCHITECTURES.get(machine)
     if architectures is None:
@@ -204,7 +209,7 @@ def no_sync(machine: str) -> dict[str, object] | None:
         "defaultAction": "SCMP_ACT_ALLOW",
         "architectures": architectures,
         "syscalls": [
-            {"names": ["fsync", "fdatasync", "sync", "syncfs"], "action": "SCMP_ACT_ERRNO", "errnoRet": 0},
+            {"names": list(FLUSH_CALLS), "action": "SCMP_ACT_ERRNO", "errnoRet": 0},
         ],
     }
 

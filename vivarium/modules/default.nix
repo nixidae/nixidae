@@ -105,6 +105,11 @@ let
     };
   };
 
+  tools = import ./tools.nix {
+    pkgs = hostPkgs;
+    inherit lib;
+  };
+
   hex = n: (lib.optionalString (n < 16) "0") + lib.toHexString n;
 
   # `vec1` first, so the `lan` shorthand keeps the NIC and MAC it always
@@ -691,9 +696,8 @@ in
         to be as slow as on a real machine: etcd commits faster here than
         on any node, so a timeout that a slow disk causes does not show.
         A guest with `vivarium.persist` keeps the flushes of what it
-        keeps, on or off; a container or krun guest with it keeps every
-        flush. A UML guest always flushes, and so does a krun guest on
-        macOS.
+        keeps, on or off; a UML, krun or container guest with it keeps
+        every flush. A krun guest on macOS always flushes.
 
         A test that needs this and lacks it shows sync times far under
         what the host's disk can do: microseconds in a container guest.
@@ -705,8 +709,8 @@ in
         A container guest answers `fsync`, `fdatasync`, `sync` and `syncfs`
         without a call to the kernel, so there a flush reports no error
         either, and containers inside the guest get the same answer. A
-        QEMU or krun guest's kernel flushes, and the host's disk is not
-        asked.
+        UML, QEMU or krun guest's kernel flushes, and the host's disk is
+        not asked.
       '';
     };
 
@@ -1309,6 +1313,7 @@ in
     # naming it is what builds it, and that is half an hour the first time.
     vivarium.launch = lib.mkIf (config.vivarium.backend == "uml") {
       backend = "uml";
+      config = { inherit (tools) enosys; };
     };
     # The guest runs as the UML kernel, whatever its kind. UML boots the
     # NixOS image through its own /init: see modules/image.nix.

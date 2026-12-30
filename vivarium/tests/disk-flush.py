@@ -1,7 +1,7 @@
-"""Which krun guests answer a flush without the host's disk.
+"""Which krun and UML guests answer a flush without the host's disk.
 
-`vivarium-krun` filters its own flushes with seccomp, and the kernel counts
-the filters of each thread. No time is measured: a flush is slow only while
+A seccomp filter answers the flushes of the guest's process, and the kernel
+counts the filters of each thread. No time is measured: a flush is slow only while
 the host's disk is busy.
 """
 

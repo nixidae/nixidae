@@ -459,6 +459,12 @@ in
       name = "um-line-read-after-unthrottle";
       patch = ./0005-um-line-read-after-unthrottle.patch;
     }
+    {
+      # Without this, a flush of a guest's disk never reaches the host, so a kept store can lose what the guest
+      # synced. nixidae/nixidae#2471. See the patch.
+      name = "um-ubd-carry-out-a-flush";
+      patch = ./0006-um-ubd-carry-out-a-flush.patch;
+    }
   ]
   ++ lib.optional speed {
     name = "um-stub-spin-and-fault-around";
