@@ -1,4 +1,4 @@
-// Which paths of a read-only share the guest may see.
+// Which paths of a share the guest may see.
 //
 // An allowlist names paths relative to the share's root. A directory above
 // an allowed path ("partial") shows only the names that lead to one; an
@@ -15,19 +15,24 @@
 // directory misses and the file has changed, so a host adds paths while
 // the guest runs by appending them. The guest's kernel may hold a negative
 // dentry for a name it looked up before: the guest drops its caches.
+//
+// Each line ends with a newline. Text after the last newline is an entry that
+// is still being written, and is left out: the start of a path names a
+// directory above it. A file read again cannot allow the whole share.
 
 use std::collections::HashMap;
 use std::fs;
 use std::io;
 use std::path::{Component, Path, PathBuf};
-use std::sync::Mutex;
-use std::time::SystemTime;
+use std::sync::{RwLock, RwLockReadGuard};
+use std::time::{Duration, SystemTime};
 
-use super::filesystem::Entry;
+use super::filesystem::{Context, DirEntry, Entry, FileSystem};
 use super::fuse::ROOT_ID;
 use crate::virtio::linux_errno;
 
 type Inode = u64;
+type Handle = u64;
 type Name = Vec<u8>;
 
 #[derive(Debug, Default)]
@@ -52,14 +57,13 @@ impl Node {
 
 /// What a lookup of one name in a directory may return.
 #[derive(Debug, PartialEq, Eq)]
-pub enum Visibility {
+enum Visibility {
     /// The directory is not partial: the name is not filtered.
     Unfiltered,
     /// The directory is partial and no allowed path goes through the name.
     Hidden,
     /// An allowed path goes through the name. `partial` says whether the
-    /// name is a directory above an allowed path, whose inode the caller
-    /// records with `record`.
+    /// name is a directory above an allowed path, whose inode is recorded.
     Shown { partial: bool },
 }
 
@@ -73,12 +77,55 @@ struct State {
     signature: Option<Signature>,
 }
 
+impl State {
+    /// Whether `name` in directory `parent` is visible.
+    fn visibility(&self, parent: Inode, name: &[u8]) -> Visibility {
+        let Some(path) = self.partial.get(&parent) else {
+            return Visibility::Unfiltered;
+        };
+        let Some(node) = self.tree.walk(path) else {
+            // A path the file listed once and lists no more.
+            return Visibility::Hidden;
+        };
+        // Every directory lists "." and "..".
+        if node.allowed || name == b"." || name == b".." {
+            return Visibility::Unfiltered;
+        }
+        match node.children.get(name) {
+            None => Visibility::Hidden,
+            Some(child) => Visibility::Shown {
+                partial: !child.allowed,
+            },
+        }
+    }
+
+    /// Records the inode a lookup of `name` in `parent` returned, for a
+    /// name that `visibility` called partial.
+    fn record(&mut self, parent: Inode, name: &[u8], inode: Inode) {
+        if let Some(path) = self.partial.get(&parent) {
+            let mut path = path.clone();
+            path.push(name.to_vec());
+            self.partial.insert(inode, path);
+        }
+    }
+
+    /// Whether `inode` is a partial directory, whose listing is filtered.
+    fn is_partial(&self, inode: Inode) -> bool {
+        self.partial
+            .get(&inode)
+            .is_some_and(|path| self.tree.walk(path).is_none_or(|node| !node.allowed))
+    }
+}
+
 #[derive(Debug)]
 pub struct Allowlist {
     root: PathBuf,
     file: Option<PathBuf>,
-    state: Mutex<State>,
+    state: RwLock<State>,
 }
+
+/// Proof that no partial directory is recorded meanwhile.
+pub struct Unchanging<'a>(#[allow(dead_code)] RwLockReadGuard<'a, State>);
 
 fn invalid(path: &Path, why: &str) -> io::Error {
     io::Error::new(
@@ -125,7 +172,9 @@ fn signature(file: &Path) -> io::Result<Signature> {
 }
 
 fn read(file: &Path) -> io::Result<Vec<PathBuf>> {
-    Ok(fs::read_to_string(file)?
+    let text = fs::read_to_string(file)?;
+    let whole = text.rfind('\n').map_or("", |end| &text[..end]);
+    Ok(whole
         .lines()
         .map(str::trim)
         .filter(|line| !line.is_empty())
@@ -134,10 +183,8 @@ fn read(file: &Path) -> io::Result<Vec<PathBuf>> {
 }
 
 impl Allowlist {
-    /// An allowlist of `paths` for a share rooted at `root`. A path is
-    /// absolute and below `root`, or relative to it. An empty or `root`
-    /// path allows the whole share.
-    pub fn new<I, P>(root: &Path, paths: I) -> io::Result<Self>
+    #[cfg(test)]
+    fn new<I, P>(root: &Path, paths: I) -> io::Result<Self>
     where
         I: IntoIterator<Item = P>,
         P: AsRef<Path>,
@@ -145,8 +192,9 @@ impl Allowlist {
         Self::with(root.to_path_buf(), None, tree(root, paths)?, None)
     }
 
-    /// An allowlist read from `file`, one path per line, read again when it
-    /// changes.
+    /// An allowlist for a share rooted at `root`, read from `file`, one path per
+    /// line, and read again when it changes. A path is absolute and below `root`,
+    /// or relative to it. A `root` path allows the whole share.
     pub fn from_file(root: &Path, file: &Path) -> io::Result<Self> {
         let signature = signature(file)?;
         let tree = tree(root, read(file)?)?;
@@ -169,7 +217,7 @@ impl Allowlist {
         Ok(Self {
             root,
             file,
-            state: Mutex::new(State {
+            state: RwLock::new(State {
                 tree,
                 partial,
                 signature,
@@ -177,35 +225,146 @@ impl Allowlist {
         })
     }
 
-    /// Whether `name` in directory `parent` is visible.
-    pub fn visibility(&self, parent: Inode, name: &[u8]) -> Visibility {
-        let mut state = self.state.lock().unwrap();
-        let verdict = Self::judge(&state, parent, name);
-        if verdict == Visibility::Hidden && self.reload(&mut state) {
-            return Self::judge(&state, parent, name);
+    /// `inner`, the share's own lookup of `name` in `parent`, when the guest may see the name.
+    ///
+    /// The verdict, the lookup and the record of a partial directory happen under one lock. The
+    /// inode numbers are predictable and the requests of several queues run at once, so a guest
+    /// could otherwise use a partial directory's inode before it is known as one.
+    fn lookup(
+        &self,
+        parent: Inode,
+        name: &[u8],
+        inner: impl FnOnce() -> io::Result<Entry>,
+    ) -> io::Result<Entry> {
+        {
+            let state = self.state.read().unwrap();
+            if let Visibility::Unfiltered | Visibility::Shown { partial: false } =
+                state.visibility(parent, name)
+            {
+                return inner();
+            }
         }
-        verdict
+        let mut state = self.state.write().unwrap();
+        let mut verdict = state.visibility(parent, name);
+        if verdict == Visibility::Hidden && self.reload(&mut state) {
+            verdict = state.visibility(parent, name);
+        }
+        match verdict {
+            Visibility::Hidden => Err(linux_errno::enoent()),
+            Visibility::Unfiltered | Visibility::Shown { partial: false } => inner(),
+            Visibility::Shown { partial: true } => {
+                let entry = inner()?;
+                state.record(parent, name, entry.inode);
+                Ok(entry)
+            }
+        }
     }
 
-    fn judge(state: &State, parent: Inode, name: &[u8]) -> Visibility {
-        let Some(path) = state.partial.get(&parent) else {
-            return Visibility::Unfiltered;
-        };
-        let Some(node) = state.tree.walk(path) else {
-            // A path the file listed once and lists no more.
-            return Visibility::Hidden;
-        };
-        // The kernel looks up "." and ".." too. Each names the directory
-        // itself or one above it, which is partial already or the root.
-        if node.allowed || name == b"." || name == b".." {
-            return Visibility::Unfiltered;
+    /// `inner.readdir`, without the names the guest may not see.
+    #[allow(clippy::too_many_arguments)]
+    pub fn readdir<T, F>(
+        &self,
+        inner: &T,
+        ctx: Context,
+        inode: Inode,
+        handle: Handle,
+        size: u32,
+        mut offset: u64,
+        mut add_entry: F,
+    ) -> io::Result<()>
+    where
+        T: FileSystem<Inode = Inode, Handle = Handle>,
+        F: FnMut(DirEntry) -> io::Result<usize>,
+    {
+        let state = self.listing(inode);
+        if !state.is_partial(inode) {
+            return inner.readdir(ctx, inode, handle, size, offset, add_entry);
         }
-        match node.children.get(name) {
-            None => Visibility::Hidden,
-            Some(child) => Visibility::Shown {
-                partial: !child.allowed,
-            },
+        // An empty reply is the end of the directory to the guest, so a part of it that is all
+        // hidden is passed over here.
+        loop {
+            let mut shown = false;
+            let mut hidden = None;
+            inner.readdir(ctx, inode, handle, size, offset, |entry| {
+                if state.visibility(inode, entry.name) == Visibility::Hidden {
+                    hidden = Some(entry.offset);
+                    // Not 0, which the passthrough reads as a full buffer.
+                    return Ok(1);
+                }
+                shown = true;
+                add_entry(entry)
+            })?;
+            match hidden {
+                Some(last) if !shown => offset = last,
+                _ => return Ok(()),
+            }
         }
+    }
+
+    /// `inner.readdirplus`, without the names the guest may not see.
+    ///
+    /// The passthrough looks up each entry before it hands it over, which would give a hidden
+    /// file an inode for that moment. A partial directory is listed without attributes instead,
+    /// and the guest looks up the names it wants.
+    #[allow(clippy::too_many_arguments)]
+    pub fn readdirplus<T, F>(
+        &self,
+        inner: &T,
+        ctx: Context,
+        inode: Inode,
+        handle: Handle,
+        size: u32,
+        offset: u64,
+        mut add_entry: F,
+    ) -> io::Result<()>
+    where
+        T: FileSystem<Inode = Inode, Handle = Handle>,
+        F: FnMut(DirEntry, Entry) -> io::Result<usize>,
+    {
+        {
+            let state = self.state.read().unwrap();
+            if !state.is_partial(inode) {
+                return inner.readdirplus(ctx, inode, handle, size, offset, add_entry);
+            }
+        }
+        self.readdir(inner, ctx, inode, handle, size, offset, |entry| {
+            add_entry(entry, Entry::without_attributes())
+        })
+    }
+
+    /// Allows a change to `inodes` while the result lives: EACCES when one of them is a partial
+    /// directory.
+    pub fn change(&self, inodes: &[Inode]) -> io::Result<Unchanging<'_>> {
+        let state = self.state.read().unwrap();
+        if inodes.iter().any(|&inode| state.is_partial(inode)) {
+            return Err(linux_errno::eacces());
+        }
+        Ok(Unchanging(state))
+    }
+
+    /// Runs `forget` for the inodes that are not recorded as partial.
+    ///
+    /// A partial directory keeps its inode, and with it its one record: a guest that looks it up
+    /// and forgets it again and again would otherwise add a record each time.
+    pub fn forget(&self, requests: Vec<(Inode, u64)>, forget: impl FnOnce(Vec<(Inode, u64)>)) {
+        let state = self.state.read().unwrap();
+        forget(
+            requests
+                .into_iter()
+                .filter(|(inode, _)| !state.partial.contains_key(inode))
+                .collect(),
+        )
+    }
+
+    /// The state to list directory `inode` with, read again first if the file changed.
+    fn listing(&self, inode: Inode) -> RwLockReadGuard<'_, State> {
+        let state = self.state.read().unwrap();
+        if !state.is_partial(inode) {
+            return state;
+        }
+        drop(state);
+        self.reload(&mut self.state.write().unwrap());
+        self.state.read().unwrap()
     }
 
     /// Reads the file again if it changed; whether it did.
@@ -220,6 +379,10 @@ impl Allowlist {
             return false;
         }
         match read(file).and_then(|paths| tree(&self.root, paths)) {
+            Ok(tree) if tree.allowed && !state.tree.allowed => {
+                log::warn!("allowlist {}: names the share's root", file.display());
+                false
+            }
             Ok(tree) => {
                 state.tree = tree;
                 state.signature = Some(now);
@@ -232,28 +395,22 @@ impl Allowlist {
         }
     }
 
-    /// Records the inode a lookup of `name` in `parent` returned, for a
-    /// name that `visibility` called partial.
-    pub fn record(&self, parent: Inode, name: &[u8], inode: Inode) {
-        let mut state = self.state.lock().unwrap();
-        if let Some(path) = state.partial.get(&parent) {
-            let mut path = path.clone();
-            path.push(name.to_vec());
-            state.partial.insert(inode, path);
-        }
+    /// Forgets the inodes of an earlier activation, whose numbers the next one gives out again.
+    pub fn reset(&self) {
+        self.destroy(|| ());
     }
 
-    /// Whether `inode` is a partial directory, whose listing is filtered.
-    pub fn is_partial(&self, inode: Inode) -> bool {
-        let state = self.state.lock().unwrap();
-        state
-            .partial
-            .get(&inode)
-            .is_some_and(|path| state.tree.walk(path).is_none_or(|node| !node.allowed))
+    /// Runs `destroy`, which drops every inode of the share, and drops their records with them. No
+    /// lookup runs meanwhile.
+    pub fn destroy(&self, destroy: impl FnOnce()) {
+        let mut state = self.state.write().unwrap();
+        destroy();
+        state.partial = HashMap::from([(ROOT_ID, Vec::new())]);
     }
 }
 
-/// `lookup` of `name` in `parent` through `allowlist`, with `inner` the share's own lookup.
+/// A share's `lookup` of `name` in `parent` through its `allowlist`, with `inner` the
+/// passthrough's own.
 ///
 /// With a `negative` timeout above zero, a name that does not exist and a name the allowlist
 /// hides are negative entries the guest caches that long. virtio-fs has no notification queue,
@@ -261,42 +418,56 @@ impl Allowlist {
 /// negative entry expires. With zero, both are `ENOENT`, as a share without the timeout answers.
 pub fn lookup(
     allowlist: Option<&Allowlist>,
-    negative: std::time::Duration,
+    negative: Duration,
     parent: Inode,
     name: &[u8],
     inner: impl FnOnce() -> io::Result<Entry>,
 ) -> io::Result<Entry> {
-    let missing = || {
-        if negative.is_zero() {
-            Err(linux_errno::enoent())
-        } else {
+    let result = match allowlist {
+        Some(allowlist) => allowlist.lookup(parent, name, inner),
+        None => inner(),
+    };
+    match result {
+        Err(e)
+            if !negative.is_zero()
+                && (e.raw_os_error() == Some(libc::ENOENT)
+                    || e.raw_os_error() == linux_errno::enoent().raw_os_error()) =>
+        {
             Ok(Entry::negative(negative))
         }
-    };
-    let partial = match allowlist.map(|a| a.visibility(parent, name)) {
-        None | Some(Visibility::Unfiltered | Visibility::Shown { partial: false }) => false,
-        Some(Visibility::Shown { partial: true }) => true,
-        Some(Visibility::Hidden) => return missing(),
-    };
-    let entry = match inner() {
-        Err(e)
-            if e.raw_os_error() == Some(libc::ENOENT)
-                || e.raw_os_error() == linux_errno::enoent().raw_os_error() =>
-        {
-            return missing();
-        }
-        result => result?,
-    };
-    if partial && let Some(allowlist) = allowlist {
-        allowlist.record(parent, name, entry.inode);
+        result => result,
     }
-    Ok(entry)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::io::Write;
+
+    impl Allowlist {
+        pub fn partial_directories(&self) -> usize {
+            self.state.read().unwrap().partial.len()
+        }
+
+        fn visibility(&self, parent: Inode, name: &[u8]) -> Visibility {
+            self.state.read().unwrap().visibility(parent, name)
+        }
+
+        fn record(&self, parent: Inode, name: &[u8], inode: Inode) {
+            self.state.write().unwrap().record(parent, name, inode)
+        }
+
+        fn is_partial(&self, inode: Inode) -> bool {
+            self.state.read().unwrap().is_partial(inode)
+        }
+    }
+
+    fn found(inode: Inode) -> io::Result<Entry> {
+        Ok(Entry {
+            inode,
+            ..Entry::without_attributes()
+        })
+    }
 
     fn store() -> Allowlist {
         Allowlist::new(
@@ -319,6 +490,28 @@ mod tests {
             list.visibility(ROOT_ID, b"store"),
             Visibility::Shown { partial: true }
         );
+    }
+
+    #[test]
+    fn an_entry_counts_once_its_line_is_whole() {
+        let dir = crate::utils::tempdir::TempDir::new().unwrap();
+        let root = dir.as_path();
+        let file = root.join("paths");
+        let line = |name: &str| format!("{}/store/{name}\n", root.display());
+        fs::write(&file, line("aaa")).unwrap();
+        let list = Allowlist::from_file(root, &file).unwrap();
+        list.record(ROOT_ID, b"store", 7);
+        let shown = |name: &[u8]| list.lookup(7, name, || found(9)).is_ok();
+        let mut append = fs::OpenOptions::new().append(true).open(&file).unwrap();
+
+        write!(append, "{}/store/", root.display()).unwrap();
+        assert!(!shown(b"bbb"));
+        assert!(shown(b"aaa"));
+        writeln!(append, "ccc").unwrap();
+        assert!(shown(b"ccc"));
+        assert!(!shown(b"bbb"));
+        writeln!(append, "{}", root.display()).unwrap();
+        assert!(!shown(b"bbb"));
     }
 
     #[test]
@@ -365,14 +558,11 @@ mod tests {
         fs::write(&file, "/nix/store/aaa-hello\n").unwrap();
         let list = Allowlist::from_file(Path::new("/nix"), &file).unwrap();
         list.record(ROOT_ID, b"store", 7);
-        assert_eq!(list.visibility(7, b"ccc-new"), Visibility::Hidden);
+        assert!(list.lookup(7, b"ccc-new", || found(8)).is_err());
         let mut appended = fs::OpenOptions::new().append(true).open(&file).unwrap();
         writeln!(appended, "/nix/store/ccc-new").unwrap();
         drop(appended);
-        assert_eq!(
-            list.visibility(7, b"ccc-new"),
-            Visibility::Shown { partial: false }
-        );
+        assert_eq!(list.lookup(7, b"ccc-new", || found(8)).unwrap().inode, 8);
         assert_eq!(
             list.visibility(7, b"aaa-hello"),
             Visibility::Shown { partial: false }
@@ -380,26 +570,28 @@ mod tests {
         fs::remove_dir_all(&dir).unwrap();
     }
 
-    fn found(inode: u64) -> io::Result<Entry> {
-        Ok(Entry {
-            inode,
-            ..Entry::without_attributes()
-        })
+    #[test]
+    fn a_new_activation_forgets_the_recorded_inodes() {
+        let list = store();
+        list.lookup(ROOT_ID, b"store", || found(7)).unwrap();
+        assert!(list.is_partial(7));
+        list.reset();
+        assert!(!list.is_partial(7));
+        assert!(list.is_partial(ROOT_ID));
     }
 
     fn absent() -> io::Result<Entry> {
         Err(io::Error::from_raw_os_error(libc::ENOENT))
     }
 
-    const NEGATIVE: std::time::Duration = std::time::Duration::from_secs(60);
+    const NEGATIVE: Duration = Duration::from_secs(60);
 
     #[test]
     fn a_missing_name_is_a_cached_negative_entry_only_with_a_timeout() {
-        let zero = std::time::Duration::ZERO;
-        let err = lookup(None, zero, ROOT_ID, b"x", absent)
+        let err = lookup(None, Duration::ZERO, ROOT_ID, b"x", absent)
             .err()
             .expect("an error");
-        assert_eq!(err.raw_os_error(), linux_errno::enoent().raw_os_error());
+        assert_eq!(err.raw_os_error(), Some(libc::ENOENT));
         let entry = lookup(None, NEGATIVE, ROOT_ID, b"x", absent).unwrap();
         assert_eq!((entry.inode, entry.entry_timeout), (0, NEGATIVE));
     }
@@ -431,5 +623,166 @@ mod tests {
         .err()
         .expect("an error");
         assert_eq!(err.raw_os_error(), Some(libc::EACCES));
+    }
+
+    #[cfg(unix)]
+    mod share {
+        use super::*;
+        use std::ffi::CString;
+        use std::sync::Arc;
+
+        use crate::utils::tempdir::TempDir;
+
+        use super::super::super::filesystem::FsOptions;
+        use super::super::super::inode_alloc::InodeAllocator;
+        use super::super::super::passthrough;
+        use super::super::super::read_only::PassthroughFsRo;
+
+        const CTX: Context = Context {
+            uid: 0,
+            gid: 0,
+            pid: 0,
+        };
+        // More names than one reply holds.
+        const HIDDEN: usize = 500;
+
+        struct Share {
+            dir: TempDir,
+            fs: PassthroughFsRo,
+            inodes: Arc<InodeAllocator>,
+        }
+
+        /// A share whose `store` holds many hidden files, and `zzz-shown` alone listed.
+        fn share() -> Share {
+            let dir = TempDir::new().unwrap();
+            let store = dir.as_path().join("store");
+            fs::create_dir(&store).unwrap();
+            for i in 0..HIDDEN {
+                fs::write(store.join(format!("{i:03}-hidden")), b"secret").unwrap();
+            }
+            fs::create_dir(store.join("zzz-shown")).unwrap();
+            fs::write(store.join("zzz-shown/file"), b"public").unwrap();
+            let paths = dir.as_path().join("paths");
+            fs::write(&paths, "store/zzz-shown\n").unwrap();
+
+            let cfg = passthrough::Config {
+                root_dir: dir.as_path().to_str().unwrap().to_owned(),
+                ..Default::default()
+            };
+            let inodes = Arc::new(InodeAllocator::new());
+            let list = Allowlist::from_file(dir.as_path(), &paths).unwrap();
+            let fs = PassthroughFsRo::new(cfg, inodes.clone())
+                .unwrap()
+                .with_allowlist(Some(Arc::new(list)));
+            fs.init(FsOptions::empty()).unwrap();
+            Share { dir, fs, inodes }
+        }
+
+        impl Share {
+            fn lookup(&self, parent: Inode, name: &str) -> io::Result<Inode> {
+                let name = CString::new(name).unwrap();
+                Ok(self.fs.lookup(CTX, parent, &name)?.inode)
+            }
+
+            fn list(&self, inode: Inode, plus: bool) -> Vec<String> {
+                let handle = self.fs.opendir(CTX, inode, 0).unwrap().0.unwrap();
+                let mut names = Vec::new();
+                let mut offset = 0;
+                loop {
+                    let before = names.len();
+                    let mut last = offset;
+                    let mut add = |entry: DirEntry| {
+                        last = entry.offset;
+                        names.push(String::from_utf8(entry.name.to_vec()).unwrap());
+                        Ok(1)
+                    };
+                    if plus {
+                        self.fs
+                            .readdirplus(CTX, inode, handle, 1024, offset, |entry, _| add(entry))
+                    } else {
+                        self.fs.readdir(CTX, inode, handle, 1024, offset, add)
+                    }
+                    .unwrap();
+                    if names.len() == before {
+                        break;
+                    }
+                    offset = last;
+                }
+                names.retain(|name| name != "." && name != "..");
+                names
+            }
+        }
+
+        #[test]
+        fn a_listing_shows_a_listed_name_behind_many_hidden_ones() {
+            let share = share();
+            let store = share.lookup(ROOT_ID, "store").unwrap();
+            for plus in [false, true] {
+                assert_eq!(share.list(ROOT_ID, plus), ["store"]);
+                assert_eq!(share.list(store, plus), ["zzz-shown"]);
+            }
+            let shown = share.lookup(store, "zzz-shown").unwrap();
+            assert_eq!(share.list(shown, true), ["file"]);
+        }
+
+        #[test]
+        fn a_listing_or_a_miss_gives_a_hidden_name_no_inode() {
+            let share = share();
+            let store = share.lookup(ROOT_ID, "store").unwrap();
+            let before = share.inodes.next();
+            share.list(store, true);
+            for name in ["000-hidden", "nowhere"] {
+                let err = share.lookup(store, name).unwrap_err();
+                assert_eq!(err.raw_os_error(), linux_errno::enoent().raw_os_error());
+            }
+            assert_eq!(share.inodes.next(), before + 1);
+        }
+
+        /// No guest kernel sends such a name, but a guest that runs its own can.
+        #[test]
+        fn a_name_that_is_a_path_reaches_no_hidden_file() {
+            let share = share();
+            let look = |parent, name| share.fs.lookup(CTX, parent, name).map(|entry| entry.inode);
+            let store = look(ROOT_ID, c"store").unwrap();
+            let shown = look(store, c"zzz-shown").unwrap();
+            let absolute = share.dir.as_path().join("store/000-hidden");
+            let absolute = CString::new(absolute.to_str().unwrap()).unwrap();
+            for (parent, name) in [
+                (shown, c"../000-hidden"),
+                (shown, c".."),
+                (ROOT_ID, c".."),
+                (shown, &absolute),
+            ] {
+                let err = look(parent, name).expect_err("a name outside its directory");
+                assert_eq!(err.raw_os_error(), linux_errno::einval().raw_os_error());
+            }
+            assert!(look(shown, c"file").is_ok());
+        }
+
+        /// One thread looks the partial directory up while the others use the inode number it is
+        /// about to get, as the queues of a guest with several CPUs can.
+        #[test]
+        fn a_guessed_inode_of_a_partial_directory_is_filtered_at_once() {
+            let share = share();
+            let hidden = c"000-hidden";
+            for _ in 0..500 {
+                let next = share.inodes.next() + 1;
+                std::thread::scope(|scope| {
+                    for _ in 0..3 {
+                        scope.spawn(|| {
+                            for _ in 0..20 {
+                                assert!(share.fs.lookup(CTX, next, hidden).is_err());
+                            }
+                        });
+                    }
+                    let store = share.lookup(ROOT_ID, "store").unwrap();
+                    assert_eq!(store, next);
+                });
+                // The directory keeps its inode until the guest mounts the share again.
+                share.fs.destroy();
+                share.fs.init(FsOptions::empty()).unwrap();
+            }
+            assert!(share.dir.as_path().join("store/000-hidden").exists());
+        }
     }
 }

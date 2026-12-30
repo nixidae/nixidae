@@ -655,6 +655,7 @@ impl PassthroughFs {
     }
 
     fn name_to_path(&self, parent: Inode, name: &CStr) -> io::Result<CString> {
+        component(name)?;
         debug!(
             "name_to_path: parent={} name={}",
             parent,
@@ -926,6 +927,7 @@ impl PassthroughFs {
         name: &CStr,
         flags: libc::c_int,
     ) -> io::Result<()> {
+        component(name)?;
         let ihandle = self.inode_to_handle(parent, true)?;
 
         let (fd, close_fd) = match ihandle {
@@ -1220,6 +1222,18 @@ fn clear_suid_sgid(mode: u32) -> u32 {
     }
 
     new_mode
+}
+
+/// Refuses a `name` that leaves its directory, or that names no entry of it.
+///
+/// The host resolves `..` and `/` in a name, and so would reach any file the server can open.
+/// A guest's kernel sends neither: macOS 14 answers `..` itself, also after a purge.
+fn component(name: &CStr) -> io::Result<()> {
+    match name.to_bytes() {
+        b"" | b"." | b".." => Err(einval()),
+        name if name.contains(&b'/') => Err(einval()),
+        _ => Ok(()),
+    }
 }
 
 fn forget_one(

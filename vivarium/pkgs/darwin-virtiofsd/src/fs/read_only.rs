@@ -20,7 +20,7 @@ use std::time::Duration;
 use crate::utils::worker_message::WorkerMessage;
 
 use super::CachePolicy;
-use super::allowlist::{self, Allowlist, Visibility};
+use super::allowlist::{self, Allowlist};
 use super::filesystem::{
     Context, DirEntry, Entry, Extensions, FileSystem, FsOptions, GetxattrReply, ListxattrReply,
     OpenOptions, SetattrValid, ZeroCopyReader, ZeroCopyWriter,
@@ -62,46 +62,35 @@ pub struct PassthroughFsRo {
     negative_timeout: Duration,
     /// CachePolicy::Always: nothing in the share changes while the guest runs. The guest then
     /// caches symlink targets, opens a file with no message, and never flushes: each of those
-    /// was a round trip per open, measured at 48k OPEN and RELEASE, 41k FLUSH and 22k READLINK
-    /// over one compile in a guest.
+    /// is otherwise a round trip per open, measured at 48k OPEN and RELEASE, 41k FLUSH and 22k
+    /// READLINK over one compile in a guest.
     unchanging: bool,
-    /// The kernel took ZERO_MESSAGE_OPEN, so `open` answers ENOSYS and no handle exists.
+    /// The kernel took ZERO_MESSAGE_OPEN, so `open` answers ENOSYS and no file handle exists.
     no_open: AtomicBool,
 }
 
 impl PassthroughFsRo {
-    pub fn new(
-        cfg: passthrough::Config,
-        inode_alloc: Arc<InodeAllocator>,
-        allowlist: Option<Arc<Allowlist>>,
-        negative_timeout: Duration,
-    ) -> io::Result<Self> {
-        let unchanging = matches!(cfg.cache_policy, CachePolicy::Always);
+    pub fn new(cfg: passthrough::Config, inode_alloc: Arc<InodeAllocator>) -> io::Result<Self> {
+        let unchanging = cfg.cache_policy == CachePolicy::Always;
         Ok(Self {
             inner: PassthroughFs::new(cfg, inode_alloc)?,
-            allowlist,
-            negative_timeout,
+            allowlist: None,
+            negative_timeout: Duration::ZERO,
             unchanging,
             no_open: AtomicBool::new(false),
         })
     }
 
-    /// Whether a listing of directory `inode` may show `name`. Records a
-    /// shown entry that is itself a partial directory.
-    fn listed(&self, inode: Inode, name: &[u8], entry_inode: Option<Inode>) -> bool {
-        let Some(allowlist) = &self.allowlist else {
-            return true;
-        };
-        match allowlist.visibility(inode, name) {
-            Visibility::Unfiltered | Visibility::Shown { partial: false } => true,
-            Visibility::Shown { partial: true } => {
-                if let Some(child) = entry_inode {
-                    allowlist.record(inode, name, child);
-                }
-                true
-            }
-            Visibility::Hidden => false,
-        }
+    /// Let the guest cache a lookup that finds nothing for `timeout`.
+    pub fn with_negative_timeout(mut self, timeout: Duration) -> Self {
+        self.negative_timeout = timeout;
+        self
+    }
+
+    /// Show only the paths `allowlist` names.
+    pub fn with_allowlist(mut self, allowlist: Option<Arc<Allowlist>>) -> Self {
+        self.allowlist = allowlist;
+        self
     }
 }
 
@@ -115,17 +104,20 @@ impl FileSystem for PassthroughFsRo {
         // Strip WRITEBACK_CACHE to prevent the guest kernel from buffering writes.
         let mut opts = self.inner.init(capable)? & !FsOptions::WRITEBACK_CACHE;
         if self.unchanging {
-            opts |= capable & FsOptions::CACHE_SYMLINKS;
-            if capable.contains(FsOptions::ZERO_MESSAGE_OPEN) {
-                opts |= FsOptions::ZERO_MESSAGE_OPEN;
-                self.no_open.store(true, Ordering::Relaxed);
-            }
+            opts |= capable & (FsOptions::CACHE_SYMLINKS | FsOptions::ZERO_MESSAGE_OPEN);
         }
+        self.no_open.store(
+            opts.contains(FsOptions::ZERO_MESSAGE_OPEN),
+            Ordering::Relaxed,
+        );
         Ok(opts)
     }
 
     fn destroy(&self) {
-        self.inner.destroy()
+        match &self.allowlist {
+            Some(allowlist) => allowlist.destroy(|| self.inner.destroy()),
+            None => self.inner.destroy(),
+        }
     }
 
     fn lookup(&self, ctx: Context, parent: Inode, name: &CStr) -> io::Result<Entry> {
@@ -139,11 +131,14 @@ impl FileSystem for PassthroughFsRo {
     }
 
     fn forget(&self, ctx: Context, inode: Inode, count: u64) {
-        self.inner.forget(ctx, inode, count)
+        self.batch_forget(ctx, vec![(inode, count)])
     }
 
     fn batch_forget(&self, ctx: Context, requests: Vec<(Inode, u64)>) {
-        self.inner.batch_forget(ctx, requests)
+        match &self.allowlist {
+            Some(allowlist) => allowlist.forget(requests, |r| self.inner.batch_forget(ctx, r)),
+            None => self.inner.batch_forget(ctx, requests),
+        }
     }
 
     fn getattr(
@@ -199,6 +194,10 @@ impl FileSystem for PassthroughFsRo {
     }
 
     fn fsync(&self, ctx: Context, inode: Inode, datasync: bool, handle: Handle) -> io::Result<()> {
+        // The kernel reads ENOSYS as success here too.
+        if self.no_open.load(Ordering::Relaxed) {
+            return Err(linux_errno::enosys());
+        }
         self.inner.fsync(ctx, inode, datasync, handle)
     }
 
@@ -271,22 +270,14 @@ impl FileSystem for PassthroughFsRo {
     where
         F: FnMut(DirEntry) -> io::Result<usize>,
     {
-        if !self.allowlist.as_ref().is_some_and(|a| a.is_partial(inode)) {
-            return self
+        match &self.allowlist {
+            Some(allowlist) => {
+                allowlist.readdir(&self.inner, ctx, inode, handle, size, offset, add_entry)
+            }
+            None => self
                 .inner
-                .readdir(ctx, inode, handle, size, offset, add_entry);
+                .readdir(ctx, inode, handle, size, offset, add_entry),
         }
-        let mut add_entry = add_entry;
-        // A hidden entry returns 1, not 0: the passthrough reads 0 as a
-        // full buffer and stops, as it does for "." and "..".
-        self.inner
-            .readdir(ctx, inode, handle, size, offset, |entry| {
-                if self.listed(inode, entry.name, None) {
-                    add_entry(entry)
-                } else {
-                    Ok(1)
-                }
-            })
     }
 
     fn readdirplus<F>(
@@ -301,26 +292,14 @@ impl FileSystem for PassthroughFsRo {
     where
         F: FnMut(DirEntry, Entry) -> io::Result<usize>,
     {
-        if !self.allowlist.as_ref().is_some_and(|a| a.is_partial(inode)) {
-            return self
+        match &self.allowlist {
+            Some(allowlist) => {
+                allowlist.readdirplus(&self.inner, ctx, inode, handle, size, offset, add_entry)
+            }
+            None => self
                 .inner
-                .readdirplus(ctx, inode, handle, size, offset, add_entry);
+                .readdirplus(ctx, inode, handle, size, offset, add_entry),
         }
-        let mut add_entry = add_entry;
-        self.inner
-            .readdirplus(ctx, inode, handle, size, offset, |dir_entry, entry| {
-                if self.listed(inode, dir_entry.name, Some(entry.inode)) {
-                    add_entry(dir_entry, entry)
-                } else {
-                    // The passthrough looked the entry up for this reply, and
-                    // the guest never learns its inode to forget it. Inode 0
-                    // is an entry without attributes, which took no lookup.
-                    if entry.inode != 0 {
-                        self.inner.forget(ctx, entry.inode, 1);
-                    }
-                    Ok(1)
-                }
-            })
     }
 
     fn fsyncdir(
@@ -356,6 +335,10 @@ impl FileSystem for PassthroughFsRo {
         offset: u64,
         whence: u32,
     ) -> io::Result<u64> {
+        // Without a handle, ENOSYS has the kernel take the whole file as data, by its size.
+        if self.no_open.load(Ordering::Relaxed) {
+            return Err(linux_errno::enosys());
+        }
         self.inner.lseek(ctx, inode, handle, offset, whence)
     }
 
@@ -584,6 +567,69 @@ mod tests {
     use super::super::windows::fs_utils;
     use super::linux_errno;
     use super::read_only_open_flags;
+
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    #[test]
+    fn an_unchanging_share_serves_files_without_an_open() {
+        use super::*;
+        use crate::utils::tempdir::TempDir;
+        use std::fs::{self, File};
+
+        struct Sink(File);
+        impl io::Write for Sink {
+            fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+                self.0.write(buf)
+            }
+            fn flush(&mut self) -> io::Result<()> {
+                Ok(())
+            }
+        }
+        impl ZeroCopyWriter for Sink {
+            fn write_from(&mut self, f: &File, count: usize, off: u64) -> io::Result<usize> {
+                let mut buf = vec![0; count];
+                let n = std::os::unix::fs::FileExt::read_at(f, &mut buf, off)?;
+                self.write_all(&buf[..n])?;
+                Ok(n)
+            }
+        }
+        use io::Write;
+
+        let ctx = Context {
+            uid: 0,
+            gid: 0,
+            pid: 0,
+        };
+        let dir = TempDir::new().unwrap();
+        fs::write(dir.as_path().join("file"), b"contents").unwrap();
+        for (policy, capable, no_open) in [
+            (CachePolicy::Always, FsOptions::ZERO_MESSAGE_OPEN, true),
+            (CachePolicy::Always, FsOptions::empty(), false),
+            (CachePolicy::Auto, FsOptions::ZERO_MESSAGE_OPEN, false),
+        ] {
+            let cfg = passthrough::Config {
+                root_dir: dir.as_path().to_str().unwrap().to_owned(),
+                cache_policy: policy,
+                ..Default::default()
+            };
+            let share = PassthroughFsRo::new(cfg, Arc::new(InodeAllocator::new())).unwrap();
+            let opts = share.init(capable).unwrap();
+            assert_eq!(opts.contains(FsOptions::ZERO_MESSAGE_OPEN), no_open);
+            let inode = share.lookup(ctx, fuse::ROOT_ID, c"file").unwrap().inode;
+            let enosys = linux_errno::enosys().raw_os_error();
+            match share.open(ctx, inode, false, libc::O_RDONLY as u32) {
+                Ok(_) => assert!(!no_open),
+                Err(e) => assert!(no_open && e.raw_os_error() == enosys),
+            }
+            let out = dir.as_path().join("out");
+            let sink = Sink(File::create(&out).unwrap());
+            assert_eq!(share.read(ctx, inode, 0, sink, 5, 3, None, 0).unwrap(), 5);
+            assert_eq!(fs::read(&out).unwrap(), b"tents");
+            if no_open {
+                let err = share.lseek(ctx, inode, 0, 0, 3).unwrap_err();
+                assert_eq!(err.raw_os_error(), enosys);
+            }
+        }
+    }
 
     #[test]
     fn read_only_open_flags_allow_append() {

@@ -14,8 +14,8 @@
 // checked by inode.
 //
 // IMPORTANT: When adding new methods to the FileSystem trait, review this
-// wrapper: an operation that takes a parent directory and a name must check
-// `partial`. Unoverridden methods fall back to the trait defaults (ENOSYS).
+// wrapper: an operation that takes a parent directory and a name must call
+// `change`. Unoverridden methods fall back to the trait defaults (ENOSYS).
 #[cfg(target_os = "macos")]
 use crossbeam_channel::Sender;
 use std::ffi::CStr;
@@ -27,7 +27,7 @@ use std::time::Duration;
 #[cfg(target_os = "macos")]
 use crate::utils::worker_message::WorkerMessage;
 
-use super::allowlist::{self, Allowlist, Visibility};
+use super::allowlist::{self, Allowlist, Unchanging};
 use super::filesystem::{
     Context, DirEntry, Entry, Extensions, FileSystem, FsOptions, GetxattrReply, ListxattrReply,
     OpenOptions, SetattrValid, ZeroCopyReader, ZeroCopyWriter,
@@ -38,7 +38,6 @@ use super::passthrough::{self, PassthroughFs};
 #[cfg(target_os = "windows")]
 use super::windows::fs_utils;
 use crate::virtio::bindings;
-use crate::virtio::linux_errno;
 
 type Inode = u64;
 type Handle = u64;
@@ -63,34 +62,25 @@ impl PassthroughFsFiltered {
         })
     }
 
-    /// Whether `inode` is a directory above an allowed path, which the guest
-    /// may walk through and not change.
-    fn partial(&self, inode: Inode) -> bool {
-        self.allowlist.as_ref().is_some_and(|a| a.is_partial(inode))
+    /// Allows a change to the directories or files `inodes`: EACCES when one is partial. The
+    /// caller holds the result over the change, as `Allowlist::lookup` holds its verdict.
+    fn change(&self, inodes: &[Inode]) -> io::Result<Option<Unchanging<'_>>> {
+        self.allowlist
+            .as_ref()
+            .map(|a| a.change(inodes))
+            .transpose()
     }
 
-    /// EACCES for a change to directory `inode` when it is partial.
-    fn fixed(&self, inode: Inode) -> io::Result<()> {
-        if self.partial(inode) {
-            return Err(linux_errno::eacces());
+    /// `change` for an open with `flags`: O_TMPFILE makes a file in the directory it opens.
+    fn change_by_open(&self, inode: Inode, flags: u32) -> io::Result<Option<Unchanging<'_>>> {
+        #[cfg(not(target_os = "windows"))]
+        let o_accmode = libc::O_ACCMODE;
+        #[cfg(target_os = "windows")]
+        let o_accmode = fs_utils::O_ACCMODE;
+        if flags as i32 & o_accmode == libc::O_RDONLY {
+            return Ok(None);
         }
-        Ok(())
-    }
-
-    fn listed(&self, inode: Inode, name: &[u8], entry_inode: Option<Inode>) -> bool {
-        let Some(allowlist) = &self.allowlist else {
-            return true;
-        };
-        match allowlist.visibility(inode, name) {
-            Visibility::Unfiltered | Visibility::Shown { partial: false } => true,
-            Visibility::Shown { partial: true } => {
-                if let Some(child) = entry_inode {
-                    allowlist.record(inode, name, child);
-                }
-                true
-            }
-            Visibility::Hidden => false,
-        }
+        self.change(&[inode])
     }
 }
 
@@ -103,7 +93,10 @@ impl FileSystem for PassthroughFsFiltered {
     }
 
     fn destroy(&self) {
-        self.inner.destroy()
+        match &self.allowlist {
+            Some(allowlist) => allowlist.destroy(|| self.inner.destroy()),
+            None => self.inner.destroy(),
+        }
     }
 
     fn lookup(&self, ctx: Context, parent: Inode, name: &CStr) -> io::Result<Entry> {
@@ -117,11 +110,14 @@ impl FileSystem for PassthroughFsFiltered {
     }
 
     fn forget(&self, ctx: Context, inode: Inode, count: u64) {
-        self.inner.forget(ctx, inode, count)
+        self.batch_forget(ctx, vec![(inode, count)])
     }
 
     fn batch_forget(&self, ctx: Context, requests: Vec<(Inode, u64)>) {
-        self.inner.batch_forget(ctx, requests)
+        match &self.allowlist {
+            Some(allowlist) => allowlist.forget(requests, |r| self.inner.batch_forget(ctx, r)),
+            None => self.inner.batch_forget(ctx, requests),
+        }
     }
 
     fn getattr(
@@ -141,7 +137,7 @@ impl FileSystem for PassthroughFsFiltered {
         handle: Option<Handle>,
         valid: SetattrValid,
     ) -> io::Result<(bindings::stat64, Duration)> {
-        self.fixed(inode)?;
+        let _unchanging = self.change(&[inode])?;
         self.inner.setattr(ctx, inode, attr, handle, valid)
     }
 
@@ -157,7 +153,7 @@ impl FileSystem for PassthroughFsFiltered {
         name: &CStr,
         extensions: Extensions,
     ) -> io::Result<Entry> {
-        self.fixed(parent)?;
+        let _unchanging = self.change(&[parent])?;
         self.inner.symlink(ctx, linkname, parent, name, extensions)
     }
 
@@ -171,7 +167,7 @@ impl FileSystem for PassthroughFsFiltered {
         umask: u32,
         extensions: Extensions,
     ) -> io::Result<Entry> {
-        self.fixed(inode)?;
+        let _unchanging = self.change(&[inode])?;
         self.inner
             .mknod(ctx, inode, name, mode, rdev, umask, extensions)
     }
@@ -185,17 +181,17 @@ impl FileSystem for PassthroughFsFiltered {
         umask: u32,
         extensions: Extensions,
     ) -> io::Result<Entry> {
-        self.fixed(parent)?;
+        let _unchanging = self.change(&[parent])?;
         self.inner.mkdir(ctx, parent, name, mode, umask, extensions)
     }
 
     fn unlink(&self, ctx: Context, parent: Inode, name: &CStr) -> io::Result<()> {
-        self.fixed(parent)?;
+        let _unchanging = self.change(&[parent])?;
         self.inner.unlink(ctx, parent, name)
     }
 
     fn rmdir(&self, ctx: Context, parent: Inode, name: &CStr) -> io::Result<()> {
-        self.fixed(parent)?;
+        let _unchanging = self.change(&[parent])?;
         self.inner.rmdir(ctx, parent, name)
     }
 
@@ -208,8 +204,7 @@ impl FileSystem for PassthroughFsFiltered {
         newname: &CStr,
         flags: u32,
     ) -> io::Result<()> {
-        self.fixed(olddir)?;
-        self.fixed(newdir)?;
+        let _unchanging = self.change(&[olddir, newdir])?;
         self.inner
             .rename(ctx, olddir, oldname, newdir, newname, flags)
     }
@@ -221,7 +216,7 @@ impl FileSystem for PassthroughFsFiltered {
         newparent: Inode,
         newname: &CStr,
     ) -> io::Result<Entry> {
-        self.fixed(newparent)?;
+        let _unchanging = self.change(&[newparent])?;
         self.inner.link(ctx, inode, newparent, newname)
     }
 
@@ -232,6 +227,7 @@ impl FileSystem for PassthroughFsFiltered {
         kill_priv: bool,
         flags: u32,
     ) -> io::Result<(Option<Handle>, OpenOptions)> {
+        let _unchanging = self.change_by_open(inode, flags)?;
         self.inner.open(ctx, inode, kill_priv, flags)
     }
 
@@ -249,7 +245,7 @@ impl FileSystem for PassthroughFsFiltered {
         // O_CREAT on a hidden name would make, or truncate, a file the guest
         // may not see; on an allowed one the guest opens it, which a lookup
         // and an open serve.
-        self.fixed(parent)?;
+        let _unchanging = self.change(&[parent])?;
         self.inner
             .create(ctx, parent, name, mode, kill_priv, flags, umask, extensions)
     }
@@ -343,7 +339,7 @@ impl FileSystem for PassthroughFsFiltered {
         value: &[u8],
         flags: u32,
     ) -> io::Result<()> {
-        self.fixed(inode)?;
+        let _unchanging = self.change(&[inode])?;
         self.inner.setxattr(ctx, inode, name, value, flags)
     }
 
@@ -362,7 +358,7 @@ impl FileSystem for PassthroughFsFiltered {
     }
 
     fn removexattr(&self, ctx: Context, inode: Inode, name: &CStr) -> io::Result<()> {
-        self.fixed(inode)?;
+        let _unchanging = self.change(&[inode])?;
         self.inner.removexattr(ctx, inode, name)
     }
 
@@ -372,6 +368,7 @@ impl FileSystem for PassthroughFsFiltered {
         inode: Inode,
         flags: u32,
     ) -> io::Result<(Option<Handle>, OpenOptions)> {
+        let _unchanging = self.change_by_open(inode, flags)?;
         self.inner.opendir(ctx, inode, flags)
     }
 
@@ -387,22 +384,14 @@ impl FileSystem for PassthroughFsFiltered {
     where
         F: FnMut(DirEntry) -> io::Result<usize>,
     {
-        if !self.partial(inode) {
-            return self
+        match &self.allowlist {
+            Some(allowlist) => {
+                allowlist.readdir(&self.inner, ctx, inode, handle, size, offset, add_entry)
+            }
+            None => self
                 .inner
-                .readdir(ctx, inode, handle, size, offset, add_entry);
+                .readdir(ctx, inode, handle, size, offset, add_entry),
         }
-        let mut add_entry = add_entry;
-        // A hidden entry returns 1, not 0: the passthrough reads 0 as a
-        // full buffer and stops, as it does for "." and "..".
-        self.inner
-            .readdir(ctx, inode, handle, size, offset, |entry| {
-                if self.listed(inode, entry.name, None) {
-                    add_entry(entry)
-                } else {
-                    Ok(1)
-                }
-            })
     }
 
     fn readdirplus<F>(
@@ -417,24 +406,14 @@ impl FileSystem for PassthroughFsFiltered {
     where
         F: FnMut(DirEntry, Entry) -> io::Result<usize>,
     {
-        if !self.partial(inode) {
-            return self
+        match &self.allowlist {
+            Some(allowlist) => {
+                allowlist.readdirplus(&self.inner, ctx, inode, handle, size, offset, add_entry)
+            }
+            None => self
                 .inner
-                .readdirplus(ctx, inode, handle, size, offset, add_entry);
+                .readdirplus(ctx, inode, handle, size, offset, add_entry),
         }
-        let mut add_entry = add_entry;
-        self.inner
-            .readdirplus(ctx, inode, handle, size, offset, |dir_entry, entry| {
-                if self.listed(inode, dir_entry.name, Some(entry.inode)) {
-                    add_entry(dir_entry, entry)
-                } else {
-                    // The guest never learns this inode to forget it.
-                    if entry.inode != 0 {
-                        self.inner.forget(ctx, entry.inode, 1);
-                    }
-                    Ok(1)
-                }
-            })
     }
 
     fn fsyncdir(
@@ -457,7 +436,7 @@ impl FileSystem for PassthroughFsFiltered {
         #[cfg(target_os = "windows")]
         let w_ok = fs_utils::W_OK;
         if mask & (w_ok as u32) != 0 {
-            self.fixed(inode)?;
+            self.change(&[inode])?;
         }
         self.inner.access(ctx, inode, mask)
     }
@@ -551,5 +530,108 @@ impl FileSystem for PassthroughFsFiltered {
         self.inner.ioctl(
             ctx, inode, handle, flags, cmd, arg, in_size, out_size, exit_code,
         )
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    use crate::utils::tempdir::TempDir;
+
+    use crate::virtio::linux_errno;
+
+    const CTX: Context = Context {
+        uid: 0,
+        gid: 0,
+        pid: 0,
+    };
+
+    #[test]
+    fn the_guest_writes_below_a_listed_path_only() {
+        let dir = TempDir::new().unwrap();
+        let root = dir.as_path();
+        fs::create_dir_all(root.join("way/open")).unwrap();
+        fs::write(root.join("way/hidden"), b"secret").unwrap();
+        fs::write(root.join("paths"), "way/open\n").unwrap();
+        let cfg = passthrough::Config {
+            root_dir: root.to_str().unwrap().to_owned(),
+            ..Default::default()
+        };
+        let list = Allowlist::from_file(root, &root.join("paths")).unwrap();
+        let share = PassthroughFsFiltered::new(
+            cfg,
+            Arc::new(InodeAllocator::new()),
+            Some(Arc::new(list)),
+            Duration::ZERO,
+        )
+        .unwrap();
+        share.init(FsOptions::empty()).unwrap();
+        let way = share.lookup(CTX, fuse::ROOT_ID, c"way").unwrap().inode;
+        let open = share.lookup(CTX, way, c"open").unwrap().inode;
+        let mkdir = |parent, name| share.mkdir(CTX, parent, name, 0o755, 0, Extensions::default());
+
+        let refused = [
+            mkdir(way, c"new").err(),
+            share.unlink(CTX, way, c"hidden").err(),
+            share.rename(CTX, way, c"hidden", open, c"seen", 0).err(),
+            share.rename(CTX, open, c"seen", way, c"hidden", 0).err(),
+        ];
+        for err in refused {
+            let err = err.expect("a change to a partial directory");
+            assert_eq!(err.raw_os_error(), linux_errno::eacces().raw_os_error());
+        }
+        assert!(root.join("way/hidden").exists());
+        assert!(mkdir(open, c"new").is_ok());
+        assert!(root.join("way/open/new").is_dir());
+
+        #[cfg(target_os = "linux")]
+        {
+            let flags = (libc::O_TMPFILE | libc::O_RDWR) as u32;
+            let open_errors = [
+                share.open(CTX, way, false, flags).err(),
+                share.opendir(CTX, way, flags).err(),
+            ];
+            for err in open_errors {
+                let err = err.expect("a file made in a partial directory");
+                assert_eq!(err.raw_os_error(), Some(libc::EACCES));
+            }
+            assert!(share.open(CTX, open, false, flags).is_ok());
+        }
+    }
+
+    #[test]
+    fn a_partial_directory_keeps_its_inode() {
+        let dir = TempDir::new().unwrap();
+        let root = dir.as_path();
+        fs::create_dir_all(root.join("way/open")).unwrap();
+        fs::write(root.join("paths"), "way/open\n").unwrap();
+        let cfg = passthrough::Config {
+            root_dir: root.to_str().unwrap().to_owned(),
+            ..Default::default()
+        };
+        let list = Allowlist::from_file(root, &root.join("paths")).unwrap();
+        let share = PassthroughFsFiltered::new(
+            cfg,
+            Arc::new(InodeAllocator::new()),
+            Some(Arc::new(list)),
+            Duration::ZERO,
+        )
+        .unwrap();
+        share.init(FsOptions::empty()).unwrap();
+        let way = share.lookup(CTX, fuse::ROOT_ID, c"way").unwrap().inode;
+        let open = share.lookup(CTX, way, c"open").unwrap().inode;
+        share.batch_forget(CTX, vec![(way, 1), (open, 1), (fuse::ROOT_ID, 9)]);
+        assert_eq!(share.lookup(CTX, fuse::ROOT_ID, c"way").unwrap().inode, way);
+        assert_ne!(share.lookup(CTX, way, c"open").unwrap().inode, open);
+
+        let list = share.allowlist.as_ref().unwrap();
+        for _ in 0..10 {
+            share.destroy();
+            share.init(FsOptions::empty()).unwrap();
+            share.lookup(CTX, fuse::ROOT_ID, c"way").unwrap();
+        }
+        assert_eq!(list.partial_directories(), 2);
     }
 }

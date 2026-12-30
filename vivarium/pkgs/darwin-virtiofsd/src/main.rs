@@ -4,12 +4,12 @@
 //!                    [--allowlist FILE] [--negative-timeout SECONDS] [--writable]
 //!
 //! A share is read-only unless `--writable`. `--allowlist` shows the guest only the
-//! paths FILE names, one a line, and reads FILE again when a lookup misses and FILE
+//! paths FILE names, one a line with its newline, and reads FILE again when a lookup misses and FILE
 //! changed. On a writable share the directories above an allowed path are fixed
 //! (`fs/filtered.rs`).
 //!
 //! The FUSE side is libkrun's (`src/fs`, `src/virtio`, from containers/libkrun
-//! a0375321bb1e; the allowlist from github.com/nixidae/libkrun 28fc6bc8). It speaks
+//! a0375321bb1e; the allowlist from github.com/nixidae/libkrun 8e6490fd). It speaks
 //! Linux's FUSE ABI, which is also what macOS guests' AppleVirtIOFS expects:
 //! Virtualization.framework serves both from one server.
 
@@ -109,8 +109,12 @@ fn main() -> ExitCode {
             attr_timeout: STORE_TIMEOUT,
             ..Default::default()
         };
-        PassthroughFsRo::new(cfg, inodes, allowlist, args.negative_timeout)
-            .map(|fs| serve(&args.socket, fs))
+        PassthroughFsRo::new(cfg, inodes).map(|fs| {
+            let fs = fs
+                .with_negative_timeout(args.negative_timeout)
+                .with_allowlist(allowlist);
+            serve(&args.socket, fs)
+        })
     };
     match served {
         Ok(code) => code,
