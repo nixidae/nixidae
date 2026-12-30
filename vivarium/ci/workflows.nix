@@ -411,6 +411,10 @@ let
       description = "fingers on a guest's touchscreen, and a relative mouse";
       timeoutMinutes = 30;
     };
+    battery = {
+      description = "a battery that a test fills and charges, as UPower tells it";
+      timeoutMinutes = 20;
+    };
     motion = {
       description = "a guest that is turned, and its screen read that way";
       timeoutMinutes = 30;

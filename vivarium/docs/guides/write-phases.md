@@ -467,6 +467,21 @@ reads nothing there. A picture from before the turn no longer takes a tap.
 `vm.screen.turn("left-up")` looks at the screen that way with no sensor, for a
 desktop that is told to turn a monitor. `checks.motion` proves all of this.
 
+`vivarium.sensors.battery = true` gives a QEMU guest a battery and a charger, and
+`vm.battery` sets them. The kernel's own test driver makes them, and UPower
+tells the desktop:
+
+```python
+await phone.battery.level(15)  # percent; it starts at 80, with nothing plugged in
+await phone.battery.plug("usb")  # or "ac"; charging=False: the battery takes nothing
+await phone.battery.unplug()
+```
+
+The level stays until the next call. UPower acts on a low one as on a real
+device: NixOS puts the guest to sleep at 2 percent, and a sleeping guest answers
+no test. `services.upower.percentageAction` moves that point.
+`checks.battery` proves all of this.
+
 A phone's screen is also dense. `vivarium.display.ppi = 410` tells the guest how
 large a 1080x2340 screen is, and a compositor may choose its scale by that. It
 reads 70x140 mm, because Linux keeps whole centimetres. The pictures and the

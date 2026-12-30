@@ -15,8 +15,28 @@ let
   # `vm.motion` (vivarium_runner/guest/motion.py) looks for the first and writes the second.
   marker = "vivarium/accelerometer";
   held = "/run/vivarium/accelerometer";
+  qemu = option: {
+    assertion = config.vivarium.backend == "qemu" && config.vivarium.kind == "nixos";
+    message = ''
+      vivarium.sensors.${option} needs `backend = "qemu"` and a NixOS guest: the
+      kernel of a ${config.vivarium.backend} guest of kind ${config.vivarium.kind} lacks the drivers.
+    '';
+  };
 in
 {
+  options.vivarium.sensors.battery = lib.mkOption {
+    type = lib.types.bool;
+    default = false;
+    description = ''
+      Give the guest a battery, a USB charger and a mains charger, which
+      `vm.battery` (`level`, `plug`, `unplug`) sets. It starts at 80 percent, with
+      nothing plugged in. QEMU backend only.
+
+      The kernel's `test_power` makes them (`/sys/class/power_supply/test_*`), and
+      UPower, on by default then, tells desktops.
+    '';
+  };
+
   options.vivarium.sensors.accelerometer = lib.mkOption {
     type = lib.types.bool;
     default = false;
@@ -31,32 +51,35 @@ in
     '';
   };
 
-  config = lib.mkIf cfg.accelerometer {
-    assertions = [
-      {
-        assertion = config.vivarium.backend == "qemu" && config.vivarium.kind == "nixos";
-        message = ''
-          vivarium.sensors.accelerometer needs `backend = "qemu"` and a NixOS guest: the
-          kernel of a ${config.vivarium.backend} guest of kind ${config.vivarium.kind} lacks the drivers.
-        '';
-      }
-    ];
-    boot.kernelModules = [
-      "uhid"
-      "hid-sensor-hub"
-      "hid-sensor-accel-3d"
-    ];
-    hardware.sensor.iio.enable = lib.mkDefault true;
-    # iio-sensor-proxy asks it before a client may read a sensor.
-    security.polkit.enable = lib.mkDefault true;
-    environment.etc.${marker}.text = "${held}\n";
-    systemd.services.vivarium-accelerometer = {
-      description = "Accelerometer that vm.motion moves";
-      wantedBy = [ "multi-user.target" ];
-      after = [ "systemd-modules-load.service" ];
-      serviceConfig.ExecStart = "${
-        pkgs.writers.writePython3 "vivarium-accelerometer" { doCheck = false; } ./scripts/accelerometer.py
-      } ${held}";
-    };
-  };
+  config = lib.mkMerge [
+    (lib.mkIf cfg.accelerometer {
+      assertions = [ (qemu "accelerometer") ];
+      boot.kernelModules = [
+        "uhid"
+        "hid-sensor-hub"
+        "hid-sensor-accel-3d"
+      ];
+      hardware.sensor.iio.enable = lib.mkDefault true;
+      # iio-sensor-proxy asks it before a client may read a sensor.
+      security.polkit.enable = lib.mkDefault true;
+      environment.etc.${marker}.text = "${held}\n";
+      systemd.services.vivarium-accelerometer = {
+        description = "Accelerometer that vm.motion moves";
+        wantedBy = [ "multi-user.target" ];
+        after = [ "systemd-modules-load.service" ];
+        serviceConfig.ExecStart = "${
+          pkgs.writers.writePython3 "vivarium-accelerometer" { doCheck = false; } ./scripts/accelerometer.py
+        } ${held}";
+      };
+    })
+    (lib.mkIf cfg.battery {
+      assertions = [ (qemu "battery") ];
+      boot.kernelModules = [ "test_power" ];
+      # Unset, the driver says that the mains is plugged in while the battery drains.
+      boot.extraModprobeConfig = ''
+        options test_power ac_online=off usb_online=off battery_status=discharging battery_capacity=80
+      '';
+      services.upower.enable = lib.mkDefault true;
+    })
+  ];
 }

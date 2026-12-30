@@ -25,6 +25,8 @@ from .display import Button
 from .errors import GuestTimeout, MachineError
 from .forward import ForwardError
 from .guest import (
+    Battery,
+    Charger,
     Files,
     Finger,
     Hand,
@@ -52,7 +54,9 @@ from .picture import Position, View
 
 __all__ = [
     "AddressInfo",
+    "Battery",
     "Button",
+    "Charger",
     "DeviceInfo",
     "Direction",
     "Exports",

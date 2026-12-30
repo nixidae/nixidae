@@ -54,7 +54,7 @@ from .control import (
 )
 from .errors import GuestTimeout as GuestTimeout, MachineError as MachineError
 from .flat import FlatNames
-from .guest import Files, Memory, Motion, Mouse, Net, Proc, Screen, Touch, Units
+from .guest import Battery, Files, Memory, Motion, Mouse, Net, Proc, Screen, Touch, Units
 from .guestprocess import GuestProcess
 from .held import Held, hold
 from .link import UPLINK, LinkControl, LinkRouteError, route as link_route
@@ -324,6 +324,11 @@ class Machine(FlatNames):
     def motion(self) -> Motion:
         """How the guest's device is held, as its accelerometer feels it."""
         return Motion(self)
+
+    @property
+    def battery(self) -> Battery:
+        """How full the guest's battery is, and what charges it."""
+        return Battery(self)
 
     @property
     def controls(self) -> Controls:

@@ -116,8 +116,8 @@ On a dinix guest the agent asks dinit for the end of the boot and for the
 poweroff, and refuses the unit calls.
 
 The functions are in groups, one module each in `vivarium_runner/guest/`:
-`vm.units`, `vm.files`, `vm.net`, `vm.proc`, `vm.memory`, `vm.screen`, `vm.touch`, `vm.mouse` and
-`vm.motion`. A function that
+`vm.units`, `vm.files`, `vm.net`, `vm.proc`, `vm.memory`, `vm.screen`, `vm.touch`, `vm.mouse`,
+`vm.motion` and `vm.battery`. A function that
 needs the guest calls `Machine.ask`. `vm.screen`, `vm.touch`, `vm.mouse` and the balloon of `vm.memory` go to the
 hypervisor instead, through `Machine.controls`; with `vivarium.display.capture`, the pictures of
 `vm.screen` come from the guest.

@@ -33,7 +33,7 @@ from typing import TYPE_CHECKING, Any, Concatenate, Final, Literal, get_args
 import anyio
 from anyio.abc import SocketAttribute
 from vivarium_agent.arpyc import AsyncConnection, Service, listen
-from vivarium_runner import Files, Memory, Motion, Mouse, Net, Proc, Screen, Touch, Units
+from vivarium_runner import Battery, Files, Memory, Motion, Mouse, Net, Proc, Screen, Touch, Units
 from vivarium_runner.control import CommandResult
 from vivarium_runner.machine import Machine, MachineError
 
@@ -260,6 +260,14 @@ class RemoteMotion(_Remote):
     accelerate = _remote(Motion.accelerate, "motion")
 
 
+class RemoteBattery(_Remote):
+    """`vm.battery` of a guest of another process's run."""
+
+    level = _remote(Battery.level, "battery")
+    plug = _remote(Battery.plug, "battery")
+    unplug = _remote(Battery.unplug, "battery")
+
+
 class RemoteMachine(_Remote):
     """A guest of another process's run. The test side of `machines.sock`."""
 
@@ -307,6 +315,11 @@ class RemoteMachine(_Remote):
     def motion(self) -> RemoteMotion:
         """How the guest's device is held."""
         return RemoteMotion(self.conn, self.name)
+
+    @property
+    def battery(self) -> RemoteBattery:
+        """How full the guest's battery is, and what charges it."""
+        return RemoteBattery(self.conn, self.name)
 
     execute = _remote_result(Machine.execute)
     succeed = _remote_result(Machine.succeed)

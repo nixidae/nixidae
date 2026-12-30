@@ -185,6 +185,7 @@ jobs:
     - test-artifacts-owner-container
     - test-artifacts-owner-krun
     - test-artifacts-uml
+    - test-battery
     - test-boot-counting
     - test-browser
     - test-container
@@ -639,6 +640,35 @@ jobs:
     - *push-what-the-job-built-to-nixidae-cachi
     - *wait-for-pynixd-s-github-actions-cache-u
     timeout-minutes: 15
+  test-battery:
+    if: (github.event_name != 'workflow_dispatch' || inputs.jobs == '' || contains(format(',{0},', inputs.jobs), ',test-battery,'))
+    runs-on: ubuntu-24.04
+    steps:
+    - *actions-checkout
+    - *make-room-on-the-runner
+    - *allow-the-unprivileged-user-namespaces-n
+    - *let-the-runner-user-open-dev-kvm
+    - *hand-the-github-actions-cache-token-to-p
+    - *install-pynixd-as-the-nix-daemon-2
+    - *build-and-substitute-on-ssh-ng-gha
+    - name: 'Run battery on qemu: a battery that a test fills and charges, as UPower tells it'
+      run: nix build --no-link --print-build-logs --keep-going --file . checks.battery.qemu
+      timeout-minutes: 10
+    - if: failure()
+      name: Copy the run's evidence
+      run: cp -r --dereference "$(nix eval --raw --file . checks.battery.qemu.attempt.outPath)" attempt && chmod -R u+w attempt
+    - if: failure()
+      name: Keep the evidence of a red run
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      with:
+        if-no-files-found: warn
+        name: attempt-battery
+        path: vivarium/attempt
+        retention-days: 7
+    - *what-pynixd-did
+    - *push-what-the-job-built-to-nixidae-cachi
+    - *wait-for-pynixd-s-github-actions-cache-u
+    timeout-minutes: 20
   test-boot-counting:
     if: (github.event_name != 'workflow_dispatch' || inputs.jobs == '' || contains(format(',{0},', inputs.jobs), ',test-boot-counting,'))
     runs-on: ubuntu-24.04
