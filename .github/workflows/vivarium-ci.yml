@@ -94,7 +94,7 @@ jobs:
         sudo systemctl restart pynixd.service
       timeout-minutes: 5
     - name: 'Backends together: store views, segments, all four on one segment, UML beside QEMU'
-      run: nix build --no-link --print-build-logs --keep-going --file . checks.store-view checks.segments checks.backends checks.mixed
+      run: nix build --no-link --print-build-logs --keep-going --file . checks.store-view checks.segments checks.backends checks.mixed checks.disk-flush.uml checks.uml-flush
       timeout-minutes: 20
     - &what-pynixd-did
       if: failure() || cancelled()
