@@ -581,6 +581,18 @@ in
         default = 768;
         description = "Height of the screen in pixels.";
       };
+      ppi = lib.mkOption {
+        type = lib.types.nullOr (lib.types.numbers.between 1 5000);
+        default = null;
+        example = 410;
+        description = ''
+          Pixels per inch: the screen tells the guest its size in millimetres
+          (`wl_output`, `/sys/class/drm/*/edid`) from this. A compositor may
+          choose its scale by it. The picture has the same pixels.
+
+          `null` leaves QEMU's own answer, 100. Fixed for one boot.
+        '';
+      };
       touch = lib.mkOption {
         type = lib.types.bool;
         default = false;

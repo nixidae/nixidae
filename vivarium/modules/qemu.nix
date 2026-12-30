@@ -239,6 +239,20 @@ lib.mkMerge [
         "virtio_input"
       ];
 
+      # QEMU's virtio-gpu takes no physical size, so the kernel reads the
+      # screen's EDID from a file. virtio_gpu loads after the root is
+      # mounted, so the file is there.
+      hardware.display = lib.mkIf (cfg.display.enable && cfg.display.ppi != null) {
+        edid.packages = [
+          (pkgs.runCommand "vivarium-edid" { nativeBuildInputs = [ pkgs.python3 ]; } ''
+            mkdir -p $out/lib/firmware/edid
+            python3 ${./scripts/edid.py} ${toString cfg.display.width} ${toString cfg.display.height} \
+              ${toString cfg.display.ppi} > $out/lib/firmware/edid/vivarium.bin
+          '')
+        ];
+        outputs."Virtual-1".edid = "vivarium.bin";
+      };
+
       /*
         A real disk, the same one UML gets, for the same reason.
 

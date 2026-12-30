@@ -45,6 +45,18 @@ async def test(vms: Machines) -> None:
         raise AssertionError(f"{shot} is not a {width}x{height} PNG")
     print(f"[test] {shot.name}: {width}x{height} PNG, the prompt on it read by OCR")
 
+    connector = "/sys/class/drm/card0-Virtual-1"
+    edid = await desk.files.read_bytes(f"{connector}/edid")
+    # The first timing's image size: two low bytes, then the high halves.
+    size = edid[66] | edid[68] >> 4 << 8, edid[67] | (edid[68] & 0xF) << 8
+    at_200_ppi = round(width / 200 * 25.4), round(height / 200 * 25.4)
+    if size != at_200_ppi:
+        raise AssertionError(f"the screen says it is {size} mm, not {at_200_ppi}")
+    modes = (await desk.files.read_text(f"{connector}/modes")).split()
+    if modes[:1] != [f"{width}x{height}"]:
+        raise AssertionError(f"the screen prefers {modes[:3]}")
+    print(f"[test] at 200 ppi the screen is {size[0]}x{size[1]} mm")
+
     if await desk.screen.find(TOKEN):
         raise AssertionError(f"{TOKEN} is on the screen before anything was typed")
     await desk.screen.send_chars("echo answer $((40+2)) | tee /root/typed\n")

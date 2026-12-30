@@ -9,7 +9,11 @@ mkTest {
   name = "screen";
   nodes.desk = {
     vivarium.backend = "qemu";
-    vivarium.display.enable = true;
+    vivarium.display = {
+      enable = true;
+      # Not QEMU's 100, so the size the guest reads can only be ours.
+      ppi = 200;
+    };
     services.getty.autologinUser = "root";
   };
   nodes.blind = { };

@@ -433,6 +433,10 @@ async with phone.touch.hand() as hand:  # free fingers, all lifted at the end
 A gesture takes its real time, because a guest tells a tap from a long press by
 time. A desktop with both devices sets `vivarium.display.pointer = true` too.
 
+A phone's screen is also dense. `vivarium.display.ppi = 410` tells the guest a
+1080x2340 screen measures 67x145 mm, which a compositor may choose its scale
+by. The pictures and the coordinates stay the same.
+
 OCR misreads. Wait for lowercase words where you can: tesseract read
 `VIVARIUM` in the console font as `UIUARIUM`. When a wait times out, the
 error holds what OCR read and the path of a screenshot.
