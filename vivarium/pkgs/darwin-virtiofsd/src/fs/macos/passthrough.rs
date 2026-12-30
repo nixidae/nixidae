@@ -616,7 +616,8 @@ pub struct PassthroughFs {
     handles: RwLock<BTreeMap<Handle, Arc<HandleData>>>,
     next_handle: AtomicU64,
 
-    map_windows: Mutex<HashMap<u64, u64>>,
+    /// By guest address: the host address and the length of the mapping there.
+    map_windows: Mutex<HashMap<u64, (u64, u64)>>,
 
     // Whether writeback caching is enabled for this directory. This will only be true when
     // `cfg.writeback` is true and `init` was called with `FsOptions::WRITEBACK_CACHE`.
@@ -714,6 +715,12 @@ impl PassthroughFs {
     }
 
     fn open_inode(&self, inode: Inode, mut flags: i32) -> io::Result<File> {
+        let host_type = self.inodes.read().unwrap().get(&inode).map(|d| d.host_type);
+        // The guest's kernel serves its own device nodes, so no guest needs the host's.
+        if matches!(host_type, Some(libc::S_IFCHR | libc::S_IFBLK)) {
+            return Err(linux_error(io::Error::from_raw_os_error(libc::EACCES)));
+        }
+
         // When writeback caching is enabled, the kernel may send read requests even if the
         // userspace program opened the file write-only. So we need to ensure that we have opened
         // the file for reading as well as writing.
@@ -1052,7 +1059,7 @@ impl PassthroughFs {
                 &ihandle,
                 None,
                 Some((ctx.uid, ctx.gid)),
-                Some(mode & !umask),
+                Some(new_mode(mode, umask)),
             ) {
                 unsafe { libc::close(fd) };
                 return Err(e);
@@ -1075,6 +1082,7 @@ impl PassthroughFs {
         extensions: Extensions,
     ) -> io::Result<Entry> {
         let c_path = self.name_to_path(parent, name)?;
+        let mode = new_mode(mode, umask);
 
         // macOS doesn't allow us to create UNIX sockets using macOS, so we
         // have to resort to actually creating the socket ourselves and
@@ -1087,7 +1095,10 @@ impl PassthroughFs {
             // created, so we can reuse for the guest.
             drop(listener);
         } else {
-            let res = unsafe { libc::mknod(c_path.as_ptr(), (mode & !umask) as u16, rdev as i32) };
+            if !may_mknod(mode, rdev) {
+                return Err(linux_error(io::Error::from_raw_os_error(libc::EPERM)));
+            }
+            let res = unsafe { libc::mknod(c_path.as_ptr(), mode as u16, rdev as i32) };
             if res < 0 {
                 return Err(linux_error(io::Error::last_os_error()));
             }
@@ -1251,6 +1262,29 @@ fn clear_suid_sgid(mode: u32) -> u32 {
     }
 
     new_mode
+}
+
+/// The address of the `len` bytes at `moffset` in the DAX window of `size` bytes at `base`, or
+/// `None` when they do not lie in it. The guest chooses `moffset` and `len`, so their sum may
+/// overflow.
+fn window_address(base: u64, size: u64, moffset: u64, len: u64) -> Option<u64> {
+    if moffset.checked_add(len)? > size {
+        return None;
+    }
+    base.checked_add(moffset)
+}
+
+/// The mode of a new file: `umask` takes away permission bits only. The guest chooses all 32 bits of
+/// both, and a umask over the file type would turn one type into another.
+fn new_mode(mode: u32, umask: u32) -> u32 {
+    mode & !(umask & 0o777)
+}
+
+/// Whether MKNOD may make this file. The guest's kernel serves its own device nodes, so no guest needs
+/// one of the host's. The character device 0:0 is an overlay file system's whiteout, and no device.
+fn may_mknod(mode: u32, rdev: u32) -> bool {
+    let kind = mode & libc::S_IFMT as u32;
+    kind != libc::S_IFBLK as u32 && (kind != libc::S_IFCHR as u32 || rdev == 0)
 }
 
 /// Refuses a `name` that leaves its directory, or that names no entry of it.
@@ -1435,23 +1469,23 @@ impl FileSystem for PassthroughFs {
             ino: st.st_ino,
             dev: st.st_dev,
         };
-        let data = self.inodes.read().unwrap().get_alt(&altkey).cloned();
-
-        let inode = if let Some(data) = data {
-            // Matches with the release store in `forget`.
+        // Counted under the lock: `forget` takes it for writing, and drops an inode that nobody
+        // counts.
+        let count = |data: &Arc<InodeData>| {
             data.refcount.fetch_add(1, Ordering::Acquire);
             data.inode
-        } else {
-            // There is a possible race here where 2 threads end up adding the same file
-            // into the inode list.  However, since each of those will get a unique Inode
-            // value and unique file descriptors this shouldn't be that much of a problem.
+        };
+        let known = self.inodes.read().unwrap().get_alt(&altkey).map(count);
+        let inode = known.unwrap_or_else(|| {
+            let mut inodes = self.inodes.write().unwrap();
+            // Another thread may have added it, by this name or by another hard link.
+            if let Some(data) = inodes.get_alt(&altkey) {
+                return count(data);
+            }
             let inode = self.inode_alloc.next();
-            self.inodes.write().unwrap().insert(
+            inodes.insert(
                 inode,
-                InodeAltKey {
-                    ino: st.st_ino,
-                    dev: st.st_dev,
-                },
+                altkey,
                 Arc::new(InodeData {
                     inode,
                     ino: st.st_ino,
@@ -1461,9 +1495,8 @@ impl FileSystem for PassthroughFs {
                     unlinked_fd: Mutex::new(None),
                 }),
             );
-
             inode
-        };
+        });
 
         Ok(Entry {
             inode,
@@ -1521,7 +1554,7 @@ impl FileSystem for PassthroughFs {
 
         let (host_mode, complete) = match self.cfg.semantics {
             PermissionSemantics::LinuxComplete => (0o700, true),
-            PermissionSemantics::LinuxSimplified => ((mode & !umask) as u16, false),
+            PermissionSemantics::LinuxSimplified => (new_mode(mode, umask) as u16, false),
         };
 
         // Safe because this doesn't modify any memory and we check the return value.
@@ -1540,7 +1573,7 @@ impl FileSystem for PassthroughFs {
                     &ihandle,
                     None,
                     Some((ctx.uid, ctx.gid)),
-                    Some(mode & !umask),
+                    Some(new_mode(mode, umask)),
                 )?;
             }
             self.lookup(ctx, parent, name)
@@ -1654,8 +1687,15 @@ impl FileSystem for PassthroughFs {
                 };
                 (mode, true)
             }
-            PermissionSemantics::LinuxSimplified => (mode & !(umask & 0o777), false),
+            PermissionSemantics::LinuxSimplified => (new_mode(mode, umask), false),
         };
+
+        // Without O_EXCL the name may be there already, and the open of a device alone can act on it.
+        if let Ok((_, libc::S_IFCHR | libc::S_IFBLK)) =
+            lstat_typed(&ctx, self.cfg.semantics, &c_path, true)
+        {
+            return Err(linux_error(io::Error::from_raw_os_error(libc::EACCES)));
+        }
 
         // Safe because this doesn't modify any memory and we check the return value. We don't
         // really check `flags` because if the kernel can't handle poorly specified flags then we
@@ -1679,7 +1719,7 @@ impl FileSystem for PassthroughFs {
                 &ihandle,
                 None,
                 Some((ctx.uid, ctx.gid)),
-                Some(libc::S_IFREG as u32 | (mode & !(umask & 0o777))),
+                Some(libc::S_IFREG as u32 | new_mode(mode, umask)),
             )
         {
             unsafe { libc::close(fd) };
@@ -1831,18 +1871,21 @@ impl FileSystem for PassthroughFs {
         valid: SetattrValid,
     ) -> io::Result<(bindings::stat64, Duration)> {
         // If we have a handle then use it otherwise get a new fd from the inode.
-        let ihandle = if let Some(handle) = handle {
-            let hd = self
-                .handles
-                .read()
-                .unwrap()
-                .get(&handle)
-                .filter(|hd| hd.inode == inode)
-                .cloned()
-                .ok_or_else(ebadf)?;
-
-            let fd = hd.file.write().unwrap().as_raw_fd();
-            InodeHandle::Fd(fd, None)
+        // `held` keeps the descriptor open until the end: a RELEASE at the same time would
+        // otherwise close it, and its number could name another file.
+        let held = handle
+            .map(|handle| {
+                self.handles
+                    .read()
+                    .unwrap()
+                    .get(&handle)
+                    .filter(|hd| hd.inode == inode)
+                    .cloned()
+                    .ok_or_else(ebadf)
+            })
+            .transpose()?;
+        let ihandle = if let Some(hd) = &held {
+            InodeHandle::Fd(hd.file.write().unwrap().as_raw_fd(), None)
         } else {
             self.inode_to_handle(inode, true)?
         };
@@ -2751,11 +2794,8 @@ impl FileSystem for PassthroughFs {
             libc::PROT_READ
         };
 
-        if (moffset + len) > shm_size {
-            return Err(linux_error(io::Error::from_raw_os_error(libc::EINVAL)));
-        }
-
-        let guest_addr = guest_shm_base + moffset;
+        let guest_addr =
+            window_address(guest_shm_base, shm_size, moffset, len).ok_or_else(einval)?;
 
         debug!("setupmapping: ino {inode:?} guest_addr={guest_addr:x} len={len}");
 
@@ -2798,7 +2838,7 @@ impl FileSystem for PassthroughFs {
         self.map_windows
             .lock()
             .unwrap()
-            .insert(guest_addr, host_addr as u64);
+            .insert(guest_addr, (host_addr as u64, len));
 
         Ok(())
     }
@@ -2816,13 +2856,18 @@ impl FileSystem for PassthroughFs {
         }
 
         for req in requests {
-            let guest_addr = guest_shm_base + req.moffset;
-            if (req.moffset + req.len) > shm_size {
-                return Err(linux_error(io::Error::from_raw_os_error(libc::EINVAL)));
-            }
-            let host_addr = match self.map_windows.lock().unwrap().remove(&guest_addr) {
-                Some(a) => a,
-                None => return Err(linux_error(io::Error::from_raw_os_error(libc::EINVAL))),
+            let guest_addr = window_address(guest_shm_base, shm_size, req.moffset, req.len)
+                .ok_or_else(einval)?;
+            // The mapping lies anywhere in this process, so only its own length is unmapped.
+            let host_addr = {
+                let mut windows = self.map_windows.lock().unwrap();
+                match windows.get(&guest_addr) {
+                    Some(&(host_addr, len)) if len == req.len => {
+                        windows.remove(&guest_addr);
+                        host_addr
+                    }
+                    _ => return Err(einval()),
+                }
             };
             debug!(
                 "removemapping: guest_addr={:x} len={:?}",
@@ -2943,5 +2988,35 @@ mod tests {
         let mut names = [0u8; 512];
         let len = unsafe { libc::listxattr(path.as_ptr(), names.as_mut_ptr().cast(), 512, 0) };
         String::from_utf8_lossy(&names[..len.max(0) as usize]).into_owned()
+    }
+
+    #[test]
+    fn the_guest_makes_no_device() {
+        let share = Share::with_file("file");
+        for (mode, umask, rdev) in [
+            (libc::S_IFBLK, 0, 0),
+            (libc::S_IFCHR, 0, 0x0302),
+            (0o160000, 0o100000, 0x0302),
+        ] {
+            let mode = u32::from(mode) | 0o600;
+            let made = share.fs.mknod(
+                CTX,
+                fuse::ROOT_ID,
+                c"device",
+                mode,
+                rdev,
+                umask,
+                Extensions::default(),
+            );
+            assert!(made.is_err());
+            assert!(fs::symlink_metadata(share.dir.as_path().join("device")).is_err());
+        }
+    }
+
+    #[test]
+    fn a_range_outside_the_window_has_no_address() {
+        assert_eq!(window_address(0x1000, 0x4000, 0x1000, 0x3000), Some(0x2000));
+        assert_eq!(window_address(0x1000, 0x4000, 0x1000, 0x3001), None);
+        assert_eq!(window_address(0x10000, 0x4000, 0x2000u64.wrapping_neg(), 0x2000), None);
     }
 }
