@@ -28,7 +28,13 @@ import rich.traceback
 from rich.text import Text
 
 from pynix._error_hints import hint_for
-from pynix._util import applied_nix_settings as applied_nix_settings, configure_logging, error_console, error_exit
+from pynix._util import (
+    applied_nix_settings as applied_nix_settings,
+    configure_logging,
+    error_console,
+    error_exit,
+    process_ends_after,
+)
 from pynix._verbosity import DEFAULT_VERBOSITY, verbosity_of
 from pynix.errors import PynixError
 
@@ -76,7 +82,8 @@ def run(body: Callable[[], Coroutine[object, object, None]]) -> None:
     ``Error:``, because that one is not a failure of Nix.
     """
     try:
-        anyio.run(body)
+        with process_ends_after():
+            anyio.run(body)
     except huggorm.errors.NixError as exc:
         # `Text.from_ansi`, and not an interpolation: Nix colours its own
         # output, and `error_exit` holds the measurement of what an escape

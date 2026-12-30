@@ -274,10 +274,17 @@ class AsyncSession:
     the first call. :meth:`aclose` shuts the evaluators down, each on its
     own thread, then the stores. Stores share the process pool, so
     closing one releases nothing but the wrapper.
+
+    *collect* says whether closing evaluators runs a full garbage
+    collection, which releases the store connections they still hold.
+    A process that ends or calls ``exec`` after the session passes
+    ``False``: the kernel closes the connections. After the evaluation of a
+    NixOS system the collection takes 4 s of CPU.
     """
 
-    def __init__(self, store_uri: str | None = None) -> None:
+    def __init__(self, store_uri: str | None = None, *, collect: bool = True) -> None:
         self._store_uri = store_uri
+        self._collect = collect
         self._stores: set[AsyncStore] = set()
         self._evals: set[AsyncEvalState] = set()
         self._closed = False
@@ -440,15 +447,16 @@ class AsyncSession:
         self._evals.clear()
         # Without Boehm nothing is finalized, so there is nothing to
         # collect, and `collect_garbage` refuses.
-        if closed_any and boehm_gc():
+        if self._collect and closed_any and boehm_gc():
             # A closed evaluator's Store is not free yet. A caught
             # evaluation error lives in a finalizable Boehm block whose
             # position holds rootFS, and rootFS mounts the Store, so the
             # Store and its daemon connections outlive the evaluator
             # until a collection finalizes that block - in a small
             # process, possibly never (nixidae/nixidae#696). nixpkgs raises one
-            # on every `import nixpkgs { }`. Measured: 10 ms after a
-            # nixpkgs evaluation.
+            # on every `import nixpkgs { }`. The cost follows the
+            # heap: 10 ms after `import nixpkgs { }`, 4 s of CPU after a
+            # NixOS system (nixidae/nixidae#2430).
             await collect_garbage()
         for store in tuple(self._stores):
             try:

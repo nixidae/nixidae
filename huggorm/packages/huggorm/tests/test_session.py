@@ -104,6 +104,23 @@ async def test_close_asks_for_no_collection_without_a_collector(monkeypatch: pyt
     await session.aclose()
 
 
+@pytest.mark.parametrize(("collect", "expected"), [(True, 1), (False, 0)])
+async def test_close_collects_unless_told_not_to(monkeypatch: pytest.MonkeyPatch, collect: bool, expected: int) -> None:
+    import huggorm.session
+
+    collections = 0
+
+    async def count() -> None:
+        nonlocal collections
+        collections += 1
+
+    monkeypatch.setattr(huggorm.session, "boehm_gc", lambda: True)
+    monkeypatch.setattr(huggorm.session, "collect_garbage", count)
+    async with AsyncSession("dummy://", collect=collect) as session:
+        await session.eval(session.store()).eval_expr("1 + 1")
+    assert collections == expected
+
+
 def _params(fn: Callable[..., Any], drop: int) -> list[tuple[str, object]]:
     return [(name, param.default) for name, param in list(inspect.signature(fn).parameters.items())[drop:]]
 

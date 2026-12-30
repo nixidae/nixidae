@@ -9,6 +9,7 @@ import sys
 import time
 from collections.abc import AsyncGenerator, Callable, Iterator, Mapping, Sequence
 from contextlib import asynccontextmanager, contextmanager, nullcontext
+from contextvars import ContextVar
 from pathlib import Path
 from typing import Any, NoReturn, TextIO
 
@@ -330,6 +331,29 @@ def evaluator_settings(settings: Mapping[str, str] | None = None, *, pure: bool)
     return None
 
 
+_process_ends: ContextVar[bool] = ContextVar("process_ends", default=False)
+
+
+@contextmanager
+def process_ends_after() -> Iterator[None]:
+    """Say that the process ends, or calls ``exec``, after the block.
+
+    A session closed in the block then leaves its memory and its store
+    connections to the kernel, in place of a garbage collection
+    (nixidae/nixidae#2430). A program that uses pynix as a library goes on, so
+    its sessions collect.
+    """
+    token = _process_ends.set(True)
+    try:
+        yield
+    finally:
+        _process_ends.reset(token)
+
+
+def _open_session(store_uri: str) -> huggorm.AsyncSession:
+    return huggorm.AsyncSession(store_uri, collect=not _process_ends.get())
+
+
 @asynccontextmanager
 async def huggorm_eval_session(
     store_uri: str,
@@ -342,7 +366,7 @@ async def huggorm_eval_session(
     *pure* evaluates in pure mode, as ``nix`` evaluates a flake.
     """
     with applied_nix_settings():
-        async with huggorm.AsyncSession(store_uri) as session:
+        async with _open_session(store_uri) as session:
             store = session.store()
             state = session.eval(store, evaluator_settings(pure=pure))
             async with forward_state_logs(session, state, print_build_logs=print_build_logs):
@@ -390,7 +414,7 @@ async def huggorm_store_session(
 ) -> AsyncGenerator[tuple[huggorm.AsyncSession, huggorm.AsyncStore]]:
     """Open a huggorm session and store with no evaluator, forwarding logs for the duration of the block."""
     with applied_nix_settings():
-        async with huggorm.AsyncSession(store_uri) as session:
+        async with _open_session(store_uri) as session:
             store = session.store()
             async with forward_state_logs(session, None, verbosity=verbosity):
                 yield session, store
@@ -417,7 +441,7 @@ async def huggorm_build_session(  # noqa: PLR0913 -- keyword-only, one per sessi
     """
     with applied_nix_settings(settings):
         own = evaluator_settings(settings, pure=pure)
-        async with huggorm.AsyncSession(store_uri) as session:
+        async with _open_session(store_uri) as session:
             build_store = session.store()
             if eval_store_uri is None:
                 eval_store = build_store
