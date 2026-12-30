@@ -408,7 +408,7 @@ let
       timeoutMinutes = 30;
     };
     touch = {
-      description = "fingers on a guest's touchscreen: taps, swipes and pinches";
+      description = "fingers on a guest's touchscreen, and a relative mouse";
       timeoutMinutes = 30;
     };
     iperf = {

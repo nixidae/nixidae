@@ -130,8 +130,8 @@ class Qmp:
         """Send ``input-send-event`` events, as one batch.
 
         QEMU gives an event to the device whose driver started last, unless it names a console a device is bound to.
-        The pointer is bound to the screen, so its buttons never reach the touchscreen, nor the touchscreen's the
-        pointer.
+        The pointer is bound to the screen, so its buttons never reach the touchscreen or the relative mouse, nor
+        theirs the pointer. Those two are bound to nothing, so a guest has one of them at most.
         """
         await self._execute("input-send-event", {"events": events} | ({"device": SCREEN} if pointer else {}))
 

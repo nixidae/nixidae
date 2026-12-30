@@ -18,6 +18,7 @@ __all__ = [
     "button_events",
     "key_for",
     "lift_events",
+    "motion_events",
     "move_events",
     "touch_events",
 ]
@@ -99,6 +100,14 @@ def move_events(x: int, y: int, width: int, height: int) -> list[InputEvent]:
     return [
         {"type": "abs", "data": {"axis": "x", "value": _axis(x, width)}},
         {"type": "abs", "data": {"axis": "y", "value": _axis(y, height)}},
+    ]
+
+
+def motion_events(dx: int, dy: int) -> list[InputEvent]:
+    """The relative mouse moves by *dx* to the right and *dy* down."""
+    return [
+        {"type": "rel", "data": {"axis": "x", "value": dx}},
+        {"type": "rel", "data": {"axis": "y", "value": dy}},
     ]
 
 

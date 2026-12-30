@@ -2928,7 +2928,7 @@ jobs:
     - *hand-the-github-actions-cache-token-to-p
     - *install-pynixd-as-the-nix-daemon-2
     - *build-and-substitute-on-ssh-ng-gha
-    - name: 'Run touch on qemu: fingers on a guest''s touchscreen: taps, swipes and pinches'
+    - name: 'Run touch on qemu: fingers on a guest''s touchscreen, and a relative mouse'
       run: nix build --no-link --print-build-logs --keep-going --file . checks.touch.qemu
       timeout-minutes: 20
     - if: failure()

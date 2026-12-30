@@ -1,4 +1,4 @@
-"""Fingers on a guest's touchscreen, read back from the guest's evdev.
+"""Fingers on a guest's touchscreen, and its mouse, read back from the guest's evdev.
 
 A recorder in the guest keeps every event with the kernel's time, so the
 positions, the slots, what moves in one report and how long a gesture
@@ -20,10 +20,11 @@ from dataclasses import dataclass, field
 import anyio
 from vivarium_runner import Machine, MachineError, Machines
 
-EV_SYN, EV_KEY, EV_ABS = 0, 1, 3
-BTN_LEFT, BTN_TOUCH = 0x110, 0x14A
+EV_SYN, EV_KEY, EV_REL, EV_ABS = 0, 1, 2, 3
+BTN_LEFT, BTN_RIGHT, BTN_MIDDLE, BTN_TOUCH = 0x110, 0x111, 0x112, 0x14A
+REL_X, REL_Y, REL_WHEEL = 0, 1, 8
 SLOT, X, Y, TRACKING_ID = 0x2F, 0x35, 0x36, 0x39
-TOUCHSCREEN, TABLET = "QEMU Virtio MultiTouch", "QEMU Virtio Tablet"
+TOUCHSCREEN, TABLET, MOUSE = "QEMU Virtio MultiTouch", "QEMU Virtio Tablet", "QEMU Virtio Mouse"
 AXIS_MAX = 0x7FFF
 
 
@@ -35,6 +36,8 @@ class Report:
     keys: list[tuple[int, int]] = field(default_factory=list)
     fingers: dict[int, dict[int, int]] = field(default_factory=dict)
     """The changed axes of each slot."""
+    moved: dict[int, int] = field(default_factory=dict)
+    """How far each relative axis went."""
 
 
 def reports(raw: bytes) -> list[Report]:
@@ -47,6 +50,8 @@ def reports(raw: bytes) -> list[Report]:
             now = Report(0)
         elif kind == EV_KEY:
             now.keys.append((code, value))
+        elif kind == EV_REL:
+            now.moved[code] = value
         elif kind == EV_ABS and code == SLOT:
             slot = value
         elif kind == EV_ABS:
@@ -95,7 +100,36 @@ def lasts(what: str, seen: float, wanted: float) -> None:
         raise AssertionError(f"{what}: {seen:.3f} s, not {wanted}")
 
 
+async def relative_mouse(pc: Machine) -> None:
+    async with recorded(pc, TABLET) as pointed, recorded(pc, MOUSE) as moved:
+        await pc.mouse.move(-7, 3)
+        await pc.mouse.move(300, -100, seconds=0.5)
+        for button in ("left", "right", "middle"):
+            await pc.mouse.click(button)
+        await pc.mouse.scroll(2)
+        await pc.mouse.scroll(-1)
+    expect("the pointer while the mouse works", pointed, [])
+    expect("one short movement", moved[0].moved, {REL_X: -7, REL_Y: 3})
+    slow = [report for report in moved[1:] if {REL_X, REL_Y} & report.moved.keys()]
+    total = tuple(sum(report.moved.get(axis, 0) for report in slow) for axis in (REL_X, REL_Y))
+    expect("the whole of a slow movement", total, (300, -100))
+    if len(slow) < 10:
+        raise AssertionError(f"a movement of 0.5 s made {len(slow)} reports")
+    pressed = [key for report in moved for key in report.keys]
+    expect("three clicks", pressed, [(b, down) for b in (BTN_LEFT, BTN_RIGHT, BTN_MIDDLE) for down in (1, 0)])
+    turned = [report.moved[REL_WHEEL] for report in moved if REL_WHEEL in report.moved]
+    expect("the wheel", turned, [-1, -1, 1])
+    print(f"[test] the mouse moved, clicked and turned its wheel, a slow movement in {len(slow)} reports")
+
+    async with recorded(pc, TABLET) as pointed, recorded(pc, MOUSE) as moved:
+        await pc.screen.click(100, 100)
+    expect("the mouse during a click at a place", moved, [])
+    expect("the pointer's button", [k for r in pointed for k in r.keys], [(BTN_LEFT, 1), (BTN_LEFT, 0)])
+    print("[test] a click at a place reaches only the pointer")
+
+
 async def test(vms: Machines) -> None:
+    await relative_mouse(vms.pc)
     phone, desk = vms.phone, vms.desk
     width, height = phone.screen.size
 

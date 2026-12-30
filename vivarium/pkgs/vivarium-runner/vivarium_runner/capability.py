@@ -58,7 +58,7 @@ class Framebuffer(Protocol):
     async def sendkey(self, keys: str) -> None: ...
 
     async def input(self, events: list[InputEvent], pointer: bool = False) -> None:
-        """Send *events* as one report: to the pointer, or to the touchscreen."""
+        """Send *events* as one report: to the pointer, or to the touchscreen or relative mouse."""
         ...
 
 
@@ -83,6 +83,8 @@ class Screen:
     """tesseract and magick, when the guest's `vivarium.display` names them."""
     capture: tuple[str, ...] | None = None
     """The guest's command that takes the pictures, in place of *device*."""
+    mouse: bool = False
+    """A relative one, beside the pointer."""
 
 
 @dataclass(frozen=True)

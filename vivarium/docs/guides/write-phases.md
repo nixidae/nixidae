@@ -433,6 +433,20 @@ async with phone.touch.hand() as hand:  # free fingers, all lifted at the end
 A gesture takes its real time, because a guest tells a tap from a long press by
 time. A desktop with both devices sets `vivarium.display.pointer = true` too.
 
+`vm.screen` puts the pointer on a pixel, which is what a test wants most of the
+time. A mouse on a desk only tells how far it moved, and a compositor handles
+that in other code. `vivarium.display.mouse = true` gives the guest such a mouse
+too:
+
+```python
+await desk.mouse.move(-10_000, -10_000)  # into the corner: now the pointer's place is known
+await desk.mouse.move(400, 250, seconds=0.3)  # distances; the guest may accelerate them
+await desk.mouse.click()  # where the pointer is; "right", count=2
+await desk.mouse.scroll(3)  # down
+```
+
+A guest has a touchscreen or this mouse, not both.
+
 A phone's screen is also dense. `vivarium.display.ppi = 410` tells the guest how
 large a 1080x2340 screen is, and a compositor may choose its scale by that. It
 reads 70x140 mm, because Linux keeps whole centimetres. The pictures and the
@@ -461,6 +475,7 @@ of `vm.screen` goes through QEMU's monitor, so it works whatever the guest runs
 | `send_key`, `send_chars` | the human monitor's `sendkey`, on q35's PS/2 keyboard |
 | `move`, `click`, `press`, `release`, `drag`, `scroll` | `input-send-event`, to the tablet |
 | every method of `vm.touch` | `input-send-event`, to `virtio-multitouch` |
+| every method of `vm.mouse` | `input-send-event`, to `virtio-mouse` |
 
 Three facts, the first two measured:
 
@@ -471,8 +486,8 @@ Three facts, the first two measured:
 - OCR reads PPM, not PNG: nixos-test's `imagemagick_light` has no PNG
   codec. `screenshot` writes PNG.
 - QEMU gives a button to the device whose driver started last. So the runner
-  binds the tablet to the screen, and a guest with a touchscreen has a virtio
-  keyboard in place of q35's PS/2 keyboard and mouse.
+  binds the tablet to the screen, and a guest with a touchscreen or a relative
+  mouse has a virtio keyboard in place of q35's PS/2 keyboard and mouse.
 
 `nix build --file . checks.screen checks.touch` proves each claim with a
 negative control; CI runs both on the QEMU lane. Under UML and containers, `vivarium.display`

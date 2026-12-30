@@ -63,6 +63,7 @@ class DisplayJson(TypedDict):
     height: int
     pointer: bool
     touch: bool
+    mouse: bool
     gpu: bool
     capture: list[str] | None
 
@@ -274,6 +275,7 @@ class Display:
     height: int
     pointer: bool
     touch: bool
+    mouse: bool
     gpu: bool
     capture: tuple[str, ...] | None
     """The guest's command for a picture of it, when QEMU takes none."""
@@ -285,6 +287,7 @@ class Display:
             height=data["height"],
             pointer=data["pointer"],
             touch=data["touch"],
+            mouse=data["mouse"],
             gpu=data["gpu"],
             capture=None if data["capture"] is None else tuple(data["capture"]),
         )

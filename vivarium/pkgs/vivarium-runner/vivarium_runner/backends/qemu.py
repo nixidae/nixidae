@@ -505,9 +505,13 @@ class Qemu:
                 # see `Qmp.input`.
                 argv += ["-device", f"virtio-tablet-pci,display={qmp.SCREEN}"]
             if display.touch:
-                # Without q35's PS/2 mouse, which would take the
-                # touchscreen's button. Its keyboard goes with it.
-                argv += ["-device", "virtio-multitouch-pci", "-device", "virtio-keyboard-pci"]
+                argv += ["-device", "virtio-multitouch-pci"]
+            if display.mouse:
+                argv += ["-device", "virtio-mouse-pci"]
+            if display.touch or display.mouse:
+                # Without q35's PS/2 mouse, which would take the buttons
+                # of either. Its keyboard goes with it.
+                argv += ["-device", "virtio-keyboard-pci"]
                 argv[argv.index("-machine") + 1] += ",i8042=off"
             # q35's VMware mouse is absolute too, and the guest's driver
             # makes it current: measured, every `abs` event went to it and
@@ -651,7 +655,7 @@ class Qemu:
         if shown is not None:
             touch = Touchscreen(monitor) if shown.touch else None
             ocr = QemuConfig.of(spec).ocr
-            screen = Screen(monitor, shown.width, shown.height, shown.pointer, touch, ocr, shown.capture)
+            screen = Screen(monitor, shown.width, shown.height, shown.pointer, touch, ocr, shown.capture, shown.mouse)
         return Controls(channel=monitor, balloon=monitor, power=monitor, screen=screen)
 
     @staticmethod

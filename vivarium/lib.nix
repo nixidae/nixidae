@@ -372,6 +372,7 @@ rec {
               height
               pointer
               touch
+              mouse
               gpu
               capture
               ;

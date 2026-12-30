@@ -638,6 +638,19 @@ in
           keyboard, so nothing can be typed there.
         '';
       };
+      mouse = lib.mkOption {
+        type = lib.types.bool;
+        default = false;
+        description = ''
+          Give the guest a relative mouse, as a desk has, which the functions of
+          `vm.mouse` (`move`, `click`, `scroll`) use. It gives distances, so
+          the guest's acceleration decides where its pointer goes. The
+          absolute `pointer` stays, and is the easier one to aim.
+
+          A guest has this or `touch`, not both. Its keyboard is then a virtio
+          one, with no driver in the initrd, so nothing can be typed there.
+        '';
+      };
       pointer = lib.mkOption {
         type = lib.types.bool;
         default = !config.vivarium.display.touch;
@@ -1402,8 +1415,17 @@ in
         message = "vivarium.secureBoot needs vivarium.efi: Secure Boot is a property of the firmware.";
       }
       {
-        assertion = with config.vivarium.display; touch || gpu || ppi != null || capture != null -> enable;
-        message = "vivarium.display.{touch,gpu,ppi,capture} need vivarium.display.enable: without it the guest has no screen.";
+        assertion =
+          with config.vivarium.display;
+          touch || mouse || gpu || ppi != null || capture != null -> enable;
+        message = "vivarium.display.{touch,mouse,gpu,ppi,capture} need vivarium.display.enable: without it the guest has no screen.";
+      }
+      {
+        assertion = !(config.vivarium.display.touch && config.vivarium.display.mouse);
+        message = ''
+          vivarium.display.touch and vivarium.display.mouse cannot both be on: QEMU
+          gives a button to one of the two, and does not say which.
+        '';
       }
       {
         assertion = config.vivarium.display.gpu -> config.vivarium.display.capture != null;
