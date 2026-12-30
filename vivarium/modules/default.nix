@@ -561,8 +561,8 @@ in
         type = lib.types.bool;
         default = false;
         description = ''
-          Give the guest a screen, a keyboard and a pointer. QEMU backend
-          only.
+          Give the guest a screen, a keyboard and a pointer, or a touchscreen
+          in the pointer's place (`touch`). QEMU backend only.
 
           The host reads the screen with QMP's `screendump` and types and
           points with QMP's input commands, so the functions of
@@ -586,9 +586,11 @@ in
         default = null;
         example = 410;
         description = ''
-          Pixels per inch: the screen tells the guest its size in millimetres
-          (`wl_output`, `/sys/class/drm/*/edid`) from this. A compositor may
-          choose its scale by it. The picture has the same pixels.
+          Pixels per inch: the screen tells the guest its size from this, and a
+          compositor may choose its scale by it. The picture has the same
+          pixels. The kernel gives the size in whole centimetres (1080x2340 at
+          410 is 70x140 mm in `wl_output`); the EDID in
+          `/sys/class/drm/*/edid` has the millimetres.
 
           `null` leaves QEMU's own answer, 100. Fixed for one boot.
         '';
@@ -626,7 +628,8 @@ in
         description = ''
           Give the guest a touchscreen for ten fingers, which the functions of
           `vm.touch` (`tap`, `swipe`, `pinch`) use. Its keyboard is then a virtio
-          one, and it has no PS/2 mouse.
+          one, and it has no PS/2 mouse. The initrd has no driver for that
+          keyboard, so nothing can be typed there.
         '';
       };
       pointer = lib.mkOption {
@@ -1391,6 +1394,12 @@ in
       {
         assertion = config.vivarium.secureBoot -> config.vivarium.efi;
         message = "vivarium.secureBoot needs vivarium.efi: Secure Boot is a property of the firmware.";
+      }
+      {
+        assertion =
+          with config.vivarium.display;
+          touch || gpu || ppi != null || capture != null -> enable;
+        message = "vivarium.display.{touch,gpu,ppi,capture} need vivarium.display.enable: without it the guest has no screen.";
       }
       {
         assertion = config.vivarium.display.gpu -> config.vivarium.display.capture != null;

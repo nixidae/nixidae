@@ -56,7 +56,10 @@ async def test(vms: Machines) -> None:
     modes = (await desk.files.read_text(f"{connector}/modes")).split()
     if modes[:1] != [f"{width}x{height}"]:
         raise AssertionError(f"the screen prefers {modes[:3]}")
-    print(f"[test] at 200 ppi the screen is {size[0]}x{size[1]} mm")
+    connectors = (await desk.succeed("modetest -M virtio_gpu -c")).stdout
+    if (told := re.search(r"Virtual-1\s+(\d+x\d+)", connectors)) is None or told[1] != "130x100":
+        raise AssertionError(f"the kernel gives another size than 13x10 cm:\n{connectors}")
+    print(f"[test] at 200 ppi the screen is {size[0]}x{size[1]} mm, and {told[1]} to a compositor")
 
     if await desk.screen.find(TOKEN):
         raise AssertionError(f"{TOKEN} is on the screen before anything was typed")

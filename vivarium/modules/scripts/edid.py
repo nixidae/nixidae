@@ -1,7 +1,8 @@
 """The EDID of a screen: ``edid.py WIDTH HEIGHT PPI`` writes 128 bytes to stdout.
 
 One timing at 60 Hz, the screen's own size. The physical size stands twice:
-in whole centimetres, and in the timing in millimetres, which Linux prefers.
+in whole centimetres, which Linux gives a compositor as the connector's size,
+and in the timing in millimetres.
 """
 
 from __future__ import annotations
@@ -20,9 +21,13 @@ def descriptor(kind: int, text: str) -> bytes:
     return bytes([0, 0, 0, kind, 0]) + (text + "\n").encode().ljust(13)[:13]
 
 
+def clock(width: int, height: int) -> int:
+    """In units of 10 kHz."""
+    return round((width + H_BLANK) * (height + V_BLANK) * REFRESH / 10_000)
+
+
 def timing(width: int, height: int, width_mm: int, height_mm: int) -> bytes:
-    clock = round((width + H_BLANK) * (height + V_BLANK) * REFRESH / 10_000)
-    return clock.to_bytes(2, "little") + bytes(
+    return clock(width, height).to_bytes(2, "little") + bytes(
         [
             width & 0xFF,
             H_BLANK & 0xFF,
@@ -46,7 +51,13 @@ def timing(width: int, height: int, width_mm: int, height_mm: int) -> bytes:
 
 def edid(width: int, height: int, ppi: float) -> bytes:
     width_mm, height_mm = (round(pixels / ppi * MM_PER_INCH) for pixels in (width, height))
-    if not (width < 4096 and height < 4096 and 0 < width_mm < 4096 and 0 < height_mm < 4096):
+    if not (
+        width < 4096
+        and height < 4096
+        and 0 < width_mm < 4096
+        and 0 < height_mm < 4096
+        and clock(width, height) < 1 << 16
+    ):
         raise SystemExit(f"an EDID cannot say {width}x{height} at {ppi} ppi ({width_mm}x{height_mm} mm)")
     letters = [ord(letter) - ord("A") + 1 for letter in "VIV"]
     block = (

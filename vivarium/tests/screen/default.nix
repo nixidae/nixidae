@@ -22,6 +22,7 @@ mkTest {
       ppi = 200;
     };
     services.getty.autologinUser = "root";
+    environment.systemPackages = [ pkgs.libdrm.bin ]; # modetest
   };
   nodes.blind = { };
   nodes.own = {

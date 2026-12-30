@@ -433,9 +433,10 @@ async with phone.touch.hand() as hand:  # free fingers, all lifted at the end
 A gesture takes its real time, because a guest tells a tap from a long press by
 time. A desktop with both devices sets `vivarium.display.pointer = true` too.
 
-A phone's screen is also dense. `vivarium.display.ppi = 410` tells the guest a
-1080x2340 screen measures 67x145 mm, which a compositor may choose its scale
-by. The pictures and the coordinates stay the same.
+A phone's screen is also dense. `vivarium.display.ppi = 410` tells the guest how
+large a 1080x2340 screen is, and a compositor may choose its scale by that. It
+reads 70x140 mm, because Linux keeps whole centimetres. The pictures and the
+coordinates stay the same.
 
 `vivarium.display.gpu = true` lets the guest draw on the host's GPU, for WebGL
 or an app that needs one. QEMU cannot read such a frame, so the guest takes the
