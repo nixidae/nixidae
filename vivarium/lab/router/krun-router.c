@@ -26,8 +26,8 @@ static bool push_to_stderr(void *userdata, KrunStr s)
     return true;
 }
 
-static KrunVtableHandle stderr_writer =
-    KRUN_VTABLE_HANDLE(KRUN_PUSH_STR_TYPE_TAG, ((KrunPushStrVtable){.drop = NULL, .push = push_to_stderr}), NULL);
+static const KrunPushStrVtable stderr_writer_vtable = KRUN_VTABLE(KrunPushStrVtable, .drop = NULL, .push = push_to_stderr);
+static KrunVtableHandle stderr_writer = KRUN_TEMP_OBJ(KRUN_PUSH_STR_TYPE_TAG, &stderr_writer_vtable, NULL);
 
 #define CHECK(call)                                       \
     err = NULL;                                           \
@@ -54,24 +54,24 @@ int main(int argc, char *argv[])
     KrunMmioDeviceManager devices = krun_mmio_device_manager_new();
 
     CHECK(KrunNetDevice net =
-              krun_net_device_new_unixgram_fd(KRUN_STR("lan0"), net_fd, KRUN_BYTES(mac), NET_FEATURES, 0, &err));
+              krun_net_device_new_unixgram_fd(KRUN_STR("lan0"), net_fd, mac, NET_FEATURES, 0, &err));
     krun_mmio_device_manager_add(devices, net);
 
     if (argc >= 9) {
         CHECK(KrunVsockDevice vsock = krun_vsock_device_new(3, 0, &err));
-        krun_vsock_device_add_unix_port(vsock, (uint32_t)atoi(argv[7]), KRUN_STR(argv[8]), false);
+        krun_vsock_device_add_unix_port(vsock, (uint32_t)atoi(argv[7]), KRUN_PATH(argv[8]), false);
         if (argc == 11)
-            krun_vsock_device_add_unix_port(vsock, (uint32_t)atoi(argv[9]), KRUN_STR(argv[10]), true);
+            krun_vsock_device_add_unix_port(vsock, (uint32_t)atoi(argv[9]), KRUN_PATH(argv[10]), true);
         krun_mmio_device_manager_add(devices, vsock);
     }
 
     CHECK(KrunPayload payload =
-              krun_payload_load_external(KRUN_STR(vmlinux), KRUN_KERNEL_FORMAT_ELF, KRUN_STR(initrd), KRUN_STR(cmdline), &err));
+              krun_payload_load_external(KRUN_PATH(vmlinux), KRUN_KERNEL_FORMAT_ELF, KRUN_PATH(initrd), KRUN_STR(cmdline), &err));
     KrunVmmBuilder builder = krun_vmm_builder_new();
-    CHECK(krun_vmm_builder_vcpus(&builder, (uint8_t)cpus, &err));
-    CHECK(krun_vmm_builder_ram_mib(&builder, (uint32_t)mib, &err));
-    krun_vmm_builder_payload(&builder, payload);
-    krun_vmm_builder_devices(&builder, devices);
+    CHECK(krun_vmm_builder_vcpus(builder, (uint8_t)cpus, &err));
+    CHECK(krun_vmm_builder_ram_mib(builder, (uint32_t)mib, &err));
+    krun_vmm_builder_payload(builder, payload);
+    krun_vmm_builder_devices(builder, devices);
 
     /* libkrun stops the guest when the serial input reaches end of file. */
     int console_in[2];
@@ -79,8 +79,8 @@ int main(int argc, char *argv[])
         perror("krun-router: pipe");
         return 1;
     }
-    CHECK(krun_vmm_builder_add_serial_console(&builder, console_in[0], STDOUT_FILENO, &err));
-    CHECK(KrunVmm vmm = krun_vmm_builder_build(&builder, &err));
-    krun_vmm_run(vmm);
+    CHECK(krun_vmm_builder_add_serial_console(builder, console_in[0], STDOUT_FILENO, &err));
+    CHECK(KrunVmm vmm = krun_vmm_builder_build(builder, &err));
+    CHECK(krun_vmm_run_and_exit(vmm, &err));
     return 1;
 }

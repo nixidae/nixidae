@@ -79,8 +79,8 @@ static bool push_to_stderr(void *userdata, KrunStr s)
     return true;
 }
 
-static KrunVtableHandle stderr_writer =
-    KRUN_VTABLE_HANDLE(KRUN_PUSH_STR_TYPE_TAG, ((KrunPushStrVtable){.drop = NULL, .push = push_to_stderr}), NULL);
+static const KrunPushStrVtable stderr_writer_vtable = KRUN_VTABLE(KrunPushStrVtable, .drop = NULL, .push = push_to_stderr);
+static KrunVtableHandle stderr_writer = KRUN_TEMP_OBJ(KRUN_PUSH_STR_TYPE_TAG, &stderr_writer_vtable, NULL);
 
 #define CHECK(call)                                       \
     err = NULL;                                           \
@@ -291,8 +291,7 @@ int main(int argc, char *argv[])
      * udev links it as /dev/virtio-ports/<name>, which modules/qemu.nix names. */
     {
         KrunConsoleBuilder cb = krun_console_device_builder();
-        uint32_t port;
-        CHECK(krun_console_builder_add_inout_port(cb, KRUN_STR(AGENT_PORT), (int)agent_fd, (int)agent_fd, &port, &err));
+        CHECK(krun_console_builder_add_inout_port(cb, KRUN_STR(AGENT_PORT), (int)agent_fd, (int)agent_fd, NULL, &err));
         CHECK(KrunConsoleDevice console = krun_console_builder_build(cb, &err));
         krun_mmio_device_manager_add(devices, console);
     }
@@ -301,30 +300,40 @@ int main(int argc, char *argv[])
      * cache of it never goes stale: Always. Auto never keeps the cache, and a
      * DAX mapping in use dropped on open is a SIGBUS (smol-machines/smolvm#1741). */
     {
-        CHECK(KrunFsDevice fs = krun_fs_device_new_read_only(KRUN_STR("nix"), KRUN_STR(store), &err));
+        CHECK(KrunFsDevice fs = krun_fs_device_new_read_only(KRUN_STR("nix"), KRUN_PATH(store), &err));
         krun_fs_device_set_dax_window_size(fs, (uint64_t)dax_window);
         CHECK(krun_fs_device_set_cache_policy(fs, KRUN_CACHE_POLICY_ALWAYS, &err));
+        /* root owns the store, also where the host's root is not mapped. And with no id-mapped
+         * mounts of the share, the guest's kernel says which user asks for an ioctl, without
+         * which libkrun refuses the exit code below. */
+        CHECK(krun_fs_device_set_permission_semantics(fs, KRUN_PERMISSION_SEMANTICS_LINUX_SIMPLIFIED_FIXED_OWNER, &err));
+        CHECK(krun_fs_device_set_fixed_owner(fs, 0, 0, &err));
         if (allowlist != NULL) {
-            CHECK(krun_fs_device_set_allowlist_file(fs, KRUN_STR(allowlist), &err));
+            CHECK(krun_fs_device_set_allowlist_file(fs, KRUN_PATH(allowlist), &err));
         }
+        /* The guest says on this share how it stops (`krunExit` in modules/qemu.nix), and
+         * libkrun takes that only from a share whose overlay allows it. */
+        KrunFsOverlay exits = krun_fs_overlay_new();
+        krun_fs_overlay_set_exit_code_ioctl(exits, true);
+        krun_fs_device_set_overlay(fs, exits);
         krun_mmio_device_manager_add(devices, fs);
     }
     if (artifacts != NULL) {
-        CHECK(KrunFsDevice fs = krun_fs_device_new(KRUN_STR("artifacts"), KRUN_STR(artifacts), &err));
+        CHECK(KrunFsDevice fs = krun_fs_device_new(KRUN_STR("artifacts"), KRUN_PATH(artifacts), &err));
         /* Each file is the caller's on the host, whichever guest user wrote it, and the
          * guest sees the asking user as its owner (nixidae/nixidae#1064). */
         CHECK(krun_fs_device_set_permission_semantics(fs, KRUN_PERMISSION_SEMANTICS_LINUX_SIMPLIFIED, &err));
         krun_mmio_device_manager_add(devices, fs);
     }
 
-    CHECK(KrunBlockDevice blk = krun_block_device_new(KRUN_STR("root"), KRUN_STR(disk), KRUN_DISK_FORMAT_QCOW2, &err));
+    CHECK(KrunBlockDevice blk = krun_block_device_new(KRUN_STR("root"), KRUN_PATH(disk), KRUN_DISK_FORMAT_QCOW2, &err));
     krun_mmio_device_manager_add(devices, blk);
 
     /* vivarium.persist: a raw disk that outlives the run, so every flush
      * the guest asks for reaches the host's disk. The id is its serial,
      * which modules/kept.nix finds it by. */
     if (kept != NULL) {
-        CHECK(KrunBlockDevice keep = krun_block_device_new(KRUN_STR("vivarium-kept"), KRUN_STR(kept),
+        CHECK(KrunBlockDevice keep = krun_block_device_new(KRUN_STR("vivarium-kept"), KRUN_PATH(kept),
                                                            KRUN_DISK_FORMAT_RAW, &err));
         krun_block_device_set_sync_mode(keep, KRUN_SYNC_MODE_FULL);
         krun_mmio_device_manager_add(devices, keep);
@@ -333,10 +342,10 @@ int main(int argc, char *argv[])
     if (have_uplink) {
         KrunNetDevice up;
         if (uplink_segment) {
-            CHECK(up = krun_net_device_new_unixgram_fd(KRUN_STR("uplink"), uplink.fd, KRUN_BYTES(uplink.mac),
+            CHECK(up = krun_net_device_new_unixgram_fd(KRUN_STR("uplink"), uplink.fd, uplink.mac,
                                                        NET_FEATURES, 0, &err));
         } else {
-            CHECK(up = krun_net_device_new_unixstream_fd(KRUN_STR("uplink"), uplink.fd, KRUN_BYTES(uplink.mac),
+            CHECK(up = krun_net_device_new_unixstream_fd(KRUN_STR("uplink"), uplink.fd, uplink.mac,
                                                          NET_FEATURES, 0, &err));
         }
         krun_mmio_device_manager_add(devices, up);
@@ -346,13 +355,13 @@ int main(int argc, char *argv[])
     if (nvsock > 0) {
         CHECK(KrunVsockDevice vs = krun_vsock_device_new(3, 0, &err));
         for (int i = 0; i < nvsock; i++)
-            krun_vsock_device_add_unix_port(vs, vsock[i].port, KRUN_STR(vsock[i].path), vsock[i].listen);
+            krun_vsock_device_add_unix_port(vs, vsock[i].port, KRUN_PATH(vsock[i].path), vsock[i].listen);
         krun_mmio_device_manager_add(devices, vs);
     }
     for (int i = 0; i < nlan; i++) {
         char id[16];
         snprintf(id, sizeof id, "lan%d", i);
-        CHECK(KrunNetDevice nic = krun_net_device_new_unixgram_fd(KRUN_STR(id), lan[i].fd, KRUN_BYTES(lan[i].mac),
+        CHECK(KrunNetDevice nic = krun_net_device_new_unixgram_fd(KRUN_STR(id), lan[i].fd, lan[i].mac,
                                                                   NET_FEATURES, 0, &err));
         krun_mmio_device_manager_add(devices, nic);
     }
@@ -363,24 +372,24 @@ int main(int argc, char *argv[])
     CHECK(KrunBalloonDevice balloon = krun_balloon_device_new(&err));
     krun_mmio_device_manager_add(devices, balloon);
 
-    /* KRUN_STR(NULL) is no initrd: ffier maps a NULL string to None. */
+    /* KRUN_PATH(NULL) is no initrd: ffier maps a NULL path to None. */
     /* libkrun loads an ELF only on x86_64, and the raw Image on aarch64. */
 #if defined(__aarch64__)
     const uint32_t format = KRUN_KERNEL_FORMAT_RAW;
 #else
     const uint32_t format = KRUN_KERNEL_FORMAT_ELF;
 #endif
-    CHECK(KrunPayload payload = krun_payload_load_external(KRUN_STR(vmlinux), format, KRUN_STR(initrd),
+    CHECK(KrunPayload payload = krun_payload_load_external(KRUN_PATH(vmlinux), format, KRUN_PATH(initrd),
                                                            KRUN_STR(cmdline), &err));
 
     KrunVmmBuilder builder = krun_vmm_builder_new();
-    CHECK(krun_vmm_builder_vcpus(&builder, (uint8_t)cpus, &err));
-    CHECK(krun_vmm_builder_ram_mib(&builder, (uint32_t)memory, &err));
-    krun_vmm_builder_payload(&builder, payload);
-    krun_vmm_builder_devices(&builder, devices);
-    krun_vmm_builder_nested_virt(&builder, nested);
+    CHECK(krun_vmm_builder_vcpus(builder, (uint8_t)cpus, &err));
+    CHECK(krun_vmm_builder_ram_mib(builder, (uint32_t)memory, &err));
+    krun_vmm_builder_payload(builder, payload);
+    krun_vmm_builder_devices(builder, devices);
+    krun_vmm_builder_nested_virt(builder, nested);
     if (acpi) {
-        CHECK(krun_vmm_builder_acpi(&builder, true, &err));
+        CHECK(krun_vmm_builder_acpi(builder, true, &err));
     }
 
     /* The runner's stdin is /dev/null, and libkrun stops the guest when the
@@ -391,10 +400,9 @@ int main(int argc, char *argv[])
         perror("vivarium-krun: pipe");
         return 1;
     }
-    CHECK(krun_vmm_builder_add_serial_console(&builder, console_in[0], STDOUT_FILENO, &err));
+    CHECK(krun_vmm_builder_add_serial_console(builder, console_in[0], STDOUT_FILENO, &err));
 
-    CHECK(KrunVmm vmm = krun_vmm_builder_build(&builder, &err));
-    krun_vmm_run(vmm);
-    fprintf(stderr, "vivarium-krun: the VMM's event loop ended\n");
+    CHECK(KrunVmm vmm = krun_vmm_builder_build(builder, &err));
+    CHECK(krun_vmm_run_and_exit(vmm, &err));
     return 1;
 }

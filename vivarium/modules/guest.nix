@@ -359,7 +359,7 @@ in
     };
   };
 
-  # The store reads as uid 65534 on a rootless run, on every backend, and
+  # The store reads as uid 65534 on a rootless run, on every backend but krun, and
   # ssh refuses an included config file owned by neither root nor the user
   # running it. NixOS includes this one from systemd's store path, so every
   # user's ssh failed. It only adds `unix/*`, `vsock/*`, `machine/*` and

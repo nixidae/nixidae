@@ -233,6 +233,7 @@ lib.fix (self: {
     # `nix run --file . packages.vivarium-mcp`: what `.mcp.json` starts.
     vivarium-mcp = lib.addMetaAttrs { mainProgram = "vivarium-mcp"; } vivarium-eval;
     libkrun = pkgs.callPackage ./pkgs/libkrun/package.nix { };
+    libkrunfw = pkgs.callPackage ./pkgs/libkrunfw/package.nix { };
     # Guest programs: the router runs them.
     socks = vivarium.guestPkgs.callPackage ./pkgs/vivarium-socks { };
     inherit (vivarium) lb;

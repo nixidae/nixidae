@@ -17,8 +17,8 @@ files run as `checks.lan` and as `checks.lan.qemu`.
 `krun` is a libkrun microVM booting `qemu`'s kernel, initrd and disk. Its
 virtio-fs runs inside the guest's own process and maps the host's page
 cache of the store into the guest, so a guest keeps no copy of the store
-pages it reads. libkrun is 2.0 from the `nixidae` branch of
-nixidae/libkrun: libkrun main with vivarium's changes as commits on top
+pages it reads. libkrun is release 2.0.0 from the `nixidae-2.0.0` branch
+of nixidae/libkrun, with vivarium's changes as commits on top
 (`pkgs/libkrun`). A guest runs as `vivarium-krun`
 (`pkgs/krun-launch`), a C program over libkrun 2.0's builder API.
 
