@@ -6,7 +6,7 @@ import contextlib
 import secrets
 import shlex
 import tempfile
-import time
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from pathlib import Path, PurePath
 from typing import TYPE_CHECKING, Final
@@ -21,7 +21,7 @@ from .files import ANSWER
 
 if TYPE_CHECKING:
     import re
-    from collections.abc import Awaitable, Callable
+    from collections.abc import AsyncIterator, Awaitable, Callable
 
     from ..capability import Framebuffer, Screen as Device
     from ..machine import Machine
@@ -180,12 +180,9 @@ class Screen:
             raise MachineError(f"[{self.vm.name}] {error}") from error
         return await anyio.to_thread.run_sync(picture.png, smaller)
 
-    async def read(self) -> list[ocr.Screen]:
-        """The screen through OCR: one reading per variant, each word boxed.
-
-        The raw screenshot first, then nixos-test's two preprocessed ones.
-        Most callers want :meth:`text`, :meth:`find` or :meth:`wait` instead.
-        """
+    @asynccontextmanager
+    async def _frame(self) -> AsyncIterator[tuple[Path, Path, Path]]:
+        """The screen now, as PPM, with the tools that read it."""
         screen = self.vm.controls.screen
         tools = None if screen is None else screen.ocr
         if tools is None or self.vm.rundir is None:
@@ -194,21 +191,38 @@ class Screen:
             ppm = Path(scratch) / "screen.ppm"
             await self._dump(ppm, png=False)
             try:
-                return await ocr.read(ppm, *tools)
+                yield ppm, *tools
             except ocr.OcrError as error:
                 raise MachineError(f"[{self.vm.name}] {error}") from error
 
+    async def read(self) -> list[ocr.Screen]:
+        """The screen through OCR: one reading per variant, each word boxed.
+
+        The raw screenshot first, then nixos-test's two preprocessed ones. A
+        reading that takes longer than 30 s ends with no words.
+        Most callers want :meth:`text`, :meth:`find` or :meth:`wait` instead.
+        """
+        async with self._frame() as (ppm, tesseract, magick):
+            return await ocr.read(ppm, tesseract, magick)
+
     async def text(self) -> str:
         """What the screen says, as OCR reads the screenshot unprocessed."""
-        return (await self.read())[0].text
+        async with self._frame() as (ppm, tesseract, _):
+            return (await ocr.raw(ppm, tesseract)).text
 
     async def find(self, pattern: str | re.Pattern[str]) -> list[ocr.Text]:
         """Where *pattern* is on the screen now, in the first reading that
         has it. Empty if no reading does."""
-        for screen in await self.read():
-            if found := screen.find(pattern):
+        return await self._find(pattern, [])
+
+    async def _find(self, pattern: str | re.Pattern[str], read: list[ocr.Screen]) -> list[ocr.Text]:
+        """:meth:`find`, which puts each reading of this frame into *read* as it ends."""
+        async with self._frame() as (ppm, tesseract, magick):
+            read[:] = [await ocr.raw(ppm, tesseract)]
+            if found := read[0].find(pattern):
                 return found
-        return []
+            read += await ocr.processed(ppm, tesseract, magick)
+        return next((found for screen in read[1:] if (found := screen.find(pattern))), [])
 
     async def wait(self, pattern: str | re.Pattern[str], timeout: float = 60) -> ocr.Text:
         """Wait until *pattern* is on the screen; return where it is.
@@ -217,30 +231,36 @@ class Screen:
         a screenshot of it, because OCR misreads and the reason is usually
         visible in what it read instead.
         """
-        deadline = time.monotonic() + timeout
+        read: list[ocr.Screen] = []
+        dark: MachineError | None = None
         with self.vm.recorder.waiting(self.vm.name, f"text {pattern!s}"):
-            while True:
-                try:
-                    screens = await self.read()
-                except MachineError:
-                    # The guest's own pictures start with its compositor.
-                    if self._screen().capture is None or time.monotonic() > deadline:
-                        raise
-                    await anyio.sleep(0.5)
-                    continue
-                for screen in screens:
-                    if found := screen.find(pattern):
-                        return found[0]
-                if time.monotonic() > deadline:
+            # Around the readings too: one can take longer than the whole wait.
+            with anyio.move_on_after(timeout):
+                while True:
                     try:
-                        shot = str(await self.screenshot())
+                        if found := await self._find(pattern, read):
+                            return found[0]
+                        dark = None
                     except MachineError as error:
-                        shot = f"no screenshot: {error}"
-                    read = "\n---\n".join(screen.text for screen in screens)
-                    raise MachineError(
-                        f"[{self.vm.name}] timed out waiting for {pattern!s} on the screen ({shot}); OCR read:\n{read}"
-                    )
-                await anyio.sleep(0.5)
+                        # The guest's own pictures start with its compositor.
+                        if self._screen().capture is None:
+                            raise
+                        dark = error
+                    await anyio.sleep(0.5)
+            if dark is not None:
+                raise dark
+            try:
+                shot = str(await self.screenshot())
+            except MachineError as error:
+                shot = f"no screenshot: {error}"
+            told = "\n".join(
+                f"--- {screen.picture} picture{f', given up after {ocr.READ_WITHIN} s' if screen.gave_up else ''}\n{screen.text}"
+                for screen in read
+            )
+            raise MachineError(
+                f"[{self.vm.name}] timed out waiting for {pattern!s} on the screen ({shot}); OCR read:\n"
+                + (told or "nothing: no reading ended in time")
+            )
 
     async def send_key(self, *keys: str, delay: float = 0.01) -> None:
         """Press and release each of *keys* in turn.

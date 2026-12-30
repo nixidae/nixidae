@@ -15,12 +15,36 @@ from __future__ import annotations
 
 import re
 from collections.abc import Awaitable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from enum import StrEnum
 from pathlib import Path
+from typing import Final
 
 import anyio
 
-__all__ = ["OcrError", "Screen", "Text", "Word", "parse_tsv", "ppm_size", "read"]
+__all__ = [
+    "OcrError",
+    "Picture",
+    "Screen",
+    "Text",
+    "Word",
+    "parse_tsv",
+    "ppm_size",
+    "processed",
+    "raw",
+    "read",
+]
+
+READ_WITHIN: Final = 30
+"""Seconds for one reading. It takes 2 s, and 14 s on a busy host; a stuck one was still running after 195 s."""
+
+
+class Picture(StrEnum):
+    """What tesseract read."""
+
+    RAW = "raw"
+    POSITIVE = "positive"
+    NEGATIVE = "negative"
 
 
 class OcrError(Exception):
@@ -59,6 +83,9 @@ class Screen:
     """One reading of a screenshot."""
 
     words: tuple[Word, ...]
+    picture: Picture = Picture.RAW
+    gave_up: bool = False
+    """It took longer than :data:`READ_WITHIN`, so it has no words."""
 
     def lines(self) -> list[tuple[str, list[tuple[int, int, Word]]]]:
         """Each line's text, and each word's span in it."""
@@ -169,9 +196,11 @@ async def _tesseract(tesseract: Path, image: Path, scale: float) -> Screen:
     return parse_tsv(out.decode(errors="replace"), scale)
 
 
-async def _variant(tesseract: Path, magick: Path, ppm: Path, negate: bool, width: int) -> Screen:
-    out = ppm.with_name(f"{ppm.stem}.{'negative' if negate else 'positive'}.pgm")
-    await run(str(magick), str(ppm), *_PREPROCESS, *(("-negate",) if negate else ()), *_BLUR, str(out))
+async def _variant(tesseract: Path, magick: Path, ppm: Path, picture: Picture) -> Screen:
+    width, _ = ppm_size(ppm.read_bytes()[:64])
+    out = ppm.with_name(f"{ppm.stem}.{picture}.pgm")
+    negate = ("-negate",) if picture is Picture.NEGATIVE else ()
+    await run(str(magick), str(ppm), *_PREPROCESS, *negate, *_BLUR, str(out))
     try:
         processed, _ = ppm_size(out.read_bytes())
         return await _tesseract(tesseract, out, width / processed)
@@ -179,23 +208,35 @@ async def _variant(tesseract: Path, magick: Path, ppm: Path, negate: bool, width
         out.unlink(missing_ok=True)
 
 
-async def read(ppm: Path, tesseract: Path, magick: Path | None = None) -> list[Screen]:
-    """Read *ppm*: as it is, then each preprocessed variant if *magick*.
+async def _within(picture: Picture, job: Awaitable[Screen]) -> Screen:
+    with anyio.move_on_after(READ_WITHIN):
+        return replace(await job, picture=picture)
+    return Screen((), picture, gave_up=True)
+
+
+async def raw(ppm: Path, tesseract: Path) -> Screen:
+    """Read *ppm* as it is.
 
     PPM and not PNG: nixos-test's `imagemagick_light` has no PNG codec,
     and the full one is a much larger closure for one format.
     """
-    width, _ = ppm_size(ppm.read_bytes()[:64])
-    jobs = [_tesseract(tesseract, ppm, 1.0)]
-    if magick is not None:
-        jobs += [_variant(tesseract, magick, ppm, negate, width) for negate in (False, True)]
+    return await _within(Picture.RAW, _tesseract(tesseract, ppm, 1.0))
 
-    screens: list[Screen | None] = [None] * len(jobs)
 
-    async def collect(index: int, job: Awaitable[Screen]) -> None:
-        screens[index] = await job
+async def processed(ppm: Path, tesseract: Path, magick: Path) -> list[Screen]:
+    """Read the two preprocessed variants of *ppm*, at the same time."""
+    pictures = (Picture.POSITIVE, Picture.NEGATIVE)
+    screens: dict[Picture, Screen] = {}
+
+    async def collect(picture: Picture) -> None:
+        screens[picture] = await _within(picture, _variant(tesseract, magick, ppm, picture))
 
     async with anyio.create_task_group() as group:
-        for index, job in enumerate(jobs):
-            group.start_soon(collect, index, job)
-    return [screen for screen in screens if screen is not None]
+        for picture in pictures:
+            group.start_soon(collect, picture)
+    return [screens[picture] for picture in pictures]
+
+
+async def read(ppm: Path, tesseract: Path, magick: Path) -> list[Screen]:
+    """Every reading of *ppm*: as it is first, then each preprocessed variant."""
+    return [await raw(ppm, tesseract), *await processed(ppm, tesseract, magick)]
