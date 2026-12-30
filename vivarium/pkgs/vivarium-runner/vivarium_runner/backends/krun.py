@@ -90,6 +90,15 @@ the window in its own RAM, 1/64 of the window's size. That is 8 MiB at
 512 MiB and 64 MiB at 4 GiB."""
 
 
+def _flush_args(kept: Path | None, platform: str, *, disk_flush: bool) -> list[str]:
+    """What tells `vivarium-krun` that no write waits for the host's disk.
+
+    For its whole process, so a guest with a *kept* store flushes all it writes. Linux only: elsewhere the launcher has
+    no such filter.
+    """
+    return ["--no-disk-flush"] if kept is None and not disk_flush and platform == "linux" else []
+
+
 class Krun:
     """A guest as a libkrun microVM, with KVM.
 
@@ -243,6 +252,7 @@ class Krun:
             argv.append(f"--artifacts={machine.artifacts}")
         if (kept := kept_store(machine, rundir)) is not None:
             argv.append(f"--kept={kept}")
+        argv += _flush_args(kept, sys.platform, disk_flush=spec.disk_flush)
         if spec.nested:
             argv.append("--nested")
         if config.acpi:

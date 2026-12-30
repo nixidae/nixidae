@@ -553,6 +553,12 @@ let
       description = "a libkrun guest gives cold page cache back by itself";
       timeoutMinutes = 15;
     };
+    disk-flush-krun = {
+      test = "disk-flush";
+      backend = "krun";
+      description = "a libkrun guest that keeps nothing does not wait for the host's disk";
+      timeoutMinutes = 15;
+    };
     dax-krun = {
       test = "dax";
       backend = "krun";

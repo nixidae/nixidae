@@ -15,7 +15,7 @@ import pytest
 from vivarium_runner.backends import BackendError
 from vivarium_runner.backends.container import Container
 from vivarium_runner.backends.host import KEPT_SERIAL
-from vivarium_runner.backends.krun import Krun, KrunConfig
+from vivarium_runner.backends.krun import Krun, KrunConfig, _flush_args
 from vivarium_runner.backends.qemu import BlankDisk, Qemu, QemuConfig, _drive_args
 from vivarium_runner.backends.uml import Uml, UmlConfig, processors
 from vivarium_runner.boot import Boot, Firmware, Kernel, Root, RootFormat
@@ -222,6 +222,21 @@ DINIX = Boot(system=None, kernel=DIRECT, firmware=None)
 
 def krun(config: Mapping[str, object], boot: Boot | None = DINIX) -> MachineSpec:
     return machine_spec("k", BackendName.KRUN, launch=LaunchSpec("krun", config), boot=boot)
+
+
+@pytest.mark.parametrize(
+    ("kept", "platform", "disk_flush", "flushes"),
+    [
+        (None, "linux", False, False),
+        (None, "linux", True, True),
+        (Path("/envs/e/disks/one"), "linux", False, True),
+        (None, "darwin", False, True),
+    ],
+)
+def test_a_krun_guest_that_keeps_nothing_flushes_only_on_request(
+    kept: Path | None, platform: str, disk_flush: bool, flushes: bool
+) -> None:
+    assert ("--no-disk-flush" not in _flush_args(kept, platform, disk_flush=disk_flush)) == flushes
 
 
 def test_a_krun_config_reads() -> None:

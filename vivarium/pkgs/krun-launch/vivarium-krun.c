@@ -5,7 +5,8 @@
  *                 --disk QCOW2 --store DIR --dax-window BYTES --agent-fd FD
  *                 [--uplink FD,MAC | --uplink-segment FD,MAC] [--lan FD,MAC]...
  *                 [--vsock PORT,PATH]... [--vsock-listen PORT,PATH]...
- *                 [--store-allowlist FILE] [--artifacts DIR] [--kept RAW] [--nested] [--acpi]
+ *                 [--store-allowlist FILE] [--artifacts DIR] [--kept RAW | --no-disk-flush]
+ *                 [--nested] [--acpi]
  *
  * With no --initrd the kernel mounts its root itself: a guest kind that boots
  * straight into its own init (docs/design/dinix-guests.md).
@@ -17,6 +18,9 @@
  * --store-allowlist names the store paths the guest may see, one per line, and
  * the share shows it nothing else. The runner appends to it for a path added
  * while the guest runs; libkrun reads it again on a miss.
+ *
+ * --no-disk-flush: nothing the guest writes waits for the host's disk. Linux
+ * only, and never with --kept, whose disk outlives the run.
  *
  * libkrun takes the process over: the guest's reset ends it with the exit
  * code the guest last set (vivarium_runner.backend.KrunExit). The kernel's
@@ -37,6 +41,15 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+
+#ifdef __linux__
+#include <linux/audit.h>
+#include <linux/filter.h>
+#include <linux/seccomp.h>
+#include <stddef.h>
+#include <sys/prctl.h>
+#include <sys/syscall.h>
+#endif
 
 #include <libkrun.h>
 
@@ -136,6 +149,41 @@ static bool parse_nic(char *arg, struct nic *nic)
     return true;
 }
 
+#ifdef __linux__
+#if defined(__x86_64__)
+#define OWN_ARCH AUDIT_ARCH_X86_64
+#elif defined(__aarch64__)
+#define OWN_ARCH AUDIT_ARCH_AARCH64
+#endif
+/*
+ * Every flush of this process succeeds with no call to the kernel, the rule
+ * of the container backend (`no_sync` in vivarium_runner/container.py).
+ *
+ * Not libkrun's KRUN_SYNC_MODE_NONE: it offers the guest no flush at all, and
+ * libkrun then keeps the qcow2's tables in its memory until the guest shuts
+ * down. Here a guest's flush still writes them to the file.
+ *
+ * A thread inherits the filter from the one that starts it, so this comes
+ * before the first call of libkrun.
+ */
+static int no_disk_flush(void)
+{
+    struct sock_filter filter[] = {
+        BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, arch)),
+        BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, OWN_ARCH, 0, 5),
+        BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, nr)),
+        BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, SYS_fsync, 4, 0),
+        BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, SYS_fdatasync, 3, 0),
+        BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, SYS_sync, 2, 0),
+        BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, SYS_syncfs, 1, 0),
+        BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW),
+        BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ERRNO),
+    };
+    struct sock_fprog program = {.len = sizeof filter / sizeof *filter, .filter = filter};
+    return prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) || prctl(PR_SET_SECCOMP, SECCOMP_MODE_FILTER, &program);
+}
+#endif
+
 static void usage(void)
 {
     fprintf(stderr,
@@ -143,12 +191,13 @@ static void usage(void)
             "                     --disk QCOW2 --store DIR --dax-window BYTES --agent-fd FD\n"
             "                     [--uplink FD,MAC | --uplink-segment FD,MAC] [--lan FD,MAC]...\n"
             "                     [--vsock PORT,PATH]... [--vsock-listen PORT,PATH]...\n"
-            "                     [--store-allowlist FILE] [--artifacts DIR] [--kept RAW] [--nested] [--acpi]\n");
+            "                     [--store-allowlist FILE] [--artifacts DIR] [--kept RAW | --no-disk-flush]\n"
+            "                     [--nested] [--acpi]\n");
 }
 
 int main(int argc, char *argv[])
 {
-    enum { VMLINUX = 256, INITRD, CMDLINE, CPUS, MEMORY, DISK, STORE, DAX, AGENT, UPLINK, UPLINK_SEGMENT, LAN, VSOCK, VSOCK_LISTEN, ARTIFACTS, ALLOWLIST, KEPT, NESTED, ACPI };
+    enum { VMLINUX = 256, INITRD, CMDLINE, CPUS, MEMORY, DISK, STORE, DAX, AGENT, UPLINK, UPLINK_SEGMENT, LAN, VSOCK, VSOCK_LISTEN, ARTIFACTS, ALLOWLIST, KEPT, NO_DISK_FLUSH, NESTED, ACPI };
     static const struct option options[] = {
         {"vmlinux", required_argument, NULL, VMLINUX},
         {"initrd", required_argument, NULL, INITRD},
@@ -167,6 +216,9 @@ int main(int argc, char *argv[])
         {"artifacts", required_argument, NULL, ARTIFACTS},
         {"store-allowlist", required_argument, NULL, ALLOWLIST},
         {"kept", required_argument, NULL, KEPT},
+#ifdef __linux__
+        {"no-disk-flush", no_argument, NULL, NO_DISK_FLUSH},
+#endif
         {"nested", no_argument, NULL, NESTED},
         {"acpi", no_argument, NULL, ACPI},
         {NULL, 0, NULL, 0},
@@ -174,7 +226,7 @@ int main(int argc, char *argv[])
     const char *vmlinux = NULL, *initrd = NULL, *cmdline = NULL, *disk = NULL, *store = NULL, *artifacts = NULL,
                *allowlist = NULL, *kept = NULL;
     long cpus = 0, memory = 0, dax_window = -1, agent_fd = -1;
-    bool nested = false, acpi = false, have_uplink = false, uplink_segment = false;
+    bool nested = false, acpi = false, have_uplink = false, uplink_segment = false, flushes = true;
     struct nic uplink = {0};
     struct nic lan[MAX_LAN] = {0};
     struct vsock_port vsock[MAX_VSOCK] = {0};
@@ -200,6 +252,7 @@ int main(int argc, char *argv[])
         case LAN: ok = nlan < MAX_LAN && parse_nic(optarg, &lan[nlan++]); break;
         case VSOCK: ok = nvsock < MAX_VSOCK && parse_vsock(optarg, false, &vsock[nvsock++]); break;
         case VSOCK_LISTEN: ok = nvsock < MAX_VSOCK && parse_vsock(optarg, true, &vsock[nvsock++]); break;
+        case NO_DISK_FLUSH: flushes = false; break;
         case NESTED: nested = true; break;
         case ACPI: acpi = true; break;
         default: ok = false; break;
@@ -210,7 +263,7 @@ int main(int argc, char *argv[])
         }
     }
     if (optind != argc || !vmlinux || !cmdline || !disk || !store || !cpus || !memory || dax_window < 0 ||
-        agent_fd < 0) {
+        agent_fd < 0 || (kept && !flushes)) {
         usage();
         return 2;
     }
@@ -221,6 +274,13 @@ int main(int argc, char *argv[])
         fprintf(stderr, "vivarium-krun: VIVARIUM_KRUN_LOG_LEVEL is 0 to 5, not %s\n", level_env);
         return 2;
     }
+
+#ifdef __linux__
+    if (!flushes && no_disk_flush() != 0) {
+        perror("vivarium-krun: --no-disk-flush");
+        return 1;
+    }
+#endif
 
     KrunError err;
     CHECK(krun_init_log(STDERR_FILENO, (uint32_t)level, KRUN_LOG_STYLE_AUTO, 0, &err));

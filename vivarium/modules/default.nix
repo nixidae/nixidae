@@ -686,7 +686,9 @@ in
         to be as slow as on a real machine: etcd commits faster here than
         on any node, so a timeout that a slow disk causes does not show.
         A guest with `vivarium.persist` keeps the flushes of what it
-        keeps, on or off. A UML or krun guest always flushes.
+        keeps, on or off; a container or krun guest with it keeps every
+        flush. A UML guest always flushes, and so does a krun guest on
+        macOS.
 
         A test that needs this and lacks it shows sync times far under
         what the host's disk can do: microseconds in a container guest.
@@ -698,7 +700,8 @@ in
         A container guest answers `fsync`, `fdatasync`, `sync` and `syncfs`
         without a call to the kernel, so there a flush reports no error
         either, and containers inside the guest get the same answer. A
-        QEMU guest's kernel flushes, and the host's disk is not asked.
+        QEMU or krun guest's kernel flushes, and the host's disk is not
+        asked.
       '';
     };
 
