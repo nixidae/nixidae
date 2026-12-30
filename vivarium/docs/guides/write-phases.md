@@ -402,6 +402,25 @@ path = await desk.screen.screenshot("after-login")  # a PNG in artifacts/desk/sc
 The MCP server's `screenshot(run, machine)` tool returns the image, so
 an agent sees the screen and then acts on it through `exec`.
 
+A phone has a touchscreen and no pointer. `vivarium.display.touch = true` gives
+the guest one, for ten fingers:
+
+```python
+await phone.touch.tap(540, 1200)  # count=2 is a double tap
+await phone.touch.long_press(540, 1200)
+await phone.touch.swipe((540, 2000), (540, 400))  # lifts while it moves: a list flings on
+await phone.touch.swipe((540, 2000), (540, 400), rest=0.3)  # holds still first: the list stays
+await phone.touch.swipe((200, 900), (800, 900), press=0.8)  # picks something up and drags it
+await phone.touch.pinch((540, 1170), 200, 800)  # zooms in; turn=90 rotates too
+await phone.touch.tap_text(r"^Settings$")
+async with phone.touch.hand() as hand:  # free fingers, all lifted at the end
+    thumb, index = await hand.place((200, 900), (400, 700))
+    await hand.move({index: (500, 600)})
+```
+
+A gesture takes its real time, because a guest tells a tap from a long press by
+time. A desktop with both devices sets `vivarium.display.pointer = true` too.
+
 OCR misreads. Wait for lowercase words where you can: tesseract read
 `VIVARIUM` in the console font as `UIUARIUM`. When a wait times out, the
 error holds what OCR read and the path of a screenshot.
@@ -414,9 +433,10 @@ of `vm.screen` goes through QEMU's monitor, so it works whatever the guest runs:
 | --- | --- |
 | `screenshot`, and the OCR in `read`, `text`, `find`, `wait`, `click_text` | `screendump`, then nixos-test's tesseract and magick preprocessing |
 | `send_key`, `send_chars` | the human monitor's `sendkey`, on q35's PS/2 keyboard |
-| `move`, `click`, `press`, `release`, `drag`, `scroll` | `input-send-event` |
+| `move`, `click`, `press`, `release`, `drag`, `scroll` | `input-send-event`, to the tablet |
+| every method of `vm.touch` | `input-send-event`, to `virtio-multitouch` |
 
-Two facts, measured:
+Three facts, the first two measured:
 
 - q35 has a VMware mouse, and the guest's driver makes it QEMU's
   current absolute pointer. Every `abs` event then went to it, and the
@@ -424,9 +444,12 @@ Two facts, measured:
   display.
 - OCR reads PPM, not PNG: nixos-test's `imagemagick_light` has no PNG
   codec. `screenshot` writes PNG.
+- QEMU gives a button to the device whose driver started last. So the runner
+  binds the tablet to the screen, and a guest with a touchscreen has a virtio
+  keyboard in place of q35's PS/2 keyboard and mouse.
 
-`nix build --file . checks.screen` proves each claim with a negative control;
-CI runs it on the QEMU lane. Under UML and containers, `vivarium.display`
+`nix build --file . checks.screen checks.touch` proves each claim with a
+negative control; CI runs both on the QEMU lane. Under UML and containers, `vivarium.display`
 fails the evaluation, and a method fails naming the option.
 
 ## Declare what a guest needs from the host

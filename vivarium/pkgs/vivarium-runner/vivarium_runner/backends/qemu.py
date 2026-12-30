@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING
 
 from .. import forward, qmp
 from ..boot import RootFormat
-from ..capability import Controls, Screen
+from ..capability import Controls, Screen, Touchscreen
 from ..lifetime import die_with_parent
 from ..needs import Missing
 from ..store import BoundStore
@@ -495,13 +495,18 @@ class Qemu:
                 # `-display none` stays: screendump reads the device's
                 # surface, not a window.
                 "-device",
-                f"virtio-gpu-pci,xres={display.width},yres={display.height}",
-                # An absolute pointer, so a click lands where it is aimed
-                # without the guest's acceleration in between. The
-                # keyboard is q35's own PS/2, which `sendkey` drives.
-                "-device",
-                "virtio-tablet-pci",
+                f"virtio-gpu-pci,id={qmp.SCREEN},xres={display.width},yres={display.height}",
             ]
+            if display.pointer:
+                # Absolute, so a click lands where it is aimed without the
+                # guest's acceleration in between. Bound to the screen:
+                # see `Qmp.input`.
+                argv += ["-device", f"virtio-tablet-pci,display={qmp.SCREEN}"]
+            if display.touch:
+                # Without q35's PS/2 mouse, which would take the
+                # touchscreen's button. Its keyboard goes with it.
+                argv += ["-device", "virtio-multitouch-pci", "-device", "virtio-keyboard-pci"]
+                argv[argv.index("-machine") + 1] += ",i8042=off"
             # q35's VMware mouse is absolute too, and the guest's driver
             # makes it current: measured, every `abs` event went to it and
             # the tablet saw none.
@@ -640,7 +645,10 @@ class Qemu:
         """
         monitor = qmp.Qmp(path)
         shown = spec.display
-        screen = None if shown is None else Screen(monitor, shown.width, shown.height, QemuConfig.of(spec).ocr)
+        screen = None
+        if shown is not None:
+            touch = Touchscreen(monitor) if shown.touch else None
+            screen = Screen(monitor, shown.width, shown.height, shown.pointer, touch, QemuConfig.of(spec).ocr)
         return Controls(channel=monitor, balloon=monitor, power=monitor, screen=screen)
 
     @staticmethod

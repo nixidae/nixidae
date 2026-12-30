@@ -15,6 +15,7 @@ and each guest in it is a `Machine`.
 | change the network | {meth}`~vivarium_runner.Machine.link`, {meth}`~vivarium_runner.Machines.segment`, {meth}`~vivarium_runner.Machine.open_inbound` |
 | measure memory, drop caches, shrink the guest | `vm.memory`: {class}`~vivarium_runner.Memory` |
 | read the screen, type and point | `vm.screen`: {class}`~vivarium_runner.Screen` |
+| tap, swipe and pinch on a touchscreen | `vm.touch`: {class}`~vivarium_runner.Touch` |
 | add a guest while the run goes | {meth}`~vivarium_runner.Machines.launch` |
 
 ## Machines
@@ -62,6 +63,14 @@ hypervisor, so a phase parses no command output.
 .. autoclass:: vivarium_runner.Screen()
    :members:
    :exclude-members: vm
+
+.. autoclass:: vivarium_runner.Touch()
+   :members:
+   :exclude-members: vm
+
+.. autoclass:: vivarium_runner.Hand()
+   :members:
+   :exclude-members: vm, panel, size, down
 ```
 
 ## What the methods return and take

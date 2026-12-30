@@ -581,6 +581,24 @@ in
         default = 768;
         description = "Height of the screen in pixels.";
       };
+      touch = lib.mkOption {
+        type = lib.types.bool;
+        default = false;
+        description = ''
+          Give the guest a touchscreen for ten fingers, which the functions of
+          `vm.touch` (`tap`, `swipe`, `pinch`) use. Its keyboard is then a virtio
+          one, and it has no PS/2 mouse.
+        '';
+      };
+      pointer = lib.mkOption {
+        type = lib.types.bool;
+        default = !config.vivarium.display.touch;
+        defaultText = lib.literalExpression "!config.vivarium.display.touch";
+        description = ''
+          Give the guest an absolute pointer. A phone has none, and a desktop
+          can have both.
+        '';
+      };
     };
 
     diskSize = lib.mkOption {

@@ -53,6 +53,11 @@ class Screen:
         except ControlError as error:
             raise MachineError(f"[{self.vm.name}] {error}") from error
 
+    async def _point(self, events: list[display.InputEvent]) -> None:
+        if not self._screen().pointer:
+            raise MachineError(f"[{self.vm.name}] has no pointer: set `vivarium.display.pointer = true`")
+        await self._on_screen(lambda device: device.input(events, pointer=True))
+
     async def screenshot(self, name: str | None = None) -> Path:
         """Save the screen as PNG and return where.
 
@@ -144,18 +149,15 @@ class Screen:
     async def move(self, x: int, y: int) -> None:
         """Put the pointer on pixel (*x*, *y*)."""
         width, height = self.size
-        events = display.move_events(x, y, width, height)
-        await self._on_screen(lambda device: device.input(events))
+        await self._point(display.move_events(x, y, width, height))
 
     async def press(self, button: display.Button | str = display.Button.LEFT) -> None:
         """Hold a pointer button down, where the pointer is."""
-        events = display.button_events(display.Button(button), True)
-        await self._on_screen(lambda device: device.input(events))
+        await self._point(display.button_events(display.Button(button), True))
 
     async def release(self, button: display.Button | str = display.Button.LEFT) -> None:
         """Let a pointer button go."""
-        events = display.button_events(display.Button(button), False)
-        await self._on_screen(lambda device: device.input(events))
+        await self._point(display.button_events(display.Button(button), False))
 
     async def click(self, x: int, y: int, button: display.Button | str = display.Button.LEFT, count: int = 1) -> None:
         """Click at (*x*, *y*); *count* 2 is a double click."""

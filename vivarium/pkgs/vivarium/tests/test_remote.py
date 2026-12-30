@@ -15,9 +15,10 @@ from vivarium.remote import (
     RemoteNet,
     RemoteProc,
     RemoteScreen,
+    RemoteTouch,
     RemoteUnits,
 )
-from vivarium_runner import Files, Memory, Net, Proc, Screen, Units
+from vivarium_runner import Files, Memory, Net, Proc, Screen, Touch, Units
 from vivarium_runner.control import CommandResult
 from vivarium_runner.machine import Machine, MachineError
 
@@ -29,10 +30,19 @@ GROUPS: dict[str, tuple[type, type]] = {
     "proc": (Proc, RemoteProc),
     "memory": (Memory, RemoteMemory),
     "screen": (Screen, RemoteScreen),
+    "touch": (Touch, RemoteTouch),
 }
 
-STAYS = {"screen.screenshot", "screen.read", "screen.find", "screen.wait", "screen.click_text"}
-"""What answers with a host path or OCR's boxes, which arpyc does not carry."""
+STAYS = {
+    "screen.screenshot",
+    "screen.read",
+    "screen.find",
+    "screen.wait",
+    "screen.click_text",
+    "touch.hand",
+    "touch.tap_text",
+}
+"""What answers with a host path, OCR's boxes or a context manager, which arpyc does not carry."""
 
 
 class FakeUnits:

@@ -9,7 +9,7 @@ says which guest lacks it, so it never needs to know the backend.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
@@ -51,7 +51,16 @@ class Framebuffer(Protocol):
 
     async def sendkey(self, keys: str) -> None: ...
 
-    async def input(self, events: list[InputEvent]) -> None: ...
+    async def input(self, events: list[InputEvent], pointer: bool = False) -> None:
+        """Send *events* as one report: to the pointer, or to the touchscreen."""
+        ...
+
+
+@dataclass(frozen=True)
+class Touchscreen:
+    device: Framebuffer
+    down: set[int] = field(default_factory=set)
+    """The slots with a finger on them, of every hand at once."""
 
 
 @dataclass(frozen=True)
@@ -59,6 +68,8 @@ class Screen:
     device: Framebuffer
     width: int
     height: int
+    pointer: bool
+    touch: Touchscreen | None
     ocr: tuple[Path, Path] | None
     """tesseract and magick, when the guest's `vivarium.display` names them."""
 

@@ -9,7 +9,22 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import TypedDict
 
-__all__ = ["ABS_MAX", "Button", "InputEvent", "button_events", "key_for", "move_events"]
+__all__ = [
+    "ABS_MAX",
+    "FINGERS",
+    "Button",
+    "Contact",
+    "InputEvent",
+    "button_events",
+    "key_for",
+    "lift_events",
+    "move_events",
+    "touch_events",
+]
+
+FINGERS = 10
+"""How many fingers the touchscreen follows."""
+
 
 ABS_MAX = 0x7FFF
 """QEMU's absolute axis runs 0 to this whatever the screen's size
@@ -22,6 +37,17 @@ class Button(StrEnum):
     RIGHT = "right"
     WHEEL_UP = "wheel-up"
     WHEEL_DOWN = "wheel-down"
+    TOUCH = "touch"
+    """Any finger on the touchscreen."""
+
+
+class Contact(StrEnum):
+    """What happens to one finger: QEMU's ``InputMultiTouchType``."""
+
+    BEGIN = "begin"
+    UPDATE = "update"
+    END = "end"
+    DATA = "data"
 
 
 class InputEvent(TypedDict):
@@ -57,7 +83,7 @@ def key_for(char: str) -> str:
     raise ValueError(f"no key types {char!r} on a US layout; send it with send_key")
 
 
-def _axis(value: int, size: int) -> int:
+def _axis(value: float, size: int) -> int:
     if not 0 <= value < size:
         raise ValueError(f"{value} is off a screen {size} pixels across")
     return round(value * ABS_MAX / max(size - 1, 1))
@@ -73,3 +99,24 @@ def move_events(x: int, y: int, width: int, height: int) -> list[InputEvent]:
 
 def button_events(button: Button, down: bool) -> list[InputEvent]:
     return [{"type": "btn", "data": {"button": str(button), "down": down}}]
+
+
+def _contact(contact: Contact, slot: int, tracking_id: int, axis: str = "x", value: int = 0) -> InputEvent:
+    data = {"type": str(contact), "slot": slot, "tracking-id": tracking_id, "axis": axis, "value": value}
+    return {"type": "mtt", "data": data}
+
+
+def touch_events(slot: int, contact: Contact, point: tuple[float, float], size: tuple[int, int]) -> list[InputEvent]:
+    """The finger in *slot* begins at, or moves to, pixel *point* of a screen of *size*."""
+    return [
+        _contact(contact, slot, slot),
+        *(
+            _contact(Contact.DATA, slot, slot, axis, _axis(value, pixels))
+            for axis, value, pixels in zip("xy", point, size, strict=True)
+        ),
+    ]
+
+
+def lift_events(slot: int) -> list[InputEvent]:
+    """The finger in *slot* leaves the screen."""
+    return [_contact(Contact.END, slot, -1)]

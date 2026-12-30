@@ -407,6 +407,10 @@ let
       description = "the host reads a guest's screen, types on it and points at it";
       timeoutMinutes = 30;
     };
+    touch = {
+      description = "fingers on a guest's touchscreen: taps, swipes and pinches";
+      timeoutMinutes = 30;
+    };
     iperf = {
       description = "what a segment between two guests carries";
       timeoutMinutes = 45;

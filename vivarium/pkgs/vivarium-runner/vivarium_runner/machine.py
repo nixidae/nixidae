@@ -54,7 +54,7 @@ from .control import (
 )
 from .errors import GuestTimeout as GuestTimeout, MachineError as MachineError
 from .flat import FlatNames
-from .guest import Files, Memory, Net, Proc, Screen, Units
+from .guest import Files, Memory, Net, Proc, Screen, Touch, Units
 from .guestprocess import GuestProcess
 from .held import Held, hold
 from .link import UPLINK, LinkControl, LinkRouteError, route as link_route
@@ -309,6 +309,11 @@ class Machine(FlatNames):
     def screen(self) -> Screen:
         """The guest's screen, keyboard and pointer."""
         return Screen(self)
+
+    @property
+    def touch(self) -> Touch:
+        """Fingers on the guest's touchscreen."""
+        return Touch(self)
 
     @property
     def controls(self) -> Controls:

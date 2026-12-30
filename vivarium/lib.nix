@@ -366,7 +366,14 @@ rec {
       inherit (machine.vivarium) diskFlush;
       display =
         if machine.vivarium.display.enable then
-          { inherit (machine.vivarium.display) width height; }
+          {
+            inherit (machine.vivarium.display)
+              width
+              height
+              pointer
+              touch
+              ;
+          }
         else
           null;
     }

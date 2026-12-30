@@ -33,7 +33,7 @@ from typing import TYPE_CHECKING, Any, Concatenate, Final, Literal, get_args
 import anyio
 from anyio.abc import SocketAttribute
 from vivarium_agent.arpyc import AsyncConnection, Service, listen
-from vivarium_runner import Files, Memory, Net, Proc, Screen, Units
+from vivarium_runner import Files, Memory, Net, Proc, Screen, Touch, Units
 from vivarium_runner.control import CommandResult
 from vivarium_runner.machine import Machine, MachineError
 
@@ -232,6 +232,15 @@ class RemoteScreen(_Remote):
     scroll = _remote(Screen.scroll, "screen")
 
 
+class RemoteTouch(_Remote):
+    """`vm.touch` of a guest of another process's run, without free fingers and OCR's boxes."""
+
+    tap = _remote(Touch.tap, "touch")
+    long_press = _remote(Touch.long_press, "touch")
+    swipe = _remote(Touch.swipe, "touch")
+    pinch = _remote(Touch.pinch, "touch")
+
+
 class RemoteMachine(_Remote):
     """A guest of another process's run. The test side of `machines.sock`."""
 
@@ -264,6 +273,11 @@ class RemoteMachine(_Remote):
     def screen(self) -> RemoteScreen:
         """The guest's screen, keyboard and pointer."""
         return RemoteScreen(self.conn, self.name)
+
+    @property
+    def touch(self) -> RemoteTouch:
+        """Fingers on the guest's touchscreen."""
+        return RemoteTouch(self.conn, self.name)
 
     execute = _remote_result(Machine.execute)
     succeed = _remote_result(Machine.succeed)

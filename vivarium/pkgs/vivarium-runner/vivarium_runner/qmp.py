@@ -14,7 +14,7 @@ from __future__ import annotations
 import time
 from collections.abc import Mapping
 from pathlib import Path
-from typing import cast
+from typing import Final, cast
 
 import anyio
 from qemu.qmp import EventListener, QMPClient, QMPError, Runstate
@@ -22,7 +22,10 @@ from qemu.qmp import EventListener, QMPClient, QMPError, Runstate
 from .capability import ControlError
 from .display import InputEvent
 
-__all__ = ["Qmp", "QmpError"]
+__all__ = ["SCREEN", "Qmp", "QmpError"]
+
+SCREEN: Final = "screen"
+"""The id of a guest's display device, which its pointer is bound to."""
 
 
 class QmpError(ControlError):
@@ -123,9 +126,14 @@ class Qmp:
         if reply:
             raise QmpError(f"sendkey {keys}: {reply}")
 
-    async def input(self, events: list[InputEvent]) -> None:
-        """Send ``input-send-event`` events, as one batch."""
-        await self._execute("input-send-event", {"events": events})
+    async def input(self, events: list[InputEvent], pointer: bool = False) -> None:
+        """Send ``input-send-event`` events, as one batch.
+
+        QEMU gives an event to the device whose driver started last, unless it names a console a device is bound to.
+        The pointer is bound to the screen, so its buttons never reach the touchscreen, nor the touchscreen's the
+        pointer.
+        """
+        await self._execute("input-send-event", {"events": events} | ({"device": SCREEN} if pointer else {}))
 
     async def _actual(self) -> int:
         # qemu.qmp returns `object`; QEMU's query-balloon reply is `{"actual": int, ...}`.
