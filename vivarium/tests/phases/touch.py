@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import math
 import re
+import statistics
 import struct
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -109,8 +110,12 @@ async def test(vms: Machines) -> None:
     near("the finger ends where told", seen[-2].fingers[0][Y] / AXIS_MAX * (height - 1), 400, 1)
     if len(seen) < 30:
         raise AssertionError(f"a swipe of 0.5 s made {len(seen)} reports")
-    middle = min(seen[1:-1], key=lambda report: abs(report.time - seen[0].time - 0.25))
-    near("an even speed", middle.fingers[0][Y] / AXIS_MAX * (height - 1), 1200, 80)
+    # Each report against its own time, and the median: a loaded host delivers some late.
+    behind = statistics.median(
+        report.fingers[0][Y] / AXIS_MAX * (height - 1) - (2000 - 3200 * (report.time - seen[0].time))
+        for report in seen[1:-1]
+    )
+    near("an even speed", behind, 0, 40)
     print(f"[test] a swipe of 0.5 s arrived as {len(seen)} reports at an even speed")
 
     async with recorded(phone, TOUCHSCREEN) as seen:

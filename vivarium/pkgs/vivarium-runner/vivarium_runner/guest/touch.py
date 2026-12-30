@@ -95,13 +95,13 @@ class Hand:
     async def glide(self, at: Callable[[float], Mapping[Finger, Point]], seconds: float) -> None:
         """Move for *seconds*: *at* gives the fingers' points for a time from 0 to 1.
 
-        A slow host sends fewer reports, never a slower movement.
+        A slow host sends fewer reports, never a slower movement: each says where the fingers are when it leaves.
         """
         start = anyio.current_time()
         step = 1
-        while (done := step / (RATE * seconds) if seconds > 0 else 1.0) < 1:
-            await anyio.sleep_until(start + done * seconds)
-            await self.move(at(done))
+        while step < RATE * seconds:
+            await anyio.sleep_until(start + step / RATE)
+            await self.move(at(min((anyio.current_time() - start) / seconds, 1.0)))
             step = max(step + 1, math.ceil((anyio.current_time() - start) * RATE))
         await anyio.sleep_until(start + seconds)
         await self.move(at(1.0))
