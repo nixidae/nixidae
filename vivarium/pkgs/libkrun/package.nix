@@ -39,8 +39,8 @@ stdenv.mkDerivation (finalAttrs: {
   src = fetchFromGitHub {
     owner = "nixidae";
     repo = "libkrun";
-    rev = "8e6490fdeb1957a4f3839df42000cfbdf4101f94";
-    hash = "sha256-oLREYbE58e0HdptZPJzre+aA67xN+JrrSFKxcf+LTiU=";
+    rev = "32d9f08c7766dbe98ba4b97f513ff296496ddfa3";
+    hash = "sha256-P0lnwoCZXRJisJ/DKoQeoDzrVWEHjmdp9sHDi+aDaho=";
   };
 
   cargoDeps = rustPlatform.fetchCargoVendor {
