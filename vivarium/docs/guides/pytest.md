@@ -32,10 +32,11 @@ async def test_fresh(vm):                  # the run's only guest
 - Each guest is a `vivarium.remote.RemoteMachine`. Each of its methods is a
   coroutine, and one round trip to the run's `machines.sock`, beside its control socket. It has
   the `Machine` methods for commands (`succeed`, `execute`), waits
-  (`wait_until_succeeds`) and the screen input, and all of `units`, `files` and
+  (`wait_until_succeeds`), the screen input and the gestures of `touch`, and all of `units`, `files` and
   `net`. The calls that stop or reboot a guest (`reboot`, `power_off`, `crash`), change its
-  network (`link`, `open_inbound`) or read its screen (`screenshot`, `wait_for_text`,
-  `click_text`) are not there, and neither are `processes` and `system_state`. A method that is not there raises
+  network (`link`, `open_inbound`) or read its screen (`screenshot`, `shot`, `wait`,
+  `click_text`, `touch.tap_text`) are not there, and neither are `touch.hand`, `processes` and
+  `system_state`. A method that is not there raises
   `AttributeError` and says so. A list arrives as a tuple. `await
   vm.get("uplink_ip")` reads an attribute or property, and `vm.uplink_ip`
   raises an error that says so. `until` and `never` run their check in the
