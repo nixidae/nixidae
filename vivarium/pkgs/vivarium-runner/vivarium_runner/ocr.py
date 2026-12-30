@@ -141,7 +141,8 @@ def ppm_size(data: bytes) -> tuple[int, int]:
     return int(fields[1]), int(fields[2])
 
 
-async def _run(*argv: str) -> bytes:
+async def run(*argv: str) -> bytes:
+    """What the program *argv* wrote to stdout; its failure is an :exc:`OcrError`."""
     result = await anyio.run_process(list(argv), check=False)
     if result.returncode != 0:
         raise OcrError(
@@ -161,7 +162,7 @@ _BLUR = ("-gamma", "100", "-blur", "1x65535")
 
 async def _tesseract(tesseract: Path, image: Path, scale: float) -> Screen:
     # --psm 11: sparse text, no assumed page layout; a screen is not a page.
-    out = await _run(
+    out = await run(
         str(tesseract), str(image), "-", "--oem", "2", "--psm", "11",
         "-c", "debug_file=/dev/null", "tsv",
     )  # fmt: skip
@@ -170,7 +171,7 @@ async def _tesseract(tesseract: Path, image: Path, scale: float) -> Screen:
 
 async def _variant(tesseract: Path, magick: Path, ppm: Path, negate: bool, width: int) -> Screen:
     out = ppm.with_name(f"{ppm.stem}.{'negative' if negate else 'positive'}.pgm")
-    await _run(str(magick), str(ppm), *_PREPROCESS, *(("-negate",) if negate else ()), *_BLUR, str(out))
+    await run(str(magick), str(ppm), *_PREPROCESS, *(("-negate",) if negate else ()), *_BLUR, str(out))
     try:
         processed, _ = ppm_size(out.read_bytes())
         return await _tesseract(tesseract, out, width / processed)

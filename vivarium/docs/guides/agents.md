@@ -13,7 +13,8 @@ the skill into the agent's skills directory. A Claude Code mod at
 | `runs`, `state`, `events` | List the runs, a run's phases, its events by kind, guest, unit or phase. |
 | `exec`, `inject`, `run_pytest`, `run_phase` | Run Python, a file, pytest tests or a declared phase against the live guests. |
 | `reload`, `switch` | Give a paused run its edited phases, or one guest another module. |
-| `segment`, `screenshot` | Cut, restore or capture a segment; see a QEMU guest's screen. |
+| `segment` | Cut, restore or capture a segment. |
+| `screenshot`, `tap`, `swipe`, `click` | See a QEMU guest's screen, and act on it with coordinates in that picture. |
 | `resume` | Go on from a pause. |
 
 `start` pauses the run at the first failure, and returns two monitor commands:

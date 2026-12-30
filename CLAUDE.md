@@ -472,11 +472,11 @@ Commands run from `vivarium/`. `README.md` explains the pieces; `docs/guides/` i
 
 ### The MCP server
 
-`.mcp.json` registers `vivarium-mcp` as `vivarium`: `start`, `attach`, `state`, `exec`, `inject`, `run_pytest`, `run_phase`, `resume`, `segment`, `switch`, `reload`, `screenshot`, `stop`, `events`, `runs`.
+`.mcp.json` registers `vivarium-mcp` as `vivarium`: `start`, `attach`, `state`, `exec`, `inject`, `run_pytest`, `run_phase`, `resume`, `segment`, `switch`, `reload`, `screenshot`, `tap`, `swipe`, `click`, `stop`, `events`, `runs`.
 
 - Two `.mcp.json`: the root one (any session in nixidae) and `vivarium/.mcp.json`. Both `nix run` `packages.vivarium-mcp` from the working tree; `/mcp` reconnect picks up an edit. A user-scope `vivarium` server (croshome) loses to them by name.
 - `packages.vivarium`: `vivarium` (the huggorm CLI, `vivarium --help`; on PATH in the pynixd, nixkube and easykubenix dev shells), `vivarium-mcp`, the agent skill `vivarium/skill/vivarium/SKILL.md` at `share/skills/vivarium/vivarium`, and the Claude Code mod `vivarium/claude-plugin` (plugin `vivarium-runs`) at `share/claude-plugins/vivarium-runs` (a pane per run; `claude plugin test`/`validate` on the folder, `claude --plugin-dir` to try it). Keep the skill true when a command, flag or printed line changes, as `docs/guides/`.
-- `screenshot` returns image content (FastMCP `structured_output=False`). Acting on the screen: `exec` with `vm.screen` (`vivarium.display`, QEMU only; `checks.screen`).
+- `screenshot` returns image content (FastMCP `structured_output=False`) and its `view`. `tap`, `swipe` and `click` take coordinates in that image with the `view` (`vivarium_runner/picture.py`) and return the next image; the rest is `exec` with `vm.screen` and `vm.touch` (`vivarium.display`, QEMU only; `checks.screen`, `checks.touch`).
 - `reload` runs `vivarium reload`: host eval and build of the session (`.driver`, so the type check, then `.spec`), then `Op.RELOAD` with the spec path. The paused run swaps its phases (`phases.reloaded`), refuses a changed `machines`, `templates` or `segments`.
 - `switch` runs `vivarium switch`: host eval of the session plus one module on one node, `Machine.add_closure`, `switch_to(<path>)`. A container guest takes late paths through `crun_launch attach`.
 - A run started by `start` is a child with `--break-on-failure`: MCP's stdio is the server's stdout.

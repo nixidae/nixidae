@@ -399,8 +399,20 @@ await desk.screen.drag((10, 10), (300, 200))
 path = await desk.screen.screenshot("after-login")  # a PNG in artifacts/desk/screenshots/
 ```
 
-The MCP server's `screenshot(run, machine)` tool returns the image, so
-an agent sees the screen and then acts on it through `exec`.
+An AI agent pays for each pixel, and a client that makes a large picture
+smaller moves every coordinate the agent reads in it. `shot` makes the picture
+small first, and takes coordinates in that picture:
+
+```python
+shot = await phone.screen.shot(max_edge=1280)  # or scale=0.5
+await shot.tap(147, 960)  # what the picture shows there; `click` for a pointer
+await phone.touch.swipe(shot.at(147, 960), shot.at(147, 200))  # `at` gives screen pixels
+await phone.screen.shot(region=(0, 2000, 1080, 340))  # a part at full size, for small text
+```
+
+The MCP server's `screenshot(run, machine)` returns such a picture and its
+`view`. `tap`, `swipe` and `click` take coordinates with that `view`, and return
+the screen after them. The rest goes through `exec`.
 
 A phone has a touchscreen and no pointer. `vivarium.display.touch = true` gives
 the guest one, for ten fingers:

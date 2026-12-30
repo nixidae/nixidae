@@ -156,6 +156,15 @@ async def test(vms: Machines) -> None:
     expect("fingers after an error", sorted(seen[-1].fingers), [0, 1, 2])
     print("[test] an error lifts every finger")
 
+    shot = await phone.screen.shot(max_edge=1280)
+    size = struct.unpack(">II", shot.path.read_bytes()[16:24])
+    expect("a small picture's size", (size, str(shot.view)), ((591, 1280), "1080x2340+0+0@591x1280"))
+    async with recorded(phone, TOUCHSCREEN) as seen:
+        await shot.tap(147, 960)
+    near("across", seen[0].fingers[0][X] / AXIS_MAX * (width - 1), 147.5 / 591 * 1080, 1)
+    near("down", seen[0].fingers[0][Y] / AXIS_MAX * (height - 1), 960.5 / 1280 * 2340, 1)
+    print("[test] a tap in a small picture reaches the pixel it shows")
+
     try:
         await phone.touch.tap(width, 0)
     except ValueError as error:

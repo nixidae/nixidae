@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 
 import anyio
 
-from .. import display, guestdir, ocr
+from .. import display, guestdir, ocr, picture
 from ..capability import ControlError
 from ..errors import MachineError
 
@@ -20,6 +20,33 @@ if TYPE_CHECKING:
 
     from ..capability import Framebuffer, Screen as Device
     from ..machine import Machine
+
+
+@dataclass(frozen=True, slots=True)
+class Shot:
+    """A picture of a guest's screen, from :meth:`Screen.shot`."""
+
+    vm: Machine
+    path: Path
+    view: picture.View
+    """What the picture shows, and how large."""
+
+    def at(self, x: float, y: float) -> tuple[int, int]:
+        """The screen's pixel under the picture's pixel (*x*, *y*).
+
+        For any function that takes screen pixels::
+
+            await vm.touch.swipe(shot.at(270, 900), shot.at(270, 200))
+        """
+        return self.view.at(x, y)
+
+    async def tap(self, x: float, y: float, count: int = 1) -> None:
+        """Tap what the picture shows at (*x*, *y*)."""
+        await self.vm.touch.tap(*self.at(x, y), count=count)
+
+    async def click(self, x: float, y: float, button: display.Button | str = display.Button.LEFT) -> None:
+        """Click what the picture shows at (*x*, *y*)."""
+        await self.vm.screen.click(*self.at(x, y), button=button)
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,6 +92,26 @@ class Screen:
         with the run's evidence. *name* without a suffix gets ``.png``;
         none numbers them in order.
         """
+        return await self._save(name, picture.View.of(self.size))
+
+    async def shot(
+        self,
+        name: str | None = None,
+        *,
+        scale: float | None = None,
+        max_edge: int | None = None,
+        region: picture.Region | None = None,
+    ) -> Shot:
+        """A picture that costs an AI agent less, and takes its coordinates back.
+
+        *max_edge* makes the longer side at most that many pixels, and *scale* multiplies both. *region* is the part to
+        show, as left, top, width and height in screen pixels: small text is best read there at full size. The file is
+        where :meth:`screenshot` puts it.
+        """
+        view = picture.View.of(self.size, scale, max_edge, region)
+        return Shot(self.vm, await self._save(name, view), view)
+
+    async def _save(self, name: str | None, view: picture.View) -> Path:
         base = self.vm.artifacts or self.vm.rundir
         if base is None or self.vm.rundir is None:
             raise MachineError(f"[{self.vm.name}] is not running")
@@ -73,12 +120,24 @@ class Screen:
         path = PurePath("screenshots", name if "." in name else f"{name}.png")
         # Not QEMU's screendump into the artifacts: it follows a symlink the guest made there.
         with tempfile.TemporaryDirectory(dir=self.vm.rundir) as scratch:
-            staged = Path(scratch) / "shot.png"
-            await self._on_screen(lambda device: device.screendump(staged))
+            staged = Path(scratch) / "shot"
+            whole = view == picture.View.of(self.size)
+            await self._on_screen(lambda device: device.screendump(staged, png=whole))
+            data = staged.read_bytes() if whole else await self._resampled(staged, view)
             try:
-                return guestdir.write_file(base, path, staged.read_bytes())
+                return guestdir.write_file(base, path, data)
             except guestdir.GuestPathError as error:
                 raise MachineError(f"[{self.vm.name}] {error}") from error
+
+    async def _resampled(self, ppm: Path, view: picture.View) -> bytes:
+        tools = self._screen().ocr
+        if tools is None:
+            raise MachineError(f"[{self.vm.name}] has no ImageMagick to resample with: it has no `vivarium.display`")
+        try:
+            smaller = await ocr.run(str(tools[1]), f"ppm:{ppm}", *view.resample, "-depth", "8", "ppm:-")
+        except ocr.OcrError as error:
+            raise MachineError(f"[{self.vm.name}] {error}") from error
+        return await anyio.to_thread.run_sync(picture.png, smaller)
 
     async def read(self) -> list[ocr.Screen]:
         """The screen through OCR: one reading per variant, each word boxed.

@@ -35,6 +35,7 @@ GROUPS: dict[str, tuple[type, type]] = {
 
 STAYS = {
     "screen.screenshot",
+    "screen.shot",
     "screen.read",
     "screen.find",
     "screen.wait",

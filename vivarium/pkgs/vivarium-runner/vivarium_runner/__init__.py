@@ -36,6 +36,7 @@ from .guest import (
     Proc,
     RouteInfo,
     Screen,
+    Shot,
     Stall,
     Touch,
     Units,
@@ -45,6 +46,7 @@ from .machine import Machine
 from .machine_spec import Interface, LaunchSpec, MachineSpec, Systems
 from .machines import Exports, Issuer, Machines, RunContext, Trust, Unneeded
 from .net import Lan, SegmentError
+from .picture import View
 
 __all__ = [
     "AddressInfo",
@@ -83,6 +85,7 @@ __all__ = [
     "RunContext",
     "Screen",
     "SegmentError",
+    "Shot",
     "Stall",
     "SystemState",
     "Systems",
@@ -92,4 +95,5 @@ __all__ = [
     "Units",
     "UnixSocketInfo",
     "Unneeded",
+    "View",
 ]

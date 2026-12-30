@@ -454,7 +454,7 @@ async def test_a_screenshot_comes_back_as_an_image(tmp_path: Path, monkeypatch: 
     async def request(socket: Path, op: Op, code: str, reload: tuple[Path, ...] = ()) -> Reply:
         asked.append(code)
         if ok:
-            return Reply(ok=True, output=f"{png}\n")
+            return Reply(ok=True, output=f"{png}\n1080x2340+0+0@591x1280\n")
         return Reply(ok=False, error="MachineError: [blind] has no screen")
 
     monkeypatch.setattr(server_module, "request", request)
@@ -467,14 +467,14 @@ async def test_a_screenshot_comes_back_as_an_image(tmp_path: Path, monkeypatch: 
     assert not isinstance(result, dict)
     # 2.x returns a CallToolResult, 1.x the content blocks.
     blocks = list(result.content) if isinstance(result, CallToolResult) else list(result)
-    assert asked == ["print(await vms['desk'].screen.screenshot(None))"]
+    assert "m = vms['desk']\n_shot = await m.screen.shot(None, max_edge=1280, region=None)\n" in asked[0]
     if ok:
         assert [block.type for block in blocks] == ["image", "text"]
         image, text = blocks
         assert isinstance(image, ImageContent)
         assert isinstance(text, TextContent)
         assert base64.b64decode(image.data) == png.read_bytes()
-        assert text.text == str(png)
+        assert json.loads(text.text) == {"view": "1080x2340+0+0@591x1280", "path": str(png)}
     else:
         # The negative: no image, and the guest's reason as text.
         assert [block.type for block in blocks] == ["text"]

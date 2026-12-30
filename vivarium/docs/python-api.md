@@ -64,6 +64,13 @@ hypervisor, so a phase parses no command output.
    :members:
    :exclude-members: vm
 
+.. autoclass:: vivarium_runner.Shot()
+   :members:
+   :exclude-members: vm
+
+.. autoclass:: vivarium_runner.View()
+   :members:
+
 .. autoclass:: vivarium_runner.Touch()
    :members:
    :exclude-members: vm

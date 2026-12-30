@@ -93,9 +93,10 @@ phases run, not only while paused. `switch` adds a module file to one
 guest and switches it, evaluated and built on the host; `reload`
 evaluates the test again and gives a paused run its edited phases, guests
 kept. `screenshot`
-shows a guest's screen (`vivarium.display.enable`); act on it through
-`exec` with `click`, `send_chars`, `send_key`, `click_text` and
-`wait_for_text`. While paused, `run_pytest` runs local
+shows a guest's screen (`vivarium.display.enable`) and gives its `view`:
+`tap`, `swipe` and `click` take coordinates in that image with that `view`,
+and return the screen after them. Keys and the rest go through `exec`:
+`m.screen.send_chars`, `send_key`, `click_text`, `wait`. While paused, `run_pytest` runs local
 pytest tests, `run_phase` runs a declared phase, and `resume`
 continues. `inject` and `run_pytest` read the file each time, so the loop
 for a failing test is: edit it, send it again, against the same guests.
@@ -157,6 +158,10 @@ def select(
 
 
 BUDGET: Final = 40_000
+MAX_EDGE: Final = 1280
+"""The longer side of a screenshot, small enough that no client scales it again: that would move every coordinate."""
+SETTLE: Final = 0.7
+"""Seconds between an action on a screen and the picture of it, for the guest's animation."""
 """Characters of events one `events` reply carries. Measured: one
 unfiltered `case` query was 233k characters."""
 
@@ -876,20 +881,79 @@ def build(runs_holder: list[Runs]) -> ToolServer:
     # Unstructured: MCPServer would otherwise try to serialise the image
     # as JSON, and fails on it.
     @server.tool(structured_output=False)
-    async def screenshot(run: str, machine: str, name: str | None = None) -> list[Any]:
-        """A guest's screen as an image, saved in its artifacts too. The
-        guest needs `vivarium.display.enable`. To act on what you see, use
-        `exec`: `await m.screen.click(x, y)`, `await m.screen.send_chars("text\\n")`,
+    async def screenshot(
+        run: str,
+        machine: str,
+        name: str | None = None,
+        max_edge: int = MAX_EDGE,
+        region: tuple[int, int, int, int] | None = None,
+    ) -> list[Any]:
+        """A guest's screen as an image, saved in its artifacts too, and its
+        `view`. The guest needs `vivarium.display.enable`. Coordinates in the
+        image go to `tap`, `swipe` and `click` as they are, with that `view`.
+        `max_edge` is the image's longer side at most. `region` (left, top,
+        width, height, in screen pixels) shows a part larger, for small text.
+        For keys and more, use `exec`: `await m.screen.send_chars("text\\n")`,
         `await m.screen.send_key("ctrl-alt-f2")`, `await m.screen.click_text("OK")`,
-        `await m.screen.wait("regex")`; pixels count from the top left."""
-        code = f"print(await vms[{machine!r}].screen.screenshot({name!r}))"
+        `await m.touch.pinch(...)`; those take screen pixels."""
+        return await seen(run, machine, "", f"{name!r}, max_edge={max_edge}, region={region!r}")
+
+    async def seen(run: str, machine: str, act: str, shot: str) -> list[Any]:
+        """Run *act* on the guest `m`, then show its screen."""
+        code = f"from vivarium_runner import View\nm = vms[{machine!r}]\n{act}_shot = await m.screen.shot({shot})\n"
         found = await runs().get(run)
-        reply = await ask(found, Op.EXEC, code)
+        reply = await ask(found, Op.EXEC, code + 'print(f"{_shot.path}\\n{_shot.view}")')
         lines = (reply.output or "").strip().splitlines()
-        if not reply.ok or not lines:
+        if not reply.ok or len(lines) < 2:
             return [json.dumps(_reply(reply, found))]
-        path = Path(lines[-1])
-        return [Image(data=path.read_bytes(), format="png"), str(path)]
+        path, view = Path(lines[-2]), lines[-1]
+        return [Image(data=path.read_bytes(), format="png"), json.dumps({"view": view, "path": str(path)})]
+
+    async def acted(run: str, machine: str, call: str) -> list[Any]:
+        act = f"await {call}\nawait anyio.sleep({SETTLE})\n"
+        return await seen(run, machine, act, f"max_edge={MAX_EDGE}")
+
+    @server.tool(structured_output=False)
+    async def tap(
+        run: str, machine: str, x: float, y: float, view: str, count: int = 1, seconds: float = 0
+    ) -> list[Any]:
+        """Tap a guest's touchscreen (`vivarium.display.touch`) at (`x`, `y`)
+        of the image whose `view` this is; `count` 2 is a double tap, `seconds`
+        a long press. Returns the screen after it, as `screenshot` does."""
+        at = f"*View.parse({view!r}).at({x}, {y})"
+        return await acted(
+            run, machine, f"m.touch.long_press({at}, {seconds})" if seconds else f"m.touch.tap({at}, {count})"
+        )
+
+    @server.tool(structured_output=False)
+    async def swipe(
+        run: str,
+        machine: str,
+        x: float,
+        y: float,
+        to_x: float,
+        to_y: float,
+        view: str,
+        seconds: float = 0.25,
+        press: float = 0,
+        rest: float = 0,
+    ) -> list[Any]:
+        """Swipe on a guest's touchscreen between two points of the image whose
+        `view` this is, in `seconds`. `rest` holds still before the finger
+        lifts, so a list does not fling on; `press` holds still first, to pick
+        something up. Returns the screen after it, as `screenshot` does."""
+        shown = f"View.parse({view!r}).at"
+        return await acted(
+            run, machine, f"m.touch.swipe({shown}({x}, {y}), {shown}({to_x}, {to_y}), {seconds}, {press}, {rest})"
+        )
+
+    @server.tool(structured_output=False)
+    async def click(
+        run: str, machine: str, x: float, y: float, view: str, button: str = "left", count: int = 1
+    ) -> list[Any]:
+        """Click a guest's pointer at (`x`, `y`) of the image whose `view` this
+        is. Returns the screen after it, as `screenshot` does."""
+        return await acted(run, machine, f"m.screen.click(*View.parse({view!r}).at({x}, {y}), {button!r}, {count})")
 
     @server.tool()
     async def stop(run: str) -> dict[str, Any]:

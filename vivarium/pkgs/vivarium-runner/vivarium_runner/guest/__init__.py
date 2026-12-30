@@ -21,6 +21,6 @@ from .proc import (
     Proc as Proc,
     Stall as Stall,
 )
-from .screen import Screen as Screen
+from .screen import Screen as Screen, Shot as Shot
 from .touch import Finger as Finger, Hand as Hand, Touch as Touch
 from .units import Units as Units
