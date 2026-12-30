@@ -442,7 +442,9 @@ coordinates stay the same.
 or an app that needs one. QEMU cannot read such a frame, so the guest takes the
 pictures: `vivarium.display.capture` names a command in it that writes the
 screen as PPM. `vm.screen` then works as before, once the compositor runs. A
-build sandbox has no GPU, so run such a test by hand; `checks.gpu` is one.
+build sandbox has no GPU, so run such a test by hand; `checks.gpu` is one. The
+guest's drawing commands run in the host's QEMU and on its GPU, so do this only
+with a guest you trust.
 
 OCR misreads. Wait for lowercase words where you can: tesseract read
 `VIVARIUM` in the console font as `UIUARIUM`. When a wait times out, the
@@ -450,7 +452,8 @@ error holds what OCR read and the path of a screenshot.
 
 `vivarium.display.enable` gives a QEMU guest a `virtio-gpu` screen, an
 absolute pointer (`virtio-tablet`) and a getty on tty1. Every method
-of `vm.screen` goes through QEMU's monitor, so it works whatever the guest runs:
+of `vm.screen` goes through QEMU's monitor, so it works whatever the guest runs
+(with `vivarium.display.capture`, the guest's command stands in for `screendump`):
 
 | method | through |
 | --- | --- |

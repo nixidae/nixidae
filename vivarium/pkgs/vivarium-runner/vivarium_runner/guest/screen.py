@@ -2,19 +2,22 @@
 
 from __future__ import annotations
 
+import contextlib
 import secrets
 import shlex
 import tempfile
 import time
 from dataclasses import dataclass
 from pathlib import Path, PurePath
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final
 
 import anyio
 
 from .. import display, guestdir, ocr, picture
 from ..capability import ControlError
 from ..errors import MachineError
+from .answer import answer
+from .files import ANSWER
 
 if TYPE_CHECKING:
     import re
@@ -22,6 +25,13 @@ if TYPE_CHECKING:
 
     from ..capability import Framebuffer, Screen as Device
     from ..machine import Machine
+
+CAPTURE: Final = "vivarium.display.capture"
+CAPTURE_WITHIN: Final = 30
+"""Seconds the guest has to take a picture of itself."""
+REMOVE_WITHIN: Final = 10
+HEADER_ROOM: Final = 64
+"""Bytes a picture's file may hold beside its pixels."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -56,7 +66,8 @@ class Screen:
     """A guest's screen, keyboard and pointer: ``vm.screen``. A QEMU guest with ``vivarium.display.enable`` has them.
 
     Through QEMU's monitor, so they work whatever the guest runs: a getty, X, a Wayland compositor, another operating
-    system. Only with ``vivarium.display.capture`` does the guest take the pictures. Coordinates are screen pixels, (0, 0) top left, the same ones :meth:`find` boxes.
+    system. Only with ``vivarium.display.capture`` does the guest take the pictures. Coordinates are screen pixels,
+    (0, 0) top left, the same ones :meth:`find` boxes.
     """
 
     vm: Machine
@@ -132,21 +143,31 @@ class Screen:
                 raise MachineError(f"[{self.vm.name}] {error}") from error
 
     async def _dump(self, path: Path, png: bool) -> None:
-        """The whole screen now, as PNG or as PPM: by QEMU, or by the guest's `vivarium.display.capture`."""
+        """The whole screen now, as PNG or as PPM: by QEMU, or by the guest's ``vivarium.display.capture``."""
         capture = self._screen().capture
         if capture is None:
             await self._on_screen(lambda device: device.screendump(path, png=png))
             return
         there = f"/run/vivarium-screen-{secrets.token_hex(8)}.ppm"
+        width, height = self.size
         try:
-            await self.vm.succeed(shlex.join([*capture, there]))
-            data = await self.vm.files.read_bytes(there)
-        finally:
-            await self.vm.execute(f"rm -f {there}")
-        try:
+            done = await self.vm.execute(shlex.join([*capture, there]), timeout=CAPTURE_WITHIN, label=CAPTURE)
+            if done.returncode != 0:
+                raise MachineError(f"[{self.vm.name}] `{CAPTURE}` failed (exit {done.returncode}): {done.stderr}")
+            # The names of these two calls hold no path, which is a new one each time: the report groups by name.
+            told = await answer(
+                self.vm, f"stat {CAPTURE}'s picture", lambda agent: agent.file_info(there, True), ANSWER
+            )
+            if told["size"] > width * height * 3 + HEADER_ROOM:
+                raise MachineError(f"[{self.vm.name}] `{CAPTURE}` wrote {told['size']} bytes for {width}x{height}")
+            data = await answer(self.vm, f"read {CAPTURE}'s picture", lambda agent: agent.read_file(there), ANSWER)
             ppm = picture.checked(data, self.size)
         except ValueError as error:
-            raise MachineError(f"[{self.vm.name}] `vivarium.display.capture` wrote {error}") from error
+            raise MachineError(f"[{self.vm.name}] `{CAPTURE}` wrote {error}") from error
+        finally:
+            # A guest that is gone has no file to remove, and its first error is the one to show.
+            with anyio.move_on_after(REMOVE_WITHIN, shield=True), contextlib.suppress(MachineError):
+                await self.vm.files.remove(there)
         path.write_bytes(await anyio.to_thread.run_sync(picture.png, ppm) if png else ppm)
 
     async def _resampled(self, ppm: Path, view: picture.View) -> bytes:
@@ -199,12 +220,22 @@ class Screen:
         deadline = time.monotonic() + timeout
         with self.vm.recorder.waiting(self.vm.name, f"text {pattern!s}"):
             while True:
-                screens = await self.read()
+                try:
+                    screens = await self.read()
+                except MachineError:
+                    # The guest's own pictures start with its compositor.
+                    if self._screen().capture is None or time.monotonic() > deadline:
+                        raise
+                    await anyio.sleep(0.5)
+                    continue
                 for screen in screens:
                     if found := screen.find(pattern):
                         return found[0]
                 if time.monotonic() > deadline:
-                    shot = await self.screenshot()
+                    try:
+                        shot = str(await self.screenshot())
+                    except MachineError as error:
+                        shot = f"no screenshot: {error}"
                     read = "\n---\n".join(screen.text for screen in screens)
                     raise MachineError(
                         f"[{self.vm.name}] timed out waiting for {pattern!s} on the screen ({shot}); OCR read:\n{read}"

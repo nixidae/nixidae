@@ -567,7 +567,7 @@ in
           The host reads the screen with QMP's `screendump` and types and
           points with QMP's input commands, so the functions of
           `vm.screen` (`screenshot`, `wait`, `send_chars`, `click`) work whatever
-          runs in the guest. A getty runs on tty1, so a guest with no compositor
+          runs in the guest (`capture` changes who takes the pictures). A getty runs on tty1, so a guest with no compositor
           shows a login prompt.
         '';
       };
@@ -606,6 +606,11 @@ in
 
           The guest's driver is Mesa's virgl, whatever GPU the host has. QEMU
           cannot read a frame it drew there, so this needs `capture`.
+
+          The guest's drawing commands run in the host's QEMU process and on
+          its GPU driver. That opens far more of the host than a screen drawn in
+          software, and a guest can load or hang the GPU that your desktop
+          uses. Set it only for a guest you trust with that.
         '';
       };
       capture = lib.mkOption {
@@ -616,10 +621,11 @@ in
           A command in the guest that takes the pictures of the screen, in
           place of QEMU. It runs as root with a path added as its last
           argument, and writes the whole screen there: a binary PPM (`P6`, 8
-          bits) of `width` by `height`. A compositor's own screenshot command
+          bits, no comments) of `width` by `height`, within 30 s. A compositor's own screenshot command
           and ImageMagick make one.
 
-          `vm.screen` then has no picture until what the command asks runs.
+          `vm.screen` then has no picture until what the command asks runs;
+          `vm.screen.wait` waits for that too.
         '';
       };
       touch = lib.mkOption {
@@ -1396,9 +1402,7 @@ in
         message = "vivarium.secureBoot needs vivarium.efi: Secure Boot is a property of the firmware.";
       }
       {
-        assertion =
-          with config.vivarium.display;
-          touch || gpu || ppi != null || capture != null -> enable;
+        assertion = with config.vivarium.display; touch || gpu || ppi != null || capture != null -> enable;
         message = "vivarium.display.{touch,gpu,ppi,capture} need vivarium.display.enable: without it the guest has no screen.";
       }
       {
@@ -1409,10 +1413,13 @@ in
         '';
       }
       {
-        assertion = config.vivarium.display.enable -> config.vivarium.backend == "qemu";
+        assertion =
+          config.vivarium.display.enable
+          -> config.vivarium.backend == "qemu" && config.vivarium.kind == "nixos";
         message = ''
-          vivarium.display needs `backend = "qemu"`: the screen and the input
-          devices are QEMU's, and a ${config.vivarium.backend} guest has neither.
+          vivarium.display needs `backend = "qemu"` and a NixOS guest: the screen
+          and the input devices are QEMU's, and a ${config.vivarium.backend} guest of
+          kind ${config.vivarium.kind} has neither.
         '';
       }
     ];

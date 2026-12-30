@@ -7,6 +7,8 @@ screendump cannot read that screen, which is why the option exists.
 
 from __future__ import annotations
 
+import struct
+
 from vivarium_runner import FileKind, Machines
 from vivarium_runner.capability import ControlError
 
@@ -25,9 +27,9 @@ async def test(vms: Machines) -> None:
         "terminal", ["weston-terminal", "--fullscreen", "--font-size=24", "--shell=/etc/answer"], env=RUNTIME
     )
     found = await desk.screen.wait(r"answer 42", timeout=60)
-    shot = await desk.screen.shot("gpu", max_edge=512)
-    if (shot.view.shown_width, shot.view.shown_height) != (512, 384):
-        raise AssertionError(f"a small picture of {shot.view}")
+    small = (await desk.screen.shot("gpu", max_edge=512)).path.read_bytes()
+    if (size := struct.unpack(">II", small[16:24])) != (512, 384):
+        raise AssertionError(f"a small picture of {size}")
     print(f"[test] the guest's own picture says {found.text!r} at {found.center}")
 
     screen = desk.controls.screen
@@ -36,6 +38,8 @@ async def test(vms: Machines) -> None:
     try:
         await screen.device.screendump(desk.rundir / "qemu.png")
     except ControlError as error:
+        if "no surface" not in str(error):
+            raise
         print(f"[test] QEMU cannot take it: {error}")
     else:
         raise AssertionError("QEMU took a picture of a frame on the GPU: `capture` is needed no more")

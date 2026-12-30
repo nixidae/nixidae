@@ -98,7 +98,7 @@ async def test(vms: Machines) -> None:
     tablet = node[0]
 
     own = vms.own
-    await own.screen.wait(r"automatic login", timeout=120)  # OCR reads the prompt's `own` as `oun`.
+    await own.screen.wait(r"root@", timeout=120)  # OCR reads the `own` after it as `oun`.
     await own.screen.send_chars("clear; echo answer $((40+2))\n")
     found = await own.screen.wait(TOKEN, timeout=60)
     small = (await own.screen.shot("own", max_edge=512)).path.read_bytes()
@@ -112,6 +112,14 @@ async def test(vms: Machines) -> None:
             raise
     else:
         raise AssertionError("a picture of another size passed as the screen's")
+    await own.files.write_text("/root/no-picture", "")
+    try:
+        await own.screen.screenshot("none")
+    except MachineError as error:
+        if "display.capture" not in str(error) or "not up" not in str(error):
+            raise
+    else:
+        raise AssertionError("a capture that fails gave a picture")
     if left := await own.files.find("/run", "vivarium-screen-*"):
         raise AssertionError(f"pictures stay in the guest: {left}")
     print(f"[test] own takes its own pictures: {found.text!r} at {found.center}; one of another size is refused")

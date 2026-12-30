@@ -21,7 +21,9 @@ mkTest {
           pkgs.imagemagick
         ];
         text = ''
-          cd "$(mktemp -d)"
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          cd "$work"
           XDG_RUNTIME_DIR=/run/weston WAYLAND_DISPLAY=wayland-1 weston-screenshooter
           magick wayland-screenshot-*.png -depth 8 "ppm:$1"
         '';

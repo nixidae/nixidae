@@ -35,6 +35,9 @@ mkTest {
             import os
             import sys
 
+            if os.path.exists("/root/no-picture"):
+                open(sys.argv[1], "wb").write(b"half")
+                sys.exit("the compositor is not up")
             frame = open("/dev/fb0", "rb").read(1024 * 768 * 4)
             pixels = bytearray(1024 * 768 * 3)
             for channel in range(3):  # The framebuffer has blue first.

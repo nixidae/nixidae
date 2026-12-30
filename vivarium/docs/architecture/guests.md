@@ -118,7 +118,8 @@ poweroff, and refuses the unit calls.
 The functions are in groups, one module each in `vivarium_runner/guest/`:
 `vm.units`, `vm.files`, `vm.net`, `vm.proc`, `vm.memory`, `vm.screen` and `vm.touch`. A function that
 needs the guest calls `Machine.ask`. `vm.screen`, `vm.touch` and the balloon of `vm.memory` go to the
-hypervisor instead, through `Machine.controls`.
+hypervisor instead, through `Machine.controls`; with `vivarium.display.capture`, the pictures of
+`vm.screen` come from the guest.
 
 `Machine._ask` is the one place where a call to the agent is timed and
 recorded. `report.json` reads from it.

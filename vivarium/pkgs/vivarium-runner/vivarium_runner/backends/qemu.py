@@ -492,8 +492,8 @@ class Qemu:
             ]
         if (display := spec.display) is not None:
             argv += [
-                # `-display none` stays: screendump reads the device's
-                # surface, not a window.
+                # No window: screendump reads the device's surface. A frame on
+                # the host's GPU is no surface; the guest's `capture` reads it.
                 "-device",
                 f"virtio-gpu{'-gl' if display.gpu else ''}-pci,id={qmp.SCREEN},xres={display.width},yres={display.height}",
             ]
