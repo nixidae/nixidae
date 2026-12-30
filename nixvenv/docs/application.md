@@ -28,5 +28,8 @@ The other arguments add what a program often needs:
 - `extraPaths` adds files to the package, such as manual pages.
 - `caBundle = true` gives it a set of trusted certificates when it finds none.
   A program that loads them at start-up needs this to start in a Nix build.
+- `malloc = pkgs.mimalloc` gives it another memory allocator, on Linux. A
+  program that allocates much in native code can run faster with one. The
+  programs that it starts keep their own.
 
 [The reference](reference.md) lists every argument.

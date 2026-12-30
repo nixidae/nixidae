@@ -299,6 +299,11 @@ let
           # `pynix-lsp` application below.
           pathInputs = storeExecTools;
           completions = true;
+          # As `nix` from 2.35 links it: an evaluation of a NixOS system takes
+          # 11 % fewer instructions than with glibc's (nixidae/nixidae#2430).
+          # A sanitizer brings its own `malloc`.
+          malloc =
+            if pkgs.stdenv.hostPlatform.isLinux && final.sanitizer == null then pkgs.mimalloc else null;
           # Manual pages, rendered from the parser at build time. Issue #233.
           extraPaths = [
             (manPages {

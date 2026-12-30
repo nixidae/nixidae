@@ -263,6 +263,30 @@ in
         touch "$out"
       '';
 
+  # The installed pynix takes `malloc` from mimalloc, and a program that it
+  # starts takes libc's. The suite cannot ask: it runs in another venv.
+  pynix-malloc = runCommand "pynix-check-malloc" { meta.platforms = lib.platforms.linux; } ''
+    cat > where.py <<'EOF'
+    import ctypes
+    address = ctypes.cast(ctypes.CDLL(None).malloc, ctypes.c_void_p).value
+    for line in open("/proc/self/maps"):
+        start, end = (int(part, 16) for part in line.split()[0].split("-"))
+        if start <= address < end:
+            print(line.split()[-1].rsplit("/", 1)[-1].split(".")[0])
+    EOF
+    cat > start.py <<'EOF'
+    import subprocess, sys
+    subprocess.run([sys.argv[1], "where.py"], check=True)
+    EOF
+    own=$(${pynix.venv}/bin/python where.py)
+    started=$(${pynix.venv}/bin/python start.py ${lib.getExe pythonSet.python})
+    echo "pynix: $own, a program it starts: $started"
+    [ "$own" = libmimalloc ] && [ "$started" = libc ]
+    export HOME=$TMPDIR
+    [ "$(${lib.getExe pynix} eval --store dummy:// --expr '1 + 1')" = 2 ]
+    touch "$out"
+  '';
+
   # The CLI layer of issue #222. The directory and not `libpynix/tests`: this
   # project carries its own `pytest.ini`, and pointing pytest at the project
   # makes `testpaths` apply.

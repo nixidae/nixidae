@@ -187,8 +187,8 @@ jobs:
       shell: bash
       timeout-minutes: 15
     - *build-and-substitute-on-ssh-ng-gha
-    - name: Run the gates (completion-spike, completions, format, libpynix, lint, lint-strict, manpages, pynix-isolated, shell, test-support, types)
-      run: nix build --file . --no-link --print-build-logs --keep-going checks.completion-spike checks.completions checks.format checks.libpynix checks.lint checks.lint-strict checks.manpages checks.pynix-isolated checks.shell checks.test-support checks.types
+    - name: Run the gates (completion-spike, completions, format, libpynix, lint, lint-strict, manpages, pynix-isolated, pynix-malloc, shell, test-support, types)
+      run: nix build --file . --no-link --print-build-logs --keep-going checks.completion-spike checks.completions checks.format checks.libpynix checks.lint checks.lint-strict checks.manpages checks.pynix-isolated checks.pynix-malloc checks.shell checks.test-support checks.types
       timeout-minutes: 20
     - *what-pynixd-did
     - &push-what-the-job-built-to-nixidae-cachi

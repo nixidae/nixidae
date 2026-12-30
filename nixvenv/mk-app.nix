@@ -17,6 +17,7 @@
   symlinkJoin,
   installShellFiles,
   makeWrapper,
+  patchelf,
   cacert,
   pyprojectUtil,
 }:
@@ -62,6 +63,11 @@
     readable file (default `false`). A program that starts OpenSSL needs this in
     a Nix build.
 
+  `malloc`
+  : A package whose library replaces libc's `malloc` in the program, such as
+    `pkgs.mimalloc` (default `null`: libc's). The programs it starts keep
+    their own. Linux only.
+
   # Example
 
   ```nix
@@ -85,10 +91,32 @@
   pathInputs ? [ ],
   # `ekn-sandbox` in easykubenix is the gate over a program that needs it.
   caBundle ? false,
+  malloc ? null,
 }:
 
 let
-  venv = pythonSet.mkVirtualEnv "${name}-env" { ${name} = [ ]; };
+  plainVenv = pythonSet.mkVirtualEnv "${name}-env" { ${name} = [ ]; };
+
+  # The venv's `bin/python3.X` starts the real interpreter. This puts a copy of
+  # that interpreter in its place, with the allocator as its first library, so
+  # that its `malloc` comes before libc's. Not `LD_PRELOAD`: every program that
+  # the application starts would inherit it.
+  venv =
+    if malloc == null then
+      plainVenv
+    else
+      plainVenv.overrideAttrs (old: {
+        nativeBuildInputs = (old.nativeBuildInputs or [ ]) ++ [ patchelf ];
+        postFixup = (old.postFixup or "") + ''
+          rm "$out/bin/${python.executable}"
+          cp ${python}/bin/${python.executable} "$out/bin/${python.executable}"
+          chmod u+w "$out/bin/${python.executable}"
+          patchelf --add-needed ${mallocLibrary} "$out/bin/${python.executable}"
+          chmod u-w "$out/bin/${python.executable}"
+        '';
+      });
+  inherit (pythonSet) python;
+  mallocLibrary = "${lib.getLib malloc}/lib/lib${lib.getName malloc}.so";
 
   app = pyprojectUtil.mkApplication { inherit venv package; };
 
