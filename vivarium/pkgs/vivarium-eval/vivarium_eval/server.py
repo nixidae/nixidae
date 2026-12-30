@@ -158,12 +158,12 @@ def select(
 
 
 BUDGET: Final = 40_000
+"""Characters of events one `events` reply carries. Measured: one
+unfiltered `case` query was 233k characters."""
 MAX_EDGE: Final = 1280
 """The longer side of a screenshot, small enough that no client scales it again: that would move every coordinate."""
 SETTLE: Final = 0.7
 """Seconds between an action on a screen and the picture of it, for the guest's animation."""
-"""Characters of events one `events` reply carries. Measured: one
-unfiltered `case` query was 233k characters."""
 
 
 def budgeted(events: list[EventLine], budget: int = BUDGET) -> tuple[list[EventLine], int]:
@@ -899,8 +899,12 @@ def build(runs_holder: list[Runs]) -> ToolServer:
         return await seen(run, machine, "", f"{name!r}, max_edge={max_edge}, region={region!r}")
 
     async def seen(run: str, machine: str, act: str, shot: str) -> list[Any]:
-        """Run *act* on the guest `m`, then show its screen."""
-        code = f"from vivarium_runner import View\nm = vms[{machine!r}]\n{act}_shot = await m.screen.shot({shot})\n"
+        """Run *act*, then show the guest's screen.
+
+        Every call of a run shares one namespace, so the code binds only
+        names that hold the same for all of them until its next `await`.
+        """
+        code = f"from vivarium_runner import View as _View\n{act}_shot = await vms[{machine!r}].screen.shot({shot})\n"
         found = await runs().get(run)
         reply = await ask(found, Op.EXEC, code + 'print(f"{_shot.path}\\n{_shot.view}")')
         lines = (reply.output or "").strip().splitlines()
@@ -910,7 +914,7 @@ def build(runs_holder: list[Runs]) -> ToolServer:
         return [Image(data=path.read_bytes(), format="png"), json.dumps({"view": view, "path": str(path)})]
 
     async def acted(run: str, machine: str, call: str) -> list[Any]:
-        act = f"await {call}\nawait anyio.sleep({SETTLE})\n"
+        act = f"await vms[{machine!r}].{call}\nawait anyio.sleep({SETTLE})\n"
         return await seen(run, machine, act, f"max_edge={MAX_EDGE}")
 
     @server.tool(structured_output=False)
@@ -919,10 +923,13 @@ def build(runs_holder: list[Runs]) -> ToolServer:
     ) -> list[Any]:
         """Tap a guest's touchscreen (`vivarium.display.touch`) at (`x`, `y`)
         of the image whose `view` this is; `count` 2 is a double tap, `seconds`
-        a long press. Returns the screen after it, as `screenshot` does."""
-        at = f"*View.parse({view!r}).at({x}, {y})"
+        a long press, never both. Returns the screen after it, as `screenshot`
+        does."""
+        if seconds and count != 1:
+            raise ValueError("give count or seconds, not both")
+        at = f"*_View.parse({view!r}).at({x}, {y})"
         return await acted(
-            run, machine, f"m.touch.long_press({at}, {seconds})" if seconds else f"m.touch.tap({at}, {count})"
+            run, machine, f"touch.long_press({at}, {seconds})" if seconds else f"touch.tap({at}, {count})"
         )
 
     @server.tool(structured_output=False)
@@ -942,9 +949,9 @@ def build(runs_holder: list[Runs]) -> ToolServer:
         `view` this is, in `seconds`. `rest` holds still before the finger
         lifts, so a list does not fling on; `press` holds still first, to pick
         something up. Returns the screen after it, as `screenshot` does."""
-        shown = f"View.parse({view!r}).at"
+        shown = f"_View.parse({view!r}).at"
         return await acted(
-            run, machine, f"m.touch.swipe({shown}({x}, {y}), {shown}({to_x}, {to_y}), {seconds}, {press}, {rest})"
+            run, machine, f"touch.swipe({shown}({x}, {y}), {shown}({to_x}, {to_y}), {seconds}, {press}, {rest})"
         )
 
     @server.tool(structured_output=False)
@@ -953,7 +960,7 @@ def build(runs_holder: list[Runs]) -> ToolServer:
     ) -> list[Any]:
         """Click a guest's pointer at (`x`, `y`) of the image whose `view` this
         is. Returns the screen after it, as `screenshot` does."""
-        return await acted(run, machine, f"m.screen.click(*View.parse({view!r}).at({x}, {y}), {button!r}, {count})")
+        return await acted(run, machine, f"screen.click(*_View.parse({view!r}).at({x}, {y}), {button!r}, {count})")
 
     @server.tool()
     async def stop(run: str) -> dict[str, Any]:
