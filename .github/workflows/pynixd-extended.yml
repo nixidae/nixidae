@@ -143,6 +143,7 @@ jobs:
     - provisioning-kubernetes-s3
     - switch
     - upgrade
+    - without-rust
     permissions:
       contents: write
     runs-on: ubuntu-24.04
@@ -249,10 +250,12 @@ jobs:
     - *cachix-install-nix-action
     - *build-and-substitute-on-ssh-ng-gha-2
     - *cachix-cachix-action
-    - name: Raise resource limits for the steps after this one
+    - &raise-resource-limits-for-the-steps-afte
+      name: Raise resource limits for the steps after this one
       run: ps -o pid=,comm= -p "$PPID" && sudo prlimit --pid "$PPID" --memlock=unlimited:unlimited --nofile=1048576:1048576 --nproc=unlimited:unlimited && prlimit --pid "$PPID" --memlock --nofile --nproc
       timeout-minutes: 5
-    - name: Delegate every cgroup controller to the runner user
+    - &delegate-every-cgroup-controller-to-the
+      name: Delegate every cgroup controller to the runner user
       run: 'sudo mkdir -p /etc/systemd/system/user@.service.d; printf ''[Service]\nDelegate=yes\n'' | sudo tee /etc/systemd/system/user@.service.d/delegate.conf; sudo systemctl daemon-reload; sudo systemctl restart user@$(id -u).service; systemd-run --user --scope --quiet -p Delegate=yes sh -c ''cat /sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup)/cgroup.controllers'' | grep -w io'
     - env:
         PYNIXD_SLOW: '1'
@@ -449,6 +452,36 @@ jobs:
     - *what-pynixd-did
     - *wait-for-pynixd-s-github-actions-cache-u
     timeout-minutes: 60
+  without-rust:
+    if: (join(fromJson(needs.cases.outputs.cases)['nix'], '') != '') && (github.event_name != 'workflow_dispatch' || inputs.select == '' || contains(format(',{0},', inputs.select), ',without-rust,'))
+    needs:
+    - cases
+    runs-on: ubuntu-latest
+    steps:
+    - *actions-checkout
+    - *make-room-on-the-runner
+    - *allow-the-unprivileged-user-namespaces-n
+    - *let-the-runner-user-open-dev-kvm
+    - *cachix-install-nix-action
+    - *build-and-substitute-on-ssh-ng-gha-2
+    - *cachix-cachix-action
+    - *raise-resource-limits-for-the-steps-afte
+    - *delegate-every-cgroup-controller-to-the
+    - env:
+        PYNIXD_NATIVE: '0'
+      name: Tests without pynixd's own Rust
+      run: nix run --file . internal.tests.guest.driver -- --out ./out --only unit --only functional --only differential --only root
+    - if: ${{ !cancelled() }}
+      name: Keep the run's evidence
+      timeout-minutes: 15
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      with:
+        name: pynixd-without-rust
+        path: pynixd/out
+    strategy:
+      matrix:
+        nix: ${{ fromJson(needs.cases.outputs.cases)['nix'] }}
+    timeout-minutes: 90
 name: 'pynixd: extended'
 'on':
   schedule:
