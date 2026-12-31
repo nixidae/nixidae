@@ -322,7 +322,7 @@ class Machine(FlatNames):
 
     @property
     def motion(self) -> Motion:
-        """How the guest's device is held, as its accelerometer feels it."""
+        """How the guest's device is held, as its accelerometer and its proximity sensor feel it."""
         return Motion(self)
 
     @property

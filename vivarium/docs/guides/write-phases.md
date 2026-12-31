@@ -465,7 +465,17 @@ device sees. So a desktop that did not turn lies on its side in them, and OCR
 reads nothing there. A picture from before the turn no longer takes a tap.
 
 `vm.screen.turn("left-up")` looks at the screen that way with no sensor, for a
-desktop that is told to turn a monitor. `checks.motion` proves all of this.
+desktop that is told to turn a monitor.
+
+`vivarium.sensors.proximity = true` gives the guest the sensor that a phone has
+beside its earpiece. `iio-sensor-proxy` reads it only while a client claims it:
+
+```python
+await phone.motion.near()  # against an ear, until the next call
+await phone.motion.away()  # a guest boots so
+```
+
+`checks.motion` proves all of this.
 
 `vivarium.sensors.battery = true` gives a QEMU guest a battery and a charger, and
 `vm.battery` sets them. The kernel's own test driver makes them, and UPower

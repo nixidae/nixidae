@@ -17,7 +17,7 @@ and each guest in it is a `Machine`.
 | read the screen, type and point | `vm.screen`: {class}`~vivarium_runner.Screen` |
 | tap, swipe and pinch on a touchscreen | `vm.touch`: {class}`~vivarium_runner.Touch` |
 | move a mouse by a distance | `vm.mouse`: {class}`~vivarium_runner.Mouse` |
-| turn a phone on its side | `vm.motion`: {class}`~vivarium_runner.Motion` |
+| turn a phone on its side, hold it to an ear | `vm.motion`: {class}`~vivarium_runner.Motion` |
 | drain or charge a battery | `vm.battery`: {class}`~vivarium_runner.Battery` |
 | add a guest while the run goes | {meth}`~vivarium_runner.Machines.launch` |
 

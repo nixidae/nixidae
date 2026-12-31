@@ -258,6 +258,8 @@ class RemoteMotion(_Remote):
 
     turn = _remote(Motion.turn, "motion")
     accelerate = _remote(Motion.accelerate, "motion")
+    near = _remote(Motion.near, "motion")
+    away = _remote(Motion.away, "motion")
 
 
 class RemoteBattery(_Remote):

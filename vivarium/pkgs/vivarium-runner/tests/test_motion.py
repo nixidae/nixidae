@@ -57,6 +57,20 @@ async def test_a_guest_without_the_sensor_names_the_option() -> None:
     assert files.written == []
 
 
+async def test_near_and_away_set_the_proximity_sensor() -> None:
+    files = FakeFiles("/etc/vivarium/proximity")
+    await phone(files).near()
+    await phone(files).away()
+    assert files.written == ["/run/vivarium/proximity: 100\n", "/run/vivarium/proximity: 0\n"]
+
+
+async def test_an_accelerometer_is_no_proximity_sensor() -> None:
+    files = FakeFiles("/etc/vivarium/accelerometer")
+    with pytest.raises(MachineError, match=r"has no proximity: set `vivarium\.sensors\.proximity`"):
+        await phone(files).near()
+    assert files.written == []
+
+
 @pytest.mark.parametrize("x", [301, -301, math.inf, math.nan])
 async def test_what_the_sensor_cannot_say_is_refused(x: float) -> None:
     with pytest.raises(ValueError, match="more than"):

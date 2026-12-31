@@ -1,7 +1,7 @@
 """A guest that is turned: what its sensor service tells a desktop, and its screen as the person who holds it sees it.
 
 The negatives: a desktop that did not turn has no upright text, a picture from
-before the turn takes no tap, and a guest with no accelerometer refuses.
+before the turn takes no tap, and a guest with no sensor refuses.
 """
 
 from __future__ import annotations
@@ -13,7 +13,7 @@ from contextlib import asynccontextmanager
 
 from vivarium_runner import Machine, MachineError, Machines, Position
 
-SENSOR = "/sys/bus/iio/devices/iio:device0"
+SENSORS = "/sys/bus/iio/devices"
 TOLD = "/root/sensor"
 WIDTH, HEIGHT = 768, 1024
 GRAVITY = 9.80665
@@ -34,9 +34,25 @@ async def tells(phone: Machine, wanted: str) -> AsyncIterator[None]:
     await phone.until(f"the sensor service tells {wanted}", check, 20, 0.2, lambda: phone.files.read_text(TOLD))
 
 
-async def feels(phone: Machine, axis: str) -> float:
+async def device(phone: Machine, name: str) -> str:
+    """The directory of the kernel's sensor *name*, once it is there: which one is `iio:device0` is a race."""
+
+    async def there() -> str | None:
+        for entry in await phone.files.names(SENSORS):
+            try:
+                found = await phone.files.read_text(f"{SENSORS}/{entry}/name")
+            except MachineError:
+                continue
+            if found.strip() == name:
+                return f"{SENSORS}/{entry}"
+        return None
+
+    return await phone.until(f"the kernel has {name}", there, 60, 0.5)
+
+
+async def feels(phone: Machine, sensor: str, axis: str) -> float:
     raw, scale = [
-        float(await phone.files.read_text(f"{SENSOR}/{name}")) for name in (f"in_accel_{axis}_raw", "in_accel_scale")
+        float(await phone.files.read_text(f"{sensor}/{name}")) for name in (f"in_accel_{axis}_raw", "in_accel_scale")
     ]
     return raw * scale
 
@@ -68,7 +84,8 @@ async def touched(phone: Machine, x: int, y: int) -> tuple[float, float]:
 async def test(vms: Machines) -> None:
     phone, still = vms.phone, vms.still
 
-    await phone.files.wait(SENSOR)
+    sensor = await device(phone, "accel_3d")
+    await device(phone, "prox")
     await phone.units.wait("iio-sensor-proxy.service")
     await phone.files.write_text(TOLD, "")
     monitor = [f"/run/current-system/sw/bin/{name}" for name in ("stdbuf", "monitor-sensor")]
@@ -82,11 +99,23 @@ async def test(vms: Machines) -> None:
     print("[test] the sensor service told each of the four positions, and a phone that lies face down")
 
     await phone.motion.accelerate(0.5, -2, 0)
-    seen = [await feels(phone, axis) for axis in "xyz"]
+    seen = [await feels(phone, sensor, axis) for axis in "xyz"]
     # The kernel gives a sensor of g in m/s2.
     if any(abs(one - g * GRAVITY) > 0.1 for one, g in zip(seen, (0.5, -2, 0), strict=True)):
         raise AssertionError(f"the kernel reads {seen} m/s2, not 0.5, -2 and 0 g")
     print(f"[test] the kernel's own device reads {seen} m/s2")
+
+    await phone.units.stop("listens", wait=10)
+    await phone.files.write_text(TOLD, "")
+    async with tells(phone, "Has proximity sensor (near: 0)"):
+        await phone.units.run("feels", [monitor[0], "-oL", monitor[1], "--proximity"], output=TOLD)
+    # Twice: a sensor that sticks says the first pair only.
+    for _ in range(2):
+        async with tells(phone, "Proximity value changed: 1"):
+            await phone.motion.near()
+        async with tells(phone, "Proximity value changed: 0"):
+            await phone.motion.away()
+    print("[test] the sensor service told that something is near, and that nothing is")
 
     await phone.motion.turn("normal")
     await phone.screen.wait(r"root@phone", timeout=120)
@@ -118,11 +147,12 @@ async def test(vms: Machines) -> None:
     else:
         raise AssertionError("a picture from before the turn took a tap")
 
-    try:
-        await still.motion.turn("left-up")
-    except MachineError as error:
-        if not re.search(r"vivarium\.sensors\.accelerometer", str(error)):
-            raise
-    else:
-        raise AssertionError("a guest with no accelerometer was turned")
-    print("[test] a guest with no accelerometer refuses, and names the option")
+    for option, call in (("accelerometer", still.motion.turn("left-up")), ("proximity", still.motion.near())):
+        try:
+            await call
+        except MachineError as error:
+            if f"vivarium.sensors.{option}" not in str(error):
+                raise
+        else:
+            raise AssertionError(f"a guest with no {option} sensor took a value")
+    print("[test] a guest with no sensor refuses, and names the option")

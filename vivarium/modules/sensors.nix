@@ -12,9 +12,28 @@
 }:
 let
   cfg = config.vivarium.sensors;
-  # `vm.motion` (vivarium_runner/guest/motion.py) looks for the first and writes the second.
-  marker = "vivarium/accelerometer";
-  held = "/run/vivarium/accelerometer";
+  # A sensor through /dev/uhid. `vm.motion` (vivarium_runner/guest/motion.py) looks for the
+  # file in /etc and writes the one that the file names.
+  hid = name: driver: {
+    assertions = [ (qemu name) ];
+    boot.kernelModules = [
+      "uhid"
+      "hid-sensor-hub"
+      driver
+    ];
+    hardware.sensor.iio.enable = lib.mkDefault true;
+    # iio-sensor-proxy asks it before a client may read a sensor.
+    security.polkit.enable = lib.mkDefault true;
+    environment.etc."vivarium/${name}".text = "/run/vivarium/${name}\n";
+    systemd.services."vivarium-${name}" = {
+      description = "Sensor that vm.motion sets: ${name}";
+      wantedBy = [ "multi-user.target" ];
+      after = [ "systemd-modules-load.service" ];
+      serviceConfig.ExecStart = "${
+        pkgs.writers.writePython3 "vivarium-hid-sensor" { doCheck = false; } ./scripts/hid_sensor.py
+      } ${name} /run/vivarium/${name}";
+    };
+  };
   qemu = option: {
     assertion = config.vivarium.backend == "qemu" && config.vivarium.kind == "nixos";
     message = ''
@@ -45,32 +64,33 @@ in
       `accelerate`) moves: a phone that a test can turn on its side. QEMU
       backend only.
 
-      It is a HID sensor, so the guest has an ordinary IIO device
-      (`/sys/bus/iio/devices/iio:device0`), and `iio-sensor-proxy` tells
+      It is a HID sensor, so the guest has an ordinary IIO device (`accel_3d` in
+      `/sys/bus/iio/devices/iio:device*/name`), and `iio-sensor-proxy` tells
       desktops its orientation. To turn its picture is the desktop's work.
     '';
   };
 
+  options.vivarium.sensors.proximity = lib.mkOption {
+    type = lib.types.bool;
+    default = false;
+    description = ''
+      Give the guest a proximity sensor, which `vm.motion` (`near`, `away`)
+      sets: a phone that a test can hold against an ear. It starts with
+      nothing near. QEMU backend only.
+
+      It is a HID sensor, an IIO device called `prox`, and `iio-sensor-proxy`
+      tells desktops (`ProximityNear`), within 0.7 s.
+    '';
+  };
+
   config = lib.mkMerge [
-    (lib.mkIf cfg.accelerometer {
-      assertions = [ (qemu "accelerometer") ];
-      boot.kernelModules = [
-        "uhid"
-        "hid-sensor-hub"
-        "hid-sensor-accel-3d"
-      ];
-      hardware.sensor.iio.enable = lib.mkDefault true;
-      # iio-sensor-proxy asks it before a client may read a sensor.
-      security.polkit.enable = lib.mkDefault true;
-      environment.etc.${marker}.text = "${held}\n";
-      systemd.services.vivarium-accelerometer = {
-        description = "Accelerometer that vm.motion moves";
-        wantedBy = [ "multi-user.target" ];
-        after = [ "systemd-modules-load.service" ];
-        serviceConfig.ExecStart = "${
-          pkgs.writers.writePython3 "vivarium-accelerometer" { doCheck = false; } ./scripts/accelerometer.py
-        } ${held}";
-      };
+    (lib.mkIf cfg.accelerometer (hid "accelerometer" "hid-sensor-accel-3d"))
+    (lib.mkIf cfg.proximity (hid "proximity" "hid-sensor-prox"))
+    (lib.mkIf cfg.proximity {
+      # iio-sensor-proxy takes no proximity sensor without a level: half of what `near` sets.
+      services.udev.extraRules = ''
+        SUBSYSTEM=="iio", ATTR{name}=="prox", ENV{PROXIMITY_NEAR_LEVEL}="50"
+      '';
     })
     (lib.mkIf cfg.battery {
       assertions = [ (qemu "battery") ];
