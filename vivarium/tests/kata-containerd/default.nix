@@ -1,2 +1,2 @@
 { kataTest, ... }:
-kataTest "containerd"
+kataTest "kata" "containerd"

@@ -181,9 +181,9 @@ let
   # holds kata's VM too, 2 GiB by kata's default; guest RAM is sparse, so
   # the ceiling costs nothing until touched.
   kataTest =
-    cri:
+    runtime: cri:
     mkTest {
-      name = "kata-${cri}";
+      name = "${runtime}-${cri}";
       backend = "qemu";
       vivarium.recipes.kubernetes.enable = true;
       phases.test = {
@@ -195,7 +195,7 @@ let
           enable = true;
           role = "worker";
           inherit cri;
-          runtimes = [ "kata" ];
+          runtimes = [ runtime ];
         };
         vivarium = {
           nestedVirtualization = true;

@@ -6,4 +6,4 @@
   nest again.
 */
 { kataTest, ... }:
-kataTest "crio"
+kataTest "kata" "crio"

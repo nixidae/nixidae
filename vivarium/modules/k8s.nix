@@ -587,12 +587,19 @@ let
       runtime_type = "io.containerd.kata.v2";
       options.ConfigPath = kataConfig;
     };
+    kata-rs = {
+      runtime_type = "io.containerd.kata.v2";
+      # Both of Kata's shims have the same file name.
+      runtime_path = lib.getExe kataRs;
+      options.ConfigPath = "${kataRs}/share/defaults/kata-containers/runtime-rs/configuration-qemu-runtime-rs.toml";
+    };
   };
 
   # Not nixpkgs' 3.32.0, whose guest kernel oopses in virtio-fs; see the
   # package. A kata-runtime >= 4.0.0 in nixpkgs replaces it.
   kata = pkgs.callPackage ../pkgs/kata-runtime/package.nix { };
   kataConfig = "${kata}/share/defaults/kata-containers/configuration-qemu.toml";
+  kataRs = pkgs.callPackage ../pkgs/kata-runtime-rs/package.nix { inherit (kata) kata-images; };
 
   # What `bring_up` applies, like `storageManifest`: a RuntimeClass per
   # handler, named after it.
@@ -765,6 +772,7 @@ in
           "youki"
           "runsc"
           "kata"
+          "kata-rs"
         ]
       );
       default = [ ];
@@ -783,6 +791,10 @@ in
 
         `kata` is Kata Containers, and needs `vivarium.nestedVirtualization`:
         it starts a VM per pod.
+
+        `kata-rs` is Kata with its runtime in Rust, on containerd. It keeps
+        the whole VM in the pod's cgroup, so the pod's limits hold for the
+        VM too, and gives the VM its size at the start.
       '';
     };
 
@@ -1017,8 +1029,13 @@ in
         message = "services.vivarium-k8s.runtimes: runsc (gVisor) does not run a container under CRI-O here; use cri = \"containerd\".";
       }
       {
-        assertion = lib.elem "kata" cfg.runtimes -> config.vivarium.nestedVirtualization;
+        assertion =
+          lib.any (name: lib.hasPrefix "kata" name) cfg.runtimes -> config.vivarium.nestedVirtualization;
         message = "services.vivarium-k8s.runtimes: kata starts a VM per pod and needs vivarium.nestedVirtualization.";
+      }
+      {
+        assertion = lib.elem "kata-rs" cfg.runtimes -> cfg.cri == "containerd";
+        message = "services.vivarium-k8s.runtimes: kata-rs is configured for containerd alone; use cri = \"containerd\".";
       }
       {
         assertion =
@@ -1269,7 +1286,7 @@ in
     boot.kernelModules = [
       "br_netfilter"
     ]
-    ++ lib.optional (lib.elem "kata" cfg.runtimes) "vhost_vsock";
+    ++ lib.optional (lib.any (name: lib.hasPrefix "kata" name) cfg.runtimes) "vhost_vsock";
     # Checked on the host only for a container guest, which runs on the
     # host's kernel. br_netfilter: no use loads it, so a container guest
     # cannot. The probes use what the node uses, and load what it would.

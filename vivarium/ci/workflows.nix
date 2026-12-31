@@ -1096,6 +1096,7 @@ in
     nested = "a GitHub runner is itself a VM, and its KVM does not nest a second time";
     kata = "a Kata pod is a VM in the guest, and a GitHub runner's KVM does not nest";
     kata-containerd = "a Kata pod is a VM in the guest, and a GitHub runner's KVM does not nest";
+    kata-rs = "a Kata pod is a VM in the guest, and a GitHub runner's KVM does not nest";
     nixos-screen-tests = "nixpkgs' own tests, unchanged; `screen` runs vivarium's screen methods in CI";
     appliance = "`routeros` runs RouterOS CHR in CI";
     vyos = "`vyos-uml`, `vyos-bgp` and `vyos-oob` run VyOS in CI";

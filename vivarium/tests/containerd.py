@@ -34,7 +34,9 @@ NODE_NETWORK = 2
 # A VM has no host network to share. CRI-O refuses one for kata with "Host
 # networking requested, not supported by runtime"; containerd accepts it.
 POD_NETWORK = 0
-VM_HANDLERS = {"kata"}
+VM_HANDLERS = {"kata", "kata-rs"}
+# These keep the whole VM in the pod's cgroup, so the pod's limits hold for it.
+POD_CGROUP_HANDLERS = {"kata-rs"}
 POD_CIDR = "10.244.0.0/24"
 
 LOG_DIR = "/tmp/probe-logs"
@@ -221,6 +223,15 @@ async def probe(node: Machine, handler: str, version: str, userns: bool = False)
             f"--- logs ---\n{logs}\n"
             f"--- status ---\n{json.dumps(status.get('status', {}), indent=2)}"
         )
+    if handler in VM_HANDLERS:
+        # The container ended; its pod's VM runs until the pod goes.
+        found = await node.succeed("cat $(pidof qemu-system-x86_64 virtiofsd | sed -E 's|([0-9]+)|/proc/\\1/cgroup|g')")
+        cgroups = sorted(set(found.stdout.split()))
+        print(f"[test] {name}: the VM's processes are in {cgroups}", flush=True)
+        if handler in POD_CGROUP_HANDLERS:
+            sandbox = (await node.succeed(f"crictl pods --quiet --no-trunc --name probe-{name}")).stdout.strip()
+            if cgroups != [f"0::/system.slice/cri-containerd-{sandbox}.scope"]:
+                raise MachineError(f"[{node.name}] the VM of pod {sandbox} runs outside the pod's cgroup: {cgroups}")
     if userns:
         spec = json.loads((await node.succeed(f"crictl inspect {container_id}")).stdout)
         maps = spec["info"]["runtimeSpec"]["linux"].get("uidMappings")
