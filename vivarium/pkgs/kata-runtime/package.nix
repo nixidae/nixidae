@@ -1,5 +1,5 @@
 /*
-  nixpkgs' kata-runtime, bumped from 3.32.0 to 4.2.0.
+  nixpkgs' kata-runtime, bumped from 3.32.0 to 4.5.0.
 
   3.32.0's guest kernel (6.18.35) oopses in virtio-fs when a submount's
   superblock goes before its last release ("virtiofs: fix UAF on submount
@@ -22,7 +22,7 @@
 }:
 
 let
-  version = "4.2.0";
+  version = "4.5.0";
 
   kata-images = callPackage ./kata-images.nix { inherit version; };
 
@@ -45,12 +45,12 @@ buildGoModule rec {
     owner = "kata-containers";
     repo = "kata-containers";
     rev = version;
-    hash = "sha256-afEm5lcXD4qC2Ezhx7wyZXD5pj4uLPoSnJrvFJL+7qU=";
+    hash = "sha256-l/CPjZ5MoHQApnSienBuGBC5rXcTZsa5RQNUZ9Xacp0=";
   };
 
   sourceRoot = "${src.name}/src/runtime";
 
-  vendorHash = "sha256-4xSlafTf/CccSWiSs3S56xIt1hzG+U+7jxIawbTyj8k=";
+  vendorHash = "sha256-irIviAjisJO3Aua8Ga2BzJXQq+c1CgbsCNj8yIkCSu8=";
 
   makeFlags = [
     "PREFIX=${placeholder "out"}"

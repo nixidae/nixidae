@@ -17,8 +17,8 @@ let
 
   imageHash =
     {
-      "x86_64-linux" = "sha256-1VubfkSGdDelVp0hhPGbi83w2ZxZnuM80p3rBHTnZns=";
-      "aarch64-linux" = throw "kata-images 4.2.0: aarch64 hash not computed yet";
+      "x86_64-linux" = "sha256-jnmvwtwxD61sE+X6qdiU/3BZsoJtERycjd5xdvJskWI=";
+      "aarch64-linux" = throw "kata-images 4.5.0: aarch64 hash not computed yet";
     }
     ."${stdenv.hostPlatform.system}" or (throw "Unsupported system: ${stdenv.hostPlatform.system}");
 
