@@ -10,7 +10,7 @@ import sys
 import pytest
 from nixversion import CANNOT_EXEC, UNDER_ASAN
 
-from huggorm_dsl.declare import NIX_2_36
+from huggorm_dsl.declare import NIX_2_36, NIX_2_37
 
 # `pthread_atfork` handlers run on `fork()`, and on neither `vfork()` nor
 # `posix_spawn`: the count is the number of times the process was copied.
@@ -35,9 +35,12 @@ print(forks)
 COUNTS_FORKS = os.environ.get("HUGGORM_SANITIZER") != "thread"
 
 # Nix 2.36 spawns with fork() under ASan, by design: ASan's vfork()
-# interceptor crashes on a coroutine stack (`linux/processes.cc:34`). The
-# exec failure then reaches the caller without its cause.
+# interceptor crashes on a coroutine stack (`linux/processes.cc:34`).
 FORKS_BY_DESIGN = NIX_2_36 and UNDER_ASAN
+
+# After that fork(), the exec failure of 2.36 reaches the caller without its
+# cause. 2.37 sends the cause from a helper process.
+LOSES_THE_CAUSE = FORKS_BY_DESIGN and not NIX_2_37
 
 FAKE_SSH = """#!/bin/sh
 printf '%s\\n' "$@" >> "$SSH_ARGV"
@@ -147,7 +150,8 @@ except NixError as e:
 def test_an_ssh_that_cannot_exec_raises_in_the_caller(tmp_path: pathlib.Path, uri: str) -> None:
     """The child reports a failed execve() through a pipe, and the caller raises.
 
-    The interpreter is missing, so `findPath` finds ssh and execve() fails."""
+    The interpreter is missing, so `findPath` finds ssh and execve() fails.
+    `PATH` holds no other ssh: 2.37 goes on to the next one, as execvp() does."""
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     ssh = bin_dir / "ssh"
@@ -159,10 +163,11 @@ def test_an_ssh_that_cannot_exec_raises_in_the_caller(tmp_path: pathlib.Path, ur
         text=True,
         check=False,
         timeout=60,
-        env={**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}"},
+        env={**os.environ, "PATH": str(bin_dir)},
     )
     assert out.returncode == 0, out.stderr
-    if FORKS_BY_DESIGN:
-        assert "failed to start SSH connection" in out.stdout, out.stdout
+    if LOSES_THE_CAUSE:
+        # "failed to start SSH connection", or "SSH master connection" on Determinate Nix.
+        assert "failed to start SSH " in out.stdout, out.stdout
     else:
         assert CANNOT_EXEC in out.stdout, out.stdout
