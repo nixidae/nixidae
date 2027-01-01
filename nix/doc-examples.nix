@@ -78,7 +78,8 @@ let
         {
           nixpkgs.pkgs = pkgs;
           boot.isContainer = true;
-          system.stateVersion = lib.trivial.release;
+          # An example may name its own, as a reader's configuration does.
+          system.stateVersion = lib.mkDefault lib.trivial.release;
         }
       ];
     }).config.system;
