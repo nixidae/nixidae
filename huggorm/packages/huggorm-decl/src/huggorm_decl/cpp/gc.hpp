@@ -260,8 +260,8 @@ inline void gc_collect()
 inline void gc_release_memory()
 {
 #if NIX_USE_BOEHMGC
-    gc_register_thread();
-    GC_gcollect();
+    // It unmaps only what was free before its own cycle, so both of `gc_collect` come first.
+    gc_collect();
     GC_gcollect_and_unmap();
 #  if defined(__GLIBC__)
     malloc_trim(0);

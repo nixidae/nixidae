@@ -4,6 +4,8 @@ The collector keeps a freed block mapped until it has stayed free through
 several collections, so an idle process holds its peak: an SBOM worker
 kept 13.6 GiB after an evaluation it had freed (nixidae/nixidae#1624).
 
+No collection comes before it: a caller that closes an evaluator calls this alone.
+
 In a child: the measure is process-wide.
 """
 
@@ -20,7 +22,7 @@ import pathlib
 import sys
 import anyio
 from huggorm import AsyncSession
-from huggorm_bindings import collect_garbage, gc_stats, release_memory
+from huggorm_bindings import gc_stats, release_memory
 
 EXPR = '''
 let
@@ -37,11 +39,12 @@ async def main():
     async with AsyncSession(sys.argv[1]) as session:
         state = session.eval(session.store())
         await (await state.eval_expr(EXPR, "/")).to_json()
-    gc.collect()
-    await anyio.to_thread.run_sync(collect_garbage)
-    before = (rss_mib(), gc_stats()["unmapped_bytes"] >> 20)
-    await anyio.to_thread.run_sync(release_memory)
-    after = (rss_mib(), gc_stats()["unmapped_bytes"] >> 20)
+        gc.collect()
+        # The session stays open, as in a program that builds next: its end collects too.
+        await state.aclose()
+        before = (rss_mib(), gc_stats()["unmapped_bytes"] >> 20)
+        await anyio.to_thread.run_sync(release_memory)
+        after = (rss_mib(), gc_stats()["unmapped_bytes"] >> 20)
     print(*before, *after)
 
 anyio.run(main)
