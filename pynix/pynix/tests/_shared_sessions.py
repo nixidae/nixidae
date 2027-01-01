@@ -41,12 +41,15 @@ import pytest
 
 import pynix._util as pynix_util
 from pynix._build_monitor import MonitorState
+from pynix._impl import build as build_impl
 from pynix._verbosity import VerbosityInput
 
 #: Set by CI to run the faithful path -- every command opens its own worker,
 #: store and evaluator, exactly as the real CLI does. Unset (the local default)
 #: shares them.
 FAITHFUL_SESSIONS_ENV_VAR = "PYNIX_TEST_FAITHFUL_SESSIONS"
+
+_FORGET_EVALUATION = build_impl._forget_evaluation
 
 _PATCHED_NAMES = (
     "huggorm_eval_session",
@@ -201,6 +204,8 @@ class SharedSessions:
                 ):
                     monkeypatch.setattr(module, name, replacements[name])
                     patched += 1
+        # The evaluator is the harness's here: a build that takes long must not close it.
+        monkeypatch.setattr(build_impl, "_forget_evaluation", _keep_evaluation)
         if patched == 0:
             raise RuntimeError(
                 "shared-session fast path patched nothing -- no pynix module holds a reference to "
@@ -210,6 +215,7 @@ class SharedSessions:
 
     def uninstall(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Rebind the real helpers where :meth:`install` put the shared ones."""
+        monkeypatch.setattr(build_impl, "_forget_evaluation", _FORGET_EVALUATION)
         for module_name, module in list(sys.modules.items()):
             if not module_name.startswith("pynix"):
                 continue
@@ -219,6 +225,10 @@ class SharedSessions:
 
     async def aclose(self) -> None:
         await self._stack.aclose()
+
+
+async def _keep_evaluation(_state: object) -> None:
+    """In place of ``_forget_evaluation`` while the evaluator is shared."""
 
 
 def _store_key(store_uri: str) -> tuple[str, tuple[int, int] | None]:

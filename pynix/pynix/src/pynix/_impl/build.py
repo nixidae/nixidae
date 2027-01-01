@@ -7,14 +7,17 @@ on every start, and none of these imports is needed to list an option.
 
 from __future__ import annotations
 
+import contextlib
 import difflib
 import sys
 import time
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Final
 
+import anyio
+import anyio.to_thread
 import huggorm
 import structlog
 from anyio import Path as AnyioPath
@@ -72,6 +75,11 @@ from pynix.target import (
 logger = structlog.get_logger("pynix.build")
 _HOST_STORE_URI = "daemon"
 _MAX_FOD_UPDATES = 10
+_FORGET_AFTER: Final = 1.0
+"""Seconds a build runs before its evaluation is dropped. A build of paths that exist ends sooner, and pays nothing."""
+
+#: The outputs of each derivation by its path, and the store path of each output by its name.
+type Outputs = dict[str, dict[str, str]]
 
 
 def _server_options(overlay: Path | Temporary, settings: Mapping[str, str], sandbox_paths: list[str]) -> ServerOptions:
@@ -234,6 +242,11 @@ async def _drv_path(build: BuildSession, root: AsyncValue) -> str:
     return await build.evaluation_store.print_store_path(await root.drv_path())
 
 
+async def _drv_paths(build: BuildSession, found: Sequence[tuple[str, AsyncValue]]) -> list[tuple[str, str]]:
+    """Each attribute path of *found*, once, with its ``.drv``."""
+    return [(attr, await _drv_path(build, value)) for attr, value in dict(found).items()]
+
+
 async def _updated_source(source_file: Path, mismatch: FodHashMismatch) -> str:
     """The text of *source_file* with the hash of *mismatch* replaced, and its diff printed."""
     try:
@@ -250,18 +263,56 @@ async def _updated_source(source_file: Path, mismatch: FodHashMismatch) -> str:
     return updated
 
 
+async def _forget_evaluation(state: AsyncEvalState) -> None:
+    """Close *state* and give its memory to the kernel, once the build has run for :data:`_FORGET_AFTER`.
+
+    The evaluation of a NixOS system holds 3 GB, and a build can take hours. The collection
+    runs in a thread beside the build. A build that ends meanwhile waits for the rest of it.
+    """
+    await anyio.sleep(_FORGET_AFTER)
+    await state.aclose()
+    # A Nix without the Boehm collector refuses. It never frees a value, so there is nothing to give back.
+    with contextlib.suppress(NixError):
+        await anyio.to_thread.run_sync(huggorm.release_memory)
+
+
+async def _build_and_forget(build: BuildSession, drv_paths: Sequence[str], mode: huggorm.BuildMode) -> Outputs:
+    """Build *drv_paths*. The evaluator is closed on the way when the build takes long."""
+    failure: Exception | None = None
+    outputs: Outputs = {}
+    async with anyio.create_task_group() as tasks:
+        tasks.start_soon(_forget_evaluation, build.state)
+        # Kept and raised below: the group would wrap it, and callers match `NixError` by class.
+        try:
+            outputs = await build_derivations(
+                build.build_store, drv_paths, eval_store=build.evaluation_store, mode=mode
+            )
+        except Exception as error:
+            failure = error
+        tasks.cancel_scope.cancel()
+    if failure is not None:
+        raise failure
+    return outputs
+
+
 async def _build_all(
     build: BuildSession,
-    found: Sequence[tuple[str, AsyncValue]],
+    found: list[tuple[str, AsyncValue]],
     monitor: MonitorState | None,
     mode: huggorm.BuildMode,
+    *,
+    evaluates_again: bool,
 ) -> list[BuiltTarget]:
     """Build every derivation in *found* in one request, as ``nix build a b`` does.
 
     A derivation that two attribute paths name builds once, and each path
-    reports it.
+    reports it. Unless the caller *evaluates_again*, *found* is emptied, and an
+    evaluator in this process does not outlive a long build.
     """
-    named = [(attr, await _drv_path(build, value)) for attr, value in dict(found).items()]
+    named = await _drv_paths(build, found)
+    if not evaluates_again:
+        # Each value holds its evaluation.
+        found.clear()
     if not named:
         return []
     drv_paths = list(dict.fromkeys(drv_path for _, drv_path in named))
@@ -269,7 +320,11 @@ async def _build_all(
         monitor.plan = await _plan_or_none(build, drv_paths)
     if build.before_build is not None:
         await build.before_build(build.evaluation_store, drv_paths)
-    outputs = await build_derivations(build.build_store, drv_paths, eval_store=build.evaluation_store, mode=mode)
+    # A remote evaluator stays: its memory is the server's, and the session reads the evaluator's log to its end.
+    if evaluates_again or not isinstance(build.session, AsyncSession):
+        outputs = await build_derivations(build.build_store, drv_paths, eval_store=build.evaluation_store, mode=mode)
+    else:
+        outputs = await _build_and_forget(build, drv_paths, mode)
     return [BuiltTarget(attr, drv_path, outputs[drv_path]) for attr, drv_path in named]
 
 
@@ -310,7 +365,7 @@ async def _build_target(  # noqa: PLR0913 -- keyword-only, one per build option;
             try:
                 for target in targets:
                     found.extend(await _evaluate_build_target(target, build.state))
-                return await _build_all(build, found, monitor, mode), updates
+                return await _build_all(build, found, monitor, mode, evaluates_again=update_fod), updates
             except NixError as exc:
                 error = exc
         mismatch = extract_fod_hash_mismatch(str(error)) or extract_unique_fod_hash_mismatch(log.messages)
@@ -430,7 +485,7 @@ async def _dry_run(command: Build, targets: Sequence[EvaluationTarget], settings
         found: list[tuple[str, AsyncValue]] = []
         for target in targets:
             found.extend(await _evaluate_build_target(target, state))
-        named = [(attr, await _drv_path(build, value)) for attr, value in dict(found).items()]
+        named = await _drv_paths(build, found)
         drv_paths = list(dict.fromkeys(drv_path for _, drv_path in named))
         missing = await build_store.query_missing(
             [await build_store.parse_derived_path(f"{drv_path}^*") for drv_path in drv_paths]

@@ -26,6 +26,7 @@ from huggorm.errors import BuildError
 from huggorm.namespace import remove_layers
 
 from pynix import parse
+from pynix._impl import build as build_impl
 
 PROBE = """
 import sys
@@ -126,6 +127,19 @@ async def test_a_namespaced_build_writes_its_upper_layer_alone(
         name = anyio.Path(out).name
         assert await anyio.Path(root / "upper" / name).read_text() == f"{unique}\n"
         assert not await anyio.Path(out).exists()
+    finally:
+        await anyio.to_thread.run_sync(remove_layers, tmp_path)
+
+
+@pytest.mark.fresh_evaluator
+async def test_a_long_namespaced_build_keeps_its_remote_evaluator(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The session asks the evaluator for the end of its log after the build."""
+    monkeypatch.setattr(build_impl, "_FORGET_AFTER", 0)
+    try:
+        out, unique, root = await _build(tmp_path, capsys, "--no-copy-back")
+        assert await anyio.Path(root / "upper" / anyio.Path(out).name).read_text() == f"{unique}\n"
     finally:
         await anyio.to_thread.run_sync(remove_layers, tmp_path)
 

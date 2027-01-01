@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import sys
 import uuid
 from collections.abc import Iterator
 from pathlib import Path
@@ -898,6 +899,128 @@ async def test_build_propagates_a_non_fod_build_failure(
         await cmd.run()
 
     assert capsys.readouterr().out == ""
+
+
+def _small_build(tmp_path: Path, nixpkgs_path: str, script: str = "echo built > $out") -> Path:
+    """A file with a derivation that no store has yet."""
+    nix_file = tmp_path / "small.nix"
+    nix_file.write_text(
+        with_nixpkgs(
+            f"""
+    (import <nixpkgs> {{}}).runCommand "pynix-small-{uuid.uuid4().hex}" {{}} "{script}"
+    """,
+            nixpkgs_path,
+        )
+    )
+    return nix_file
+
+
+_LONG_BUILD = """
+import sys
+import anyio
+import huggorm
+from pynix import parse
+from pynix._impl import build
+
+released = anyio.Event()
+real_build, real_release = build.build_derivations, huggorm.release_memory
+
+def release_memory():
+    real_release()
+    stats = huggorm.gc_stats()
+    print("evaluators, values:", stats["live_eval_states"], stats["live_roots"], file=sys.stderr)
+    anyio.from_thread.run_sync(released.set)
+
+async def long_build(*args, **kwargs):
+    print("evaluators:", huggorm.gc_stats()["live_eval_states"], file=sys.stderr)
+    with anyio.fail_after(60):
+        await released.wait()
+    return await real_build(*args, **kwargs)
+
+build._FORGET_AFTER = 0
+build.build_derivations = long_build
+huggorm.release_memory = release_memory
+anyio.run(parse(["build", *sys.argv[1:]]).run)
+"""
+
+
+@LINUX_CHROOT_BUILD
+@pytest.mark.parametrize("fails", [False, True])
+@pytest.mark.parametrize("nom", [[], ["--nom"]], ids=["plain", "nom"])
+async def test_a_long_build_goes_on_after_its_evaluator_is_gone(  # noqa: PLR0913 -- fixtures and the two parameters
+    shared_nix_environment: NixTestEnvironment,
+    nixpkgs_path: str,
+    tmp_path: Path,
+    child_env: dict[str, str],
+    nom: list[str],
+    *,
+    fails: bool,
+) -> None:
+    """The evaluation of a NixOS system held 3 GB until the last build ended (nixidae/nixidae#2517).
+
+    In a process without beartype, which keeps a value of each list it checks while the function runs.
+    """
+    nix_file = _small_build(tmp_path, nixpkgs_path, "exit 3" if fails else "echo built > $out")
+    store = shared_nix_environment.pynix_store_args()
+
+    done = await anyio.run_process(
+        [sys.executable, "-c", _LONG_BUILD, "--file", str(nix_file), *nom, *store],
+        check=False,
+        env={**child_env, "BEARTYPING": "0"},
+    )
+
+    stderr = done.stderr.decode()
+    told = [line for line in stderr.splitlines() if line.startswith("evaluators")]
+    assert told == ["evaluators: 1", "evaluators, values: 0 0"], stderr
+    if fails:
+        assert done.returncode == 1
+        assert "exit code 3" in stderr
+        assert "ExceptionGroup" not in stderr
+    else:
+        assert done.returncode == 0, stderr
+        assert json.loads(done.stdout)["outputs"]["out"]
+
+
+@LINUX_CHROOT_BUILD
+async def test_a_build_that_ends_first_does_not_wait_for_the_memory(
+    shared_nix_environment: NixTestEnvironment,
+    nixpkgs_path: str,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def release_memory() -> None:
+        raise AssertionError("the build was over")
+
+    monkeypatch.setattr(build_impl, "_FORGET_AFTER", 3600)
+    monkeypatch.setattr(huggorm, "release_memory", release_memory)
+    nix_file = _small_build(tmp_path, nixpkgs_path)
+
+    with anyio.fail_after(120):
+        await parse(["build", "--file", str(nix_file), *shared_nix_environment.pynix_store_args()]).run()
+
+    assert json.loads(capsys.readouterr().out)["outputs"]["out"]
+
+
+@LINUX_CHROOT_BUILD
+async def test_update_fod_keeps_its_evaluator(
+    shared_nix_environment: NixTestEnvironment,
+    nixpkgs_path: str,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """It evaluates again after a wrong hash."""
+
+    async def forget(_state: object) -> None:
+        raise AssertionError("the next attempt needs the evaluator")
+
+    monkeypatch.setattr(build_impl, "_forget_evaluation", forget)
+    nix_file = _small_build(tmp_path, nixpkgs_path)
+
+    await parse(["build", "--update-fod", "--file", str(nix_file), *shared_nix_environment.pynix_store_args()]).run()
+
+    assert json.loads(capsys.readouterr().out)["outputs"]["out"]
 
 
 @LINUX_CHROOT_BUILD
