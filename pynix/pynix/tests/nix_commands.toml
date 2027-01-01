@@ -337,7 +337,6 @@ test = "pynix/tests/test_store_add.py::test_pynix_store_add_path_imports_directo
 ["store build-trace delete"]
 status = "missing"
 upstream = ">=2.36"
-determinate = false
 issue = 1914
 
 ["store build-trace info"]
@@ -412,7 +411,6 @@ test = "pynix/tests/test_sigs.py::test_a_signed_path_verifies_with_the_public_ke
 ["store submit-output"]
 status = "missing"
 upstream = ">=2.36"
-determinate = false
 issue = 1914
 
 ["store verify"]
@@ -431,7 +429,6 @@ reason = "pynix is not installed the way Nix is. Decided in nixidae/nixidae#1916
 ["version"]
 status = "omitted"
 upstream = ">=2.36"
-determinate = false
 reason = "`pynix --version` prints the same. Decided in nixidae/nixidae#1916."
 
 ["why-depends"]
