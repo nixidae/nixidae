@@ -1001,14 +1001,15 @@ let
   sessionJob = job {
     id = "sessions";
     needs = [ "kernel" ];
-    timeoutMinutes = 30;
+    timeoutMinutes = 45;
     cond = selectable "sessions";
     ghanix = sandboxBootstrap;
     steps = [
       (steps.build {
         name = "The session: phase rules, knobs, --only, on-demand boot, recipes, guest suites, stream, pytest, breakpoints, printed commands, parallel, report, peers, switch, cleanup, interactive, red verdicts, kept environments, host needs, an OOM-killed command";
         attrs = built.sessions;
-        timeoutMinutes = 20;
+        # A green run took 20 on 2026-12-28.
+        timeoutMinutes = 35;
       })
     ];
   };

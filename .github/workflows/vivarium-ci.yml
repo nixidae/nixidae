@@ -376,11 +376,11 @@ jobs:
     - *build-and-substitute-on-ssh-ng-gha
     - name: 'The session: phase rules, knobs, --only, on-demand boot, recipes, guest suites, stream, pytest, breakpoints, printed commands, parallel, report, peers, switch, cleanup, interactive, red verdicts, kept environments, host needs, an OOM-killed command'
       run: nix build --no-link --print-build-logs --keep-going --file . checks.phase-rules checks.knobs checks.only-rules checks.on-demand checks.recipes checks.slow-boot checks.suite-recipe checks.stream checks.last-words checks.pytest-phase checks.breakpoint checks.live-exec checks.copy-commands checks.guest-suites checks.kernel-override checks.parallel checks.report checks.peers checks.switch checks.cleanup checks.interactive checks.verdict checks.run-limit checks.unsandboxed checks.kept checks.needs checks.agent-oom
-      timeout-minutes: 20
+      timeout-minutes: 35
     - *what-pynixd-did
     - *push-what-the-job-built-to-nixidae-cachi
     - *wait-for-pynixd-s-github-actions-cache-u
-    timeout-minutes: 30
+    timeout-minutes: 45
   test-agent-output:
     if: (github.event_name != 'workflow_dispatch' || inputs.jobs == '' || contains(format(',{0},', inputs.jobs), ',test-agent-output,'))
     runs-on: ubuntu-24.04
