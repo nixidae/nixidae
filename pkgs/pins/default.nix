@@ -27,30 +27,36 @@ let
   test =
     runCommand "pins-tests" { nativeBuildInputs = [ (python3.withPackages (ps: [ ps.pytest ])) ]; }
       ''
+        ${lib.getExe program} --help > /dev/null
         cd ${tests}
         PYTHONPATH=. pytest -p no:cacheprovider .
         touch $out
       '';
+  program = writers.writePython3Bin "pins" {
+    makeWrapperArgs = [
+      "--set"
+      "PYTHONPATH"
+      "${modules}"
+      "--prefix"
+      "PATH"
+      ":"
+      (lib.makeBinPath [
+        git
+        gh
+        lock-subtrees
+      ])
+    ];
+    # Lines run to 120 characters. The list takes the place of pycodestyle's own, which holds the other two:
+    # ruff's formatter writes both.
+    flakeIgnore = [
+      "E501"
+      "E704"
+      "W503"
+    ];
+  } ./pins.py;
 in
-(writers.writePython3Bin "pins" {
-  makeWrapperArgs = [
-    "--set"
-    "PYTHONPATH"
-    "${modules}"
-    "--prefix"
-    "PATH"
-    ":"
-    (lib.makeBinPath [
-      git
-      gh
-      lock-subtrees
-    ])
-  ];
-  # Lines run to 120 characters.
-  flakeIgnore = [ "E501" ];
-} ./pins.py).overrideAttrs
-  (old: {
-    passthru = (old.passthru or { }) // {
-      inherit test;
-    };
-  })
+program.overrideAttrs (old: {
+  passthru = (old.passthru or { }) // {
+    inherit test;
+  };
+})
