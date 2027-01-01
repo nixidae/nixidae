@@ -1,0 +1,153 @@
+Keep the heap away from the addresses just above a 4 GiB line.
+
+Symptom. Now and then a process keeps an evaluation that it has closed.
+No later collection frees it (nixidae/nixidae#2512).
+
+Cause. A struct with 32-bit members leaves words whose low half is a small
+number and whose high half is what the memory held before, often half of
+an old pointer: 0x782b00000001. Such a word is an address just above a
+multiple of 4 GiB. When the heap covers that address, the object there
+stays, with all that it reaches. The low halves that were seen go up to
+0xbddc0. Black-listing does not help: it keeps new objects off an address
+that a collection has seen named, and here the object comes first.
+
+Evidence. With the heap placed across a line on purpose, 3 of 11
+placements kept 27 MiB (a list across the line) or 7 MiB (a string) in
+every round of every run. With this patch none does.
+
+Fix. When mmap gives GC_unix_mmap_get_mem memory in the first 64 MiB above
+a line, it gives the memory back, maps that window with PROT_NONE, and
+maps again. The heap gets one whole piece of the size it asked for:
+to cut the window out of the memory instead gives the allocator less, and
+it then runs into its retry limit, or fails under a heap limit. The cost
+is 64 MiB of address space for a line, and three system calls, once. When
+mmap fails, the latest window goes back to the kernel and the heap takes
+it, so RLIMIT_AS leaves the heap what it had without this patch.
+
+Memory of nearly 4 GiB or more in one request keeps the window.
+
+Upstream. bdwgc master at ef728c09 (2026-11-24) maps the same way.
+
+Base: bdwgc 8.2.12.
+
+--- a/os_dep.c
++++ b/os_dep.c
+@@ -2235,6 +2235,72 @@
+ # define OPT_MAP_ANON 0
+ #endif
+ 
++#if CPP_WORDSZ == 64 && defined(USE_MMAP_ANON) && !defined(USE_MMAP_FIXED)
++  /* A struct with 32-bit members makes words whose low half is a small  */
++  /* number, and whose high half is what the memory held before, often   */
++  /* half of an old pointer.  Such a word is an address just above a     */
++  /* multiple of 4 GiB, and an object there lives for good, with all     */
++  /* that it reaches.  Black-listing does not help, as the word can      */
++  /* appear after the object.  So the first part above each such line    */
++  /* gets a mapping of its own that nobody uses, once the kernel offers  */
++  /* memory there.  It costs address space only.                         */
++# define AVOID_HALF_WORD_ADDRS
++# define HALF_WORD_SPAN ((word)1 << 32)
++# ifndef HALF_WORD_GAP
++#   define HALF_WORD_GAP ((word)64 << 20)
++# endif
++
++  /* The addresses that the latest call blocked.  The start is stored    */
++  /* inverted: it is scanned, and heap can come to lie there.            */
++  static word blocked_start_inverted = 0;
++  static size_t blocked_sz = 0;
++  /* Set once mmap worked only after that: the heap takes any address.   */
++  static GC_bool short_of_addrs = FALSE;
++
++  STATIC GC_bool GC_block_addrs(word start, word end)
++  {
++    size_t sz = (size_t)(end - start);
++    void *p = mmap((void *)start, sz, PROT_NONE,
++                   GC_MMAP_FLAGS | OPT_MAP_ANON, zero_fd, 0);
++
++    if (MAP_FAILED == p) return FALSE;
++    if ((word)(p) != start) {
++      /* A part of it is in use, and the kernel chose another place.     */
++      (void)munmap(p, sz);
++      return FALSE;
++    }
++    blocked_start_inverted = ~start;
++    blocked_sz = sz;
++    return TRUE;
++  }
++
++  /* Is a part of the memory just above a line?  Then give the memory    */
++  /* back, block that part, and return TRUE: the caller maps again.      */
++  STATIC GC_bool GC_left_half_word_addrs(void *result, size_t bytes)
++  {
++    word start = (word)(result);
++    word end = start + bytes;
++    word line = start & ~(HALF_WORD_SPAN - 1);
++
++    if (start >= line + HALF_WORD_GAP) line += HALF_WORD_SPAN;
++    /* Memory this large lies across a line wherever it is.              */
++    if (end <= line || bytes > HALF_WORD_SPAN - HALF_WORD_GAP
++        || short_of_addrs) return FALSE;
++    if (munmap(result, bytes) != 0) return FALSE; /* too many mappings   */
++
++    if (GC_block_addrs(line, line + HALF_WORD_GAP)) return TRUE;
++    /* Something else has a part of it.  Block what is free from the     */
++    /* line up to the end of our piece, or as much of that as possible.  */
++    if (end > line + HALF_WORD_GAP) end = line + HALF_WORD_GAP;
++    while (line < start) {
++      if (GC_block_addrs(line, end)) return TRUE;
++      line = start - ((start - line) / 2 & ~(word)(GC_page_size - 1));
++    }
++    (void)GC_block_addrs(line, end);
++    return TRUE;
++  }
++#endif
++
+ # ifndef MSWIN_XBOX1
+ #   if defined(SYMBIAN) && !defined(USE_MMAP_ANON)
+       EXTERN_C_BEGIN
+@@ -2246,6 +2312,9 @@
+   {
+     void *result;
+     static ptr_t last_addr = HEAP_START;
++#   ifdef AVOID_HALF_WORD_ADDRS
++      int tries = 0;
++#   endif
+ 
+ #   ifndef USE_MMAP_ANON
+       static GC_bool initialized = FALSE;
+@@ -2271,9 +2340,35 @@
+ 
+     GC_ASSERT(GC_page_size != 0);
+     if (bytes & (GC_page_size - 1)) ABORT("Bad GET_MEM arg");
++#   ifdef AVOID_HALF_WORD_ADDRS
++      do {
++#   endif
+     result = mmap(last_addr, bytes, (PROT_READ | PROT_WRITE)
+                                     | (GC_pages_executable ? PROT_EXEC : 0),
+                   GC_MMAP_FLAGS | OPT_MAP_ANON, zero_fd, 0/* offset */);
++#   ifdef AVOID_HALF_WORD_ADDRS
++        /* Each try blocks addresses, unless another thread takes them.  */
++        /* Any memory is better than none after a few.                   */
++      } while (result != MAP_FAILED && ++tries < 16
++               && GC_left_half_word_addrs(result, bytes));
++      if (MAP_FAILED == result && blocked_sz > 0) {
++        /* The blocked addresses count against RLIMIT_AS: use them, or    */
++        /* block them again when that does not help.                      */
++        word start = ~blocked_start_inverted;
++        size_t sz = blocked_sz;
++
++        (void)munmap((void *)start, sz);
++        blocked_sz = 0;
++        result = mmap((void *)start, bytes, (PROT_READ | PROT_WRITE)
++                                    | (GC_pages_executable ? PROT_EXEC : 0),
++                      GC_MMAP_FLAGS | OPT_MAP_ANON, zero_fd, 0);
++        if (result != MAP_FAILED) {
++          short_of_addrs = TRUE;
++        } else {
++          (void)GC_block_addrs(start, start + sz);
++        }
++      }
++#   endif
+ #   undef IGNORE_PAGES_EXECUTABLE
+ 
+     if (EXPECT(MAP_FAILED == result, FALSE)) {

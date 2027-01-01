@@ -1,0 +1,82 @@
+Do not scan the collector's own addresses of the end of a mapping.
+
+Symptom. In 1 to 3 of 100 processes that evaluate an expression, close
+the evaluator and collect, one evaluation stays alive for good
+(nixidae/nixidae#2512).
+
+Cause. The record of a thread is an object in the heap that the collector
+scans, and its stack_end is the address after that thread's stack. The
+kernel often maps new heap right there. stack_end then names the first
+object of that heap, which stays as long as the thread lives.
+
+Evidence. 13 of 500 runs of huggorm's test_collection_residue kept an
+evaluation. In all 13 the one word that held it was stack_end in the
+record of a worker thread, and it named a list of
+60 000 elements at the start of a mapping.
+
+Fix. stack_end is in GC_StackContext_Rep, an object of its own, which
+becomes an object without pointers. Its other fields hold addresses
+inside the thread's own stack, sizes and flags.
+
+GC_unix_mmap_get_mem has a second such address: last_addr, the end of the
+latest mapping and a scanned static. When memory grows down it names the
+first object of the heap mapped before, until the next mapping. A C test
+that drops 200 blocks of 1 MB kept exactly one of them in every run. It is
+stored inverted.
+
+Measured with this patch and the one for half words: 0 of 1500 runs kept
+an evaluation on bdwgc 8.2.12 (13 of 500 and 11 of 400 without), and 0 of
+600 on Determinate's.
+
+Upstream. bdwgc master at ef728c09 (2026-11-24) allocates
+GC_StackContext_Rep, which holds stack_end there, as a scanned object.
+
+Base: the bdwgc that Determinate Systems' flake.lock pins.
+
+--- a/os_dep.c
++++ b/os_dep.c
+@@ -2535,7 +2535,11 @@
+ GC_unix_mmap_get_mem(size_t bytes)
+ {
+   void *result;
+-  static word last_addr = HEAP_START;
++  /* The end of the latest mapping, a hint for the next one.  Stored      */
++  /* inverted: this variable is scanned, and the address is the first one  */
++  /* of the heap above when memory grows down.                            */
++  static word last_addr_inverted = ~(word)HEAP_START;
++  word last_addr = ~last_addr_inverted;
+ #      ifdef AVOID_HALF_WORD_ADDRS
+   int tries = 0;
+ #      endif
+@@ -2627,6 +2631,7 @@
+   if ((ADDR(result) % HBLKSIZE) != 0)
+     ABORT("Memory returned by mmap is not aligned to HBLKSIZE");
+   last_addr = ADDR(result) + bytes;
++  last_addr_inverted = ~last_addr;
+   GC_ASSERT((last_addr & (GC_page_size - 1)) == 0);
+   return result;
+ }
+--- a/pthread_support.c
++++ b/pthread_support.c
+@@ -866,8 +866,21 @@
+     GC_ASSERT(!GC_win32_dll_threads);
+     GC_ASSERT(!GC_in_thread_creation);
+     GC_in_thread_creation = TRUE; /*< OK to collect from unknown thread */
++#  ifdef E2K
+     crtn = (GC_stack_context_t)GC_INTERNAL_MALLOC(
+         sizeof(struct GC_StackContext_Rep), NORMAL);
++#  else
++    /*
++     * Not scanned: `stack_end` is the address after the stack, and the
++     * kernel can map new heap there.  A scanned `crtn` then keeps the first
++     * object of that heap, and all that it reaches, as long as the thread
++     * lives.  No field holds the only pointer to an object in the heap.
++     */
++    crtn = (GC_stack_context_t)GC_INTERNAL_MALLOC(
++        sizeof(struct GC_StackContext_Rep), PTRFREE);
++    if (crtn != NULL)
++      BZERO(crtn, sizeof(struct GC_StackContext_Rep));
++#  endif
+ 
+     /*
+      * The current stack is not scanned until the thread is registered,

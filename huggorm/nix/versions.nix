@@ -344,7 +344,7 @@ in
       ifdEvalStore
       producedDerivationMaster
     ];
-    # The fork's collector is newer bdwgc: the same five changes as
+    # The fork's collector is newer bdwgc: the same seven changes as
     # `boehmgcPatches` below, where its code moved.
     boehmgcPatches = [
       (patch "bdwgc-determinate-tolerate-suspend-thread-exit-race")
@@ -352,6 +352,8 @@ in
       (patch "bdwgc-determinate-late-interior-pointers")
       (patch "bdwgc-determinate-clear-collection-residue")
       (patch "bdwgc-determinate-clear-signal-frame-slack")
+      (patch "bdwgc-determinate-heap-avoids-half-words")
+      (patch "bdwgc-determinate-hide-stack-end")
     ];
     # libexpr links wasmtime, which `nix/manylinux` does not build.
     wheels = false;
@@ -384,5 +386,11 @@ in
     # A suspended thread's stack is scanned through the kernel's signal
     # frame, whose unwritten parts hold stale pointers (nixidae/nixidae#1624).
     (patch "boehmgc-clear-signal-frame-slack")
+    # Two 32-bit numbers in one word can name an address just above a
+    # 4 GiB line, and keep what the heap has there (nixidae/nixidae#2512).
+    (patch "bdwgc-heap-avoids-half-words")
+    # The record of a thread holds the end of its stack, which is the
+    # first address of heap mapped right above it (nixidae/nixidae#2512).
+    (patch "bdwgc-hide-stack-end")
   ];
 }

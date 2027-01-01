@@ -1,0 +1,195 @@
+Do not scan the collector's own addresses of the end of a mapping.
+
+Symptom. In 1 to 3 of 100 processes that evaluate an expression, close
+the evaluator and collect, one evaluation stays alive for good
+(nixidae/nixidae#2512).
+
+Cause. The record of a thread is an object in the heap that the collector
+scans, and its stack_end is the address after that thread's stack. The
+kernel often maps new heap right there. stack_end then names the first
+object of that heap, which stays as long as the thread lives.
+
+Evidence. 13 of 500 runs of huggorm's test_collection_residue kept an
+evaluation. In all 13 the one word that held it was stack_end in the
+record of a worker thread, and it named a list of
+60 000 elements at the start of a mapping.
+
+Fix. The record holds the address of the stack's last byte, which
+lies in the stack, and THREAD_STACK_END adds the one. The record is
+scanned as before: it holds the only pointer to the next record of its
+bucket and to the thread's exit status.
+
+GC_unix_mmap_get_mem has a second such address: last_addr, the end of the
+latest mapping and a scanned static. When memory grows down it names the
+first object of the heap mapped before, until the next mapping. A C test
+that drops 200 blocks of 1 MB kept exactly one of them in every run. It is
+stored inverted.
+
+Measured with this patch and the one for half words: 0 of 1500 runs kept
+an evaluation on bdwgc 8.2.12 (13 of 500 and 11 of 400 without), and 0 of
+600 on Determinate's.
+
+Upstream. bdwgc master at ef728c09 (2026-11-24) allocates
+GC_StackContext_Rep, which holds stack_end there, as a scanned object.
+
+Base: bdwgc 8.2.12.
+
+--- a/os_dep.c
++++ b/os_dep.c
+@@ -2311,7 +2311,11 @@
+   STATIC ptr_t GC_unix_mmap_get_mem(size_t bytes)
+   {
+     void *result;
+-    static ptr_t last_addr = HEAP_START;
++    /* The end of the latest mapping, a hint for the next one.  Stored      */
++    /* inverted: this variable is scanned, and the address is the first one  */
++    /* of the heap above when memory grows down.                            */
++    static word last_addr_inverted = ~(word)HEAP_START;
++    ptr_t last_addr = (ptr_t)~last_addr_inverted;
+ #   ifdef AVOID_HALF_WORD_ADDRS
+       int tries = 0;
+ #   endif
+@@ -2379,6 +2383,7 @@
+     }
+     last_addr = (ptr_t)(((word)result + bytes + GC_page_size - 1)
+                         & ~(word)(GC_page_size - 1));
++    last_addr_inverted = ~(word)last_addr;
+ #   if !defined(LINUX)
+       if (last_addr == 0) {
+         /* Oops.  We got the end of the address space.  This isn't      */
+--- a/include/private/pthread_support.h
++++ b/include/private/pthread_support.h
+@@ -98,8 +98,9 @@
+                                 /* memory (initially both are 0).       */
+ #   endif
+ 
+-    ptr_t stack_end;            /* Cold end of the stack (except for    */
+-                                /* main thread).                        */
++    ptr_t stack_last;           /* Last byte of the stack at its cold   */
++                                /* end (except for main thread).  Use   */
++                                /* THREAD_STACK_END.                    */
+     ptr_t altstack;             /* The start of the alt-stack if there  */
+                                 /* is one, NULL otherwise.              */
+     word altstack_size;         /* The size of the alt-stack if exists. */
+@@ -134,6 +135,16 @@
+ #   endif
+ } * GC_thread;
+ 
++/* The cold end of the stack is the address after it, and the kernel can */
++/* map new heap there.  This record is a scanned object in the heap: with */
++/* that address in it, the first object of that heap lives as long as     */
++/* the thread, with all that it reaches.  So the record holds the address */
++/* before it, which lies in the stack.                                    */
++#define THREAD_STACK_END(p) \
++                ((p)->stack_last != NULL ? (p)->stack_last + 1 : (ptr_t)NULL)
++#define SET_THREAD_STACK_END(p, end) \
++                (void)((p)->stack_last = (end) != NULL ? (end) - 1 : NULL)
++
+ #ifndef THREAD_TABLE_SZ
+ # define THREAD_TABLE_SZ 256    /* Power of 2 (for speed). */
+ #endif
+--- a/pthread_support.c
++++ b/pthread_support.c
+@@ -929,14 +929,14 @@
+ #   endif
+     for (i = 0; i < THREAD_TABLE_SZ; i++) {
+       for (p = GC_threads[i]; p != 0; p = p -> next) {
+-        if (0 != p -> stack_end) {
++        if (0 != THREAD_STACK_END(p)) {
+ #         ifdef STACK_GROWS_UP
+-            if ((word)p->stack_end >= (word)lo
+-                && (word)p->stack_end < (word)hi)
++            if ((word)THREAD_STACK_END(p) >= (word)lo
++                && (word)THREAD_STACK_END(p) < (word)hi)
+               return TRUE;
+ #         else /* STACK_GROWS_DOWN */
+-            if ((word)p->stack_end > (word)lo
+-                && (word)p->stack_end <= (word)hi)
++            if ((word)THREAD_STACK_END(p) > (word)lo
++                && (word)THREAD_STACK_END(p) <= (word)hi)
+               return TRUE;
+ #         endif
+         }
+@@ -967,9 +967,9 @@
+ #   endif
+     for (i = 0; i < THREAD_TABLE_SZ; i++) {
+       for (p = GC_threads[i]; p != 0; p = p -> next) {
+-        if ((word)p->stack_end > (word)result
+-            && (word)p->stack_end < (word)bound) {
+-          result = p -> stack_end;
++        if ((word)THREAD_STACK_END(p) > (word)result
++            && (word)THREAD_STACK_END(p) < (word)bound) {
++          result = THREAD_STACK_END(p);
+         }
+       }
+     }
+@@ -1751,7 +1751,7 @@
+                   && NULL == t -> traced_stack_sect); /* for now */
+ 
+         if ((t -> flags & MAIN_THREAD) == 0) {
+-            t -> stack_end = (ptr_t)sb->mem_base;
++            SET_THREAD_STACK_END(t, (ptr_t)sb->mem_base);
+ #           ifdef IA64
+                 t -> backing_store_end = (ptr_t)sb->reg_base;
+ #           endif
+@@ -1776,7 +1776,7 @@
+     me = GC_lookup_thread(self);
+     /* The thread is assumed to be registered.  */
+     if ((me -> flags & MAIN_THREAD) == 0) {
+-        sb -> mem_base = me -> stack_end;
++        sb -> mem_base = THREAD_STACK_END(me);
+ #       ifdef IA64
+             sb -> reg_base = me -> backing_store_end;
+ #       elif defined(E2K)
+@@ -1815,9 +1815,9 @@
+     /* Adjust our stack bottom value (this could happen unless  */
+     /* GC_get_stack_base() was used which returned GC_SUCCESS). */
+     if ((me -> flags & MAIN_THREAD) == 0) {
+-      GC_ASSERT(me -> stack_end != NULL);
+-      if ((word)me->stack_end HOTTER_THAN (word)(&stacksect))
+-        me -> stack_end = (ptr_t)(&stacksect);
++      GC_ASSERT(THREAD_STACK_END(me) != NULL);
++      if ((word)THREAD_STACK_END(me) HOTTER_THAN (word)(&stacksect))
++        SET_THREAD_STACK_END(me, (ptr_t)(&stacksect));
+     } else {
+       /* The original stack. */
+       if ((word)GC_stackbottom HOTTER_THAN (word)(&stacksect))
+@@ -2103,10 +2103,13 @@
+                                     const struct GC_stack_base *sb)
+ {
+ #   ifndef GC_DARWIN_THREADS
+-      me -> stop_info.stack_ptr = (ptr_t)sb->mem_base;
++      /* Not the end itself, for the same reason as in the record's       */
++      /* stack_last.  A suspension writes the real value, and only that   */
++      /* value is ever used.                                              */
++      me -> stop_info.stack_ptr = (ptr_t)sb->mem_base - 1;
+ #   endif
+-    me -> stack_end = (ptr_t)sb->mem_base;
+-    if (me -> stack_end == NULL)
++    SET_THREAD_STACK_END(me, (ptr_t)sb->mem_base);
++    if (THREAD_STACK_END(me) == NULL)
+       ABORT("Bad stack base in GC_register_my_thread");
+ #   ifdef IA64
+       me -> backing_store_end = (ptr_t)sb->reg_base;
+--- a/pthread_stop_world.c
++++ b/pthread_stop_world.c
+@@ -840,7 +840,7 @@
+             }
+         }
+         if ((p -> flags & MAIN_THREAD) == 0) {
+-            hi = p -> stack_end;
++            hi = THREAD_STACK_END(p);
+ #           ifdef IA64
+               bs_lo = p -> backing_store_end;
+ #           endif
+--- a/darwin_stop_world.c
++++ b/darwin_stop_world.c
+@@ -329,7 +329,7 @@
+ 
+ # ifdef DARWIN_DONT_PARSE_STACK
+     /* p is guaranteed to be non-NULL regardless of GC_query_task_threads. */
+-    *phi = (p->flags & MAIN_THREAD) != 0 ? GC_stackbottom : p->stack_end;
++    *phi = (p->flags & MAIN_THREAD) != 0 ? GC_stackbottom : THREAD_STACK_END(p);
+ # endif
+ 
+   /* TODO: Determine p and handle altstack if !DARWIN_DONT_PARSE_STACK */
