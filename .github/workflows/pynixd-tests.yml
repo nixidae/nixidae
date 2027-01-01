@@ -159,7 +159,10 @@ jobs:
     needs:
     - cases
     - checks
-    - guests
+    - guests-functional
+    - guests-rest
+    - guests-root
+    - guests-unit
     - nix-functional-tests
     permissions:
       contents: write
@@ -173,7 +176,7 @@ jobs:
           [ "$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/heads/$GITHUB_REF_NAME" --jq length)" = 0 ]
       working-directory: .
     timeout-minutes: 5
-  guests:
+  guests-functional:
     if: join(fromJson(needs.cases.outputs.cases)['nix'], '') != ''
     needs:
     - cases
@@ -182,32 +185,125 @@ jobs:
     - *actions-checkout
     - *make-room-on-the-runner
     - *allow-the-unprivileged-user-namespaces-n
-    - name: Let the runner user open /dev/kvm
+    - &let-the-runner-user-open-dev-kvm
+      name: Let the runner user open /dev/kvm
       run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm; ls -l /dev/kvm
       timeout-minutes: 5
     - *cachix-install-nix-action
     - *build-and-substitute-on-ssh-ng-gha
     - *cachix-cachix-action
-    - name: Raise resource limits for the steps after this one
+    - &raise-resource-limits-for-the-steps-afte
+      name: Raise resource limits for the steps after this one
       run: ps -o pid=,comm= -p "$PPID" && sudo prlimit --pid "$PPID" --memlock=unlimited:unlimited --nofile=1048576:1048576 --nproc=unlimited:unlimited && prlimit --pid "$PPID" --memlock --nofile --nproc
       timeout-minutes: 5
-    - name: Delegate every cgroup controller to the runner user
+    - &delegate-every-cgroup-controller-to-the
+      name: Delegate every cgroup controller to the runner user
       run: 'sudo mkdir -p /etc/systemd/system/user@.service.d; printf ''[Service]\nDelegate=yes\n'' | sudo tee /etc/systemd/system/user@.service.d/delegate.conf; sudo systemctl daemon-reload; sudo systemctl restart user@$(id -u).service; systemd-run --user --scope --quiet -p Delegate=yes sh -c ''cat /sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup)/cgroup.controllers'' | grep -w io'
     - env:
         PYNIXD_SLOW: check
-      name: Every suite in its guest, slow tests too
-      run: nix run --file . internal.tests.guest.driver -- --out ./out -- --deselect=tests/root/test_build_vm_users.py::test_a_build_user_builds_in_the_vm_and_owns_what_it_writes
+      name: 'Suites in their guests, slow tests too: functional'
+      run: nix run --file . internal.tests.guest.driver -- --out ./out --only functional -- --deselect=tests/root/test_build_vm_users.py
     - if: ${{ !cancelled() }}
       name: Keep the run's evidence
       timeout-minutes: 15
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
       with:
-        name: pynixd-guests
+        name: pynixd-guests-functional
         path: pynixd/out
     strategy:
       matrix:
         nix: ${{ fromJson(needs.cases.outputs.cases)['nix'] }}
-    timeout-minutes: 120
+    timeout-minutes: 60
+  guests-rest:
+    if: join(fromJson(needs.cases.outputs.cases)['nix'], '') != ''
+    needs:
+    - cases
+    runs-on: ubuntu-latest
+    steps:
+    - *actions-checkout
+    - *make-room-on-the-runner
+    - *allow-the-unprivileged-user-namespaces-n
+    - *let-the-runner-user-open-dev-kvm
+    - *cachix-install-nix-action
+    - *build-and-substitute-on-ssh-ng-gha
+    - *cachix-cachix-action
+    - *raise-resource-limits-for-the-steps-afte
+    - *delegate-every-cgroup-controller-to-the
+    - env:
+        PYNIXD_SLOW: check
+      name: 'Suites in their guests, slow tests too: client, differential, fuse, parity, protocol'
+      run: nix run --file . internal.tests.guest.driver -- --out ./out --only client --only differential --only fuse --only parity --only protocol -- --deselect=tests/root/test_build_vm_users.py
+    - if: ${{ !cancelled() }}
+      name: Keep the run's evidence
+      timeout-minutes: 15
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      with:
+        name: pynixd-guests-rest
+        path: pynixd/out
+    strategy:
+      matrix:
+        nix: ${{ fromJson(needs.cases.outputs.cases)['nix'] }}
+    timeout-minutes: 60
+  guests-root:
+    if: join(fromJson(needs.cases.outputs.cases)['nix'], '') != ''
+    needs:
+    - cases
+    runs-on: ubuntu-latest
+    steps:
+    - *actions-checkout
+    - *make-room-on-the-runner
+    - *allow-the-unprivileged-user-namespaces-n
+    - *let-the-runner-user-open-dev-kvm
+    - *cachix-install-nix-action
+    - *build-and-substitute-on-ssh-ng-gha
+    - *cachix-cachix-action
+    - *raise-resource-limits-for-the-steps-afte
+    - *delegate-every-cgroup-controller-to-the
+    - env:
+        PYNIXD_SLOW: check
+      name: 'Suites in their guests, slow tests too: root'
+      run: nix run --file . internal.tests.guest.driver -- --out ./out --only root -- --deselect=tests/root/test_build_vm_users.py
+    - if: ${{ !cancelled() }}
+      name: Keep the run's evidence
+      timeout-minutes: 15
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      with:
+        name: pynixd-guests-root
+        path: pynixd/out
+    strategy:
+      matrix:
+        nix: ${{ fromJson(needs.cases.outputs.cases)['nix'] }}
+    timeout-minutes: 60
+  guests-unit:
+    if: join(fromJson(needs.cases.outputs.cases)['nix'], '') != ''
+    needs:
+    - cases
+    runs-on: ubuntu-latest
+    steps:
+    - *actions-checkout
+    - *make-room-on-the-runner
+    - *allow-the-unprivileged-user-namespaces-n
+    - *let-the-runner-user-open-dev-kvm
+    - *cachix-install-nix-action
+    - *build-and-substitute-on-ssh-ng-gha
+    - *cachix-cachix-action
+    - *raise-resource-limits-for-the-steps-afte
+    - *delegate-every-cgroup-controller-to-the
+    - env:
+        PYNIXD_SLOW: check
+      name: 'Suites in their guests, slow tests too: unit'
+      run: nix run --file . internal.tests.guest.driver -- --out ./out --only unit -- --deselect=tests/root/test_build_vm_users.py
+    - if: ${{ !cancelled() }}
+      name: Keep the run's evidence
+      timeout-minutes: 15
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      with:
+        name: pynixd-guests-unit
+        path: pynixd/out
+    strategy:
+      matrix:
+        nix: ${{ fromJson(needs.cases.outputs.cases)['nix'] }}
+    timeout-minutes: 60
   nix-functional-tests:
     env:
       JOBS: '4'

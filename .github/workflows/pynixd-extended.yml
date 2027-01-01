@@ -143,7 +143,9 @@ jobs:
     - provisioning-kubernetes-s3
     - switch
     - upgrade
-    - without-rust
+    - without-rust-functional
+    - without-rust-rest
+    - without-rust-root
     permissions:
       contents: write
     runs-on: ubuntu-24.04
@@ -452,8 +454,8 @@ jobs:
     - *what-pynixd-did
     - *wait-for-pynixd-s-github-actions-cache-u
     timeout-minutes: 60
-  without-rust:
-    if: (join(fromJson(needs.cases.outputs.cases)['nix'], '') != '') && (github.event_name != 'workflow_dispatch' || inputs.select == '' || contains(format(',{0},', inputs.select), ',without-rust,'))
+  without-rust-functional:
+    if: (join(fromJson(needs.cases.outputs.cases)['nix'], '') != '') && (github.event_name != 'workflow_dispatch' || inputs.select == '' || contains(format(',{0},', inputs.select), ',without-rust-functional,'))
     needs:
     - cases
     runs-on: ubuntu-latest
@@ -469,19 +471,79 @@ jobs:
     - *delegate-every-cgroup-controller-to-the
     - env:
         PYNIXD_NATIVE: '0'
-      name: Tests without pynixd's own Rust
-      run: nix run --file . internal.tests.guest.driver -- --out ./out --only unit --only functional --only differential --only root
+      name: 'Tests without pynixd''s own Rust: functional'
+      run: nix run --file . internal.tests.guest.driver -- --out ./out --only functional -- --deselect=tests/root/test_build_vm_users.py
     - if: ${{ !cancelled() }}
       name: Keep the run's evidence
       timeout-minutes: 15
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
       with:
-        name: pynixd-without-rust
+        name: pynixd-without-rust-functional
         path: pynixd/out
     strategy:
       matrix:
         nix: ${{ fromJson(needs.cases.outputs.cases)['nix'] }}
-    timeout-minutes: 90
+    timeout-minutes: 60
+  without-rust-rest:
+    if: (join(fromJson(needs.cases.outputs.cases)['nix'], '') != '') && (github.event_name != 'workflow_dispatch' || inputs.select == '' || contains(format(',{0},', inputs.select), ',without-rust-rest,'))
+    needs:
+    - cases
+    runs-on: ubuntu-latest
+    steps:
+    - *actions-checkout
+    - *make-room-on-the-runner
+    - *allow-the-unprivileged-user-namespaces-n
+    - *let-the-runner-user-open-dev-kvm
+    - *cachix-install-nix-action
+    - *build-and-substitute-on-ssh-ng-gha-2
+    - *cachix-cachix-action
+    - *raise-resource-limits-for-the-steps-afte
+    - *delegate-every-cgroup-controller-to-the
+    - env:
+        PYNIXD_NATIVE: '0'
+      name: 'Tests without pynixd''s own Rust: differential, unit'
+      run: nix run --file . internal.tests.guest.driver -- --out ./out --only differential --only unit -- --deselect=tests/root/test_build_vm_users.py
+    - if: ${{ !cancelled() }}
+      name: Keep the run's evidence
+      timeout-minutes: 15
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      with:
+        name: pynixd-without-rust-rest
+        path: pynixd/out
+    strategy:
+      matrix:
+        nix: ${{ fromJson(needs.cases.outputs.cases)['nix'] }}
+    timeout-minutes: 60
+  without-rust-root:
+    if: (join(fromJson(needs.cases.outputs.cases)['nix'], '') != '') && (github.event_name != 'workflow_dispatch' || inputs.select == '' || contains(format(',{0},', inputs.select), ',without-rust-root,'))
+    needs:
+    - cases
+    runs-on: ubuntu-latest
+    steps:
+    - *actions-checkout
+    - *make-room-on-the-runner
+    - *allow-the-unprivileged-user-namespaces-n
+    - *let-the-runner-user-open-dev-kvm
+    - *cachix-install-nix-action
+    - *build-and-substitute-on-ssh-ng-gha-2
+    - *cachix-cachix-action
+    - *raise-resource-limits-for-the-steps-afte
+    - *delegate-every-cgroup-controller-to-the
+    - env:
+        PYNIXD_NATIVE: '0'
+      name: 'Tests without pynixd''s own Rust: root'
+      run: nix run --file . internal.tests.guest.driver -- --out ./out --only root -- --deselect=tests/root/test_build_vm_users.py
+    - if: ${{ !cancelled() }}
+      name: Keep the run's evidence
+      timeout-minutes: 15
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      with:
+        name: pynixd-without-rust-root
+        path: pynixd/out
+    strategy:
+      matrix:
+        nix: ${{ fromJson(needs.cases.outputs.cases)['nix'] }}
+    timeout-minutes: 60
 name: 'pynixd: extended'
 'on':
   schedule:
