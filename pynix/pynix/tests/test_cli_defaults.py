@@ -202,10 +202,20 @@ def test_a_sandbox_path_adds_to_what_nix_conf_set() -> None:
     options = _server_options(TEMPORARY, {"cores": "2"}, ["/ccache=/home/me/cc", "/run/binfmt"])
 
     assert options == ServerOptions(
-        settings={"cores": "2", "extra-sandbox-paths": "/ccache=/home/me/cc /run/binfmt"},
+        settings={
+            "cores": "2",
+            "extra-sandbox-paths": "/ccache=/home/me/cc /run/binfmt",
+            "secret-key-files": "",
+        },
         load_config=True,
         overlay=TEMPORARY,
     )
+
+
+def test_a_namespaced_build_signs_with_a_named_key_alone() -> None:
+    """nix.conf's key is the daemon's, and a user who may not read it could build nothing (nixidae/nixidae#2519)."""
+    assert _server_options(TEMPORARY, {}, []).settings == {"secret-key-files": ""}
+    assert _server_options(TEMPORARY, {"secret-key-files": "/my/key"}, []).settings == {"secret-key-files": "/my/key"}
 
 
 def test_a_configured_store_does_not_refuse_a_namespaced_build(

@@ -90,8 +90,12 @@ def _server_options(overlay: Path | Temporary, settings: Mapping[str, str], sand
     ``/bin/sh=<busybox>`` in ``sandbox-paths``, and a build with any
     ``--sandbox-path`` had no ``/bin/sh`` when the list was replaced.
     Measured: a kernel's Kconfig runs ``sh`` for every ``$(shell)``.
+
+    The worker signs nothing unless *settings* names a key. nix.conf's
+    ``secret-key-files`` is the daemon's, which alone may read it: each build
+    failed on such a host (nixidae/nixidae#2519).
     """
-    options = dict(settings)
+    options = {"secret-key-files": "", **settings}
     if sandbox_paths:
         given = [options["extra-sandbox-paths"]] if "extra-sandbox-paths" in options else []
         options["extra-sandbox-paths"] = " ".join([*given, *sandbox_paths])
