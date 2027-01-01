@@ -1385,10 +1385,12 @@ class Machine(FlatNames):
 
     # ── init ───────────────────────────────────────────────────────
 
-    async def system_state(self, timeout: float = 180) -> SystemState:
+    async def system_state(self, timeout: float | None = None) -> SystemState:
         """Wait for the guest's boot to end, then how it went: the init's
-        word for it (``running``, ``degraded``, ...) and what failed. systemd
-        and dinit both answer."""
+        word for it (``running``, ``degraded``, ...), what failed, and what
+        still starts after *timeout*, by default ``vivarium.startupTimeout``.
+        systemd and dinit both answer."""
+        timeout = self.spec.startup_timeout if timeout is None else timeout
         return await self._ask("system_state", self._agent.system_state(timeout), timeout + _SYSTEMD_TIMEOUT)
 
     async def relay(

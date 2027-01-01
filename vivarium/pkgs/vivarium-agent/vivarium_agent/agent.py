@@ -207,9 +207,12 @@ async def _dinit_state(timeout: float) -> SystemState:
                 boot = await client.status(DINIT_BOOT)
         services = await client.list_services()
     failed = tuple(sorted(name for name, status in services.items() if _dinit_failed(status)))
-    if boot.state is not ServiceState.STARTED:
-        return {"state": "starting" if boot.target_state is ServiceState.STARTED else "failed", "failed": failed}
-    return {"state": "degraded" if failed else "running", "failed": failed}
+    if boot.state is ServiceState.STARTED:
+        return {"state": "degraded" if failed else "running", "failed": failed, "starting": ()}
+    if boot.target_state is not ServiceState.STARTED:
+        return {"state": "failed", "failed": failed, "starting": ()}
+    starting = (name for name, status in services.items() if status.state is ServiceState.STARTING)
+    return {"state": "starting", "failed": failed, "starting": tuple(sorted(starting))}
 
 
 class Agent(Service):

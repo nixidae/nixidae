@@ -363,7 +363,7 @@ rec {
       inbound = machine.vivarium.inbound;
       inherit (machine.vivarium) control boot;
       nested = machine.vivarium.nestedVirtualization;
-      inherit (machine.vivarium) diskFlush;
+      inherit (machine.vivarium) diskFlush startupTimeout;
       display =
         if machine.vivarium.display.enable then
           {

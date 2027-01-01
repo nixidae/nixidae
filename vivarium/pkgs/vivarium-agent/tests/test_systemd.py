@@ -325,9 +325,33 @@ def test_a_job_on_a_name_systemd_refuses_raises() -> None:
     run("active", body)
 
 
+@pytest.mark.parametrize(
+    ("states", "starting"),
+    [
+        # A job that waits its turn is not what the boot waits for.
+        ({"kubelet.service": "waiting", "load.service": "running"}, ("load.service",)),
+        # Nothing runs, as with a job that waits for a device.
+        ({"data.mount": "waiting", "app.service": "waiting"}, ("app.service", "data.mount")),
+    ],
+)
+def test_a_boot_that_does_not_end_names_what_still_starts(states: dict[str, str], starting: tuple[str, ...]) -> None:
+    async def body(fake: FakeManager, socket: Path) -> None:
+        fake.queued = [
+            (number, unit, "start", state, JOB_PATH, UNIT_PATH) for number, (unit, state) in enumerate(states.items())
+        ]
+        report = await systemd.system_state(0.2, socket)
+        assert (report["state"], report["starting"]) == ("starting", starting)
+
+    run("starting", body)
+
+
 def test_a_degraded_boot_names_what_failed() -> None:
     async def body(_: FakeManager, socket: Path) -> None:
-        assert await systemd.system_state(5, socket) == {"state": "degraded", "failed": ("web.service",)}
+        assert await systemd.system_state(5, socket) == {
+            "state": "degraded",
+            "failed": ("web.service",),
+            "starting": (),
+        }
         [unit] = await systemd.list_units("*", socket=socket)
         assert unit == {
             "name": "web.service",

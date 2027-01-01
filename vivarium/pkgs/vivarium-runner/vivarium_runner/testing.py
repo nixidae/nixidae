@@ -46,6 +46,7 @@ def machine_json(name: str, backend: BackendName = BackendName.UML) -> MachineSp
         "boot": None,
         "nested": False,
         "diskFlush": False,
+        "startupTimeout": 180,
         "display": None,
     }
 

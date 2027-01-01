@@ -682,6 +682,22 @@ in
       '';
     };
 
+    startupTimeout = lib.mkOption {
+      type = lib.types.ints.positive;
+      default = 180;
+      example = 600;
+      description = ''
+        How many seconds the guest's services may take to start, counted
+        from when the `boot` phase asks. The phase fails after it, and
+        names what still starts. A guest whose services have much to do
+        before the boot ends, such as the import of container images, sets
+        it higher. `services.vivarium-k8s` does so for its images.
+
+        It is not the limit for the guest to answer at all: a guest that
+        never comes up fails sooner.
+      '';
+    };
+
     diskFlush = lib.mkOption {
       type = lib.types.bool;
       default = false;

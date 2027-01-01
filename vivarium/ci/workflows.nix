@@ -326,6 +326,12 @@ let
       timeoutMinutes = 30;
       after = [ "direct-kernel" ];
     };
+    slow-boot-dinix = {
+      attr = "checks.slow-boot-dinix";
+      description = "a boot phase that runs out of time names the dinit service it waited for";
+      timeoutMinutes = 30;
+      after = [ "direct-kernel" ];
+    };
     browser = {
       # Chromium, as `vivarium browser` prepares it, loads a lab page by name.
       attr = "checks.browser";
@@ -637,6 +643,7 @@ let
       "checks.only-rules"
       "checks.on-demand"
       "checks.recipes"
+      "checks.slow-boot"
       "checks.suite-recipe"
       "checks.stream"
       "checks.last-words"

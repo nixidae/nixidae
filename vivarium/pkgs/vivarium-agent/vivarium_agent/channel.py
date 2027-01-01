@@ -45,6 +45,10 @@ class SystemState(TypedDict):
     state: str
     failed: tuple[str, ...]
     """A tuple: arpyc carries a list as one."""
+    starting: tuple[str, ...]
+    """What the boot still waits for, when the state is ``starting``: the
+    units or services whose start runs. Each one that waits its turn, when
+    none runs."""
 
 
 class ProcessInfo(TypedDict):

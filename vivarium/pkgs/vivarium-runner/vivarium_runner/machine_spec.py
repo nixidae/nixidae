@@ -135,6 +135,7 @@ class MachineSpecJson(TypedDict):
     boot: BootJson | None
     nested: bool
     diskFlush: bool
+    startupTimeout: int
     display: DisplayJson | None
     storePaths: NotRequired[str]
     lateClosure: NotRequired[str]
@@ -294,6 +295,8 @@ class MachineSpec:
     """`vivarium.nestedVirtualization`."""
     disk_flush: bool
     """`vivarium.diskFlush`."""
+    startup_timeout: int
+    """`vivarium.startupTimeout`, in seconds."""
     display: Display | None
     """`vivarium.display`, when enabled."""
     store: str = "/nix"
@@ -380,6 +383,7 @@ class MachineSpec:
             boot=Boot.from_json(boot) if (boot := data["boot"]) is not None else None,
             nested=data["nested"],
             disk_flush=data["diskFlush"],
+            startup_timeout=data["startupTimeout"],
             display=Display.from_json(shown) if (shown := data["display"]) is not None else None,
             store_paths=Path(store_paths) if store_paths is not None else None,
             late_closure=Path(late_closure) if late_closure is not None else None,

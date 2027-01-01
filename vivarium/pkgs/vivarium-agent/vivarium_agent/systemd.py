@@ -221,8 +221,17 @@ class Manager:
 
     async def jobs(self) -> list[str]:
         """The units with a job in the queue, running or waiting."""
+        return [unit for unit, _ in await self._jobs()]
+
+    async def jobs_now(self) -> list[str]:
+        """The units whose job runs; every unit with a job, when none runs."""
+        jobs = await self._jobs()
+        return [unit for unit, state in jobs if state == "running"] or [unit for unit, _ in jobs]
+
+    async def _jobs(self) -> list[tuple[str, str]]:
+        """Each job in the queue: its unit, and ``running`` or ``waiting``."""
         [rows] = await self.call(_MANAGER, _MANAGER_INTERFACE, "ListJobs")
-        return [unit for _, unit, *_ in rows]
+        return [(unit, state) for _, unit, _, state, *_ in rows]
 
 
 @asynccontextmanager
@@ -295,9 +304,10 @@ async def wait_unit(
 
 
 async def system_state(timeout: float, socket: Path = PRIVATE_SOCKET) -> SystemState:
-    """Wait up to *timeout* for the boot to end; how it went, and what failed."""
+    """Wait up to *timeout* for the boot to end; how it went, what failed and what still starts."""
     state = "starting"
     failed: tuple[str, ...] = ()
+    starting: tuple[str, ...] = ()
     with anyio.move_on_after(timeout):
         while state in _BOOTING:
             with contextlib.suppress(ConnectionClosed):
@@ -308,7 +318,10 @@ async def system_state(timeout: float, socket: Path = PRIVATE_SOCKET) -> SystemS
             await anyio.sleep(_REOPEN)
     if state != "running":
         failed = tuple(unit["name"] for unit in await list_units("*", (ActiveState.FAILED,), socket))
-    return {"state": state, "failed": failed}
+    if state in _BOOTING:
+        async with connect(socket) as manager:
+            starting = tuple(sorted(await manager.jobs_now()))
+    return {"state": state, "failed": failed, "starting": starting}
 
 
 async def list_units(pattern: str, states: tuple[str, ...] = (), socket: Path = PRIVATE_SOCKET) -> list[UnitInfo]:

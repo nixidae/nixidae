@@ -91,7 +91,7 @@ async def test(vms: Machines) -> None:
     if done.returncode == 0:
         raise AssertionError(f"broken started: {done.stdout}")
     report = await box.system_state(timeout=10)
-    if report != {"state": "degraded", "failed": ("broken",)}:
+    if report != {"state": "degraded", "failed": ("broken",), "starting": ()}:
         raise AssertionError(f"with broken failed, the guest reports {report}")
     print(f"[test] a failed service shows: {report}")
 
@@ -104,7 +104,7 @@ async def test(vms: Machines) -> None:
 
     await box.until("dies to exit", stopped, timeout=10, poll=0.1)
     report = await box.system_state(timeout=10)
-    if report != {"state": "degraded", "failed": ("broken", "dies")}:
+    if report != {"state": "degraded", "failed": ("broken", "dies"), "starting": ()}:
         raise AssertionError(f"with dies exited 1, the guest reports {report}")
     print(f"[test] a daemon that exits 1 shows: {report}")
 

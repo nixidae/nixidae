@@ -295,7 +295,9 @@ phases.boot.script = ./my-own-boot.py;     # replaced
 ```
 
 `boot` is on by default: it waits for every guest to reach a running
-system and names the failed units when one does not.
+system and names the failed units when one does not. A guest gets
+`vivarium.startupTimeout` seconds for it, 180 by default. After that the
+phase fails and names the units that still start.
 
 `suites` runs pytest inside a guest, one phase per suite:
 

@@ -263,6 +263,7 @@ jobs:
     - test-screen
     - test-segment-cut
     - test-segment-mtu
+    - test-slow-boot-dinix
     - test-sonic
     - test-sonic-router
     - test-suse-ansible
@@ -374,7 +375,7 @@ jobs:
     - *install-pynixd-as-the-nix-daemon
     - *build-and-substitute-on-ssh-ng-gha
     - name: 'The session: phase rules, knobs, --only, on-demand boot, recipes, guest suites, stream, pytest, breakpoints, printed commands, parallel, report, peers, switch, cleanup, interactive, red verdicts, kept environments, host needs, an OOM-killed command'
-      run: nix build --no-link --print-build-logs --keep-going --file . checks.phase-rules checks.knobs checks.only-rules checks.on-demand checks.recipes checks.suite-recipe checks.stream checks.last-words checks.pytest-phase checks.breakpoint checks.live-exec checks.copy-commands checks.guest-suites checks.kernel-override checks.parallel checks.report checks.peers checks.switch checks.cleanup checks.interactive checks.verdict checks.run-limit checks.unsandboxed checks.kept checks.needs checks.agent-oom
+      run: nix build --no-link --print-build-logs --keep-going --file . checks.phase-rules checks.knobs checks.only-rules checks.on-demand checks.recipes checks.slow-boot checks.suite-recipe checks.stream checks.last-words checks.pytest-phase checks.breakpoint checks.live-exec checks.copy-commands checks.guest-suites checks.kernel-override checks.parallel checks.report checks.peers checks.switch checks.cleanup checks.interactive checks.verdict checks.run-limit checks.unsandboxed checks.kept checks.needs checks.agent-oom
       timeout-minutes: 20
     - *what-pynixd-did
     - *push-what-the-job-built-to-nixidae-cachi
@@ -2913,6 +2914,37 @@ jobs:
       with:
         if-no-files-found: warn
         name: attempt-segment-mtu
+        path: vivarium/attempt
+        retention-days: 7
+    - *what-pynixd-did
+    - *push-what-the-job-built-to-nixidae-cachi
+    - *wait-for-pynixd-s-github-actions-cache-u
+    timeout-minutes: 30
+  test-slow-boot-dinix:
+    if: '!cancelled() && (needs.direct-kernel.result == ''success'' || needs.direct-kernel.result == ''skipped'') && (github.event_name != ''workflow_dispatch'' || inputs.jobs == '''' || contains(format('',{0},'', inputs.jobs), '',test-slow-boot-dinix,''))'
+    needs:
+    - direct-kernel
+    runs-on: ubuntu-24.04
+    steps:
+    - *actions-checkout
+    - *make-room-on-the-runner
+    - *allow-the-unprivileged-user-namespaces-n
+    - *let-the-runner-user-open-dev-kvm
+    - *hand-the-github-actions-cache-token-to-p
+    - *install-pynixd-as-the-nix-daemon-2
+    - *build-and-substitute-on-ssh-ng-gha
+    - name: 'Run slow-boot-dinix on qemu: a boot phase that runs out of time names the dinit service it waited for'
+      run: nix build --no-link --print-build-logs --keep-going --file . checks.slow-boot-dinix
+      timeout-minutes: 20
+    - if: failure()
+      name: Copy the run's evidence
+      run: cp -r --dereference "$(nix eval --raw --file . checks.slow-boot-dinix.attempt.outPath)" attempt && chmod -R u+w attempt
+    - if: failure()
+      name: Keep the evidence of a red run
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      with:
+        if-no-files-found: warn
+        name: attempt-slow-boot-dinix
         path: vivarium/attempt
         retention-days: 7
     - *what-pynixd-did

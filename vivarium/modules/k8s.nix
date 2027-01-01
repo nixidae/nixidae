@@ -419,6 +419,10 @@ let
     }
     .${cfg.cri};
 
+  # Seconds. Measured at a load of 50 to 70 and on GitHub's runners: 190 to
+  # more than 230 (nixidae/nixidae#2236).
+  importWithin = 600;
+
   # Images into the runtime, at boot and for `vivarium load`: see k8s-import.py.
   importImages = pkgs.writers.writePython3Bin "vivarium-k8s-import" { flakeIgnore = [ "E501" ]; } (
     pkgs.replaceVars ./k8s-import.py {
@@ -1193,6 +1197,12 @@ in
       lib.optionals (cfg.images == "nix") (images.runtimeInputs ++ [ images.tarball ]) ++ cfg.extraImages
     );
 
+    # The boot ends after the import, which may take its whole limit on a
+    # busy machine; the rest of the boot gets its usual time on top.
+    vivarium.startupTimeout = lib.mkIf (cfg.images == "nix" || cfg.extraImages != [ ]) (
+      lib.mkDefault (importWithin + 180)
+    );
+
     # Also in "pull" mode when a test brings images of its own: a pulling
     # node still has no registry for those.
     systemd.services.k8s-load-images = lib.mkIf (cfg.images == "nix" || cfg.extraImages != [ ]) {
@@ -1208,7 +1218,7 @@ in
       serviceConfig = {
         Type = "oneshot";
         RemainAfterExit = true;
-        TimeoutStartSec = "10min";
+        TimeoutStartSec = importWithin;
         # Fast, because the images are symlink farms: the only real bytes
         # here are the pause image's own closure.
         ExecStart = lib.escapeShellArgs (
