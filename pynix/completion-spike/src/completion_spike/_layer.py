@@ -46,8 +46,9 @@ type Shell = Literal["fish", "bash", "zsh"]
 
 SHELLS: tuple[Shell, ...] = ("fish", "bash", "zsh")
 
-#: The function that bash is told to complete with, in the generated script.
-_BASH_ENTRY_POINT = re.compile(r"^complete\s+-F\s+(\S+)\s", re.MULTILINE)
+#: The function that bash is told to complete with, in the generated script: group 1. The line may be indented and may
+#: have options before ``-F``. It matches ``  complete -o filenames -F _demo demo``, and not ``# complete -F _demo demo``.
+_BASH_ENTRY_POINT = re.compile(r"^[ \t]*complete[ \t]+(?:-o[ \t]+\S+[ \t]+)*-F[ \t]+(\S+)[ \t]", re.MULTILINE)
 
 #: The function that the generated zsh script defines. zsh registers nothing
 #: itself: the script carries a `#compdef` line and expects to be autoloaded
